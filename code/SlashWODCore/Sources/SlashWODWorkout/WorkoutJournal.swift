@@ -1,8 +1,8 @@
 import Foundation
 import SlashWODCore
 
-/// Persistence/wire representation of accepted T03 inputs, not a parallel state representation.
-/// Decoding always replays the original reducer. No Domain or Session Codable conformance changes.
+/// 已接纳 T03 输入的存储／传输表示，不另建一套状态表示。
+/// 解码始终重放原状态转换器；不修改 Domain 或 Session 的 Codable 契约。
 public enum WorkoutInput: Codable, Equatable, Sendable {
     case select(TrainingPart), start(SessionID), advance(TrainingPart), undo, pause, resume
     case requestEnd, cancelEnd, end, checkpoint, interrupted, recoveryFailed, recovered
@@ -38,7 +38,7 @@ public struct WorkoutJournal: Codable, Equatable, Sendable {
     public let version: Int
     public let plan: ConfirmedPlan
     public internal(set) var entries: [WorkoutJournalEntry] = []
-    /// Written before a native effect. An unresolved effect must never be replayed after a crash.
+    /// 在系统操作前写入；崩溃后不得重放结果未确认的操作。
     public internal(set) var pending: WorkoutJournalEntry?
     public internal(set) var heartRate: [HeartRateSample] = []
     public internal(set) var gaps: [HeartRateGap] = []
@@ -64,7 +64,7 @@ public struct WorkoutJournal: Codable, Equatable, Sendable {
     }
 }
 
-/// A dedicated document slot; never share with T05 training data or T06's inbox.
+/// 使用独立文档槽，不与 T05 训练数据或 T06 收件箱共用。
 @MainActor
 public final class WorkoutJournalStore {
     private let store: any PersistenceDocumentStore

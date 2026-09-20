@@ -120,7 +120,7 @@ enum WFixture {
         let before = r.controller.state
         try r.restart()
         #expect(r.controller.requiresRecovery)
-        #expect(r.device.recoveryCalls == 0) // Opening the app did not invoke/claim recovery.
+        #expect(r.device.recoveryCalls == 0) // 打开应用未调用恢复，也未宣称恢复成功。
         r.device.recoveredProof = r.proof(600)
         try await r.controller.handleActiveWorkoutRecovery(at: WFixture.at(600))
         #expect(r.controller.state.id == before.id)
@@ -128,7 +128,7 @@ enum WFixture {
         #expect(r.controller.state.timing == before.timing)
         #expect(r.controller.state.reliableThrough == WFixture.at(600))
         #expect(r.controller.journal.gaps.last?.interval.start == WFixture.at(30))
-        #expect(r.device.effects.count == (paused ? 2 : 1)) // No replay/start/resume.
+        #expect(r.device.effects.count == (paused ? 2 : 1)) // 不重放、不重新开始或继续。
     }
     @Test(arguments: [false, true]) func recoveryNilOrErrorIsIncomplete(error: Bool) async throws {
         let r = try WorkoutRig(); try await r.start(); r.prove(30); try r.controller.checkpoint(at: WFixture.at(30))
@@ -219,7 +219,7 @@ enum WFixture {
             finalSnapshotSubmitted = true
         }
         #expect(await r.controller.applyRemote(.confirmEnd) == .applied)
-        #expect(r.device.endCleanupCalls == 0) // T06 still needs to persist/send the receipt.
+        #expect(r.device.endCleanupCalls == 0) // T06 尚需持久化并发送回执。
         await r.controller.completeEnd()
         #expect(finalSnapshotSubmitted)
         #expect(r.device.endCleanupCalls == 1)

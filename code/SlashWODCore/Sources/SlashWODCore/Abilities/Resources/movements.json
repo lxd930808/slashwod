@@ -1,0 +1,2973 @@
+[
+  {
+    "sourceNumber": "CF-002",
+    "id": {
+      "rawValue": "795f6b61-c8a0-5e83-9720-96b3788cc52c"
+    },
+    "chineseName": "前蹲",
+    "englishName": "Front Squat",
+    "sourceURL": "https://www.crossfit.com/essentials/the-front-squat",
+    "category": "杠铃与举重",
+    "isSupplement": false,
+    "variantNotes": "—",
+    "aliases": [
+      "前蹲",
+      "Front Squat"
+    ],
+    "capability": {
+      "strength": {}
+    },
+    "pendingMapping": null,
+    "recordingRestriction": null
+  },
+  {
+    "sourceNumber": "CF-003",
+    "id": {
+      "rawValue": "c5f01833-cb03-50d5-b03a-5ddb0cdc2a93"
+    },
+    "chineseName": "过头蹲",
+    "englishName": "Overhead Squat",
+    "sourceURL": "https://www.crossfit.com/essentials/the-overhead-squat",
+    "category": "杠铃与举重",
+    "isSupplement": false,
+    "variantNotes": "—",
+    "aliases": [
+      "过头蹲",
+      "Overhead Squat"
+    ],
+    "capability": {
+      "strength": {}
+    },
+    "pendingMapping": null,
+    "recordingRestriction": null
+  },
+  {
+    "sourceNumber": "CF-004",
+    "id": {
+      "rawValue": "111ae2e3-a387-558a-a0b0-c68f57c4d95d"
+    },
+    "chineseName": "实力推",
+    "englishName": "Shoulder Press",
+    "sourceURL": "https://www.crossfit.com/essentials/the-shoulder-press",
+    "category": "杠铃与举重",
+    "isSupplement": false,
+    "variantNotes": "—",
+    "aliases": [
+      "实力推",
+      "Shoulder Press",
+      "Strict Press"
+    ],
+    "capability": {
+      "strength": {}
+    },
+    "pendingMapping": null,
+    "recordingRestriction": null
+  },
+  {
+    "sourceNumber": "CF-005",
+    "id": {
+      "rawValue": "b64c1fc4-2e4c-51e2-8184-10ddccf5c0c8"
+    },
+    "chineseName": "借力推",
+    "englishName": "Push Press",
+    "sourceURL": "https://www.crossfit.com/essentials/the-push-press",
+    "category": "杠铃与举重",
+    "isSupplement": false,
+    "variantNotes": "—",
+    "aliases": [
+      "借力推",
+      "Push Press"
+    ],
+    "capability": {
+      "strength": {}
+    },
+    "pendingMapping": null,
+    "recordingRestriction": null
+  },
+  {
+    "sourceNumber": "CF-006",
+    "id": {
+      "rawValue": "36a44d70-6699-5656-a730-452198b27855"
+    },
+    "chineseName": "半挺",
+    "englishName": "Push Jerk",
+    "sourceURL": "https://www.crossfit.com/essentials/the-push-jerk",
+    "category": "杠铃与举重",
+    "isSupplement": false,
+    "variantNotes": "—",
+    "aliases": [
+      "半挺",
+      "Push Jerk",
+      "Power Jerk"
+    ],
+    "capability": {
+      "strength": {}
+    },
+    "pendingMapping": null,
+    "recordingRestriction": null
+  },
+  {
+    "sourceNumber": "CF-007",
+    "id": {
+      "rawValue": "5f1c2342-5fdf-50f8-95a4-66dd890a8e2d"
+    },
+    "chineseName": "硬拉",
+    "englishName": "Deadlift",
+    "sourceURL": "https://www.crossfit.com/essentials/the-deadlift",
+    "category": "杠铃与举重",
+    "isSupplement": false,
+    "variantNotes": "—",
+    "aliases": [
+      "硬拉",
+      "Deadlift"
+    ],
+    "capability": {
+      "strength": {}
+    },
+    "pendingMapping": null,
+    "recordingRestriction": null
+  },
+  {
+    "sourceNumber": "CF-008",
+    "id": {
+      "rawValue": "5acd0395-d5f6-599f-b06e-1c79a16573ca"
+    },
+    "chineseName": "相扑硬拉高拉",
+    "englishName": "Sumo Deadlift High Pull",
+    "sourceURL": "https://www.crossfit.com/essentials/the-sumo-deadlift-high-pull",
+    "category": "杠铃与举重",
+    "isSupplement": false,
+    "variantNotes": "—",
+    "aliases": [
+      "相扑硬拉高拉",
+      "Sumo Deadlift High Pull"
+    ],
+    "capability": {
+      "strength": {}
+    },
+    "pendingMapping": null,
+    "recordingRestriction": null
+  },
+  {
+    "sourceNumber": "CF-012",
+    "id": {
+      "rawValue": "f5f45527-497d-5561-a0d6-a9566f91728b"
+    },
+    "chineseName": "后蹲",
+    "englishName": "Back Squat",
+    "sourceURL": "https://www.crossfit.com/essentials/the-back-squat",
+    "category": "杠铃与举重",
+    "isSupplement": false,
+    "variantNotes": "—",
+    "aliases": [
+      "后蹲",
+      "Back Squat"
+    ],
+    "capability": {
+      "strength": {}
+    },
+    "pendingMapping": null,
+    "recordingRestriction": null
+  },
+  {
+    "sourceNumber": "CF-013",
+    "id": {
+      "rawValue": "8c47557e-fc1e-54a2-9aa3-882c75f32c76"
+    },
+    "chineseName": "杠铃前架弓步",
+    "englishName": "Barbell Front-rack Lunge",
+    "sourceURL": "https://www.crossfit.com/essentials/barbell-front-rack-lunge",
+    "category": "杠铃与举重",
+    "isSupplement": false,
+    "variantNotes": "—",
+    "aliases": [
+      "杠铃前架弓步",
+      "Barbell Front-rack Lunge"
+    ],
+    "capability": {
+      "strength": {}
+    },
+    "pendingMapping": null,
+    "recordingRestriction": null
+  },
+  {
+    "sourceNumber": "CF-014",
+    "id": {
+      "rawValue": "3907012a-6941-5490-b16c-0ef4ad326f74"
+    },
+    "chineseName": "卧推",
+    "englishName": "Bench Press",
+    "sourceURL": "https://www.crossfit.com/essentials/the-bench-press",
+    "category": "杠铃与举重",
+    "isSupplement": false,
+    "variantNotes": "—",
+    "aliases": [
+      "卧推",
+      "Bench Press"
+    ],
+    "capability": {
+      "strength": {}
+    },
+    "pendingMapping": null,
+    "recordingRestriction": null
+  },
+  {
+    "sourceNumber": "CF-021",
+    "id": {
+      "rawValue": "b4a5ccff-3b09-5f1c-8238-83bdc6b5e7d6"
+    },
+    "chineseName": "翻站（Clean）",
+    "englishName": "Clean",
+    "sourceURL": "https://www.crossfit.com/essentials/the-clean-2",
+    "category": "杠铃与举重",
+    "isSupplement": false,
+    "variantNotes": "系列名；能力须辨明具体变式，不能把未限定 Clean 自动等同于高翻。",
+    "aliases": [
+      "翻站（Clean）",
+      "Clean"
+    ],
+    "capability": {
+      "strength": {}
+    },
+    "pendingMapping": null,
+    "recordingRestriction": "系列名或器械／变式口径未限定；先核对具体内置变式，不作为精确能力保存或建议依据。"
+  },
+  {
+    "sourceNumber": "CF-022",
+    "id": {
+      "rawValue": "5a5ef85a-7afb-51b2-8192-fdc3b1afdf9f"
+    },
+    "chineseName": "挺举（翻站＋上挺）",
+    "englishName": "Clean and Jerk",
+    "sourceURL": "https://www.crossfit.com/essentials/the-clean-and-jerk",
+    "category": "杠铃与举重",
+    "isSupplement": false,
+    "variantNotes": "复合动作；不自动继承单独翻站或上挺的成绩。",
+    "aliases": [
+      "挺举（翻站＋上挺）",
+      "Clean and Jerk"
+    ],
+    "capability": {
+      "strength": {}
+    },
+    "pendingMapping": null,
+    "recordingRestriction": null
+  },
+  {
+    "sourceNumber": "CF-023",
+    "id": {
+      "rawValue": "4b83994b-fb05-5101-9a11-8d38d5750a8f"
+    },
+    "chineseName": "翻站接半挺",
+    "englishName": "Clean and Push Jerk",
+    "sourceURL": "https://www.crossfit.com/essentials/the-squat-clean-and-push-jerk",
+    "category": "杠铃与举重",
+    "isSupplement": false,
+    "variantNotes": "复合动作；来源页面演示下蹲翻接半挺。",
+    "aliases": [
+      "翻站接半挺",
+      "Clean and Push Jerk"
+    ],
+    "capability": {
+      "strength": {}
+    },
+    "pendingMapping": null,
+    "recordingRestriction": null
+  },
+  {
+    "sourceNumber": "CF-051",
+    "id": {
+      "rawValue": "1797a87d-6967-5282-b51e-0cd7af63c054"
+    },
+    "chineseName": "早安式",
+    "englishName": "Good Morning",
+    "sourceURL": "https://www.crossfit.com/essentials/the-good-morning",
+    "category": "杠铃与举重",
+    "isSupplement": false,
+    "variantNotes": "—",
+    "aliases": [
+      "早安式",
+      "Good Morning"
+    ],
+    "capability": {
+      "strength": {}
+    },
+    "pendingMapping": null,
+    "recordingRestriction": null
+  },
+  {
+    "sourceNumber": "CF-056",
+    "id": {
+      "rawValue": "1ff2e229-5816-57f5-9340-59a064aad80d"
+    },
+    "chineseName": "悬垂翻站",
+    "englishName": "Hang Clean",
+    "sourceURL": "https://www.crossfit.com/essentials/the-hang-squat-clean",
+    "category": "杠铃与举重",
+    "isSupplement": false,
+    "variantNotes": "来源链接为 hang squat clean；与悬垂高翻分开。",
+    "aliases": [
+      "悬垂翻站",
+      "Hang Clean"
+    ],
+    "capability": {
+      "strength": {}
+    },
+    "pendingMapping": null,
+    "recordingRestriction": null
+  },
+  {
+    "sourceNumber": "CF-057",
+    "id": {
+      "rawValue": "2de9a7b0-f117-5a28-a825-d918fce8cf35"
+    },
+    "chineseName": "悬垂翻站接半挺",
+    "englishName": "Hang Clean and Push Jerk",
+    "sourceURL": "https://www.crossfit.com/essentials/the-hang-clean-and-push-jerk",
+    "category": "杠铃与举重",
+    "isSupplement": false,
+    "variantNotes": "复合动作；不合并成两个独立成绩。",
+    "aliases": [
+      "悬垂翻站接半挺",
+      "Hang Clean and Push Jerk"
+    ],
+    "capability": {
+      "strength": {}
+    },
+    "pendingMapping": null,
+    "recordingRestriction": null
+  },
+  {
+    "sourceNumber": "CF-059",
+    "id": {
+      "rawValue": "de76395c-7262-597c-adf0-df3626a2bb99"
+    },
+    "chineseName": "悬垂高翻",
+    "englishName": "Hang Power Clean",
+    "sourceURL": "https://www.crossfit.com/essentials/the-hang-power-clean",
+    "category": "杠铃与举重",
+    "isSupplement": false,
+    "variantNotes": "—",
+    "aliases": [
+      "悬垂高翻",
+      "Hang Power Clean"
+    ],
+    "capability": {
+      "strength": {}
+    },
+    "pendingMapping": null,
+    "recordingRestriction": null
+  },
+  {
+    "sourceNumber": "CF-060",
+    "id": {
+      "rawValue": "86307309-c2e3-5f30-8aaa-41b1192714cb"
+    },
+    "chineseName": "悬垂高抓",
+    "englishName": "Hang Power Snatch",
+    "sourceURL": "https://www.crossfit.com/essentials/the-hang-power-snatch",
+    "category": "杠铃与举重",
+    "isSupplement": false,
+    "variantNotes": "—",
+    "aliases": [
+      "悬垂高抓",
+      "Hang Power Snatch"
+    ],
+    "capability": {
+      "strength": {}
+    },
+    "pendingMapping": null,
+    "recordingRestriction": null
+  },
+  {
+    "sourceNumber": "CF-061",
+    "id": {
+      "rawValue": "8eba939f-dc8d-5d53-96fc-821476f6e893"
+    },
+    "chineseName": "悬垂抓举",
+    "englishName": "Hang Snatch",
+    "sourceURL": "https://www.crossfit.com/essentials/the-hang-snatch",
+    "category": "杠铃与举重",
+    "isSupplement": false,
+    "variantNotes": "悬垂抓举系列；课表未写接杠深度时不猜。",
+    "aliases": [
+      "悬垂抓举",
+      "Hang Snatch"
+    ],
+    "capability": {
+      "strength": {}
+    },
+    "pendingMapping": null,
+    "recordingRestriction": "系列名或器械／变式口径未限定；先核对具体内置变式，不作为精确能力保存或建议依据。"
+  },
+  {
+    "sourceNumber": "CF-079",
+    "id": {
+      "rawValue": "d98a1ad6-aa17-5e32-9c16-ab63bc0e23c8"
+    },
+    "chineseName": "实力抓",
+    "englishName": "Muscle Snatch",
+    "sourceURL": "https://www.crossfit.com/essentials/the-muscle-snatch",
+    "category": "杠铃与举重",
+    "isSupplement": false,
+    "variantNotes": "—",
+    "aliases": [
+      "实力抓",
+      "Muscle Snatch"
+    ],
+    "capability": {
+      "strength": {}
+    },
+    "pendingMapping": null,
+    "recordingRestriction": null
+  },
+  {
+    "sourceNumber": "CF-080",
+    "id": {
+      "rawValue": "512990ba-ecdd-5f0f-ad31-c118231e8401"
+    },
+    "chineseName": "高翻",
+    "englishName": "Power Clean",
+    "sourceURL": "https://www.crossfit.com/essentials/the-power-clean",
+    "category": "杠铃与举重",
+    "isSupplement": false,
+    "variantNotes": "—",
+    "aliases": [
+      "高翻",
+      "Power Clean"
+    ],
+    "capability": {
+      "strength": {}
+    },
+    "pendingMapping": null,
+    "recordingRestriction": null
+  },
+  {
+    "sourceNumber": "CF-081",
+    "id": {
+      "rawValue": "09adc699-ed29-52ea-98ea-382ae0ae513b"
+    },
+    "chineseName": "高翻接分腿挺",
+    "englishName": "Power Clean and Split Jerk",
+    "sourceURL": "https://www.crossfit.com/essentials/the-power-clean-split-jerk",
+    "category": "杠铃与举重",
+    "isSupplement": false,
+    "variantNotes": "复合动作；不由两项单独能力自动计算。",
+    "aliases": [
+      "高翻接分腿挺",
+      "Power Clean and Split Jerk"
+    ],
+    "capability": {
+      "strength": {}
+    },
+    "pendingMapping": null,
+    "recordingRestriction": null
+  },
+  {
+    "sourceNumber": "CF-082",
+    "id": {
+      "rawValue": "b066ed46-2a27-5335-8ad0-72d47e52e1e0"
+    },
+    "chineseName": "高抓",
+    "englishName": "Power Snatch",
+    "sourceURL": "https://www.crossfit.com/essentials/the-power-snatch",
+    "category": "杠铃与举重",
+    "isSupplement": false,
+    "variantNotes": "—",
+    "aliases": [
+      "高抓",
+      "Power Snatch"
+    ],
+    "capability": {
+      "strength": {}
+    },
+    "pendingMapping": null,
+    "recordingRestriction": null
+  },
+  {
+    "sourceNumber": "CF-096",
+    "id": {
+      "rawValue": "26886f66-abb7-561e-a73e-24c093041dee"
+    },
+    "chineseName": "抓举（Snatch）",
+    "englishName": "Snatch",
+    "sourceURL": "https://www.crossfit.com/essentials/the-snatch",
+    "category": "杠铃与举重",
+    "isSupplement": false,
+    "variantNotes": "系列名；另列明确下蹲抓与高抓，不猜课表未写的变式。",
+    "aliases": [
+      "抓举（Snatch）",
+      "Snatch"
+    ],
+    "capability": {
+      "strength": {}
+    },
+    "pendingMapping": null,
+    "recordingRestriction": "系列名或器械／变式口径未限定；先核对具体内置变式，不作为精确能力保存或建议依据。"
+  },
+  {
+    "sourceNumber": "CF-097",
+    "id": {
+      "rawValue": "7c60347f-0961-5e27-89e0-f79d3be6cc85"
+    },
+    "chineseName": "抓举平衡（Snatch Balance）",
+    "englishName": "Snatch Balance",
+    "sourceURL": "https://www.crossfit.com/essentials/the-snatch-balance",
+    "category": "杠铃与举重",
+    "isSupplement": false,
+    "variantNotes": "—",
+    "aliases": [
+      "抓举平衡（Snatch Balance）",
+      "Snatch Balance"
+    ],
+    "capability": {
+      "strength": {}
+    },
+    "pendingMapping": null,
+    "recordingRestriction": null
+  },
+  {
+    "sourceNumber": "CF-098",
+    "id": {
+      "rawValue": "5183f82c-9237-5bbf-ab0d-2e4d540fa62d"
+    },
+    "chineseName": "深蹲位推举（Sots Press）",
+    "englishName": "Sots Press",
+    "sourceURL": "https://www.crossfit.com/essentials/the-sots-press",
+    "category": "杠铃与举重",
+    "isSupplement": false,
+    "variantNotes": "名称未限定器械握距时保留来源语义，具体能力核对后使用。",
+    "aliases": [
+      "深蹲位推举（Sots Press）",
+      "Sots Press"
+    ],
+    "capability": {
+      "strength": {}
+    },
+    "pendingMapping": null,
+    "recordingRestriction": "系列名或器械／变式口径未限定；先核对具体内置变式，不作为精确能力保存或建议依据。"
+  },
+  {
+    "sourceNumber": "CF-099",
+    "id": {
+      "rawValue": "b68a2c38-a4ab-5aa9-a78d-9a0111347e7e"
+    },
+    "chineseName": "分腿翻站",
+    "englishName": "Split Clean",
+    "sourceURL": "https://www.crossfit.com/essentials/the-split-clean",
+    "category": "杠铃与举重",
+    "isSupplement": false,
+    "variantNotes": "—",
+    "aliases": [
+      "分腿翻站",
+      "Split Clean"
+    ],
+    "capability": {
+      "strength": {}
+    },
+    "pendingMapping": null,
+    "recordingRestriction": null
+  },
+  {
+    "sourceNumber": "CF-100",
+    "id": {
+      "rawValue": "d93e88ff-0698-5583-8c08-420a2aae144e"
+    },
+    "chineseName": "分腿挺",
+    "englishName": "Split Jerk",
+    "sourceURL": "https://www.crossfit.com/essentials/the-split-jerk",
+    "category": "杠铃与举重",
+    "isSupplement": false,
+    "variantNotes": "—",
+    "aliases": [
+      "分腿挺",
+      "Split Jerk"
+    ],
+    "capability": {
+      "strength": {}
+    },
+    "pendingMapping": null,
+    "recordingRestriction": null
+  },
+  {
+    "sourceNumber": "CF-101",
+    "id": {
+      "rawValue": "53a34d31-6b8f-5e45-b3a4-0b44b48040af"
+    },
+    "chineseName": "分腿抓举",
+    "englishName": "Split Snatch",
+    "sourceURL": "https://www.crossfit.com/essentials/the-split-snatch",
+    "category": "杠铃与举重",
+    "isSupplement": false,
+    "variantNotes": "—",
+    "aliases": [
+      "分腿抓举",
+      "Split Snatch"
+    ],
+    "capability": {
+      "strength": {}
+    },
+    "pendingMapping": null,
+    "recordingRestriction": null
+  },
+  {
+    "sourceNumber": "CF-111",
+    "id": {
+      "rawValue": "7df8291c-5a77-5a9b-8ed2-8eb20c5abd4e"
+    },
+    "chineseName": "相扑硬拉",
+    "englishName": "Sumo Deadlift",
+    "sourceURL": "https://www.crossfit.com/essentials/the-sumo-deadlift",
+    "category": "杠铃与举重",
+    "isSupplement": false,
+    "variantNotes": "—",
+    "aliases": [
+      "相扑硬拉",
+      "Sumo Deadlift"
+    ],
+    "capability": {
+      "strength": {}
+    },
+    "pendingMapping": null,
+    "recordingRestriction": null
+  },
+  {
+    "sourceNumber": "CF-113",
+    "id": {
+      "rawValue": "8c602104-36d4-51ab-bf45-11156c689700"
+    },
+    "chineseName": "深蹲推举（Thruster）",
+    "englishName": "Thruster",
+    "sourceURL": "https://www.crossfit.com/essentials/the-thruster",
+    "category": "杠铃与举重",
+    "isSupplement": false,
+    "variantNotes": "—",
+    "aliases": [
+      "深蹲推举（Thruster）",
+      "Thruster"
+    ],
+    "capability": {
+      "strength": {}
+    },
+    "pendingMapping": null,
+    "recordingRestriction": null
+  },
+  {
+    "sourceNumber": "CF-118",
+    "id": {
+      "rawValue": "a1fe314c-c4ba-569e-a16c-ed48d82e4ccc"
+    },
+    "chineseName": "泽奇深蹲",
+    "englishName": "Zercher Squat",
+    "sourceURL": "https://www.crossfit.com/essentials/the-zercher-squat",
+    "category": "杠铃与举重",
+    "isSupplement": false,
+    "variantNotes": "—",
+    "aliases": [
+      "泽奇深蹲",
+      "Zercher Squat"
+    ],
+    "capability": {
+      "strength": {}
+    },
+    "pendingMapping": null,
+    "recordingRestriction": null
+  },
+  {
+    "sourceNumber": "CF-026",
+    "id": {
+      "rawValue": "5bfddbc2-98fc-5d75-ade7-72a011b3e9ae"
+    },
+    "chineseName": "哑铃翻站",
+    "englishName": "Dumbbell Clean",
+    "sourceURL": "https://www.crossfit.com/essentials/the-dumbbell-clean",
+    "category": "哑铃",
+    "isSupplement": false,
+    "variantNotes": "—",
+    "aliases": [
+      "哑铃翻站",
+      "Dumbbell Clean"
+    ],
+    "capability": {
+      "strength": {}
+    },
+    "pendingMapping": null,
+    "recordingRestriction": null
+  },
+  {
+    "sourceNumber": "CF-027",
+    "id": {
+      "rawValue": "f3fb8099-51b7-59f3-ac46-09d6542a964a"
+    },
+    "chineseName": "哑铃硬拉",
+    "englishName": "Dumbbell Deadlift",
+    "sourceURL": "https://www.crossfit.com/essentials/the-dumbbell-deadlift",
+    "category": "哑铃",
+    "isSupplement": false,
+    "variantNotes": "—",
+    "aliases": [
+      "哑铃硬拉",
+      "Dumbbell Deadlift"
+    ],
+    "capability": {
+      "strength": {}
+    },
+    "pendingMapping": null,
+    "recordingRestriction": null
+  },
+  {
+    "sourceNumber": "CF-028",
+    "id": {
+      "rawValue": "04cbf5d3-8a9a-5412-9b35-2dce9e194a2c"
+    },
+    "chineseName": "哑铃农夫行走",
+    "englishName": "Dumbbell Farmers Carry",
+    "sourceURL": "https://www.crossfit.com/essentials/the-farmer-carry",
+    "category": "哑铃",
+    "isSupplement": false,
+    "variantNotes": "哑铃重量不能不经确认在单只／合计之间转换。",
+    "aliases": [
+      "哑铃农夫行走",
+      "Dumbbell Farmers Carry"
+    ],
+    "capability": {
+      "strength": {}
+    },
+    "pendingMapping": "负重行走需确认重量、距离和次数的组合，以及单只／合计重量口径；当前契约不表达重量＋距离。",
+    "recordingRestriction": "负重行走需确认重量、距离和次数的组合，以及单只／合计重量口径；当前契约不表达重量＋距离。"
+  },
+  {
+    "sourceNumber": "CF-029",
+    "id": {
+      "rawValue": "76ae3c87-b991-54c7-a129-fb5d75f3bfd3"
+    },
+    "chineseName": "哑铃前架弓步",
+    "englishName": "Dumbbell Front-rack Lunge",
+    "sourceURL": "https://www.crossfit.com/essentials/the-dumbbell-front-rack-lunge",
+    "category": "哑铃",
+    "isSupplement": false,
+    "variantNotes": "—",
+    "aliases": [
+      "哑铃前架弓步",
+      "Dumbbell Front-rack Lunge"
+    ],
+    "capability": {
+      "strength": {}
+    },
+    "pendingMapping": null,
+    "recordingRestriction": null
+  },
+  {
+    "sourceNumber": "CF-030",
+    "id": {
+      "rawValue": "36732e66-dcc6-5579-b65a-1ffd456f64f8"
+    },
+    "chineseName": "哑铃前蹲",
+    "englishName": "Dumbbell Front Squat",
+    "sourceURL": "https://www.crossfit.com/essentials/the-dumbbell-front-squat",
+    "category": "哑铃",
+    "isSupplement": false,
+    "variantNotes": "—",
+    "aliases": [
+      "哑铃前蹲",
+      "Dumbbell Front Squat"
+    ],
+    "capability": {
+      "strength": {}
+    },
+    "pendingMapping": null,
+    "recordingRestriction": null
+  },
+  {
+    "sourceNumber": "CF-031",
+    "id": {
+      "rawValue": "de147f96-ea91-5171-b395-f8f8bef8e4d1"
+    },
+    "chineseName": "哑铃悬垂翻站",
+    "englishName": "Dumbbell Hang Clean",
+    "sourceURL": "https://www.crossfit.com/essentials/the-dumbbell-hang-clean",
+    "category": "哑铃",
+    "isSupplement": false,
+    "variantNotes": "—",
+    "aliases": [
+      "哑铃悬垂翻站",
+      "Dumbbell Hang Clean"
+    ],
+    "capability": {
+      "strength": {}
+    },
+    "pendingMapping": null,
+    "recordingRestriction": null
+  },
+  {
+    "sourceNumber": "CF-032",
+    "id": {
+      "rawValue": "96eead15-cdf7-5cd7-b3ec-eeeae8028dea"
+    },
+    "chineseName": "哑铃悬垂高翻",
+    "englishName": "Dumbbell Hang Power Clean",
+    "sourceURL": "https://www.crossfit.com/essentials/the-dumbbell-hang-power-clean",
+    "category": "哑铃",
+    "isSupplement": false,
+    "variantNotes": "—",
+    "aliases": [
+      "哑铃悬垂高翻",
+      "Dumbbell Hang Power Clean"
+    ],
+    "capability": {
+      "strength": {}
+    },
+    "pendingMapping": null,
+    "recordingRestriction": null
+  },
+  {
+    "sourceNumber": "CF-033",
+    "id": {
+      "rawValue": "9518dc0f-3913-5cea-ae98-9b0821ec9045"
+    },
+    "chineseName": "哑铃过头蹲",
+    "englishName": "Dumbbell Overhead Squat",
+    "sourceURL": "https://www.crossfit.com/essentials/the-dumbbell-overhead-squat",
+    "category": "哑铃",
+    "isSupplement": false,
+    "variantNotes": "—",
+    "aliases": [
+      "哑铃过头蹲",
+      "Dumbbell Overhead Squat"
+    ],
+    "capability": {
+      "strength": {}
+    },
+    "pendingMapping": null,
+    "recordingRestriction": null
+  },
+  {
+    "sourceNumber": "CF-034",
+    "id": {
+      "rawValue": "c6a27b87-2373-5732-b125-c997ff5f4e53"
+    },
+    "chineseName": "哑铃过头行走弓步",
+    "englishName": "Dumbbell Overhead Walking Lunge",
+    "sourceURL": "https://www.crossfit.com/essentials/dumbbell-overhead-walking-lunge",
+    "category": "哑铃",
+    "isSupplement": false,
+    "variantNotes": "—",
+    "aliases": [
+      "哑铃过头行走弓步",
+      "Dumbbell Overhead Walking Lunge"
+    ],
+    "capability": {
+      "strength": {}
+    },
+    "pendingMapping": null,
+    "recordingRestriction": null
+  },
+  {
+    "sourceNumber": "CF-035",
+    "id": {
+      "rawValue": "2f93db8e-2d85-5ed1-80fc-73d89c81289e"
+    },
+    "chineseName": "哑铃高翻",
+    "englishName": "Dumbbell Power Clean",
+    "sourceURL": "https://www.crossfit.com/essentials/the-dumbbell-power-clean",
+    "category": "哑铃",
+    "isSupplement": false,
+    "variantNotes": "—",
+    "aliases": [
+      "哑铃高翻",
+      "Dumbbell Power Clean"
+    ],
+    "capability": {
+      "strength": {}
+    },
+    "pendingMapping": null,
+    "recordingRestriction": null
+  },
+  {
+    "sourceNumber": "CF-036",
+    "id": {
+      "rawValue": "5383bc5c-d830-5ded-9541-df6bc32441a6"
+    },
+    "chineseName": "哑铃高抓",
+    "englishName": "Dumbbell Power Snatch",
+    "sourceURL": "https://www.crossfit.com/essentials/the-dumbbell-power-snatch",
+    "category": "哑铃",
+    "isSupplement": false,
+    "variantNotes": "—",
+    "aliases": [
+      "哑铃高抓",
+      "Dumbbell Power Snatch"
+    ],
+    "capability": {
+      "strength": {}
+    },
+    "pendingMapping": null,
+    "recordingRestriction": null
+  },
+  {
+    "sourceNumber": "CF-037",
+    "id": {
+      "rawValue": "3b0b2e94-fa86-5b01-b0b2-d7afca2ae161"
+    },
+    "chineseName": "哑铃半挺",
+    "englishName": "Dumbbell Push Jerk",
+    "sourceURL": "https://www.crossfit.com/essentials/the-dumbbell-push-jerk",
+    "category": "哑铃",
+    "isSupplement": false,
+    "variantNotes": "—",
+    "aliases": [
+      "哑铃半挺",
+      "Dumbbell Push Jerk"
+    ],
+    "capability": {
+      "strength": {}
+    },
+    "pendingMapping": null,
+    "recordingRestriction": null
+  },
+  {
+    "sourceNumber": "CF-038",
+    "id": {
+      "rawValue": "7626786b-fe71-5bb6-9467-98f8e0774d5e"
+    },
+    "chineseName": "哑铃借力推",
+    "englishName": "Dumbbell Push Press",
+    "sourceURL": "https://www.crossfit.com/essentials/the-dumbbell-push-press",
+    "category": "哑铃",
+    "isSupplement": false,
+    "variantNotes": "—",
+    "aliases": [
+      "哑铃借力推",
+      "Dumbbell Push Press"
+    ],
+    "capability": {
+      "strength": {}
+    },
+    "pendingMapping": null,
+    "recordingRestriction": null
+  },
+  {
+    "sourceNumber": "CF-039",
+    "id": {
+      "rawValue": "1494b24c-132f-5886-95b0-43fc84fc383d"
+    },
+    "chineseName": "哑铃下蹲抓",
+    "englishName": "Dumbbell Squat Snatch",
+    "sourceURL": "https://www.crossfit.com/essentials/the-dumbbell-snatch",
+    "category": "哑铃",
+    "isSupplement": false,
+    "variantNotes": "与哑铃高抓分开。",
+    "aliases": [
+      "哑铃下蹲抓",
+      "Dumbbell Squat Snatch"
+    ],
+    "capability": {
+      "strength": {}
+    },
+    "pendingMapping": null,
+    "recordingRestriction": null
+  },
+  {
+    "sourceNumber": "CF-040",
+    "id": {
+      "rawValue": "eb8a5983-cfaa-5bb4-b2de-8a7312517888"
+    },
+    "chineseName": "哑铃深蹲推举",
+    "englishName": "Dumbbell Thruster",
+    "sourceURL": "https://www.crossfit.com/essentials/the-dumbbell-thruster",
+    "category": "哑铃",
+    "isSupplement": false,
+    "variantNotes": "—",
+    "aliases": [
+      "哑铃深蹲推举",
+      "Dumbbell Thruster"
+    ],
+    "capability": {
+      "strength": {}
+    },
+    "pendingMapping": null,
+    "recordingRestriction": null
+  },
+  {
+    "sourceNumber": "CF-041",
+    "id": {
+      "rawValue": "863eda1a-0d7d-5da4-ae4a-6f0c15ec48d8"
+    },
+    "chineseName": "哑铃土耳其起立",
+    "englishName": "Dumbbell Turkish Get-up",
+    "sourceURL": "https://www.crossfit.com/essentials/the-dumbbell-turkish-get-up",
+    "category": "哑铃",
+    "isSupplement": false,
+    "variantNotes": "—",
+    "aliases": [
+      "哑铃土耳其起立",
+      "Dumbbell Turkish Get-up"
+    ],
+    "capability": {
+      "strength": {}
+    },
+    "pendingMapping": null,
+    "recordingRestriction": null
+  },
+  {
+    "sourceNumber": "CF-009",
+    "id": {
+      "rawValue": "f97e9419-3ab4-593b-905d-3ebd11d72eb1"
+    },
+    "chineseName": "药球翻站",
+    "englishName": "Medicine-ball Clean",
+    "sourceURL": "https://www.crossfit.com/essentials/the-medicine-ball-clean",
+    "category": "壶铃与药球",
+    "isSupplement": false,
+    "variantNotes": "—",
+    "aliases": [
+      "药球翻站",
+      "Medicine-ball Clean"
+    ],
+    "capability": {
+      "strength": {}
+    },
+    "pendingMapping": null,
+    "recordingRestriction": null
+  },
+  {
+    "sourceNumber": "CF-063",
+    "id": {
+      "rawValue": "dd5c38d1-fc3f-5dd3-bb96-2893382a276d"
+    },
+    "chineseName": "壶铃抓举",
+    "englishName": "Kettlebell Snatch",
+    "sourceURL": "https://www.crossfit.com/essentials/the-kettlebell-snatch",
+    "category": "壶铃与药球",
+    "isSupplement": false,
+    "variantNotes": "—",
+    "aliases": [
+      "壶铃抓举",
+      "Kettlebell Snatch"
+    ],
+    "capability": {
+      "strength": {}
+    },
+    "pendingMapping": null,
+    "recordingRestriction": null
+  },
+  {
+    "sourceNumber": "CF-064",
+    "id": {
+      "rawValue": "86ece3d4-4746-59cb-bcf2-3a2d50682388"
+    },
+    "chineseName": "壶铃摆动",
+    "englishName": "Kettlebell Swing",
+    "sourceURL": "https://www.crossfit.com/essentials/the-kettlebell-swing",
+    "category": "壶铃与药球",
+    "isSupplement": false,
+    "variantNotes": "摆动高度或变式未明确时不擅自等同其他标准。",
+    "aliases": [
+      "壶铃摆动",
+      "Kettlebell Swing"
+    ],
+    "capability": {
+      "strength": {}
+    },
+    "pendingMapping": null,
+    "recordingRestriction": null
+  },
+  {
+    "sourceNumber": "CF-095",
+    "id": {
+      "rawValue": "91e4e61e-9f92-5e13-ba0c-24750a591ffb"
+    },
+    "chineseName": "砸球",
+    "englishName": "Slam Ball",
+    "sourceURL": "https://www.crossfit.com/essentials/the-slam-ball",
+    "category": "壶铃与药球",
+    "isSupplement": false,
+    "variantNotes": "—",
+    "aliases": [
+      "砸球",
+      "Slam Ball"
+    ],
+    "capability": {
+      "strength": {}
+    },
+    "pendingMapping": null,
+    "recordingRestriction": null
+  },
+  {
+    "sourceNumber": "CF-115",
+    "id": {
+      "rawValue": "cb4ca660-3f9f-5f2c-94f9-503df1d70b9e"
+    },
+    "chineseName": "墙球",
+    "englishName": "Wall-ball Shot",
+    "sourceURL": "https://www.crossfit.com/essentials/the-wall-ball",
+    "category": "壶铃与药球",
+    "isSupplement": false,
+    "variantNotes": "—",
+    "aliases": [
+      "墙球",
+      "Wall-ball Shot"
+    ],
+    "capability": {
+      "strength": {}
+    },
+    "pendingMapping": null,
+    "recordingRestriction": null
+  },
+  {
+    "sourceNumber": "CF-019",
+    "id": {
+      "rawValue": "9eb0a328-b015-5027-8023-b945b0078a0a"
+    },
+    "chineseName": "蝶式引体",
+    "englishName": "Butterfly Pull-up",
+    "sourceURL": "https://www.crossfit.com/essentials/the-butterfly-pull-up",
+    "category": "单杠、吊环与攀绳",
+    "isSupplement": false,
+    "variantNotes": "—",
+    "aliases": [
+      "蝶式引体",
+      "Butterfly Pull-up"
+    ],
+    "capability": {
+      "skill": {
+        "preset": {
+          "continuousRepetitions": {}
+        }
+      }
+    },
+    "pendingMapping": null,
+    "recordingRestriction": null
+  },
+  {
+    "sourceNumber": "CF-024",
+    "id": {
+      "rawValue": "5c9a6db7-a2f2-5ce4-afdb-1a988af64212"
+    },
+    "chineseName": "双杠臂屈伸",
+    "englishName": "Dip",
+    "sourceURL": "https://www.crossfit.com/essentials/the-dip",
+    "category": "单杠、吊环与攀绳",
+    "isSupplement": false,
+    "variantNotes": "与吊环臂屈伸分开。",
+    "aliases": [
+      "双杠臂屈伸",
+      "Dip"
+    ],
+    "capability": {
+      "skill": {
+        "preset": {
+          "continuousRepetitions": {}
+        }
+      }
+    },
+    "pendingMapping": null,
+    "recordingRestriction": null
+  },
+  {
+    "sourceNumber": "CF-042",
+    "id": {
+      "rawValue": "45e16192-9613-52af-b456-33932974b449"
+    },
+    "chineseName": "支撑前滚翻",
+    "englishName": "Forward Roll From Support",
+    "sourceURL": "https://www.crossfit.com/essentials/forward-roll-from-support",
+    "category": "单杠、吊环与攀绳",
+    "isSupplement": false,
+    "variantNotes": "—",
+    "aliases": [
+      "支撑前滚翻",
+      "Forward Roll From Support"
+    ],
+    "capability": {
+      "skill": {
+        "preset": {
+          "continuousRepetitions": {}
+        }
+      }
+    },
+    "pendingMapping": null,
+    "recordingRestriction": null
+  },
+  {
+    "sourceNumber": "CF-050",
+    "id": {
+      "rawValue": "766304fd-f484-5afb-9207-bce3e0fc725f"
+    },
+    "chineseName": "滑振上（Glide Kip）",
+    "englishName": "Glide Kip",
+    "sourceURL": "https://www.crossfit.com/essentials/the-glide-kip",
+    "category": "单杠、吊环与攀绳",
+    "isSupplement": false,
+    "variantNotes": "—",
+    "aliases": [
+      "滑振上（Glide Kip）",
+      "Glide Kip"
+    ],
+    "capability": {
+      "skill": {
+        "preset": {
+          "continuousRepetitions": {}
+        }
+      }
+    },
+    "pendingMapping": null,
+    "recordingRestriction": null
+  },
+  {
+    "sourceNumber": "CF-065",
+    "id": {
+      "rawValue": "b4bfd757-3ff7-5377-bcc6-5aceb4e24203"
+    },
+    "chineseName": "借力单杠双力臂",
+    "englishName": "Kipping Bar Muscle-up",
+    "sourceURL": "https://www.crossfit.com/essentials/the-kipping-bar-muscle-up",
+    "category": "单杠、吊环与攀绳",
+    "isSupplement": false,
+    "variantNotes": "—",
+    "aliases": [
+      "借力单杠双力臂",
+      "Kipping Bar Muscle-up",
+      "单杠双力臂"
+    ],
+    "capability": {
+      "skill": {
+        "preset": {
+          "continuousRepetitions": {}
+        }
+      }
+    },
+    "pendingMapping": null,
+    "recordingRestriction": null
+  },
+  {
+    "sourceNumber": "CF-066",
+    "id": {
+      "rawValue": "633b43f1-94b4-5658-a6da-67db6c04af03"
+    },
+    "chineseName": "借力胸触杠引体",
+    "englishName": "Kipping Chest-to-bar Pull-up",
+    "sourceURL": "https://www.crossfit.com/essentials/the-kipping-chest-to-bar-pull-up",
+    "category": "单杠、吊环与攀绳",
+    "isSupplement": false,
+    "variantNotes": "—",
+    "aliases": [
+      "借力胸触杠引体",
+      "Kipping Chest-to-bar Pull-up",
+      "胸触杠引体",
+      "C2B",
+      "CTB"
+    ],
+    "capability": {
+      "skill": {
+        "preset": {
+          "continuousRepetitions": {}
+        }
+      }
+    },
+    "pendingMapping": null,
+    "recordingRestriction": null
+  },
+  {
+    "sourceNumber": "CF-069",
+    "id": {
+      "rawValue": "bb0701e4-ccca-51cc-950b-07706eeaa6cd"
+    },
+    "chineseName": "借力吊环双力臂",
+    "englishName": "Kipping Muscle-up",
+    "sourceURL": "https://www.crossfit.com/essentials/the-kipping-muscle-up",
+    "category": "单杠、吊环与攀绳",
+    "isSupplement": false,
+    "variantNotes": "此来源对应吊环；与单杠双力臂分开。",
+    "aliases": [
+      "借力吊环双力臂",
+      "Kipping Muscle-up"
+    ],
+    "capability": {
+      "skill": {
+        "preset": {
+          "continuousRepetitions": {}
+        }
+      }
+    },
+    "pendingMapping": null,
+    "recordingRestriction": null
+  },
+  {
+    "sourceNumber": "CF-070",
+    "id": {
+      "rawValue": "d98771d7-0a57-569e-a0cd-3c1705efd60a"
+    },
+    "chineseName": "借力引体",
+    "englishName": "Kipping Pull-up",
+    "sourceURL": "https://www.crossfit.com/essentials/the-kipping-pull-up",
+    "category": "单杠、吊环与攀绳",
+    "isSupplement": false,
+    "variantNotes": "—",
+    "aliases": [
+      "借力引体",
+      "Kipping Pull-up"
+    ],
+    "capability": {
+      "skill": {
+        "preset": {
+          "continuousRepetitions": {}
+        }
+      }
+    },
+    "pendingMapping": null,
+    "recordingRestriction": null
+  },
+  {
+    "sourceNumber": "CF-071",
+    "id": {
+      "rawValue": "decc0c55-ce20-5ffd-b92d-0bb87a333adc"
+    },
+    "chineseName": "借力脚触杠",
+    "englishName": "Kipping Toes-to-bar",
+    "sourceURL": "https://www.crossfit.com/essentials/the-kipping-toes-to-bar",
+    "category": "单杠、吊环与攀绳",
+    "isSupplement": false,
+    "variantNotes": "—",
+    "aliases": [
+      "借力脚触杠",
+      "Kipping Toes-to-bar",
+      "脚触杠",
+      "TTB",
+      "T2B"
+    ],
+    "capability": {
+      "skill": {
+        "preset": {
+          "continuousRepetitions": {}
+        }
+      }
+    },
+    "pendingMapping": null,
+    "recordingRestriction": null
+  },
+  {
+    "sourceNumber": "CF-072",
+    "id": {
+      "rawValue": "6f0f1c19-e9d9-55ed-9a34-ce3b796061c2"
+    },
+    "chineseName": "无腿攀绳",
+    "englishName": "Legless Rope Climb",
+    "sourceURL": "https://www.crossfit.com/essentials/the-legless-rope-climb",
+    "category": "单杠、吊环与攀绳",
+    "isSupplement": false,
+    "variantNotes": "—",
+    "aliases": [
+      "无腿攀绳",
+      "Legless Rope Climb"
+    ],
+    "capability": {
+      "skill": {}
+    },
+    "pendingMapping": "攀绳的连续距离、次数及绳高口径未确认；暂仅接受掌握状态。",
+    "recordingRestriction": null
+  },
+  {
+    "sourceNumber": "CF-073",
+    "id": {
+      "rawValue": "720e74df-3568-51f2-b47b-0487a1b99e26"
+    },
+    "chineseName": "L 型引体",
+    "englishName": "L Pull-up",
+    "sourceURL": "https://www.crossfit.com/essentials/the-l-pull-up",
+    "category": "单杠、吊环与攀绳",
+    "isSupplement": false,
+    "variantNotes": "—",
+    "aliases": [
+      "L 型引体",
+      "L Pull-up"
+    ],
+    "capability": {
+      "skill": {
+        "preset": {
+          "continuousRepetitions": {}
+        }
+      }
+    },
+    "pendingMapping": null,
+    "recordingRestriction": null
+  },
+  {
+    "sourceNumber": "CF-076",
+    "id": {
+      "rawValue": "126e6a2b-eee4-5c2e-9ca8-c6791b67b0df"
+    },
+    "chineseName": "L 型攀绳",
+    "englishName": "L-sit Rope Climb",
+    "sourceURL": "https://www.crossfit.com/essentials/the-l-sit-rope-climb",
+    "category": "单杠、吊环与攀绳",
+    "isSupplement": false,
+    "variantNotes": "—",
+    "aliases": [
+      "L 型攀绳",
+      "L-sit Rope Climb"
+    ],
+    "capability": {
+      "skill": {}
+    },
+    "pendingMapping": "攀绳的连续距离、次数及绳高口径未确认；暂仅接受掌握状态。",
+    "recordingRestriction": null
+  },
+  {
+    "sourceNumber": "CF-077",
+    "id": {
+      "rawValue": "2bf1d8bc-8e90-5fc2-9159-194b6ffd715e"
+    },
+    "chineseName": "L 支撑转肩倒立",
+    "englishName": "L-sit to Shoulder Stand",
+    "sourceURL": "https://www.crossfit.com/essentials/the-l-sit-to-shoulder-stand",
+    "category": "单杠、吊环与攀绳",
+    "isSupplement": false,
+    "variantNotes": "—",
+    "aliases": [
+      "L 支撑转肩倒立",
+      "L-sit to Shoulder Stand"
+    ],
+    "capability": {
+      "skill": {
+        "preset": {
+          "continuousRepetitions": {}
+        }
+      }
+    },
+    "pendingMapping": null,
+    "recordingRestriction": null
+  },
+  {
+    "sourceNumber": "CF-078",
+    "id": {
+      "rawValue": "dd49a060-18bc-5dd2-b392-bfdb257efba8"
+    },
+    "chineseName": "辅助攀绳",
+    "englishName": "Modified Rope Climb",
+    "sourceURL": "https://www.crossfit.com/essentials/the-modified-rope-climb",
+    "category": "单杠、吊环与攀绳",
+    "isSupplement": false,
+    "variantNotes": "—",
+    "aliases": [
+      "辅助攀绳",
+      "Modified Rope Climb"
+    ],
+    "capability": {
+      "skill": {}
+    },
+    "pendingMapping": "攀绳的连续距离、次数及绳高口径未确认；暂仅接受掌握状态。",
+    "recordingRestriction": null
+  },
+  {
+    "sourceNumber": "CF-083",
+    "id": {
+      "rawValue": "1f54a518-ded5-554c-a722-1110a82a09b0"
+    },
+    "chineseName": "翻上杠（Pull-over）",
+    "englishName": "Pull-over",
+    "sourceURL": "https://www.crossfit.com/essentials/the-pull-over",
+    "category": "单杠、吊环与攀绳",
+    "isSupplement": false,
+    "variantNotes": "—",
+    "aliases": [
+      "翻上杠（Pull-over）",
+      "Pull-over"
+    ],
+    "capability": {
+      "skill": {
+        "preset": {
+          "continuousRepetitions": {}
+        }
+      }
+    },
+    "pendingMapping": null,
+    "recordingRestriction": null
+  },
+  {
+    "sourceNumber": "CF-085",
+    "id": {
+      "rawValue": "e37fcd37-04fb-55b4-8e15-0e0ee0c11f6d"
+    },
+    "chineseName": "吊环臂屈伸",
+    "englishName": "Ring Dip",
+    "sourceURL": "https://www.crossfit.com/essentials/the-ring-dip",
+    "category": "单杠、吊环与攀绳",
+    "isSupplement": false,
+    "variantNotes": "—",
+    "aliases": [
+      "吊环臂屈伸",
+      "Ring Dip"
+    ],
+    "capability": {
+      "skill": {
+        "preset": {
+          "continuousRepetitions": {}
+        }
+      }
+    },
+    "pendingMapping": null,
+    "recordingRestriction": null
+  },
+  {
+    "sourceNumber": "CF-087",
+    "id": {
+      "rawValue": "041ce5d0-d442-5a68-b30d-d207de98eee9"
+    },
+    "chineseName": "吊环划船",
+    "englishName": "Ring Row",
+    "sourceURL": "https://www.crossfit.com/essentials/the-ring-row",
+    "category": "单杠、吊环与攀绳",
+    "isSupplement": false,
+    "variantNotes": "—",
+    "aliases": [
+      "吊环划船",
+      "Ring Row"
+    ],
+    "capability": {
+      "skill": {
+        "preset": {
+          "continuousRepetitions": {}
+        }
+      }
+    },
+    "pendingMapping": null,
+    "recordingRestriction": null
+  },
+  {
+    "sourceNumber": "CF-088",
+    "id": {
+      "rawValue": "e093bdae-f136-5562-8089-6072070d57ce"
+    },
+    "chineseName": "攀绳（Basket 夹绳法）",
+    "englishName": "Rope Climb (Basket)",
+    "sourceURL": "https://www.crossfit.com/essentials/the-rope-climb-basket",
+    "category": "单杠、吊环与攀绳",
+    "isSupplement": false,
+    "variantNotes": "具体夹绳方法；不与无腿攀绳合并成绩。",
+    "aliases": [
+      "攀绳（Basket 夹绳法）",
+      "Rope Climb (Basket)"
+    ],
+    "capability": {
+      "skill": {}
+    },
+    "pendingMapping": "攀绳的连续距离、次数及绳高口径未确认；暂仅接受掌握状态。",
+    "recordingRestriction": null
+  },
+  {
+    "sourceNumber": "CF-089",
+    "id": {
+      "rawValue": "81932b42-c798-5799-b0c7-b2d1973c02a4"
+    },
+    "chineseName": "攀绳（Wrapping 缠绳法）",
+    "englishName": "Rope Climb (Wrapping)",
+    "sourceURL": "https://www.crossfit.com/essentials/the-rope-climb-wrapping",
+    "category": "单杠、吊环与攀绳",
+    "isSupplement": false,
+    "variantNotes": "具体缠绳方法；不与无腿攀绳合并成绩。",
+    "aliases": [
+      "攀绳（Wrapping 缠绳法）",
+      "Rope Climb (Wrapping)"
+    ],
+    "capability": {
+      "skill": {}
+    },
+    "pendingMapping": "攀绳的连续距离、次数及绳高口径未确认；暂仅接受掌握状态。",
+    "recordingRestriction": null
+  },
+  {
+    "sourceNumber": "CF-094",
+    "id": {
+      "rawValue": "92c0f987-7c30-5c01-b977-64713f28dd8e"
+    },
+    "chineseName": "绕肩翻转（Skin the Cat）",
+    "englishName": "Skin the Cat",
+    "sourceURL": "https://www.crossfit.com/essentials/skin-the-cat",
+    "category": "单杠、吊环与攀绳",
+    "isSupplement": false,
+    "variantNotes": "—",
+    "aliases": [
+      "绕肩翻转（Skin the Cat）",
+      "Skin the Cat"
+    ],
+    "capability": {
+      "skill": {
+        "preset": {
+          "continuousRepetitions": {}
+        }
+      }
+    },
+    "pendingMapping": null,
+    "recordingRestriction": null
+  },
+  {
+    "sourceNumber": "CF-103",
+    "id": {
+      "rawValue": "b0626f01-270c-507f-a01e-5918f959bbb5"
+    },
+    "chineseName": "严格单杠双力臂",
+    "englishName": "Strict Bar Muscle-up",
+    "sourceURL": "https://www.crossfit.com/essentials/the-strict-bar-muscle-up",
+    "category": "单杠、吊环与攀绳",
+    "isSupplement": false,
+    "variantNotes": "—",
+    "aliases": [
+      "严格单杠双力臂",
+      "Strict Bar Muscle-up",
+      "单杠双力臂"
+    ],
+    "capability": {
+      "skill": {
+        "preset": {
+          "continuousRepetitions": {}
+        }
+      }
+    },
+    "pendingMapping": null,
+    "recordingRestriction": null
+  },
+  {
+    "sourceNumber": "CF-104",
+    "id": {
+      "rawValue": "7219bff7-2948-5262-abe9-0596036eb3f1"
+    },
+    "chineseName": "严格胸触杠引体",
+    "englishName": "Strict Chest-to-bar Pull-up",
+    "sourceURL": "https://www.crossfit.com/essentials/the-strict-chest-to-bar-pull-up",
+    "category": "单杠、吊环与攀绳",
+    "isSupplement": false,
+    "variantNotes": "—",
+    "aliases": [
+      "严格胸触杠引体",
+      "Strict Chest-to-bar Pull-up",
+      "胸触杠引体",
+      "C2B",
+      "CTB"
+    ],
+    "capability": {
+      "skill": {
+        "preset": {
+          "continuousRepetitions": {}
+        }
+      }
+    },
+    "pendingMapping": null,
+    "recordingRestriction": null
+  },
+  {
+    "sourceNumber": "CF-106",
+    "id": {
+      "rawValue": "1ae6997a-e8ea-59f2-b02e-a77cf2686eb2"
+    },
+    "chineseName": "严格膝触肘",
+    "englishName": "Strict Knees-to-elbows",
+    "sourceURL": "https://www.crossfit.com/essentials/the-strict-knees-to-elbow",
+    "category": "单杠、吊环与攀绳",
+    "isSupplement": false,
+    "variantNotes": "—",
+    "aliases": [
+      "严格膝触肘",
+      "Strict Knees-to-elbows"
+    ],
+    "capability": {
+      "skill": {
+        "preset": {
+          "continuousRepetitions": {}
+        }
+      }
+    },
+    "pendingMapping": null,
+    "recordingRestriction": null
+  },
+  {
+    "sourceNumber": "CF-107",
+    "id": {
+      "rawValue": "acb42c81-ea36-5e83-8c6b-0cb344a59f11"
+    },
+    "chineseName": "严格吊环双力臂",
+    "englishName": "Strict Muscle-up",
+    "sourceURL": "https://www.crossfit.com/essentials/the-strict-muscle-up",
+    "category": "单杠、吊环与攀绳",
+    "isSupplement": false,
+    "variantNotes": "此来源对应吊环；与严格单杠双力臂分开。",
+    "aliases": [
+      "严格吊环双力臂",
+      "Strict Muscle-up"
+    ],
+    "capability": {
+      "skill": {
+        "preset": {
+          "continuousRepetitions": {}
+        }
+      }
+    },
+    "pendingMapping": null,
+    "recordingRestriction": null
+  },
+  {
+    "sourceNumber": "CF-108",
+    "id": {
+      "rawValue": "0ce5a091-63c2-5c8a-b6fe-f77bb1830088"
+    },
+    "chineseName": "严格引体",
+    "englishName": "Strict Pull-up",
+    "sourceURL": "https://www.crossfit.com/essentials/the-strict-pull-up",
+    "category": "单杠、吊环与攀绳",
+    "isSupplement": false,
+    "variantNotes": "—",
+    "aliases": [
+      "严格引体",
+      "Strict Pull-up",
+      "实力引体"
+    ],
+    "capability": {
+      "skill": {
+        "preset": {
+          "continuousRepetitions": {}
+        }
+      }
+    },
+    "pendingMapping": null,
+    "recordingRestriction": null
+  },
+  {
+    "sourceNumber": "CF-109",
+    "id": {
+      "rawValue": "b57db2d3-f6a9-5f8e-8ef6-0a938fdc6378"
+    },
+    "chineseName": "严格脚触杠",
+    "englishName": "Strict Toes-to-bar",
+    "sourceURL": "https://www.crossfit.com/essentials/the-strict-toes-to-bar",
+    "category": "单杠、吊环与攀绳",
+    "isSupplement": false,
+    "variantNotes": "—",
+    "aliases": [
+      "严格脚触杠",
+      "Strict Toes-to-bar",
+      "脚触杠",
+      "TTB",
+      "T2B"
+    ],
+    "capability": {
+      "skill": {
+        "preset": {
+          "continuousRepetitions": {}
+        }
+      }
+    },
+    "pendingMapping": null,
+    "recordingRestriction": null
+  },
+  {
+    "sourceNumber": "CF-110",
+    "id": {
+      "rawValue": "45c84265-9ce2-5128-9a05-daa11fc13267"
+    },
+    "chineseName": "严格脚触环",
+    "englishName": "Strict Toes-to-rings",
+    "sourceURL": "https://www.crossfit.com/essentials/the-strict-toes-to-rings",
+    "category": "单杠、吊环与攀绳",
+    "isSupplement": false,
+    "variantNotes": "—",
+    "aliases": [
+      "严格脚触环",
+      "Strict Toes-to-rings"
+    ],
+    "capability": {
+      "skill": {
+        "preset": {
+          "continuousRepetitions": {}
+        }
+      }
+    },
+    "pendingMapping": null,
+    "recordingRestriction": null
+  },
+  {
+    "sourceNumber": "CF-112",
+    "id": {
+      "rawValue": "07fda20a-b124-5198-854b-3031039fa4bd"
+    },
+    "chineseName": "摆动后滚翻成支撑",
+    "englishName": "Swing to Backward Roll to Support",
+    "sourceURL": "https://www.crossfit.com/essentials/backward-roll-to-support",
+    "category": "单杠、吊环与攀绳",
+    "isSupplement": false,
+    "variantNotes": "—",
+    "aliases": [
+      "摆动后滚翻成支撑",
+      "Swing to Backward Roll to Support"
+    ],
+    "capability": {
+      "skill": {
+        "preset": {
+          "continuousRepetitions": {}
+        }
+      }
+    },
+    "pendingMapping": null,
+    "recordingRestriction": null
+  },
+  {
+    "sourceNumber": "CF-020",
+    "id": {
+      "rawValue": "cb29a407-45ed-58f5-a05c-89cf7185b99a"
+    },
+    "chineseName": "面墙倒立撑",
+    "englishName": "Chest-to-wall Handstand Push-up",
+    "sourceURL": "https://www.crossfit.com/essentials/the-chest-to-wall-handstand-push-up",
+    "category": "倒立与倒立撑",
+    "isSupplement": false,
+    "variantNotes": "—",
+    "aliases": [
+      "面墙倒立撑",
+      "Chest-to-wall Handstand Push-up",
+      "倒立撑",
+      "HSPU"
+    ],
+    "capability": {
+      "skill": {
+        "preset": {
+          "continuousRepetitions": {}
+        }
+      }
+    },
+    "pendingMapping": null,
+    "recordingRestriction": null
+  },
+  {
+    "sourceNumber": "CF-043",
+    "id": {
+      "rawValue": "e7beea8b-05d8-5079-986e-10eb5b63967e"
+    },
+    "chineseName": "无支撑倒立撑",
+    "englishName": "Freestanding Handstand Push-up",
+    "sourceURL": "https://www.crossfit.com/essentials/the-freestanding-handstand-push-up",
+    "category": "倒立与倒立撑",
+    "isSupplement": false,
+    "variantNotes": "—",
+    "aliases": [
+      "无支撑倒立撑",
+      "Freestanding Handstand Push-up",
+      "倒立撑",
+      "HSPU"
+    ],
+    "capability": {
+      "skill": {
+        "preset": {
+          "continuousRepetitions": {}
+        }
+      }
+    },
+    "pendingMapping": null,
+    "recordingRestriction": null
+  },
+  {
+    "sourceNumber": "CF-052",
+    "id": {
+      "rawValue": "11e6ab7c-d05b-588e-ba24-c51239e2b212"
+    },
+    "chineseName": "倒立",
+    "englishName": "Handstand",
+    "sourceURL": "https://www.crossfit.com/essentials/freestanding-handstand",
+    "category": "倒立与倒立撑",
+    "isSupplement": false,
+    "variantNotes": "来源为 freestanding handstand；能力不要与靠墙辅助状态混同。",
+    "aliases": [
+      "倒立",
+      "Handstand"
+    ],
+    "capability": {
+      "skill": {
+        "preset": {
+          "duration": {}
+        }
+      }
+    },
+    "pendingMapping": null,
+    "recordingRestriction": null
+  },
+  {
+    "sourceNumber": "CF-053",
+    "id": {
+      "rawValue": "b4192cc1-d472-54cc-b479-8f48afe093ed"
+    },
+    "chineseName": "倒立转体",
+    "englishName": "Handstand Pirouette",
+    "sourceURL": "https://www.crossfit.com/essentials/pirouettes",
+    "category": "倒立与倒立撑",
+    "isSupplement": false,
+    "variantNotes": "—",
+    "aliases": [
+      "倒立转体",
+      "Handstand Pirouette"
+    ],
+    "capability": {
+      "skill": {
+        "preset": {
+          "continuousRepetitions": {}
+        }
+      }
+    },
+    "pendingMapping": null,
+    "recordingRestriction": null
+  },
+  {
+    "sourceNumber": "CF-055",
+    "id": {
+      "rawValue": "f6131eb5-9d5e-548e-a5b0-66dfe2e04775"
+    },
+    "chineseName": "倒立走",
+    "englishName": "Handstand Walk",
+    "sourceURL": "https://www.crossfit.com/essentials/the-handstand-walk",
+    "category": "倒立与倒立撑",
+    "isSupplement": false,
+    "variantNotes": "—",
+    "aliases": [
+      "倒立走",
+      "Handstand Walk"
+    ],
+    "capability": {
+      "skill": {
+        "preset": {
+          "continuousDistance": {}
+        }
+      }
+    },
+    "pendingMapping": null,
+    "recordingRestriction": null
+  },
+  {
+    "sourceNumber": "CF-067",
+    "id": {
+      "rawValue": "aeb6d249-29d3-5bed-9d5e-1ad7443a1e5c"
+    },
+    "chineseName": "加深幅度借力倒立撑",
+    "englishName": "Kipping Deficit Handstand Push-up",
+    "sourceURL": "https://www.crossfit.com/essentials/the-kipping-deficit-handstand-push-up",
+    "category": "倒立与倒立撑",
+    "isSupplement": false,
+    "variantNotes": "—",
+    "aliases": [
+      "加深幅度借力倒立撑",
+      "Kipping Deficit Handstand Push-up",
+      "倒立撑",
+      "HSPU"
+    ],
+    "capability": {
+      "skill": {
+        "preset": {
+          "continuousRepetitions": {}
+        }
+      }
+    },
+    "pendingMapping": null,
+    "recordingRestriction": null
+  },
+  {
+    "sourceNumber": "CF-068",
+    "id": {
+      "rawValue": "97a4ed49-1a2b-5be1-abff-35c9726a55e2"
+    },
+    "chineseName": "借力倒立撑",
+    "englishName": "Kipping Handstand Push-up",
+    "sourceURL": "https://www.crossfit.com/essentials/the-kipping-handstand-push-up",
+    "category": "倒立与倒立撑",
+    "isSupplement": false,
+    "variantNotes": "—",
+    "aliases": [
+      "借力倒立撑",
+      "Kipping Handstand Push-up",
+      "倒立撑",
+      "HSPU"
+    ],
+    "capability": {
+      "skill": {
+        "preset": {
+          "continuousRepetitions": {}
+        }
+      }
+    },
+    "pendingMapping": null,
+    "recordingRestriction": null
+  },
+  {
+    "sourceNumber": "CF-102",
+    "id": {
+      "rawValue": "b1d74057-e81c-51b5-9035-d3528997481f"
+    },
+    "chineseName": "分腿慢起倒立",
+    "englishName": "Straddle Press to Handstand",
+    "sourceURL": "https://www.crossfit.com/essentials/the-straddle-press",
+    "category": "倒立与倒立撑",
+    "isSupplement": false,
+    "variantNotes": "—",
+    "aliases": [
+      "分腿慢起倒立",
+      "Straddle Press to Handstand"
+    ],
+    "capability": {
+      "skill": {
+        "preset": {
+          "continuousRepetitions": {}
+        }
+      }
+    },
+    "pendingMapping": null,
+    "recordingRestriction": null
+  },
+  {
+    "sourceNumber": "CF-105",
+    "id": {
+      "rawValue": "6fdf2923-6cbd-54c0-a2e4-e5615c4cf589"
+    },
+    "chineseName": "严格倒立撑",
+    "englishName": "Strict Handstand Push-up",
+    "sourceURL": "https://www.crossfit.com/essentials/the-strict-handstand-push-up",
+    "category": "倒立与倒立撑",
+    "isSupplement": false,
+    "variantNotes": "—",
+    "aliases": [
+      "严格倒立撑",
+      "Strict Handstand Push-up",
+      "倒立撑",
+      "HSPU"
+    ],
+    "capability": {
+      "skill": {
+        "preset": {
+          "continuousRepetitions": {}
+        }
+      }
+    },
+    "pendingMapping": null,
+    "recordingRestriction": null
+  },
+  {
+    "sourceNumber": "CF-116",
+    "id": {
+      "rawValue": "3868600a-dfa2-561e-b2cc-84f373b6d997"
+    },
+    "chineseName": "爬墙",
+    "englishName": "Wall Walk",
+    "sourceURL": "https://www.crossfit.com/essentials/the-wall-walk",
+    "category": "倒立与倒立撑",
+    "isSupplement": false,
+    "variantNotes": "—",
+    "aliases": [
+      "爬墙",
+      "Wall Walk"
+    ],
+    "capability": {
+      "skill": {
+        "preset": {
+          "continuousRepetitions": {}
+        }
+      }
+    },
+    "pendingMapping": null,
+    "recordingRestriction": null
+  },
+  {
+    "sourceNumber": "CF-010",
+    "id": {
+      "rawValue": "2f3b0611-17f3-5aea-b867-8a68707ec2f8"
+    },
+    "chineseName": "AbMat 仰卧起坐",
+    "englishName": "AbMat Sit-up",
+    "sourceURL": "https://www.crossfit.com/essentials/the-abmat-sit-up",
+    "category": "核心、GHD 与平衡",
+    "isSupplement": false,
+    "variantNotes": "—",
+    "aliases": [
+      "AbMat 仰卧起坐",
+      "AbMat Sit-up"
+    ],
+    "capability": {
+      "skill": {
+        "preset": {
+          "continuousRepetitions": {}
+        }
+      }
+    },
+    "pendingMapping": null,
+    "recordingRestriction": null
+  },
+  {
+    "sourceNumber": "CF-011",
+    "id": {
+      "rawValue": "5161fca6-f95b-5550-ba1a-3c42505dfe23"
+    },
+    "chineseName": "后举腿平衡（Back Scale）",
+    "englishName": "Back Scale",
+    "sourceURL": "https://www.crossfit.com/essentials/back-scales-progression",
+    "category": "核心、GHD 与平衡",
+    "isSupplement": false,
+    "variantNotes": "—",
+    "aliases": [
+      "后举腿平衡（Back Scale）",
+      "Back Scale"
+    ],
+    "capability": {
+      "skill": {
+        "preset": {
+          "duration": {}
+        }
+      }
+    },
+    "pendingMapping": null,
+    "recordingRestriction": null
+  },
+  {
+    "sourceNumber": "CF-044",
+    "id": {
+      "rawValue": "27641cf3-6c6e-597a-90b4-afd803824830"
+    },
+    "chineseName": "前举腿平衡（Front Scale）",
+    "englishName": "Front Scale",
+    "sourceURL": "https://www.crossfit.com/essentials/front-scales-progression",
+    "category": "核心、GHD 与平衡",
+    "isSupplement": false,
+    "variantNotes": "—",
+    "aliases": [
+      "前举腿平衡（Front Scale）",
+      "Front Scale"
+    ],
+    "capability": {
+      "skill": {
+        "preset": {
+          "duration": {}
+        }
+      }
+    },
+    "pendingMapping": null,
+    "recordingRestriction": null
+  },
+  {
+    "sourceNumber": "CF-045",
+    "id": {
+      "rawValue": "dea69112-81bd-51e2-8a63-3088e18c9293"
+    },
+    "chineseName": "GHD 背伸展",
+    "englishName": "GHD Back Extension",
+    "sourceURL": "https://www.crossfit.com/essentials/the-ghd-back-extension",
+    "category": "核心、GHD 与平衡",
+    "isSupplement": false,
+    "variantNotes": "—",
+    "aliases": [
+      "GHD 背伸展",
+      "GHD Back Extension"
+    ],
+    "capability": {
+      "skill": {
+        "preset": {
+          "continuousRepetitions": {}
+        }
+      }
+    },
+    "pendingMapping": null,
+    "recordingRestriction": null
+  },
+  {
+    "sourceNumber": "CF-046",
+    "id": {
+      "rawValue": "5fe74713-282a-5517-8102-6b9a19defeb4"
+    },
+    "chineseName": "GHD 髋背联合伸展",
+    "englishName": "GHD Hip and Back Extension",
+    "sourceURL": "https://www.crossfit.com/essentials/the-ghd-hip-and-back-extension",
+    "category": "核心、GHD 与平衡",
+    "isSupplement": false,
+    "variantNotes": "—",
+    "aliases": [
+      "GHD 髋背联合伸展",
+      "GHD Hip and Back Extension"
+    ],
+    "capability": {
+      "skill": {
+        "preset": {
+          "continuousRepetitions": {}
+        }
+      }
+    },
+    "pendingMapping": null,
+    "recordingRestriction": null
+  },
+  {
+    "sourceNumber": "CF-048",
+    "id": {
+      "rawValue": "3139a7f1-6bfd-52ba-81a9-e8266c88216a"
+    },
+    "chineseName": "GHD 髋伸展",
+    "englishName": "GHD Hip Extension",
+    "sourceURL": "https://www.crossfit.com/essentials/the-ghd-hip-extension",
+    "category": "核心、GHD 与平衡",
+    "isSupplement": false,
+    "variantNotes": "—",
+    "aliases": [
+      "GHD 髋伸展",
+      "GHD Hip Extension"
+    ],
+    "capability": {
+      "skill": {
+        "preset": {
+          "continuousRepetitions": {}
+        }
+      }
+    },
+    "pendingMapping": null,
+    "recordingRestriction": null
+  },
+  {
+    "sourceNumber": "CF-049",
+    "id": {
+      "rawValue": "7640743e-336a-5b5e-b2e1-d4d8703433e8"
+    },
+    "chineseName": "GHD 仰卧起坐",
+    "englishName": "GHD Sit-up",
+    "sourceURL": "https://www.crossfit.com/essentials/the-ghd-sit-up",
+    "category": "核心、GHD 与平衡",
+    "isSupplement": false,
+    "variantNotes": "—",
+    "aliases": [
+      "GHD 仰卧起坐",
+      "GHD Sit-up"
+    ],
+    "capability": {
+      "skill": {
+        "preset": {
+          "continuousRepetitions": {}
+        }
+      }
+    },
+    "pendingMapping": null,
+    "recordingRestriction": null
+  },
+  {
+    "sourceNumber": "CF-058",
+    "id": {
+      "rawValue": "4a431d34-d15c-5881-b8e5-caef41c7e81d"
+    },
+    "chineseName": "悬垂 L 支撑",
+    "englishName": "Hanging L-sit",
+    "sourceURL": "https://www.crossfit.com/essentials/the-hanging-l-sit",
+    "category": "核心、GHD 与平衡",
+    "isSupplement": false,
+    "variantNotes": "—",
+    "aliases": [
+      "悬垂 L 支撑",
+      "Hanging L-sit"
+    ],
+    "capability": {
+      "skill": {
+        "preset": {
+          "duration": {}
+        }
+      }
+    },
+    "pendingMapping": null,
+    "recordingRestriction": null
+  },
+  {
+    "sourceNumber": "CF-074",
+    "id": {
+      "rawValue": "54dc4327-2019-54fc-90a4-892636eb4cb2"
+    },
+    "chineseName": "L 支撑",
+    "englishName": "L-sit",
+    "sourceURL": "https://www.crossfit.com/essentials/the-l-sit",
+    "category": "核心、GHD 与平衡",
+    "isSupplement": false,
+    "variantNotes": "与吊环、悬垂 L 支撑分开。",
+    "aliases": [
+      "L 支撑",
+      "L-sit"
+    ],
+    "capability": {
+      "skill": {
+        "preset": {
+          "duration": {}
+        }
+      }
+    },
+    "pendingMapping": null,
+    "recordingRestriction": null
+  },
+  {
+    "sourceNumber": "CF-075",
+    "id": {
+      "rawValue": "c9b02e88-3628-5404-b394-fb02a27b2a9f"
+    },
+    "chineseName": "吊环 L 支撑",
+    "englishName": "L-sit on Rings",
+    "sourceURL": "https://www.crossfit.com/essentials/the-l-sit-on-rings",
+    "category": "核心、GHD 与平衡",
+    "isSupplement": false,
+    "variantNotes": "—",
+    "aliases": [
+      "吊环 L 支撑",
+      "L-sit on Rings"
+    ],
+    "capability": {
+      "skill": {
+        "preset": {
+          "duration": {}
+        }
+      }
+    },
+    "pendingMapping": null,
+    "recordingRestriction": null
+  },
+  {
+    "sourceNumber": "CF-117",
+    "id": {
+      "rawValue": "7c48a6a4-eef9-5351-b343-3aa1eac1867b"
+    },
+    "chineseName": "悬垂雨刷",
+    "englishName": "Windshield Wiper",
+    "sourceURL": "https://www.crossfit.com/essentials/the-windshield-wiper",
+    "category": "核心、GHD 与平衡",
+    "isSupplement": false,
+    "variantNotes": "—",
+    "aliases": [
+      "悬垂雨刷",
+      "Windshield Wiper"
+    ],
+    "capability": {
+      "skill": {
+        "preset": {
+          "continuousRepetitions": {}
+        }
+      }
+    },
+    "pendingMapping": null,
+    "recordingRestriction": null
+  },
+  {
+    "sourceNumber": "CF-001",
+    "id": {
+      "rawValue": "02fbe677-ad1f-5057-9610-e9a02200edab"
+    },
+    "chineseName": "徒手深蹲",
+    "englishName": "Air Squat",
+    "sourceURL": "https://www.crossfit.com/essentials/the-air-squat",
+    "category": "徒手、跳跃与跳绳",
+    "isSupplement": false,
+    "variantNotes": "—",
+    "aliases": [
+      "徒手深蹲",
+      "Air Squat"
+    ],
+    "capability": {
+      "skill": {
+        "preset": {
+          "continuousRepetitions": {}
+        }
+      }
+    },
+    "pendingMapping": null,
+    "recordingRestriction": null
+  },
+  {
+    "sourceNumber": "CF-015",
+    "id": {
+      "rawValue": "fe8e00cc-c15b-5178-b699-a2484ebf6773"
+    },
+    "chineseName": "跳箱",
+    "englishName": "Box Jump",
+    "sourceURL": "https://www.crossfit.com/essentials/the-box-jump",
+    "category": "徒手、跳跃与跳绳",
+    "isSupplement": false,
+    "variantNotes": "—",
+    "aliases": [
+      "跳箱",
+      "Box Jump"
+    ],
+    "capability": {
+      "skill": {
+        "preset": {
+          "continuousRepetitions": {}
+        }
+      }
+    },
+    "pendingMapping": null,
+    "recordingRestriction": null
+  },
+  {
+    "sourceNumber": "CF-016",
+    "id": {
+      "rawValue": "8d0b28b4-17aa-54f9-9a54-21220fce7a9a"
+    },
+    "chineseName": "登箱",
+    "englishName": "Box Step-up",
+    "sourceURL": "https://www.crossfit.com/essentials/the-box-step-up",
+    "category": "徒手、跳跃与跳绳",
+    "isSupplement": false,
+    "variantNotes": "—",
+    "aliases": [
+      "登箱",
+      "Box Step-up"
+    ],
+    "capability": {
+      "skill": {
+        "preset": {
+          "continuousRepetitions": {}
+        }
+      }
+    },
+    "pendingMapping": null,
+    "recordingRestriction": null
+  },
+  {
+    "sourceNumber": "CF-017",
+    "id": {
+      "rawValue": "7384f518-180c-5682-9324-13432348d37d"
+    },
+    "chineseName": "波比跳",
+    "englishName": "Burpee",
+    "sourceURL": "https://www.crossfit.com/essentials/the-burpee-2",
+    "category": "徒手、跳跃与跳绳",
+    "isSupplement": false,
+    "variantNotes": "—",
+    "aliases": [
+      "波比跳",
+      "Burpee"
+    ],
+    "capability": {
+      "skill": {
+        "preset": {
+          "continuousRepetitions": {}
+        }
+      }
+    },
+    "pendingMapping": null,
+    "recordingRestriction": null
+  },
+  {
+    "sourceNumber": "CF-018",
+    "id": {
+      "rawValue": "e5f75663-e40f-5b2c-a20b-cb0a30e72cba"
+    },
+    "chineseName": "波比跳箱过箱",
+    "englishName": "Burpee Box Jump-over",
+    "sourceURL": "https://www.crossfit.com/essentials/the-burpee-box-jump-over",
+    "category": "徒手、跳跃与跳绳",
+    "isSupplement": false,
+    "variantNotes": "—",
+    "aliases": [
+      "波比跳箱过箱",
+      "Burpee Box Jump-over"
+    ],
+    "capability": {
+      "skill": {
+        "preset": {
+          "continuousRepetitions": {}
+        }
+      }
+    },
+    "pendingMapping": null,
+    "recordingRestriction": null
+  },
+  {
+    "sourceNumber": "CF-025",
+    "id": {
+      "rawValue": "6dfdf4bf-22f0-5c23-9b5a-941b4fec48be"
+    },
+    "chineseName": "双摇",
+    "englishName": "Double-under",
+    "sourceURL": "https://www.crossfit.com/essentials/the-double-under",
+    "category": "徒手、跳跃与跳绳",
+    "isSupplement": false,
+    "variantNotes": "—",
+    "aliases": [
+      "双摇",
+      "Double-under",
+      "双摇（1分钟）"
+    ],
+    "capability": {
+      "skill": {
+        "preset": {
+          "repetitionsInTime": {
+            "seconds": 60
+          }
+        }
+      }
+    },
+    "pendingMapping": null,
+    "recordingRestriction": null
+  },
+  {
+    "sourceNumber": "CF-062",
+    "id": {
+      "rawValue": "b8698e49-5fce-5e1b-b6ab-81801fcdb0c0"
+    },
+    "chineseName": "倒立波比",
+    "englishName": "Inverted Burpee",
+    "sourceURL": "https://www.crossfit.com/essentials/the-inverted-burpee",
+    "category": "徒手、跳跃与跳绳",
+    "isSupplement": false,
+    "variantNotes": "—",
+    "aliases": [
+      "倒立波比",
+      "Inverted Burpee"
+    ],
+    "capability": {
+      "skill": {
+        "preset": {
+          "continuousRepetitions": {}
+        }
+      }
+    },
+    "pendingMapping": null,
+    "recordingRestriction": null
+  },
+  {
+    "sourceNumber": "CF-084",
+    "id": {
+      "rawValue": "1c9beb3c-2a2f-520a-80cd-13f06b6ccff2"
+    },
+    "chineseName": "俯卧撑",
+    "englishName": "Push-up",
+    "sourceURL": "https://www.crossfit.com/essentials/the-push-up",
+    "category": "徒手、跳跃与跳绳",
+    "isSupplement": false,
+    "variantNotes": "—",
+    "aliases": [
+      "俯卧撑",
+      "Push-up"
+    ],
+    "capability": {
+      "skill": {
+        "preset": {
+          "continuousRepetitions": {}
+        }
+      }
+    },
+    "pendingMapping": null,
+    "recordingRestriction": null
+  },
+  {
+    "sourceNumber": "CF-086",
+    "id": {
+      "rawValue": "d2ef8d51-baf3-5cb2-a134-cc212ee034d8"
+    },
+    "chineseName": "吊环俯卧撑",
+    "englishName": "Ring Push-up",
+    "sourceURL": "https://www.crossfit.com/essentials/the-ring-push-up",
+    "category": "徒手、跳跃与跳绳",
+    "isSupplement": false,
+    "variantNotes": "—",
+    "aliases": [
+      "吊环俯卧撑",
+      "Ring Push-up"
+    ],
+    "capability": {
+      "skill": {
+        "preset": {
+          "continuousRepetitions": {}
+        }
+      }
+    },
+    "pendingMapping": null,
+    "recordingRestriction": null
+  },
+  {
+    "sourceNumber": "CF-091",
+    "id": {
+      "rawValue": "6406e02a-efe4-5a6a-a3df-ca9610778e2d"
+    },
+    "chineseName": "穿腿支撑（Shoot-through）",
+    "englishName": "Shoot-through",
+    "sourceURL": "https://www.crossfit.com/essentials/the-shoot-through",
+    "category": "徒手、跳跃与跳绳",
+    "isSupplement": false,
+    "variantNotes": "—",
+    "aliases": [
+      "穿腿支撑（Shoot-through）",
+      "Shoot-through"
+    ],
+    "capability": {
+      "skill": {
+        "preset": {
+          "continuousRepetitions": {}
+        }
+      }
+    },
+    "pendingMapping": null,
+    "recordingRestriction": null
+  },
+  {
+    "sourceNumber": "CF-092",
+    "id": {
+      "rawValue": "c9fd7687-c0c8-56f7-917a-14ee2f12e588"
+    },
+    "chineseName": "手枪蹲",
+    "englishName": "Single-leg Squat (Pistol)",
+    "sourceURL": "https://www.crossfit.com/essentials/the-single-leg-squat",
+    "category": "徒手、跳跃与跳绳",
+    "isSupplement": false,
+    "variantNotes": "—",
+    "aliases": [
+      "手枪蹲",
+      "Single-leg Squat (Pistol)"
+    ],
+    "capability": {
+      "skill": {
+        "preset": {
+          "continuousRepetitions": {}
+        }
+      }
+    },
+    "pendingMapping": null,
+    "recordingRestriction": null
+  },
+  {
+    "sourceNumber": "CF-093",
+    "id": {
+      "rawValue": "ee551c62-be67-5224-a4ef-eb38c3d2b51e"
+    },
+    "chineseName": "单摇",
+    "englishName": "Single-under",
+    "sourceURL": "https://www.crossfit.com/essentials/the-single-under",
+    "category": "徒手、跳跃与跳绳",
+    "isSupplement": false,
+    "variantNotes": "—",
+    "aliases": [
+      "单摇",
+      "Single-under"
+    ],
+    "capability": {
+      "skill": {
+        "preset": {
+          "continuousRepetitions": {}
+        }
+      }
+    },
+    "pendingMapping": null,
+    "recordingRestriction": null
+  },
+  {
+    "sourceNumber": "CF-114",
+    "id": {
+      "rawValue": "04376534-11f5-58d9-925a-6e718aad2c10"
+    },
+    "chineseName": "行走弓步",
+    "englishName": "Walking Lunge",
+    "sourceURL": "https://www.crossfit.com/essentials/the-walking-lunge",
+    "category": "徒手、跳跃与跳绳",
+    "isSupplement": false,
+    "variantNotes": "—",
+    "aliases": [
+      "行走弓步",
+      "Walking Lunge"
+    ],
+    "capability": {
+      "skill": {
+        "preset": {
+          "continuousRepetitions": {}
+        }
+      }
+    },
+    "pendingMapping": null,
+    "recordingRestriction": null
+  },
+  {
+    "sourceNumber": "CF-090",
+    "id": {
+      "rawValue": "72c81ff5-982e-5395-a87d-a477f4c17071"
+    },
+    "chineseName": "划船机",
+    "englishName": "Row",
+    "sourceURL": "https://www.crossfit.com/essentials/rowing",
+    "category": "有氧器械",
+    "isSupplement": false,
+    "variantNotes": "划船器械；不与吊环划船混同。",
+    "aliases": [
+      "划船机",
+      "Row"
+    ],
+    "capability": {
+      "aerobic": {
+        "machine": "rower"
+      }
+    },
+    "pendingMapping": null,
+    "recordingRestriction": null
+  },
+  {
+    "sourceNumber": "CF-119",
+    "id": {
+      "rawValue": "f9037b61-227d-53c8-a96b-801982801bcf"
+    },
+    "chineseName": "下蹲翻",
+    "englishName": "Squat Clean",
+    "sourceURL": "https://www.crossfit.com/essentials/squat-clean-progression",
+    "category": "杠铃与举重",
+    "isSupplement": true,
+    "variantNotes": "与高翻分开；Clean 泛称需核对。",
+    "aliases": [
+      "下蹲翻",
+      "Squat Clean"
+    ],
+    "capability": {
+      "strength": {}
+    },
+    "pendingMapping": null,
+    "recordingRestriction": null
+  },
+  {
+    "sourceNumber": "CF-120",
+    "id": {
+      "rawValue": "5a0b1358-5e67-5b24-a19a-c4839e7e2777"
+    },
+    "chineseName": "下蹲抓",
+    "englishName": "Squat Snatch",
+    "sourceURL": "https://www.crossfit.com/essentials/the-snatch",
+    "category": "杠铃与举重",
+    "isSupplement": true,
+    "variantNotes": "来源正文列明 full／squat 与 power 区别。",
+    "aliases": [
+      "下蹲抓",
+      "Squat Snatch"
+    ],
+    "capability": {
+      "strength": {}
+    },
+    "pendingMapping": null,
+    "recordingRestriction": null
+  },
+  {
+    "sourceNumber": "CF-121",
+    "id": {
+      "rawValue": "4ee156aa-96e6-5ded-a965-7c52b66a47b3"
+    },
+    "chineseName": "跑步",
+    "englishName": "Run",
+    "sourceURL": "https://www.crossfit.com/pro-coach/ask-a-coach-how-to-develop-aerobic-capacity",
+    "category": "有氧",
+    "isSupplement": true,
+    "variantNotes": "收录动作名称不增加 GPS 或专门跑步模式。",
+    "aliases": [
+      "跑步",
+      "Run"
+    ],
+    "capability": {
+      "aerobic": {}
+    },
+    "pendingMapping": null,
+    "recordingRestriction": null
+  },
+  {
+    "sourceNumber": "CF-122",
+    "id": {
+      "rawValue": "2ac76c6e-9467-5684-b696-bf0bdbaea034"
+    },
+    "chineseName": "风阻单车",
+    "englishName": "Air Bike",
+    "sourceURL": "https://www.crossfit.com/pro-coach/ask-a-coach-how-to-develop-aerobic-capacity",
+    "category": "有氧",
+    "isSupplement": true,
+    "variantNotes": "设备型号属于条件；不默认与其他单车成绩等价。",
+    "aliases": [
+      "风阻单车",
+      "Air Bike"
+    ],
+    "capability": {
+      "aerobic": {
+        "machine": "airBike"
+      }
+    },
+    "pendingMapping": null,
+    "recordingRestriction": null
+  },
+  {
+    "sourceNumber": "CF-123",
+    "id": {
+      "rawValue": "2e4d321a-0263-53dd-8847-39948e2a527b"
+    },
+    "chineseName": "滑雪机",
+    "englishName": "SkiErg",
+    "sourceURL": "https://www.crossfit.com/pro-coach/ask-a-coach-how-to-develop-aerobic-capacity",
+    "category": "有氧",
+    "isSupplement": true,
+    "variantNotes": "与真实滑雪区分。",
+    "aliases": [
+      "滑雪机",
+      "SkiErg"
+    ],
+    "capability": {
+      "aerobic": {
+        "machine": "skiErg"
+      }
+    },
+    "pendingMapping": null,
+    "recordingRestriction": null
+  },
+  {
+    "sourceNumber": "CF-124",
+    "id": {
+      "rawValue": "9c04a174-1e69-5663-a71c-946774c3619f"
+    },
+    "chineseName": "游泳",
+    "englishName": "Swim",
+    "sourceURL": "https://www.crossfit.com/faq",
+    "category": "有氧",
+    "isSupplement": true,
+    "variantNotes": "FAQ 有该运动；仅收录名称，不增加水下训练记录承诺。",
+    "aliases": [
+      "游泳",
+      "Swim"
+    ],
+    "capability": {
+      "aerobic": {}
+    },
+    "pendingMapping": null,
+    "recordingRestriction": null
+  },
+  {
+    "sourceNumber": "CF-125",
+    "id": {
+      "rawValue": "895884b4-17bd-5022-b633-5c0abfc88685"
+    },
+    "chineseName": "折返跑",
+    "englishName": "Shuttle Run",
+    "sourceURL": "https://www.crossfit.com/workout/2025/09",
+    "category": "有氧",
+    "isSupplement": true,
+    "variantNotes": "折返距离与每次定义取自具体课表，不固定套用一个赛制。",
+    "aliases": [
+      "折返跑",
+      "Shuttle Run"
+    ],
+    "capability": {
+      "aerobic": {}
+    },
+    "pendingMapping": null,
+    "recordingRestriction": null
+  },
+  {
+    "sourceNumber": "CF-126",
+    "id": {
+      "rawValue": "2901a027-d988-50fb-8408-f71f212dcbea"
+    },
+    "chineseName": "面杠波比",
+    "englishName": "Bar-facing Burpee",
+    "sourceURL": "https://www.crossfit.com/260822",
+    "category": "徒手／跳跃",
+    "isSupplement": true,
+    "variantNotes": "与普通波比、波比跳箱过箱分开。",
+    "aliases": [
+      "面杠波比",
+      "Bar-facing Burpee"
+    ],
+    "capability": {
+      "skill": {
+        "preset": {
+          "continuousRepetitions": {}
+        }
+      }
+    },
+    "pendingMapping": null,
+    "recordingRestriction": null
+  },
+  {
+    "sourceNumber": "CF-127",
+    "id": {
+      "rawValue": "0d8404da-7605-5334-ba71-82d0e159adfd"
+    },
+    "chineseName": "波比引体",
+    "englishName": "Burpee Pull-up",
+    "sourceURL": "https://www.crossfit.com/wp-content/uploads/2023/02/23113728/CAP_ClassPlan_Open_23.2-3948hfwei-1.pdf",
+    "category": "复合动作",
+    "isSupplement": true,
+    "variantNotes": "有官方课程资料；不等同于普通引体。",
+    "aliases": [
+      "波比引体",
+      "Burpee Pull-up"
+    ],
+    "capability": {
+      "skill": {
+        "preset": {
+          "continuousRepetitions": {}
+        }
+      }
+    },
+    "pendingMapping": null,
+    "recordingRestriction": null
+  },
+  {
+    "sourceNumber": "CF-128",
+    "id": {
+      "rawValue": "c5db741c-7ad1-566d-b0c0-66b3dc47a558"
+    },
+    "chineseName": "蝶式胸触杠引体",
+    "englishName": "Butterfly Chest-to-bar Pull-up",
+    "sourceURL": "https://www.crossfit.com/essentials/your-crossfit-open-game-plan",
+    "category": "单杠",
+    "isSupplement": true,
+    "variantNotes": "与蝶式过杠引体、严格胸触杠分开。",
+    "aliases": [
+      "蝶式胸触杠引体",
+      "Butterfly Chest-to-bar Pull-up",
+      "胸触杠引体",
+      "C2B",
+      "CTB"
+    ],
+    "capability": {
+      "skill": {
+        "preset": {
+          "continuousRepetitions": {}
+        }
+      }
+    },
+    "pendingMapping": null,
+    "recordingRestriction": null
+  },
+  {
+    "sourceNumber": "CF-129",
+    "id": {
+      "rawValue": "bdebf2d3-1663-537e-8134-90e827e558ef"
+    },
+    "chineseName": "下蹲挺",
+    "englishName": "Squat Jerk",
+    "sourceURL": "https://www.crossfit.com/essentials/foundational-movement-jerk-what-is-a-jerk",
+    "category": "杠铃与举重",
+    "isSupplement": true,
+    "variantNotes": "与半挺、分腿挺分开。",
+    "aliases": [
+      "下蹲挺",
+      "Squat Jerk"
+    ],
+    "capability": {
+      "strength": {}
+    },
+    "pendingMapping": null,
+    "recordingRestriction": null
+  },
+  {
+    "sourceNumber": "CF-130",
+    "id": {
+      "rawValue": "acfdb0ec-32db-5ec1-a580-05291e97b4c0"
+    },
+    "chineseName": "平板支撑",
+    "englishName": "Plank Hold",
+    "sourceURL": "https://www.crossfit.com/260822",
+    "category": "核心",
+    "isSupplement": true,
+    "variantNotes": "作为静态保持动作，不用次数推定保持时间。",
+    "aliases": [
+      "平板支撑",
+      "Plank Hold"
+    ],
+    "capability": {
+      "skill": {
+        "preset": {
+          "duration": {}
+        }
+      }
+    },
+    "pendingMapping": null,
+    "recordingRestriction": null
+  }
+]

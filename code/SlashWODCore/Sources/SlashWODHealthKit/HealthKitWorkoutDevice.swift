@@ -9,7 +9,7 @@ public final class HealthKitWorkoutDevice: NSObject, WorkoutSessionDevice {
     public var eventHandler: (@MainActor (WorkoutDeviceEvent) -> Void)?
     public var onMirrorChannel: (@MainActor (HealthKitMirrorChannel) -> Void)?
     public private(set) var mirrorChannel: HealthKitMirrorChannel?
-    /// T16 can consume the ended builder; T07 never calls finishWorkout or deletes samples.
+    /// T16 可接收已结束的 builder；T07 不调用 finishWorkout，也不删除样本。
     public private(set) var builder: HKLiveWorkoutBuilder?
     public private(set) var collectionIssue: WorkoutDeviceError?
     private let healthStore = HKHealthStore()
@@ -35,21 +35,21 @@ public final class HealthKitWorkoutDevice: NSObject, WorkoutSessionDevice {
         guard status == .workoutWriteNotDetermined else { return status }
         try await healthStore.requestAuthorization(toShare: [.workoutType()],
             read: [HKQuantityType(.heartRate), HKQuantityType(.activeEnergyBurned)])
-        return authorization() // completion means prompt completed, never permission granted.
+        return authorization() // 完成仅表示授权流程结束，不表示已获授权。
     }
     private func configuration() -> HKWorkoutConfiguration {
         let config = HKWorkoutConfiguration()
-        // Interval activities must use the containing workout's activity type, not inferred from free text.
+        // 分段活动必须使用所属训练的活动类型，不从自由文本推断。
         config.activityType = .crossTraining
         config.locationType = .unknown
         return config
     }
     private func bind(_ session: HKWorkoutSession) {
         self.session = session
-        let builder = session.associatedWorkoutBuilder() // Also required after recovery.
+        let builder = session.associatedWorkoutBuilder() // 恢复后也需要重新取得。
         self.builder = builder
         let source = HKLiveWorkoutDataSource(healthStore: healthStore, workoutConfiguration: session.workoutConfiguration)
-        // Explicit collection => maintain the same policy on every activity change.
+        // 显式控制采集；每次活动切换均维持同一策略。
         source.enableCollection(for: HKQuantityType(.heartRate), predicate: nil)
         source.enableCollection(for: HKQuantityType(.activeEnergyBurned), predicate: nil)
         builder.dataSource = source; builder.delegate = self; session.delegate = self
@@ -71,7 +71,7 @@ public final class HealthKitWorkoutDevice: NSObject, WorkoutSessionDevice {
     public func perform(_ effect: WorkoutEffect, at date: Date) async throws -> Date {
         switch effect {
         case .begin(let identity, let part):
-            // Defense in depth: direct use of the real adapter cannot bypass the permission gate.
+            // 双重保护：直接调用真实适配器也不能绕过授权门禁。
             let permission = authorization()
             guard permission == .available else { throw WorkoutDeviceError.authorization(permission) }
             guard session == nil else { throw WorkoutDeviceError.busy }
@@ -99,8 +99,8 @@ public final class HealthKitWorkoutDevice: NSObject, WorkoutSessionDevice {
             }
         case .undo(let part):
             guard let session, let builder else { throw WorkoutDeviceError.unavailable }
-            // HealthKit has no remove-activity API. Preserve native history, explicitly mark the
-            // corrected ownership. Only T03's timeline may be used for app duration/phase statistics.
+            // HealthKit 没有删除活动的接口；保留系统历史，并明确标记
+            // 修正后的归属；应用的时长／阶段统计只能使用 T03 时间线。
             try await builder.updateActivity(uuid: session.currentActivity.uuid,
                 adding: [Self.partKey: part.rawValue, "com.slashwod.correctedByUndo": true])
             return date
@@ -114,17 +114,17 @@ public final class HealthKitWorkoutDevice: NSObject, WorkoutSessionDevice {
             guard let session, let builder else { throw WorkoutDeviceError.unavailable }
             _ = try await wait(.activityEnd(date)) { session.endCurrentActivity(on: date) }
             _ = try await wait(.state(.stopped)) { session.stopActivity(with: date) }
-            // The T03 end time remains the confirmation time, regardless of callback latency.
+            // 无论回调延迟多久，T03 结束时间始终为确认时刻。
             do { try await builder.endCollection(at: date) }
             catch {
-                // Recording already stopped at the confirmed date. A collection/write failure must
-                // not turn a normally ended workout into an interrupted one or restart the timer.
+                // 记录已在确认时刻停止；采集／写入失败不得
+                // 将正常结束改为中断，也不得重新计时。
                 let issue = Self.mapError(error)
                 collectionIssue = issue
                 eventHandler?(.queryFailed(issue))
             }
-            // Keep stopped session mirroring alive until T06 has submitted the end receipt.
-            // completeEnd() closes session mode after the final snapshot.
+            // 已停止会话的镜像保留至 T06 提交结束回执。
+            // completeEnd() 在最终快照之后关闭会话模式。
             if let energyQuery { healthStore.stop(energyQuery); self.energyQuery = nil }
             return date
         }
@@ -141,8 +141,8 @@ public final class HealthKitWorkoutDevice: NSObject, WorkoutSessionDevice {
               (state.timing == .running ? session.state == .running : session.state == .paused),
               (builder.workoutActivities.first(where: { $0.uuid == session.currentActivity.uuid })?.metadata?[Self.partKey]
                 ?? session.currentActivity.metadata?[Self.partKey]) as? String == state.currentPart?.rawValue else { return nil }
-        // Session identity + active native state + the session's own transition history, not callback
-        // time, app launch time, a cached UI state or the latest heart-rate timestamp.
+        // 依据会话身份、系统活跃状态及会话自身转换历史，不使用回调
+        // 时间、应用启动时间、缓存的界面状态或最新心率时间戳。
         let unaccounted = builder.workoutEvents.contains { event in
             [.pause, .resume, .motionPaused, .motionResumed].contains(event.type)
                 && event.dateInterval.start > cutoff && event.dateInterval.start <= date
@@ -159,7 +159,7 @@ public final class HealthKitWorkoutDevice: NSObject, WorkoutSessionDevice {
             }
         }
         guard let recovered else { return nil }
-        bind(recovered) // Reacquire builder, replace data source AND both delegates before validation.
+        bind(recovered) // 校验前重新取得 builder，并替换数据源及两个代理。
         guard let proof = evidence(for: state, at: date) else { return nil }
         if let start = state.startedAt { beginEnergyQuery(from: start) }
         return proof

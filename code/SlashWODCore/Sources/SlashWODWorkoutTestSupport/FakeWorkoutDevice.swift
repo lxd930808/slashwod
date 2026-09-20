@@ -2,7 +2,7 @@ import Foundation
 import SlashWODCore
 import SlashWODWorkout
 
-/// A deterministic test double. Native observations are explicitly injected, never device validation.
+/// 确定性测试替身；系统观察值均显式注入，不代表设备验证。
 @MainActor
 public final class FakeWorkoutDevice: WorkoutSessionDevice {
     public var eventHandler: (@MainActor (WorkoutDeviceEvent) -> Void)?

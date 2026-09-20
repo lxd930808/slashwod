@@ -1,8 +1,8 @@
 import Foundation
 import SlashWODCore
 
-/// Dedicated device journal/inbox files, not T02 documents. Single process, MainActor writer.
-/// SwiftDataDocumentStore validates T02's codec and must NOT receive these formats.
+/// 设备日志／收件箱使用独立文件，不属于 T02 文档；单进程由 MainActor 写入。
+/// SwiftDataDocumentStore 校验 T02 编码格式，不得接收这些独立格式。
 @MainActor
 public final class WorkoutFileStore: PersistenceDocumentStore {
     private let url: URL

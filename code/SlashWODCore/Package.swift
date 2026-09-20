@@ -15,7 +15,7 @@ let package = Package(
         .library(name: "SlashWODHealthKit", targets: ["SlashWODHealthKit"])
     ],
     targets: [
-        .target(name: "SlashWODCore"),
+        .target(name: "SlashWODCore", resources: [.process("Abilities/Resources")]),
         .target(name: "SlashWODWorkout", dependencies: ["SlashWODCore"]),
         .target(name: "SlashWODHealthKit", dependencies: ["SlashWODWorkout", "SlashWODCore"]),
         .target(name: "SlashWODWorkoutTestSupport", dependencies: ["SlashWODWorkout", "SlashWODCore"]),

@@ -1,7 +1,7 @@
 import Foundation
 import SlashWODCore
 
-/// The only training state here is T03's value. Busy/recovery flags guard I/O, not training rules.
+/// 训练状态仅使用 T03 的值；忙碌／恢复标记只保护输入输出，不定义训练规则。
 @MainActor
 public final class WorkoutController {
     public private(set) var state: TrainingSessionState
@@ -31,7 +31,7 @@ public final class WorkoutController {
     public func requestAuthorization() async throws -> WorkoutAuthorization { try await device.requestAuthorization() }
     public var authorization: WorkoutAuthorization { device.authorization() }
 
-    /// There is intentionally no public dispatch(SessionEvent) / caller-supplied authorization entry.
+    /// 不开放 dispatch(SessionEvent) 或由调用方提供授权结果的入口。
     public func start(id: SessionID, at date: Date) async throws {
         let authorization = device.authorization()
         guard authorization == .available else { throw WorkoutDeviceError.authorization(authorization) }
@@ -42,7 +42,7 @@ public final class WorkoutController {
 
     public func selectStart(_ part: TrainingPart, at date: Date) async throws { try await execute(.select(part), at: date) }
     public func advance(to part: TrainingPart, at date: Date) async throws { try await execute(.advance(part), at: date) }
-    /// Both the screen and Action button call exactly this entry.
+    /// 屏幕按钮与 Action 按钮调用同一入口。
     public func switchToNextPart(at date: Date) async throws {
         guard let part = state.currentPart, let index = state.availableParts.firstIndex(of: part),
               index + 1 < state.availableParts.count else { throw WorkoutDeviceError.noNextPart }
@@ -55,7 +55,7 @@ public final class WorkoutController {
     public func cancelEnd(at date: Date) async throws { try await execute(.cancelEnd, at: date) }
     public func confirmEnd(at date: Date) async throws { try await execute(.end, at: date) }
 
-    /// No receipt until the native effect AND the durable accepted T03 input have completed.
+    /// 系统操作完成且已接纳的 T03 输入持久化后，才允许生成回执。
     public func applyRemote(_ command: SessionCommand) async -> CommandReceipt? {
         guard !busy else { return .rejected(.explained("前一操作尚未完成，请核对手表状态")) }
         let date = clock()
@@ -75,7 +75,7 @@ public final class WorkoutController {
             return .applied
         } catch let error as SessionRejection { return .rejected(.explained(String(describing: error))) }
         catch WorkoutDeviceError.busy { return .rejected(.explained("前一操作尚未完成，请核对手表状态")) }
-        catch { return nil } // native effect or disk result unknown; T06 retains its reservation
+        catch { return nil } // 系统效果或落盘结果未知；T06 保留预留状态
     }
 
     private func execute(_ input: WorkoutInput, at date: Date) async throws {
@@ -110,17 +110,17 @@ public final class WorkoutController {
         defer { busy = false }
         var reserved = journal
         reserved.pending = WorkoutJournalEntry(input: input, date: date)
-        try store.save(reserved) // Nothing reaches HealthKit without this write.
+        try store.save(reserved) // 此写入成功后才能调用 HealthKit。
         journal = reserved
         do {
             let effective = try await device.perform(effect, at: date)
-            // A terminal delegate may have interrupted us during the await.
+            // 等待期间，终止状态的代理回调可能已中断本次操作。
             guard !requiresRecovery, state.phase != .finished else { throw WorkoutDeviceError.operationUnconfirmed }
             try accept(input, at: effective)
             if input == .end, !defersEndCleanup { await completeEnd() }
         } catch {
             lastIssue = String(describing: error)
-            // Keep the pending operation on disk if its completion cannot be committed.
+            // 完成结果无法提交时，保留磁盘中的待处理操作。
             if state.phase == .active { device.abandon(); try finishInterruption(at: max(date, clock())) }
             else if state.phase == .ready {
                 device.abandon()
@@ -132,7 +132,7 @@ public final class WorkoutController {
         }
     }
 
-    /// For remote end, T06 must commit/send its receipt before releasing the mirrored session.
+    /// 远端结束时，T06 必须先提交并发送回执，再释放镜像会话。
     public func completeEnd() async {
         guard state.phase == .finished else { return }
         await onFinalSnapshot?()
@@ -150,13 +150,13 @@ public final class WorkoutController {
         }
     }
 
-    /// Ordinary launch may classify an orphan but must never claim recovery.
+    /// 普通启动可识别遗留会话，但不能宣称已恢复。
     public func finishUnrecoverableLaunch(at date: Date) throws {
         guard requiresRecovery else { return }
         try finishInterruption(at: date)
     }
 
-    /// Sole caller in the app is WKApplicationDelegate.handleActiveWorkoutRecovery().
+    /// 应用内仅由 WKApplicationDelegate.handleActiveWorkoutRecovery() 调用。
     public func handleActiveWorkoutRecovery(at date: Date) async throws {
         guard !busy else { throw WorkoutDeviceError.busy }
         busy = true; defer { busy = false }
@@ -172,7 +172,7 @@ public final class WorkoutController {
         }
         try accept(.recovered, at: date)
         requiresRecovery = false
-        // Crash gap is unknown sensor coverage, not zero-valued samples.
+        // 崩溃间隙表示传感数据覆盖未知，不填零值样本。
         do { try await device.startMirroring() }
         catch { lastIssue = "训练已恢复，手机镜像尚未连接。" }
         onChange?()
@@ -186,7 +186,7 @@ public final class WorkoutController {
     }
 
     private func interrupt(at date: Date) throws {
-        // Never checkpoint here. Failure time, reopen time and heart rate are not continuity evidence.
+        // 此处不推进检查点；失败时间、重新打开时间及心率均不是连续运行的证据。
         if state.phase == .active { try accept(.interrupted, at: date) }
         requiresRecovery = true
     }
@@ -207,8 +207,8 @@ public final class WorkoutController {
         if input == .recovered, let oldCutoff, date > oldCutoff {
             next.gaps.append(HeartRateGap(interval: try RecordedInterval(start: oldCutoff, end: date)))
         }
-        // If this write fails, keep the accepted result in memory and expose recovery requirement.
-        // The disk retains the reserved operation; it cannot replay an effect after a restart.
+        // 此写入失败时，在内存保留已接纳的结果，并明确标记需要恢复。
+        // 磁盘保留预留操作；重启后不得重放系统效果。
         state = nextState; journal = next
         do { try store.save(next) }
         catch { requiresRecovery = true; lastIssue = "训练检查点保存失败，需核对状态。"; onChange?(); throw error }
@@ -258,7 +258,7 @@ public final class WorkoutController {
                 try finishInterruption(at: clock())
             case .timingChanged(let timing, let date):
                 guard !busy, !requiresRecovery, state.phase == .active, timing != state.timing else { return }
-                // Actual native transition date, not callback receipt date.
+                // 使用系统实际转换时间，不使用收到回调的时间。
                 try accept(timing == .paused ? .pause : .resume, at: date)
             case .heartRate(let sample):
                 guard state.phase == .active, !requiresRecovery, let start = state.startedAt, sample.timestamp >= start else { return }
@@ -269,7 +269,7 @@ public final class WorkoutController {
                 if !journal.energy.contains(where: { $0.id == sample.id }) { journal.energy.append(sample) }
                 try store.save(journal); onChange?()
             case .queryFailed(let error):
-                // A locked database does not end the workout or inhibit its later save.
+                // 数据库锁定不结束训练，也不阻止后续保存。
                 lastIssue = String(describing: error); onChange?()
             }
         } catch {

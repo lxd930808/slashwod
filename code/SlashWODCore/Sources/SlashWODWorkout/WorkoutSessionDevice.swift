@@ -28,8 +28,8 @@ public struct WorkoutIdentity: Codable, Equatable, Sendable {
     }
 }
 
-/// A native session observation, never a second application state machine.
-/// Continuous evidence requires identity + timing + no unaccounted native state changes.
+/// 系统会话观察值，不是另一套应用状态机。
+/// 连续运行证据须同时具备身份、时间及无未解释的系统状态变化。
 public struct WorkoutEvidence: Sendable {
     public let identity: WorkoutIdentity
     public let timing: SessionTiming
@@ -42,7 +42,7 @@ public struct WorkoutEvidence: Sendable {
 public enum WorkoutEffect: Equatable, Sendable {
     case begin(WorkoutIdentity, TrainingPart)
     case advance(TrainingPart)
-    case undo(TrainingPart) // Native metadata correction; T03 owns the merged boundary.
+    case undo(TrainingPart) // 修正系统元数据；合并边界由 T03 管理。
     case pause, resume, end
 }
 
@@ -69,14 +69,14 @@ public protocol WorkoutSessionDevice: AnyObject {
     var eventHandler: (@MainActor (WorkoutDeviceEvent) -> Void)? { get set }
     func authorization() -> WorkoutAuthorization
     func requestAuthorization() async throws -> WorkoutAuthorization
-    /// Returns only after the native delegate confirms the effect. Send success is insufficient.
+    /// 仅在系统代理确认效果后返回；发送成功不充分。
     func perform(_ effect: WorkoutEffect, at date: Date) async throws -> Date
     func evidence(for state: TrainingSessionState, at date: Date) -> WorkoutEvidence?
-    /// Called exclusively by the system recovery delegate, not by ordinary app launch.
+    /// 仅由系统恢复代理调用，不在普通应用启动时调用。
     func recover(matching state: TrainingSessionState, at date: Date) async throws -> WorkoutEvidence?
     func startMirroring() async throws
-    /// Release native session mode after final mirror data has been submitted. No Health write.
+    /// 提交最终镜像数据后释放系统会话模式，不写入健康记录。
     func endConfirmedSession()
-    /// Stop an unusable primary session; never writes a Health workout.
+    /// 停止不可用的主会话，不写入健康训练记录。
     func abandon()
 }

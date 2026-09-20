@@ -1,0 +1,70 @@
+import Foundation
+
+/// 来源及产品字段映射；来源编号不充当运行时主键，名称修改不得重新分配 id。
+public struct CatalogMovement: Decodable, Equatable, Sendable {
+    public let sourceNumber: String
+    public let id: MovementID
+    public let chineseName: String
+    public let englishName: String
+    public let sourceURL: URL
+    public let category: String
+    public let isSupplement: Bool
+    public let variantNotes: String
+    public let aliases: [String]
+    public let capability: MovementCapability
+    public let pendingMapping: String?
+    public let recordingRestriction: String?
+
+    public var definition: MovementDefinition { MovementDefinition(id: id, capability: capability) }
+}
+
+/// 只能加载工程内目录；没有用户添加动作或注入替代目录的入口。
+public struct MovementCatalog: Sendable {
+    public let movements: [CatalogMovement]
+
+    public init() throws {
+        #if SWIFT_PACKAGE
+        guard let url = Bundle.module.url(forResource: "movements", withExtension: "json") else {
+            throw ContractError.invalidValue("missing built-in movement catalog")
+        }
+        movements = try JSONDecoder().decode([CatalogMovement].self, from: Data(contentsOf: url))
+        guard movements.count == 128, Set(movements.map(\.id)).count == movements.count,
+              Set(movements.map(\.sourceNumber)).count == movements.count else {
+            throw ContractError.invalidValue("invalid built-in movement catalog")
+        }
+        #else
+        // 独立契约编译探针没有资源包；实际应用必须链接 Swift Package，禁止静默加载空库。
+        throw ContractError.invalidValue("movement catalog requires Swift Package resources")
+        #endif
+    }
+
+    public func movement(id: MovementID) -> CatalogMovement? { movements.first { $0.id == id } }
+    public func movement(sourceNumber: String) -> CatalogMovement? {
+        movements.first { $0.sourceNumber == sourceNumber }
+    }
+
+    /// 精确别名优先；始终返回候选数组，绝不自动将泛称指定为某个变式。
+    public func search(_ query: String) -> [CatalogMovement] {
+        let query = normalized(query)
+        guard !query.isEmpty else { return movements }
+        let exact = movements.filter { $0.aliases.contains { normalized($0) == query } }
+        if !exact.isEmpty { return exact }
+        return movements.filter {
+            normalized($0.sourceNumber).contains(query) || $0.aliases.contains { normalized($0).contains(query) }
+        }
+    }
+
+    private func normalized(_ value: String) -> String {
+        value.folding(options: [.caseInsensitive, .diacriticInsensitive, .widthInsensitive], locale: Locale(identifier: "en_US_POSIX"))
+            .trimmingCharacters(in: .whitespacesAndNewlines)
+    }
+
+    func validate(_ record: AbilityRecord) throws {
+        guard let item = movement(id: record.movement.id), item.definition == record.movement else {
+            throw ContractError.invalidValue("ability must use the exact built-in movement definition")
+        }
+        guard item.recordingRestriction == nil else {
+            throw ContractError.invalidValue("movement requires clarification before recording")
+        }
+    }
+}

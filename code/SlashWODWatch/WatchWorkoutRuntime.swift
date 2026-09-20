@@ -36,7 +36,7 @@ final class WatchWorkoutRuntime {
     private func journalStore() throws -> WorkoutJournalStore {
         try WorkoutJournalStore(store: WorkoutFileStore(url: directory.appending(path: "active.json")))
     }
-    /// T11 calls this only with its CURRENT preparation receiver after durable plan receipt.
+    /// T11 仅在课表回执持久化后，使用当前准备接收器调用。
     func prepare(from receiver: SyncReceiver) throws {
         guard receiver.channel == .preparation, let plan = receiver.acceptedPlan else { throw SessionRejection.planNotConfirmed }
         if let controller {
@@ -84,7 +84,7 @@ final class WatchWorkoutRuntime {
     func recoverFromSystemCallback() async {
         do {
             guard let controller else {
-                // Still invoke the system recovery API; no local identity => cannot claim recovery.
+                // 仍调用系统恢复接口；没有本地身份时不能宣称恢复成功。
                 _ = try await device.recover(matching: TrainingSessionState(), at: Date())
                 device.abandon(); issue = "缺少本地会话关联，不能确认恢复。"; return
             }
@@ -118,5 +118,5 @@ final class WorkoutApplicationDelegate: NSObject, WKApplicationDelegate {
     func handleActiveWorkoutRecovery() {
         Task { @MainActor in await WatchWorkoutRuntime.shared.recoverFromSystemCallback() }
     }
-    // D-04: deliberately no handleWorkoutConfiguration/startWatchApp flow for phone start.
+    // D-04：不接入手机开始所需的 handleWorkoutConfiguration／startWatchApp 流程。
 }

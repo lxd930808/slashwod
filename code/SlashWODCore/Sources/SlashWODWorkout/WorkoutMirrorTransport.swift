@@ -9,7 +9,7 @@ public protocol WorkoutMirrorChannel: AnyObject {
     func send(_ data: Data, completion: @escaping @MainActor @Sendable (Bool) -> Void)
 }
 
-/// One native HK instance / one negotiated generation. System send success is never an applied receipt.
+/// 每个 HealthKit 原生实例对应一次协商代次；系统发送成功不等于执行回执。
 @MainActor
 public final class WorkoutMirrorTransport: DeviceSyncTransport {
     public let channel: SyncChannel
@@ -22,7 +22,7 @@ public final class WorkoutMirrorTransport: DeviceSyncTransport {
         guard isReachable, packet.channel == channel else { completion(.notSent(.explained("请在手表上操作"))); return }
         do {
             let data = try JSONEncoder().encode(WorkoutMirrorFrame.packet(packet))
-            replies[packet.message.id] = completion // Callback only; no replayable command payload.
+            replies[packet.message.id] = completion // 只保留回调，不保存可重放的命令内容。
             wire.send(data) { sent in
                 if !sent { completion(.unconfirmed(.explained("镜像发送结果未确认"))) }
             }
@@ -30,7 +30,7 @@ public final class WorkoutMirrorTransport: DeviceSyncTransport {
     }
     func receive(_ packet: SyncPacket) {
         guard isReachable, packet.channel == channel, case .receipt(let id, _) = packet.message.payload else { return }
-        // T06 validates identity/version/sequence before accepting. Keep callback for a later valid receipt.
+        // T06 接纳前校验身份、版本与序号；保留回调以接收后续有效回执。
         replies[id]?(.reply(packet))
     }
     func disconnect() { disconnected = true; replies.removeAll() }
@@ -42,7 +42,7 @@ public enum WorkoutMirrorFrame: Codable, Sendable {
     case packet(SyncPacket)
 }
 
-/// Uses T06 directly for every attach/alignment/disconnect. Each new HK instance gets a fresh phone nonce.
+/// 连接、对齐和断连均直接使用 T06；每个新 HealthKit 实例分配新的手机随机标识。
 @MainActor
 public final class WorkoutMirrorBinding {
     public private(set) var latestHeartRate: HeartRateSample?
@@ -81,7 +81,7 @@ public final class WorkoutMirrorBinding {
         guard connected, let controller, let instance else { return }
         guard controller.state.phase == .active || controller.state.phase == .finished,
               !controller.requiresRecovery else { return }
-        // Verify native continuity before advertising an active state; never infer from a heart rate.
+        // 通告活跃状态前验证系统连续运行证据，不从心率推断。
         do {
             if controller.state.phase == .active { try controller.checkpoint(at: clock()) }
             var stateOnly = controller.journal
@@ -118,7 +118,7 @@ public final class WorkoutMirrorBinding {
                 if transport == nil { try attach(nonce, state: state) }
                 else { try coordinator.alignMirror(instance: nonce, state: state) }
                 receivedRevision = revision
-                // Date accompanies the historical reading; freshness is not inferred from alignment.
+                // 历史读数携带原时间；对齐成功不能证明读数为最新。
                 if let heartRate, let start = state.startedAt, let cutoff = state.reliableThrough,
                    heartRate.timestamp >= start, heartRate.timestamp <= cutoff { latestHeartRate = heartRate }
                 else { latestHeartRate = nil }
@@ -154,7 +154,7 @@ public final class WorkoutMirrorBinding {
     }
     private func submitBeforeClose(_ frame: WorkoutMirrorFrame) async {
         guard connected, wire.isReachable, let data = try? JSONEncoder().encode(frame) else { return }
-        // Waiting for transport completion only preserves ordering; it is NOT proof of remote receipt.
+        // 等待传输完成仅保证顺序，不证明远端已接收。
         await withCheckedContinuation { continuation in
             wire.send(data) { _ in continuation.resume() }
         }

@@ -17,7 +17,7 @@ struct SlashWODWatchApp: App {
                         Text("SlashWOD")
                             .font(.headline)
                         Text("功能准备中")
-                        // T14 provides the complete training UI; keep the screen route beside Action.
+                        // T14 提供完整训练界面；保留与 Action 按钮并列的屏幕入口。
                         if let controller = workout.controller, controller.state.phase == .active {
                             Button("切换下一阶段") {
                                 Task {

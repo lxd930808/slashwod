@@ -33,7 +33,7 @@ import SlashWODSyncTestSupport
         #expect(watchSender.mirrorDataStatus == .aligned)
         let id = MessageID(WFixture.uuid(32))
         #expect(try sender.sendCommand(.pause, id: id) == .awaitingAcknowledgement(id))
-        // The raw HK send succeeded, but no remote execution/receipt occurred.
+        // HealthKit 底层发送已成功，但远端尚未执行，也没有回执。
         #expect(sender.deliveries[id] == .awaitingAcknowledgement(id))
         phone.markDataNotUpdated()
         #expect(sender.mirrorDataStatus == .notUpdated)
@@ -61,7 +61,7 @@ import SlashWODSyncTestSupport
         freshWire.deliver(try JSONEncoder().encode(WorkoutMirrorFrame.snapshot(instance: second, revision: 1,
             journal: r.controller.journal, lastHeartRate: nil)))
         #expect(sender.mirrorDataStatus == .aligned)
-        #expect(freshWire.submitted.count == 1) // hello only; never replay old pause
+        #expect(freshWire.submitted.count == 1) // 仅握手消息；不重放旧暂停命令
         let oldReply = SyncPacket(channel: .mirror(instance: first), sequence: 1,
             message: try DeviceMessage(id: id, sessionID: WFixture.id, planVersion: WFixture.version,
                 payload: .receipt(replyTo: id, result: .applied)))

@@ -124,3 +124,7 @@ swift test --disable-sandbox --package-path code/SlashWODCore
 ```
 
 这是不同于标准脚本的补充验证，不代表 App 构建或真机行为通过。健康写入／删除未实现；全部 HealthKit 设备行为 **未验证**。
+
+### T13 能力档案与动作库
+
+[能力档案说明及 128 条字段映射](SlashWODCore/ABILITIES.md)：工程内目录、别名候选、核对／确认、当前与历史、纠错／删除，以及默认 kg 的只读显示换算。入口在 `SlashWODCore/Abilities`，沿用 T02 类型；没有新增界面、AI 或补记。映射待确认项与验证证据见 [任务 011](../codingplan/011-能力档案与内置动作库.md)。

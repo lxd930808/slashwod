@@ -40,7 +40,7 @@ extension HealthKitMirrorChannel: HKWorkoutSessionDelegate {
 }
 
 #if os(iOS)
-/// Retained by App.init, before any scene appears, including background launch.
+/// 由 App.init 在任何场景出现前持有，也覆盖后台启动。
 @MainActor
 public final class PhoneWorkoutMirrorService {
     private let healthStore = HKHealthStore()
@@ -49,7 +49,7 @@ public final class PhoneWorkoutMirrorService {
     public private(set) var binding: WorkoutMirrorBinding?
     private var coordinator: SyncCoordinator?
     private var receiver: SyncReceiver?
-    /// T11 supplies its current session/version association; never infer it from an incoming packet.
+    /// 由 T11 提供当前会话／版本关联，不从传入数据包推断。
     public func configure(coordinator: SyncCoordinator, receiver: SyncReceiver) {
         self.coordinator = coordinator; self.receiver = receiver
         if let channel { attach(channel) }
@@ -70,7 +70,7 @@ public final class PhoneWorkoutMirrorService {
                 let channel = HealthKitMirrorChannel(session: session, ownsDelegate: true)
                 self.channel = channel
                 self.attach(channel)
-                self.onSession?(channel) // Every call gets a new transport/handshake; no instance reuse.
+                self.onSession?(channel) // 每次调用新建传输与握手，不复用实例。
             }
         }
     }
