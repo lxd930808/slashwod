@@ -1,0 +1,3 @@
+// 共享配置仅含占位符。Secrets.xcconfig 已被 Git 忽略，不要添加实际密钥到此文件。
+SLASHWOD_BAILIAN_API_KEY = LOCAL_ONLY_REPLACE_ME
+#include? "Secrets.xcconfig"

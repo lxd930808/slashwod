@@ -38,6 +38,20 @@ func invalidConstructionsDoNotCompile() throws {
     let control = try typecheck("let valid = try Weight(value: 155, unit: .lb); let ended = TrainingConclusion.ended(at: Date(), health: .notRequested); let performance = StrengthPerformance.repetitions(weight: valid, count: try RepetitionCount(1))")
     try #require(control.0 == 0, "Positive control must compile: \(control.1)")
     let invalid: [(String, String)] = [
+        // T09：公共模块的真实编译失败证据，无任意 payload／健康数据／历史上传口。
+        ("func invalid(_ r: inout AdviceRequest) { r.body = [:] }", "let"),
+        ("func invalid(_ r: inout AdviceRequest) { r.abilities = [] }", "let"),
+        ("func invalid(_ r: AdviceRequest) { _ = r.heartRate }", "has no member 'heartRate'"),
+        ("func invalid(_ r: AdviceRequest) { _ = r.activeEnergy }", "has no member 'activeEnergy'"),
+        ("func invalid(_ r: AdviceRequest) { _ = r.history }", "has no member 'history'"),
+        ("func invalid(_ r: WorkoutParseRequest) { _ = r.images }", "has no member 'images'"),
+        ("func invalid(_ r: AIAdviceInput) throws { _ = try JSONEncoder().encode(r) }", "Encodable"),
+        ("@MainActor func invalid(_ g: any AIGateway, _ r: AdviceRequest) { g.recommend(r) { _ in } }", "cannot convert value"),
+        ("@MainActor func invalid(_ g: any AIGateway, _ data: Data) { g.send(data) }", "has no member 'send'"),
+        ("let invalid = WorkoutParseRequest(sources: [])", "missing arguments"),
+        ("let invalid = AdviceRequest()", "missing arguments"),
+        ("let invalid = AIRequestID()", "inaccessible"),
+        ("let invalid: any AIBackend", "cannot find type 'AIBackend'"),
         ("let invalid = TrainingConclusion.ended(at: Date(), health: .notApplicable)", "has no member 'notApplicable'"),
         ("let invalid = StrengthPerformance.repetitions(weight: try Weight(value: 60, unit: .kg), count: 0)", "cannot convert value"),
         ("let invalid = SkillLevel.duration(seconds: 0)", "cannot convert value"),

@@ -16,6 +16,15 @@ packages:
     path: SlashWODCore
 targets:
   SlashWOD:
+    configFiles:
+      Debug: Config/AI.xcconfig
+      Release: Config/AI.xcconfig
+    info:
+      path: SlashWOD/Info.plist
+      properties:
+        CFBundleShortVersionString: $(MARKETING_VERSION)
+        CFBundleVersion: $(CURRENT_PROJECT_VERSION)
+        SlashWODBailianAPIKey: $(SLASHWOD_BAILIAN_API_KEY)
     type: application
     platform: iOS
     sources:

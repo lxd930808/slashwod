@@ -139,7 +139,7 @@ swift test --disable-sandbox --package-path code/SlashWODCore
 
 唯一模板变量为 `{{OUTPUT_SCHEMA}}`，恰好出现一次，替换为对应 schema 原文后成为 **system** 消息。`AdviceRequest` 或 `WorkoutParseRequest` 用 `JSONEncoder` 的 sortedKeys／withoutEscapingSlashes 编为独立 **user** 消息；用户文字不做第二次模板替换、不拼进 system，不支持任意键值注入。目录可注入以便离线测试；实际 App 使用 bundle。编辑 `.txt` 并重新构建／启动即改变下一次组装的内容，不改业务代码；离线目录加载下一次直接生效。本版不实现联网更新提示词。
 
-T09 接线形状（仅说明，不包含网络代码）：
+T09 内部复用形状（网关实现见本文 T09 节；业务层不直接执行以下步骤）：
 
 ```swift
 let template = try PromptTemplate.bundled()
@@ -156,7 +156,7 @@ let result = try AdviceValidator.validate(responseData, request: request)
 - `AdviceSubject` 是已确认课表的项目引用，含部分、内置动作 ID 与原文片段；片段必须出现在对应部分。T11 必须由用户核对来建立动作关联，不能从本次建议返回值反向构造校验上下文。T13 仍负责能力是否使用合法目录及当前选择。未知／歧义动作不能擅自匹配一个已知能力来获得建议。
 - `WorkoutParseRequest` 只包含选定课程的来源片段；构造时检查总开关与课表解析同意。`WorkoutSource.id` 为来源 ID，`occurrence` 是**独立确认的同一处课表内容身份**，不确定时每条用不同身份。文本相同不代表同一处，正常重复组不能共享 occurrence。
 - 图片字节识别、原图位置、正式／非正式内容分离与来源单位判断属于 T09/T11 的接入和用户核对步骤。本轮只实现基于文本来源快照的整理契约；**没有 OCR、视觉核验，也不能用同一个待验证响应自己生成来源快照来证明自己正确**。对未经核对的识别文字／单位／同一处关系，必须保留待核对状态；无法提供独立来源时不可把结果标为已验证课表。五类样例中的图片使用虚构转录，不声称完成真实多图解析。
-- 以上请求构造是数据白名单与初始授权检查；请求发出前／返回后仍须 T09/T12 重新检查当前同意、已关闭的在途请求与课表生命周期。缓存旧 request 不能当作继续调用许可，正文中的用户文本也不能被用作新指令。没有网络、费用、密钥或网关实现。
+- 以上请求构造是数据白名单与初始授权检查；请求发出前／返回后仍须 T09/T12 重新检查当前同意、已关闭的在途请求与课表生命周期。缓存旧 request 不能当作继续调用许可，正文中的用户文本也不能被用作新指令。T10 本身不包含网络实现；发送时授权与关闭隔离现由本文 T09 网关承担，T12 仍负责课表生命周期。
 
 ### 校验与展示边界
 
@@ -175,3 +175,30 @@ v1 建议语言支持力量重量、单项有氧配速、已知掌握情况的�
 ### 离线复验
 
 运行 `./code/scripts/evaluate-prompts.sh`（可追加报告目录），执行生产校验器的 Swift 测试，保留模板／schema／样例／实现／测试 SHA-256、真实日志和退出码。详见 [样例说明](Fixtures/README.md)、[最新记录](Fixtures/Evaluations/t10-v1-final/report.md) 与 [任务 012](../codingplan/012-提示词设计与离线评估.md)。没有模型调用，**提示词效果与视觉识别效果未验证**。标准自检仍用 `./code/scripts/check.sh`，本轮结果及权限限制写入任务记录，不将补充测试等同于两端构建通过。
+
+## T09 AI 网关与同意门禁
+
+业务只保存 `any AIGateway`。组合根用 `BailianAIGateway.make(enabled:grant:prompts:configuration:)` 创建直连实现，或用 `FakeAIGateway(...).gateway` 注入假网关。将来在 Core 内新增代理 backend，复用 `ConsentAIGateway`，更换组合根即可，T11／T12 不改调用代码；服务变化必须重新取得匹配 `AIServiceIdentity`（服务＋范围版本）的 `AIConsentGrant`。
+
+- `parse(sources:receive:)` 接收用户选定、独立核对的 `WorkoutSource`；`recommend(_:receive:)` 接收本机 `AIAdviceInput`。后者不符合 `Encodable`，网关从 `AbilityProfile.selections` 提取当前项，再用 T10 **`AdviceRequest`** 过滤相关动作与身体授权；不把整个能力档案发给 backend。`WorkoutParseRequest`、两种输出 validator 和 `PromptTemplate` 直接复用 T10。
+- 发送前才构造请求，中间没有 suspension。总开关、服务／范围授权与供应商用途先检查，各用途再由 T10 类型检查。没有 `send(Data)`、任意 messages、图片路径、相册枚举、URL、metadata 或完整训练记录上传入口。心率／活动热量／训练历史无请求字段；器械目标 cal 仍是 T02 已区分的动作能力指标，不是活动热量。未同意身体资料时四字段连 JSON key 都不出现，昵称始终不发送。
+- 当前沿用 T10 的**来源文字整理接口**；图片识别／来源核对仍须 T11 接入，本轮不新增原图上传接口，不能把模型响应反向构造为其自身校验依据。没有宣称完成视觉识别或图片链路验证。
+- 四项同意独立。百炼实现只使用按量 API 推理服务，不调用任何训练／调优接口；拒绝模型训练仍可生成已授权建议。内部 service policy 可表达“不训练”“需单独同意”“用途未知”，未知时拒绝发送，普通解析／身体同意不能替代模型训练同意。此策略与离线测试不是供应商实际行为已验证的证据。
+- `setEnabled(false)` 同步移除全部在途 ID 并取消客户端任务。即使服务忽略取消、重开后才返回，也不进入结果回调。回调只含校验后的领域值或固定分类失败，在 MainActor 上检查有效性后同步调用；**T12 应在该回调内同步检查版本／开练状态并更新展示与保存，不另排无门禁延迟写回**。网关没有建议／草稿仓储权限，关闭不清空旧建议、依据或 `.outdated`；不代表服务端停止处理或删除了已发送内容。
+- `retryParsing`／`retryRecommendation` 是显式手动入口，必须传当前资料，重新执行全部门禁；不缓存待重发请求。HTTP 只调用一次，超时／断网／429／5xx 均终止；没有定时器、退避或网络恢复监听。URLSession 使用 ephemeral、无 cookie／缓存／凭证共享、`waitsForConnectivity=false`，禁止所有重定向。失败状态由调用方保留，网络恢复不改变它。无法确定原因只给“生成失败”，不显示供应商原始错误正文。
+- P-05 **未决**：`updateConsent` 要求显式传 `AIRecommendationRevocationHandling`，没有默认选择。它只提供“丢弃／完成在途”的技术机制，T18 在产品裁决前不能选择其中之一作为实际撤权行为；没有在途时更新同意不涉及该取舍。全局关闭的丢弃规则固定，不受此参数影响。
+- T12 负责触发时机、开练冻结、版本归属及 UI 失败状态；T18 负责首次说明、保存同意和界面。本任务没有自动生成／刷新流程或业务界面。
+
+### 本机构建配置注入密钥
+
+1. 复制 `code/Config/Secrets.xcconfig.example` 为同目录 `Secrets.xcconfig`，在本机编辑 `SLASHWOD_BAILIAN_API_KEY`。**不要提交此文件，不要在命令参数、截图或日志中放实际密钥。** 现有 `.gitignore` 的 `**/Secrets.xcconfig` 已覆盖该路径。
+2. `project.yml` 为 iPhone Debug／Release 引用共享 `Config/AI.xcconfig`，该文件先设置占位符，再可选包含本机 Secrets。iPhone 的源 `Info.plist` 只保存 `$(SLASHWOD_BAILIAN_API_KEY)`，Xcode 在构建时展开；Watch 不注入密钥。
+3. 组合根通过 `try BailianLocalConfiguration.bundled()` 读取；缺失、未展开、占位值立即报 `missingConfiguration`。创建网关本身不调用模型；本轮没有创建真实 Secrets、没有注入真实凭证、没有实际模型调用。
+
+直连安装包中的密钥仍可被提取，源代码不含密钥并不等于分发安全。**扩大分发前必须换成服务端持有密钥的代理**；P-01 同时必须闭合。
+
+### 接口依据与验证边界
+
+仅查阅实现所需的公开接口：固定北京现有域名 `https://dashscope.aliyuncs.com/compatible-mode/v1/chat/completions`、模型 `qwen3.8-flash`、非流式 `enable_thinking=false`、`response_format=json_object`；结构和依据仍由 T10 validator 核对。[官方 Chat 接口](https://help.aliyun.com/zh/model-studio/qwen-api-via-openai-chat-completions)说明北京旧域名仍支持，[模型页](https://help.aliyun.com/zh/model-studio/qwen3-8-flash)列明模型能力；[官方 FAQ](https://help.aliyun.com/zh/model-studio/faq-about-alibaba-cloud-model-studio)提供不用于训练的公开声明。这些不是实际账户配置或全链路证明，不能据此把 P-01 标为完成。**按 D-02 未执行留存期限、删除方式与大陆实际链路核查；未执行真实调用、效果或地域验证。**
+
+离线测试见 [需求对照表 T09](Tests/需求对照表.md#t09-ai-网关与同意门禁)，实际输出、构建阻塞与接手步骤见 [任务 013](../codingplan/013-AI网关与同意门禁.md)。
