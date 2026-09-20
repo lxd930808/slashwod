@@ -6,6 +6,18 @@ cd "$CODE_DIR"
 LOG_DIR="$CODE_DIR/DerivedData/check-logs"
 mkdir -p "$LOG_DIR"
 
+# 受限 coding-agent 环境不能写用户级缓存，也不能创建工具自身的嵌套 sandbox。
+# 显式启用时仅调整工具缓存/子进程选项；不跳过测试、构建或改变宿主访问权限。
+SWIFT_CHECK_OPTIONS=(--package-path SlashWODCore)
+XCODE_CHECK_OPTIONS=(CODE_SIGNING_ALLOWED=NO)
+if [[ "${SLASHWOD_CONSTRAINED_BUILD:-0}" == "1" ]]; then
+    export CLANG_MODULE_CACHE_PATH="$CODE_DIR/DerivedData/ModuleCache"
+    export SWIFTPM_MODULECACHE_OVERRIDE="$CLANG_MODULE_CACHE_PATH"
+    SWIFT_CHECK_OPTIONS+=(--disable-sandbox --cache-path "$CODE_DIR/DerivedData/SwiftPMCache")
+    XCODE_CHECK_OPTIONS+=(-IDEDisablePackageManifestCaching=YES -IDEPackageSupportDisableManifestSandbox=YES
+        'OTHER_SWIFT_FLAGS=$(inherited) -disable-sandbox')
+fi
+
 run_step() {
     local label="$1"
     local log="$2"
@@ -40,18 +52,18 @@ check_colors() {
 run_step "1/4：语义色源码检查" "$LOG_DIR/colors.log" check_colors
 
 run_step "2/4：macOS 核心包与组件单元测试" "$LOG_DIR/swift-test.log" \
-    swift test --package-path SlashWODCore
+    swift test "${SWIFT_CHECK_OPTIONS[@]}"
 
 run_step "生成 Xcode 工程" "$LOG_DIR/xcodegen.log" xcodegen generate
 
 run_step "3/4：iOS App 构建" "$LOG_DIR/ios-build.log" \
     xcodebuild -project SlashWOD.xcodeproj -scheme SlashWOD -configuration Debug \
     -destination 'generic/platform=iOS Simulator' -derivedDataPath DerivedData/iOS \
-    CODE_SIGNING_ALLOWED=NO build
+    "${XCODE_CHECK_OPTIONS[@]}" build
 
 run_step "4/4：watchOS App 构建" "$LOG_DIR/watchos-build.log" \
     xcodebuild -project SlashWOD.xcodeproj -scheme SlashWODWatch -configuration Debug \
     -destination 'generic/platform=watchOS Simulator' -derivedDataPath DerivedData/watchOS \
-    CODE_SIGNING_ALLOWED=NO build
+    "${XCODE_CHECK_OPTIONS[@]}" build
 
 printf '\n✓ 自检全部通过：语义色检查、包测试、iOS 构建、watchOS 构建。\n日志：%s\n' "$LOG_DIR"

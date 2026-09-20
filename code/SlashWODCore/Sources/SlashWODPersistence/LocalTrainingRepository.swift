@@ -1,12 +1,13 @@
 import Foundation
 import SlashWODCore
+import Observation
 
 /// 存储状态与领域训练状态分离。此类从不调用 reducer，也不重新计时。
 @MainActor
-public final class LocalTrainingRepository: TrainingRepository {
+@Observable public final class LocalTrainingRepository: TrainingReviewRepository {
     private let store: any PersistenceDocumentStore
     private var document: PersistenceDocument
-    private var committedBytes: Data?
+    @ObservationIgnored private var committedBytes: Data?
 
     /// initialData 只用于真正的新库；调用方显式提供资料与授权初值，不创建默认成功记录。
     public init(store: any PersistenceDocumentStore, initialData: LocalData) throws {
@@ -92,6 +93,25 @@ public final class LocalTrainingRepository: TrainingRepository {
 
     public func savePreparation(_ preparation: TrainingPreparation, retiredPlans: [RetiredPlan]) throws {
         try persist(document.replacing(preparation: preparation, retiredPlans: retiredPlans))
+    }
+
+    @discardableResult
+    public func saveNotes(_ notes: TrainingNotes, for id: SessionID, expecting: TrainingNotes) throws -> TrainingRecord {
+        let original = try find(id)
+        guard original.localSave == .saved else { throw PersistenceError.invalidSaveState }
+        guard original.notes == expecting else { throw PersistenceError.concurrentModification }
+        let updated = try TrainingRecord(id: original.id, startedAt: original.startedAt,
+            conclusion: original.conclusion, segments: original.segments, pauses: original.pauses,
+            heartRate: original.heartRate, activeEnergy: original.activeEnergy, startSnapshot: original.startSnapshot,
+            notes: notes, localSave: original.localSave, phoneSync: original.phoneSync)
+        try persist(document.replacing(updated))
+        return updated
+    }
+
+    public func saveConfirmedAbilities(_ profile: AbilityProfile, expecting: AbilityProfile) throws {
+        guard document.contents.abilities == expecting else { throw PersistenceError.concurrentModification }
+        _ = try AbilityProfileEditor(profile: profile, catalog: MovementCatalog())
+        try persist(document.replacing(abilities: profile))
     }
 
     private func find(_ id: SessionID) throws -> TrainingRecord {

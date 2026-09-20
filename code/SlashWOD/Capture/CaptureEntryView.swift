@@ -2,50 +2,96 @@ import SlashWODCore
 import SlashWODUI
 import SwiftUI
 
-/// 仅提供本任务体验入口；不实现 T14 待练展示与复盘。
+/// Main / HomeEmpty / AdviceFailed 共用入口；仓储由根页面持有，不另开库。
 struct CaptureEntryView: View {
-    @Environment(\.colorScheme) private var scheme
-    @State private var services: CaptureServices?
+    let services: CaptureServices
+    let catalog: MovementCatalog
+    let calendar: Calendar
+    @ObservedObject private var coordinator: CaptureCoordinator
     @State private var failure: String?
-    @State private var presenting = false
-    @State private var existing = false
+    @State private var route: CaptureRoute?
+
+    init(services: CaptureServices, catalog: MovementCatalog, calendar: Calendar) {
+        self.services = services; self.catalog = catalog; self.calendar = calendar
+        _coordinator = ObservedObject(wrappedValue: services.coordinator)
+    }
     var body: some View {
-        NavigationStack {
-            VStack(spacing: 20) {
-                if let services {
-                    Button("录入训练") { open(services, editing: false) }.buttonStyle(CapturePrimaryButton())
-                    if services.coordinator.pendingPlan != nil {
-                        Button("编辑待练课表") { open(services, editing: true) }.frame(minHeight: 44)
-                    }
-                    if let notice = services.configurationNotice { Text(notice).font(.footnote) }
+        ReviewPage {
+            Text(Date(), format: .dateTime.month().day().weekday()).font(.footnote)
+            if let plan = coordinator.pendingPlan {
+                ReviewCard {
+                    Text("待练内容").font(.title2.bold())
+                    Text("录入于 \(ReviewText.day(plan.enteredOn))").font(.footnote)
+                    syncStatus(plan)
+                    Button("编辑待练课表") { open(editing: true) }.frame(minHeight: 44)
                 }
-                if let failure {
-                    Text(failure).foregroundStyle(SlashWODColor.attention.color(for: scheme))
-                    Button("重试打开") { load() }
+                CourseAdviceView(content: plan.content, recommendations: plan.recommendations, catalog: catalog, frozen: false)
+                if case .failed = plan.recommendations.generation {
+                    Button("重试个人建议") {
+                        coordinator.advice.retry(); coordinator.refreshConfirmedEffects()
+                    }.disabled(!coordinator.advice.offersManualRetry).frame(minHeight: 44)
+                }
+                if case .acknowledged = plan.watchSync {
+                    Text("内容已同步，请在 Watch 选择起始部分并开始训练。").font(.footnote)
+                } else {
+                    ReviewNotice("内容尚未同步到 Watch，不能开始训练")
+                    Button("重试同步") {
+                        do { try coordinator.retrySync() } catch { failure = "同步未能完成，请重试。" }
+                    }.disabled(coordinator.sync == nil).frame(minHeight: 44)
+                    if coordinator.sync == nil { ReviewNotice("同步连接尚未恢复") }
+                }
+                Button("重新录入训练") { open(editing: false) }.frame(minHeight: 44)
+            } else {
+                ReviewCard {
+                    Image(systemName: "figure.cross.training").font(.largeTitle)
+                    Text("准备好下一次训练").font(.title2.bold())
+                    Text("还没有待练内容。拍摄课表、从相册选择，或手动录入后核对。")
+                    Button("录入训练") { open(editing: false) }.buttonStyle(CapturePrimaryButton())
+                    Button("手动填写训练内容") { open(editing: false, manual: true) }.frame(minHeight: 44)
+                    Text("已完成的训练保存在「统计」中，每次只准备一份待练内容。").font(.footnote)
                 }
             }
-            .padding(20).frame(maxWidth: .infinity, maxHeight: .infinity)
-            .background(SlashWODColor.background.color(for: scheme))
-            .foregroundStyle(SlashWODColor.textPrimary.color(for: scheme))
-            .navigationTitle("今日")
+            if coordinator.draft != nil {
+                Button("继续未完成的录入") { open(editing: false) }.frame(minHeight: 44)
+            }
+            ForEach(services.repository.pendingTrainings(), id: \.id) { record in
+                ReviewCard {
+                    ReviewNotice("训练在 App 中尚未保存完成")
+                    Text(record.startedAt, format: .dateTime.month().day().hour().minute())
+                    Button("重试保存训练") {
+                        do { try services.repository.retry(id: record.id) }
+                        catch { failure = "训练仍未保存成功，待处理入口保留。" }
+                    }.frame(minHeight: 44)
+                }
+            }
+            if let notice = services.configurationNotice { Text(notice).font(.footnote) }
+            if let message = coordinator.failure { ReviewNotice(message) }
+            if let failure { ReviewNotice(failure) }
         }
-        .task { if services == nil { load() } }
-        .sheet(isPresented: $presenting) {
-            if let services { CaptureFlowView(model: services.coordinator, hasExistingDraft: existing) }
+        .navigationTitle("今日")
+        .sheet(item: $route) { route in CaptureFlowView(model: coordinator, hasExistingDraft: route.hasExistingDraft) }
+    }
+    @ViewBuilder private func syncStatus(_ plan: ConfirmedPlan) -> some View {
+        switch plan.watchSync {
+        case .acknowledged: StatusBadge(state: .success(.synced))
+        case .notRequested: StatusBadge(state: .unconfirmed); Text("尚未同步到 Watch").font(.footnote)
+        case .awaitingAcknowledgement: StatusBadge(state: .unconfirmed); Text("等待 Watch 确认同步").font(.footnote)
+        case .failed(let reason): StatusBadge(state: .failure); Text("同步失败：\(ReviewText.failure(reason))").font(.footnote)
         }
     }
-    private func load() {
-        do { services = try CaptureServices(); failure = nil }
-        catch { failure = "本机资料未能打开，请重试；不会清空原有资料。" }
-    }
-    private func open(_ services: CaptureServices, editing: Bool) {
+    private func open(editing: Bool, manual: Bool = false) {
         do {
-            existing = services.coordinator.draft != nil
+            let existing = coordinator.draft != nil
             if !existing {
-                let day = Calendar.current.dateComponents([.year, .month, .day], from: Date())
-                try services.coordinator.begin(on: CalendarDay(year: day.year!, month: day.month!, day: day.day!), editing: editing)
-            } else { services.coordinator.showCapture() }
-            presenting = true
+                let components = calendar.dateComponents([.year, .month, .day], from: Date())
+                try coordinator.begin(on: CalendarDay(year: components.year!, month: components.month!, day: components.day!), editing: editing)
+            } else { coordinator.showCapture() }
+            if manual && !existing { coordinator.useManualEntry() }
+            route = CaptureRoute(hasExistingDraft: existing)
         } catch { failure = "草稿未能保存，请重试。" }
     }
+}
+private struct CaptureRoute: Identifiable {
+    let id = UUID()
+    let hasExistingDraft: Bool
 }

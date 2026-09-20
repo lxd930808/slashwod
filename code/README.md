@@ -228,3 +228,15 @@ v1 建议语言支持力量重量、单项有氧配速、已知掌握情况的�
 T14/T18 接手请复用同一 `CaptureServices.repository`、协调器及网关。T09／T06 交付后，组合根事件装饰器先让既有协调器核实结果，再调用 `refreshConfirmedEffects` 保存匹配的当前版本。冷启动不会将旧待练内容当作新确认来生成建议；恢复待练同步、真实 Watch 接收／启动对齐由后续集成衔接。
 
 验证、环境受限时的补充命令、未做真机项目及待确认事项见 [015](../codingplan/015-录入草稿与解析核对.md)。本轮未修改 `check.sh` 来跳过检查，未声称完整 App 构建或界面验收通过。
+
+## T14 + T15 复盘与补记
+
+首页展示当前待练内容、录入日期、同步与个人建议状态；「统计 → 日期 → 训练详情 → 编辑」查看完整统计状态并补记。主动选择「用于更新能力档案」后，先保存补记，再选择内置动作、填写指标并核对；确认成功切到「我的」查看独立能力历史。完整接线、手动核对与上游集成边界见 [TRAINING-REVIEW.md](SlashWODCore/TRAINING-REVIEW.md)。虚构组件图与本轮检查证据见 [016](../codingplan/016-训练后复盘与补记.md)。
+
+常规验证仍是 `./code/scripts/check.sh`。在不能写用户级缓存或创建工具嵌套沙箱的 coding-agent 环境中，可显式使用：
+
+```sh
+SLASHWOD_CONSTRAINED_BUILD=1 ./code/scripts/check.sh
+```
+
+此选项将编译缓存放在 `code/DerivedData/`，关闭 SwiftPM／编译器自身的嵌套沙箱和 Xcode 的 manifest 缓存；仍受宿主沙箱限制，不跳过四项检查，也不更改签名或工程默认配置。Xcode 专用选项已在本轮 Xcode 27 环境验证，未来工具链升级须重新核对。

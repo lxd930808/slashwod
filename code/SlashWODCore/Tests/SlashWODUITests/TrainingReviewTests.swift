@@ -1,0 +1,168 @@
+import Foundation
+import SlashWODCore
+import SlashWODUI
+import SwiftUI
+import Testing
+
+private enum ReviewFixture {
+    static var calendar: Calendar {
+        var value = Calendar(identifier: .gregorian); value.timeZone = TimeZone(secondsFromGMT: 0)!; return value
+    }
+    static let start = calendar.date(from: DateComponents(year: 2026, month: 9, day: 20, hour: 9))!
+    static let day = try! CalendarDay(year: 2026, month: 9, day: 20)
+    static let month = try! YearMonth(year: 2026, month: 9)
+    static let content = TrainingContent(strengthAndSkill: TrainingSection(text: "前蹲 5 × 5，60 kg", unitStatus: .explicitInText),
+        wod: TrainingSection(text: "划船 500 m", unitStatus: .explicitInText), conditioning: TrainingSection(text: "", unitStatus: .notApplicable))
+    static func record(interrupted: Bool = false, empty: Bool = false, noHeart: Bool = false,
+                       energy: Decimal? = 100, completeness: EnergyCompleteness = .complete,
+                       start: Date = start) throws -> TrainingRecord {
+        func at(_ seconds: Double) -> Date { start.addingTimeInterval(seconds) }
+        let end = empty ? start : at(240)
+        return try TrainingRecord(id: SessionID(UUID()), startedAt: start,
+            conclusion: interrupted ? .interrupted(recordedThrough: end) : .ended(at: end, health: .notRequested),
+            segments: empty ? [] : [TimedSegment(part: .strengthAndSkill, interval: RecordedInterval(start: at(0), end: at(120))),
+                TimedSegment(part: .wod, interval: RecordedInterval(start: at(120), end: end))],
+            pauses: empty ? [] : [ActivePause(interval: RecordedInterval(start: at(80), end: at(100)))],
+            heartRate: HeartRateSeries(samples: noHeart || empty ? [] : [
+                HeartRateSample(timestamp: at(0), beatsPerMinute: 100), HeartRateSample(timestamp: at(20), beatsPerMinute: 120),
+                HeartRateSample(timestamp: at(70), beatsPerMinute: 130), HeartRateSample(timestamp: at(90), beatsPerMinute: 220),
+                HeartRateSample(timestamp: at(110), beatsPerMinute: 140), HeartRateSample(timestamp: at(230), beatsPerMinute: 160)],
+                gaps: empty ? [] : [HeartRateGap(interval: RecordedInterval(start: at(30), end: at(60)))]),
+            activeEnergy: EstimatedActiveEnergy(kilocalories: energy, completeness: completeness),
+            startSnapshot: TrainingStartSnapshot(planID: PlanID(UUID()), planVersion: PlanVersionID(UUID()), enteredOn: day,
+                content: content, recommendations: RecommendationSet(items: [], insufficient: [], freshness: .current, generation: .notRequested)),
+            notes: TrainingNotes(strengthAndSkill: nil, wod: nil, conditioning: nil), localSave: .saved, phoneSync: .acknowledged)
+    }
+}
+
+@Suite("T14 展示保留统计口径和状态") @MainActor
+struct TrainingReviewTests {
+    @Test("详情直接消费 T04 输出，缺失分组暂停阶段与不完整状态不丢弃")
+    func detailUsesStatisticsWithoutFlatteningStates() throws {
+        let record = try ReviewFixture.record(interrupted: true, completeness: .cannotSeparateActivePauses)
+        let review = try TrainingStatistics.review(for: record, calendar: ReviewFixture.calendar)
+        #expect(review.heartRate == (try TrainingStatistics.heartRate(for: record)))
+        #expect(review.activeEnergy == (try TrainingStatistics.activeEnergy(for: record)))
+        #expect(review.heartRate.runs.count == 3)
+        #expect(review.heartRate.gaps == record.heartRate.gaps)
+        #expect(review.heartRate.pauses == record.pauses)
+        #expect(review.heartRate.segments == record.segments)
+        #expect(review.heartRate.completeness == .incomplete && review.heartRate.includesInterruption)
+        #expect(review.duration == .available(seconds: 220, completeness: .incomplete))
+        #expect(review.segments.map(\.duration) == [.available(seconds: 100, completeness: .incomplete), .available(seconds: 120, completeness: .incomplete)])
+        #expect(review.activeEnergy.completeness == .cannotSeparateActivePauses)
+        #expect(!review.heartRate.runs.flatMap(\.samples).contains { $0.beatsPerMinute == 0 || $0.beatsPerMinute == 220 })
+    }
+    @Test("能量各状态具名显示，缺失不变为零", arguments: EnergyCompleteness.allCases)
+    func everyEnergyStateIsPresented(status: EnergyCompleteness) throws {
+        let record = try ReviewFixture.record(energy: nil, completeness: status)
+        let energy = try TrainingStatistics.activeEnergy(for: record)
+        if case .noData(let state) = energy { #expect(state != .complete) }
+        else { Issue.record("缺失必须为 noData") }
+        #expect(ReviewText.energyCompleteness(energy.completeness) != nil)
+        #expect(EstimatedTitleLabel("活动热量").text == "活动热量（估算）")
+        #expect(NoDataLabel().text == "暂无数据")
+        let partial = try TrainingStatistics.activeEnergy(for: ReviewFixture.record(energy: 70, completeness: status))
+        #expect((ReviewText.energyCompleteness(partial.completeness) == nil) == (status == .complete))
+    }
+    @Test("全缺心率仍传递 noData 与 incomplete，不伪造汇总")
+    func missingHeartRateRetainsCompleteness() throws {
+        let result = try TrainingStatistics.review(for: ReviewFixture.record(noHeart: true), calendar: ReviewFixture.calendar)
+        #expect(result.heartRate.summary == .noData && result.heartRate.runs.isEmpty)
+        #expect(result.heartRate.completeness == .incomplete)
+    }
+    @Test("同日多次分别进入列表，月度一天两次并保留部分热量状态")
+    func sameDayMultipleRecordsAndPartialMonth() throws {
+        let a = try ReviewFixture.record()
+        let b = try ReviewFixture.record(interrupted: true, energy: nil, start: ReviewFixture.start.addingTimeInterval(3600))
+        let source = try TrainingStatistics.monthly(records: [a, b], month: ReviewFixture.month, calendar: ReviewFixture.calendar)
+        let view = MonthlyPresentation(source)
+        #expect(view.source.recordsByDay[ReviewFixture.day] == [a, b])
+        #expect(view.totals.trainingDays == 1 && view.totals.trainingCount == 2)
+        #expect(view.totals.duration == .available(seconds: 440, completeness: .incomplete))
+        #expect(view.totals.activeEnergy == .available(try EstimatedActiveEnergy(kilocalories: 100, completeness: .missingSamples)))
+        #expect(view.footnote?.contains("数据不完整") == true && view.footnote?.contains("含中断记录") == true)
+        #expect(view.policyNotice == nil)
+    }
+    @Test("P-04 空中断保留在日期列表，显示计数规则待确认且小计不冒充全月")
+    func unresolvedEmptyInterruptionIsVisible() throws {
+        let a = try ReviewFixture.record()
+        let empty = try ReviewFixture.record(interrupted: true, empty: true, energy: nil)
+        let source = try TrainingStatistics.monthly(records: [a, empty], month: ReviewFixture.month, calendar: ReviewFixture.calendar)
+        let view = MonthlyPresentation(source)
+        #expect(view.pendingRecordIDs == [empty.id])
+        #expect(view.policyNotice == "计数规则待确认")
+        #expect(view.heading == "已明确规则记录小计（非全月总量）")
+        #expect(view.totals.trainingCount == 1)
+        #expect(source.recordsByDay[ReviewFixture.day] == [a, empty])
+        let detail = try TrainingStatistics.review(for: empty, calendar: ReviewFixture.calendar)
+        #expect(detail.countingPolicyRequired && detail.duration == .noData)
+    }
+    @Test("跨月详情与月历使用 T04 开始月归属，不拆成两次")
+    func crossMonthUsesStartAttribution() throws {
+        let start = ReviewFixture.calendar.date(from: DateComponents(year: 2026, month: 9, day: 30, hour: 23, minute: 59))!
+        let record = try ReviewFixture.record(start: start)
+        let september = try TrainingStatistics.monthly(records: [record], month: ReviewFixture.month, calendar: ReviewFixture.calendar)
+        let october = try TrainingStatistics.monthly(records: [record], month: YearMonth(year: 2026, month: 10), calendar: ReviewFixture.calendar)
+        #expect(MonthlyPresentation(september).totals.trainingCount == 1)
+        #expect(MonthlyPresentation(october).totals.trainingCount == 0)
+    }
+    @Test("中断健康展示没有已保存分支；正常记录仅明确 saved 才显示成功")
+    func interruptedHealthCannotClaimSuccess() {
+        let interrupted = TrainingHealthStatusView(.interrupted(recordedThrough: ReviewFixture.start))
+        #expect(interrupted.text == "中断记录仅保留在 App，不写入健康")
+        let statuses: [EndedHealthWriteStatus] = [.notRequested, .awaitingConfirmation, .retryPending(.unknown), .needsAuthorization]
+        for status in statuses { #expect(!TrainingHealthStatusView(.ended(at: ReviewFixture.start, health: status)).text.contains("已保存")) }
+        #expect(TrainingHealthStatusView(.ended(at: ReviewFixture.start, health: .saved(HealthWorkoutID(UUID())))).text == "已保存到健康")
+    }
+    @Test("建议依据只展示实际快照，原要求与个人建议分开")
+    func adviceUsesFrozenActualBasis() throws {
+        let version = PlanVersionID(UUID())
+        let basis = try RecommendationBasis(usedMaterials: [.course(version: version, part: .wod, section: ReviewFixture.content.wod), .height(Height(centimetres: 170))])
+        let text = ReviewText.basis(basis, catalog: nil)
+        #expect(text.contains("WOD原要求：划船 500 m") && text.contains("身高 170 cm"))
+        #expect(!text.contains("体重") && !text.contains("出生"))
+    }
+    @Test("源码结构保证断线与暂停斜纹标签，UI 不读取原始样本重算统计")
+    func chartAndUIHaveStructuralGuarantees() throws {
+        let root = URL(fileURLWithPath: #filePath).deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent()
+        let ui = root.appendingPathComponent("Sources/SlashWODUI/Review")
+        let chart = try String(contentsOf: ui.appendingPathComponent("HeartRateReviewView.swift"), encoding: .utf8)
+        #expect(chart.contains("series: .value(\"连续读数组\", runIndex)"))
+        #expect(chart.contains("PauseHatching()") && chart.contains("Text(\"暂停\")") && chart.contains("context.stroke(stripes"))
+        #expect(chart.contains("review.segments.enumerated()") && chart.contains("RuleMark("))
+        for file in try FileManager.default.contentsOfDirectory(at: ui, includingPropertiesForKeys: nil) where file.pathExtension == "swift" {
+            let source = try String(contentsOf: file, encoding: .utf8)
+            #expect(!source.contains("totalDuration(excluding:"))
+            #expect(!source.contains("record.heartRate.samples"))
+            #expect(!source.contains("record.activeEnergy.kilocalories"))
+        }
+        let month = try String(contentsOf: ui.appendingPathComponent("TrainingStatisticsView.swift"), encoding: .utf8)
+        #expect(month.contains("Text(footnote).font(.caption)"))
+        let advice = try String(contentsOf: ui.appendingPathComponent("ReviewComponents.swift"), encoding: .utf8)
+        #expect(advice.contains("场馆原要求") && advice.contains("个人建议 · 仅供参考") && advice.contains("依据未更新"))
+    }
+    @Test("复盘组件在浅深色和辅助字号可渲染，输出虚构视觉样例", arguments: [ColorScheme.light, .dark])
+    func reviewComponentsRender(scheme: ColorScheme) throws {
+        let record = try ReviewFixture.record(interrupted: true, completeness: .cannotSeparateActivePauses)
+        let heart = try TrainingStatistics.heartRate(for: record)
+        let month = try TrainingStatistics.monthly(records: [record], month: ReviewFixture.month, calendar: ReviewFixture.calendar)
+        let content = VStack(spacing: 16) {
+            MonthSummaryCard(MonthlyPresentation(month))
+            HeartRateReviewView(heart)
+            TrainingHealthStatusView(record.conclusion)
+        }.padding(20).frame(width: 393).environment(\.colorScheme, scheme)
+            .environment(\.dynamicTypeSize, .accessibility1)
+        let renderer = ImageRenderer(content: content)
+        let image = try #require(renderer.cgImage)
+        #expect(image.width == 393 && image.height > 600)
+        #if os(macOS)
+        let bitmap = NSBitmapImageRep(cgImage: image)
+        let data = try #require(bitmap.representation(using: .png, properties: [:]))
+        try data.write(to: URL(fileURLWithPath: "/private/tmp/slashwod-review-\(scheme == .light ? "light" : "dark").png"))
+        #endif
+    }
+}
+#if os(macOS)
+import AppKit
+#endif
