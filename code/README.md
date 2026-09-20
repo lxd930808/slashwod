@@ -1,6 +1,6 @@
 # SlashWOD 工程
 
-T01 提供 iOS / watchOS 骨架、设计色值和三个共用组件，记录见 [004](../codingplan/004-工程搭建与设计基座.md)。T02 新增纯 Swift 领域类型、schema/备份 v1 和跨设备消息契约，入口见 [领域契约说明](SlashWODCore/DOMAIN-CONTRACTS.md) 与 [005](../codingplan/005-领域模型与契约冻结.md)。T03 新增[纯函数训练状态机](SlashWODCore/SESSION-STATE-MACHINE.md)及[需求场景测试对照](Tests/需求对照表.md)；尚无持久化或设备服务。
+T01 提供 iOS / watchOS 骨架、设计色值和三个共用组件，记录见 [004](../codingplan/004-工程搭建与设计基座.md)。T02 新增纯 Swift 领域类型、schema/备份 v1 和跨设备消息契约，入口见 [领域契约说明](SlashWODCore/DOMAIN-CONTRACTS.md) 与 [005](../codingplan/005-领域模型与契约冻结.md)。T03 新增[纯函数训练状态机](SlashWODCore/SESSION-STATE-MACHINE.md)及[需求场景测试对照](Tests/需求对照表.md)。T05 新增独立本机持久化模块（见本文末节）；尚未接入设备服务或业务界面。
 
 ## 实际验证环境
 
@@ -72,3 +72,33 @@ xcodebuild -project SlashWOD.xcodeproj -scheme SlashWODWatch -configuration Debu
 共 25 项领域测试，包括八条不变量、全部数据类型 Codable 往返、备份兼容性、消息去重/过期判定及真实编译失败检查。本轮修复后共 33 项测试通过独立 `swiftc` 驱动执行；编译失败测试先编译正确用例，再核对 13 个非法构造的类型错误。
 
 原始 `./code/scripts/check.sh` 本轮仍退出 1：语义色检查通过，`swift test` 在包清单阶段无法写默认模块缓存，尚未进入包源码编译；将缓存指向工作区后仍被 `sandbox-exec: sandbox_apply: Operation not permitted` 阻止。脚本后续两端构建未执行。独立测试不代替标准自检。脚本未修改，真实输出和复验步骤见 [005](../codingplan/005-领域模型与契约冻结.md#验证记录)。
+
+## T05 本机持久化与保存恢复
+
+选用 **SwiftData**，实现位于独立 `SlashWODPersistence` target；`SlashWODCore/Persistence/TrainingRepository.swift` 只增加纯 Swift 协议与错误，T02 Domain 与 T03 Session 原样保留。Swift 6 / Xcode 27 SDK 中已核对 `ModelContext.save()`／`rollback()`、`VersionedSchema`／`SchemaMigrationPlan` 接口：显式事务保存与版本化迁移满足当前单进程串行仓储需求，因此没有改用 Core Data。依据：[Apple ModelContext](https://developer.apple.com/documentation/swiftdata/modelcontext)、[Apple SchemaMigrationPlan](https://developer.apple.com/documentation/swiftdata/schemamigrationplan)。真实 SwiftData 运行验证仍受下述环境阻塞，选型尚不能视为性能或真机可靠性验收。
+
+- `TrainingRepository` 面向 T07／T11／T14；`PersistenceDocumentStore` 是原子文档存储边界。所有入口在 `@MainActor` 串行、无 suspension；每个设备本机库由一个仓储持有。写入比较先前原始字节，旧实例报冲突，不自动合并或覆盖。暂不支持 App Extension／多进程共写。
+- `LocalTrainingRepository.stage(record)` 只接受明确的 `.notSaved` 记录（由 T03 `SessionCompletion.makeRecord` 组合），首先持久化包含原 ID、结束／可靠截止、课表快照、分段和暂停等的完整检查点。首次成功仍是 `.notSaved`（重复输入则返回原有状态），**不能据此退出失败页或展示已保存**。
+- 首次正式保存与用户点击重试均调用 `retry(id:)`：先将完整记录落为 `.saving`，再显式提交 `.saved`；中间任一步失败保留 `.failed` 并抛 `TrainingSaveError`，不重新调用状态机、不接收新日期、不生成新 ID。失败状态的救援写入不是自动正式重试。调用方捕获错误后停在失败页，只有用户选择重试或稍后处理才继续相应动作。
+- `deferSave(id:)` 明确写入 `.deferred`，`pendingTrainings()` 包括所有非 `.saved` 记录；可用同一 ID 重试。没有自动重试、删除、健康写入、备份或同步副作用。
+- `TrainingSaveError.recoveryAvailable` 与 `latestStatusPersisted` 区分完整记录能否确认从磁盘恢复、最新 failed／deferred 状态是否也已落盘。若失败状态写入也失败，重启可能读到旧 `.notSaved`／`.saving`，它们仍必须显示为待处理。若连初始及救援检查点都失败，仅本进程保留，不能承诺重启恢复。`durableRecord(id:)` 直接读取存储以核对保障；读取失败不冒报可恢复。
+- `savePreparation` 原子保存单份草稿／待练槽和已使用／替换的课表身份；不读系统日期、不跨日清理、不改录入日期，不产生训练记录。调用方仍负责用户确认和图片实际文件生命周期；T05 只保存 T02 图片逻辑引用。
+
+实际存储通过 `SwiftDataDocumentStore(url:)` 打开 App 私有目录中的库；调用方负责目录路径。关闭自动保存、CloudKit；每次写入使用专有短生命周期 context，失败回滚。以单个 SwiftData 行存储 T02 `PersistenceDocument` JSON，事务不会公开半份文档，跨字段保持一致。代价是每次重写整份文档、在主 actor 编解码，较大历史／心率曲线的延迟与空间成本需要 T21 测量；当前没有承诺高频传感器逐样本写入性能。T07 活动会话状态与系统恢复证据的序列化／接线仍须按 T03 约束单独完成，本模块处理已结束／中断结论的本地保存，不声称能恢复尚未编码的 `TrainingSessionState`。
+
+内层版本直接使用 T02 `PersistenceDocument.currentVersion == 1`，包括默认 Foundation Date 编码。外层 SwiftData `LocalStoreSchemaV1` 与 `LocalStoreMigrationPlan` 也从 1 开始；目前没有历史版本可迁移，因此 stages 为空，不虚构 v0 迁移。0／高版本明确失败，损坏文件／模型打开失败不删库重建。未来 schema 变化需要增加具体迁移及 fixtures 后才能发布，不能靠自动降级读取。
+
+`FaultInjectingTrainingRepository` 也直接实现 `TrainingRepository`，供上层替换依赖；通过其 `store` 配置故障，不复制生产状态规则。测试注入示例（测试 target 依赖 `SlashWODPersistenceTestSupport`，生产 App 不链接它）：
+
+```swift
+let disk = FaultInjectingDocumentStore.Disk()
+let store = FaultInjectingDocumentStore(disk: disk)
+let repository: any TrainingRepository = try LocalTrainingRepository(
+    store: store, initialData: initialData) // 显式传入初始资料、同意与空训练列表
+try repository.stage(endedRecord) // endedRecord.localSave 必须为 .notSaved
+store.writes = [.succeed, .partialWrite, .succeed] // saving 成功，正式提交部分失败，救援成功
+// try repository.retry(id: endedRecord.id) 将抛 TrainingSaveError。
+// 重启模拟：丢弃原仓储，以 FaultInjectingDocumentStore(disk: disk) 重新初始化。
+```
+
+两端 `project.yml` 均依赖新存储 product；现有 `check.sh` 的 `swift test` 自动包含新测试 target，两端构建也会编译存储 target。**脚本没有修改。** 当前验证结果：120 项独立源码测试通过（既有 100 + T05 逻辑 20）；新增 3 项 SwiftData 实际存储测试未能执行。`check.sh` 默认模块缓存无写权限，重定向缓存后又受嵌套沙箱限制；SwiftData 宏加载同样失败，两端 `xcodebuild` 包解析失败。工程生成成功，不能据此声称包或 App 构建通过。真实输出、后续复验及风险见 [008](../codingplan/008-持久化与保存失败恢复.md)；需求对应测试见 [对照表](Tests/需求对照表.md#t05-持久化与保存失败恢复)。
