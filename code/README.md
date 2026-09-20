@@ -1,6 +1,6 @@
 # SlashWOD 工程
 
-T01 提供 iOS / watchOS 骨架、设计色值和三个共用组件，记录见 [004](../codingplan/004-工程搭建与设计基座.md)。T02 新增纯 Swift 领域类型、schema/备份 v1 和跨设备消息契约，入口见 [领域契约说明](SlashWODCore/DOMAIN-CONTRACTS.md) 与 [005](../codingplan/005-领域模型与契约冻结.md)；尚无训练状态机、持久化或设备服务。
+T01 提供 iOS / watchOS 骨架、设计色值和三个共用组件，记录见 [004](../codingplan/004-工程搭建与设计基座.md)。T02 新增纯 Swift 领域类型、schema/备份 v1 和跨设备消息契约，入口见 [领域契约说明](SlashWODCore/DOMAIN-CONTRACTS.md) 与 [005](../codingplan/005-领域模型与契约冻结.md)。T03 新增[纯函数训练状态机](SlashWODCore/SESSION-STATE-MACHINE.md)及[需求场景测试对照](Tests/需求对照表.md)；尚无持久化或设备服务。
 
 ## 实际验证环境
 
