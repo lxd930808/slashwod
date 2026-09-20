@@ -20,7 +20,7 @@ private struct RootView: View {
     var body: some View {
         TabView {
             Tab("今日", systemImage: "sun.max") {
-                PlaceholderView(title: "今日")
+                CaptureEntryView()
             }
             Tab("统计", systemImage: "chart.bar") {
                 PlaceholderView(title: "统计")

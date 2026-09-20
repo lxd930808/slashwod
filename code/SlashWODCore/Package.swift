@@ -28,7 +28,7 @@ let package = Package(
         .target(name: "SlashWODUI", dependencies: ["SlashWODCore"]),
         .testTarget(name: "SlashWODCoreTests", dependencies: ["SlashWODCore"]),
         .testTarget(name: "SlashWODUITests", dependencies: ["SlashWODUI"]),
-        .testTarget(name: "SlashWODPersistenceTests", dependencies: ["SlashWODPersistence", "SlashWODPersistenceTestSupport"])
+        .testTarget(name: "SlashWODPersistenceTests", dependencies: ["SlashWODPersistence", "SlashWODPersistenceTestSupport", "SlashWODSyncTestSupport"])
     ],
     swiftLanguageModes: [.v6]
 )
