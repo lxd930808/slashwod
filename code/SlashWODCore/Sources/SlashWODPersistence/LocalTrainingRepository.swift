@@ -4,7 +4,7 @@ import Observation
 
 /// 存储状态与领域训练状态分离。此类从不调用 reducer，也不重新计时。
 @MainActor
-@Observable public final class LocalTrainingRepository: TrainingReviewRepository, HealthTrainingRepository {
+@Observable public final class LocalTrainingRepository: TrainingReviewRepository, HealthTrainingRepository, SettingsRepository {
     private let store: any PersistenceDocumentStore
     private var document: PersistenceDocument
     @ObservationIgnored private var committedBytes: Data?
@@ -142,6 +142,17 @@ import Observation
         guard document.contents.deletedTrainings.contains(where: { $0.id == id }) else { throw PersistenceError.recordNotFound(id) }
         let deleted = document.contents.deletedTrainings.map { $0.id == id ? DeletedTraining(id: id, healthDeletion: status) : $0 }
         try persist(document.replacing(deletedTrainings: deleted))
+    }
+
+    public func saveAIConsent(_ consent: AIConsent) throws {
+        try persist(document.replacing(aiConsent: consent))
+    }
+    public func savePersonalProfile(_ profile: PersonalProfile, expecting: PersonalProfile) throws {
+        guard document.contents.personalProfile == expecting else { throw PersistenceError.concurrentModification }
+        try persist(document.replacing(personalProfile: profile))
+    }
+    public func saveDisplayPreferences(_ preferences: DisplayPreferences) throws {
+        try persist(document.replacing(displayPreferences: preferences))
     }
 
     public func exportBackup() throws -> Data { try BackupService.export(document.contents) }

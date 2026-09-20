@@ -25,6 +25,9 @@ struct CaptureEntryView: View {
                     syncStatus(plan)
                     Button("编辑待练课表") { open(editing: true) }.frame(minHeight: 44)
                 }
+                if coordinator.advice.needsSubjectReview {
+                    ReviewNotice("课表缺少已核对的动作关联，旧建议仍保留。如需生成新建议，请编辑课表并核对动作关联。")
+                }
                 CourseAdviceView(content: plan.content, recommendations: plan.recommendations, catalog: catalog, frozen: false)
                 if case .failed = plan.recommendations.generation {
                     Button("重试个人建议") {

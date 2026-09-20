@@ -1,0 +1,133 @@
+import Foundation
+import Combine
+
+public enum AIConsentPurpose: CaseIterable, Sendable {
+    case courseParsing, abilityRecommendations, bodyInformation, providerModelTraining
+    public func value(in consent: AIConsent) -> Bool {
+        switch self {
+        case .courseParsing: consent.courseParsing
+        case .abilityRecommendations: consent.abilityRecommendations
+        case .bodyInformation: consent.bodyInformation
+        case .providerModelTraining: consent.providerModelTraining
+        }
+    }
+    public func setting(_ value: Bool, in c: AIConsent) -> AIConsent {
+        AIConsent(courseParsing: self == .courseParsing ? value : c.courseParsing,
+            abilityRecommendations: self == .abilityRecommendations ? value : c.abilityRecommendations,
+            bodyInformation: self == .bodyInformation ? value : c.bodyInformation,
+            providerModelTraining: self == .providerModelTraining ? value : c.providerModelTraining)
+    }
+}
+
+/// T18 的服务收据独立于冻结的 v1 训练/备份格式；备份不能转移同意。
+public struct AIConsentReceipt: Codable, Equatable, Sendable {
+    public let service: String
+    public let scopeVersion: Int
+    public let consent: AIConsent
+    public let enabled: Bool
+    public init(grant: AIConsentGrant, enabled: Bool) {
+        service = grant.service.service; scopeVersion = grant.service.scopeVersion
+        consent = grant.consent; self.enabled = enabled
+    }
+    public func matches(_ identity: AIServiceIdentity, consent: AIConsent) -> Bool {
+        service == identity.service && scopeVersion == identity.scopeVersion && self.consent == consent
+    }
+}
+
+@MainActor public protocol SettingsRepository: AnyObject {
+    func snapshot() -> PersistenceDocument
+    func saveAIConsent(_ consent: AIConsent) throws
+    func savePersonalProfile(_ profile: PersonalProfile, expecting: PersonalProfile) throws
+    func saveDisplayPreferences(_ preferences: DisplayPreferences) throws
+    func exportBackup() throws -> Data
+    func importBackup(_ bytes: Data) throws -> [String]
+}
+
+@MainActor public final class SettingsCoordinator: ObservableObject {
+    @Published public private(set) var consent: AIConsent
+    @Published public private(set) var isEnabled: Bool
+    @Published public private(set) var needsServiceConfirmation: Bool
+    // P-05 无默认参数；组合根显式传入试用占位，界面暴露两个选项，不代表产品决定。
+    @Published public var recommendationRevocation: AIRecommendationRevocationHandling
+    @Published public private(set) var importNotices: [String]?
+    private let repository: any SettingsRepository
+    private let receiptStore: any PersistenceDocumentStore
+    private var receiptBytes: Data?
+    private let service: AIServiceIdentity
+    private let advice: AdviceCoordinator
+    private let didChangeAdvice: () -> Void
+    private let didImport: () throws -> Void
+
+    public static let noConsent = AIConsent(courseParsing: false, abilityRecommendations: false,
+        bodyInformation: false, providerModelTraining: false)
+
+    public init(repository: any SettingsRepository, receiptStore: any PersistenceDocumentStore,
+                service: AIServiceIdentity, advice: AdviceCoordinator,
+                recommendationRevocation: AIRecommendationRevocationHandling,
+                didChangeAdvice: @escaping () -> Void, didImport: @escaping () throws -> Void) throws {
+        self.repository = repository; self.receiptStore = receiptStore; self.service = service
+        self.advice = advice; self.recommendationRevocation = recommendationRevocation
+        self.didChangeAdvice = didChangeAdvice; self.didImport = didImport
+        let loadedBytes = try receiptStore.read()
+        receiptBytes = loadedBytes
+        let receipt = try loadedBytes.map { try JSONDecoder().decode(AIConsentReceipt.self, from: $0) }
+        let local = repository.snapshot().contents.aiConsent
+        let valid = receipt?.matches(service, consent: local) == true
+        consent = valid ? local : Self.noConsent
+        isEnabled = valid ? receipt!.enabled : true
+        needsServiceConfirmation = !valid
+        advice.updateConsent(AIConsentGrant(service: service, consent: consent), recommendationRevocation: recommendationRevocation)
+        advice.setEnabled(isEnabled)
+    }
+
+    public func setConsent(_ purpose: AIConsentPurpose, to value: Bool) throws {
+        let next = purpose.setting(value, in: consent)
+        guard next != consent || needsServiceConfirmation else { return }
+        // 本机 bool + 服务收据都提交后才放行新同意；中途失败时重启比对不符，保守要求重确认。
+        try repository.saveAIConsent(next)
+        do { try saveReceipt(consent: next, enabled: isEnabled) }
+        catch {
+            // 尽力恢复旧 bool，防止界面与本机快照不一致；失败也不能让新授权进入网关。
+            try? repository.saveAIConsent(consent)
+            throw error
+        }
+        consent = next; needsServiceConfirmation = false
+        advice.updateConsent(AIConsentGrant(service: service, consent: next), recommendationRevocation: recommendationRevocation)
+        didChangeAdvice()
+    }
+
+    /// 独立的暂停动作不更改四项授权，也不作为它们的父开关。
+    public func setEnabled(_ enabled: Bool) throws {
+        try saveReceipt(consent: consent, enabled: enabled)
+        isEnabled = enabled
+        advice.setEnabled(enabled)
+        didChangeAdvice()
+    }
+
+    public func saveProfile(_ profile: PersonalProfile, expecting: PersonalProfile) throws {
+        try repository.savePersonalProfile(profile, expecting: expecting)
+        advice.personalProfileConfirmed(profile)
+        didChangeAdvice()
+    }
+    public func setWeightUnit(_ unit: WeightUnit) throws {
+        // 只写显示偏好；不通知 AdviceCoordinator，不写个人资料、能力或训练记录。
+        try repository.saveDisplayPreferences(DisplayPreferences(weightUnit: unit))
+    }
+    public func exportBackup() throws -> Data { try repository.exportBackup() }
+    public func importBackup(_ bytes: Data) throws {
+        let before = repository.snapshot().contents
+        let notices = try repository.importBackup(bytes)
+        let after = repository.snapshot().contents
+        advice.restoreSavedInputs(abilities: after.abilities, profile: after.personalProfile)
+        importNotices = ["新增 \(after.trainings.count - before.trainings.count) 条训练记录、\(after.abilities.records.count - before.abilities.records.count) 条能力历史"] + notices
+            + ["导入不会向 Apple「健康」补写旧训练，也不会自动开始训练。"]
+        // 已持久化的导入成功与运行时恢复失败分开报告，不误导用户反复导入。
+        do { try didImport() }
+        catch { importNotices?.append("备份已合并；待练连接尚未恢复，请重新打开 App 后同步 Watch。") }
+    }
+    private func saveReceipt(consent: AIConsent, enabled: Bool) throws {
+        let bytes = try JSONEncoder().encode(AIConsentReceipt(grant: AIConsentGrant(service: service, consent: consent), enabled: enabled))
+        try receiptStore.replace(with: bytes, expecting: receiptBytes)
+        receiptBytes = bytes
+    }
+}

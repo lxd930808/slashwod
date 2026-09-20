@@ -58,7 +58,19 @@ private struct RootView: View {
                         }
                     }
                     Tab("我的", systemImage: "person", value: AppTab.profile) {
-                        NavigationStack { ConfirmedAbilitiesView(profile: services.repository.snapshot().contents.abilities, catalog: catalog) }
+                        NavigationStack {
+                            ReviewPage {
+                                ReviewCard {
+                                    Text(services.repository.snapshot().contents.personalProfile.nickname ?? "未填写").font(.title2.bold())
+                                    NavigationLink("个人资料") { ProfileInfoView(services: services) }
+                                    NavigationLink("设置 · AI 与备份") { SettingsView(services: services) }
+                                }
+                                NavigationLink("我的记录 · 能力档案") {
+                                    ConfirmedAbilitiesView(profile: services.repository.snapshot().contents.abilities,
+                                        catalog: catalog, preferences: services.repository.snapshot().contents.displayPreferences)
+                                }
+                            }.navigationTitle("我的")
+                        }
                     }
                 }
             } else {
@@ -108,19 +120,30 @@ private struct NotesRoute: Identifiable {
 private struct ConfirmedAbilitiesView: View {
     let profile: AbilityProfile
     let catalog: MovementCatalog
+    let preferences: DisplayPreferences
     var body: some View {
         ReviewPage {
             if profile.records.isEmpty { Text("尚未确认能力记录") }
             ForEach(profile.records, id: \.id) { record in
                 ReviewCard {
                     Text(catalog.movement(id: record.movement.id)?.chineseName ?? record.movement.id.rawValue).font(.headline)
-                    Text(ReviewText.performance(record.performance))
+                    if case .strength(let strength) = record.performance,
+                       let displayed = try? WeightDisplay.display(originalWeight(strength), preferences: preferences) {
+                        Text("\(ReviewText.decimal(displayed.value)) \(displayed.unit.rawValue)\(displayed.isConverted ? "（换算）" : "")")
+                        Text("原始记录：\(ReviewText.performance(record.performance))").font(.footnote)
+                    } else { Text(ReviewText.performance(record.performance)) }
                     Text(profile.selections.contains { $0.current == .selected(record.id) } ? "当前能力" : "历史记录").font(.caption)
                     Text("录入于 \(ReviewText.day(record.enteredOn))").font(.caption)
                     if let day = record.performedOn { Text("完成于 \(ReviewText.day(day))").font(.caption) }
                 }
             }
         }.navigationTitle("能力档案")
+    }
+}
+
+private func originalWeight(_ strength: StrengthPerformance) -> Weight {
+    switch strength {
+    case .repetitions(let weight, _), .oneRepMax(let weight): weight
     }
 }
 

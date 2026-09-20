@@ -36,6 +36,17 @@ public enum CaptureError: Error, Equatable {
         do { try files.cleanCompletedDrafts(keeping: draft?.id) }
         catch { cleanupWarning = "已完成草稿的图片副本清理失败，请重试清理。" }
     }
+    /// 启动/导入后接回现有待练槽，不重新确认或抹去旧建议；重新同步由用户发起。
+    public func restorePendingConnection() throws {
+        guard let plan = pendingPlan else { return }
+        guard advice.pendingPlan?.id != plan.id || advice.pendingPlan?.version != plan.version else { return }
+        let next = try SyncCoordinator(plan: plan, sessionID: SessionID(UUID()), preparation: transport)
+        try repository.savePreparation(TrainingPreparation(draft: repository.snapshot().contents.preparation.draft,
+            pendingPlan: next.plan), retiredPlans: repository.snapshot().contents.retiredPlans)
+        advice.restore(next.plan, subjects: [])
+        sync = next; confirmedPlan = next.plan
+    }
+
     public var pendingPlan: ConfirmedPlan? { repository.snapshot().contents.preparation.pendingPlan }
     public var canConfirm: Bool {
         guard let draft, let review, unsavedEdits.isEmpty else { return false }

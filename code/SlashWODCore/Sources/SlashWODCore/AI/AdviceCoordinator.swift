@@ -6,6 +6,7 @@ import Foundation
     public private(set) var pendingPlan: ConfirmedPlan?
     public private(set) var failure: AIGatewayFailure?
     public private(set) var unavailableBodyFields: [String] = []
+    public var needsSubjectReview: Bool { pendingPlan != nil && subjects.isEmpty }
     public var offersManualRetry: Bool {
         pendingPlan != nil && gateway.isEnabled && grant.consent.abilityRecommendations
             && failure?.offersManualRetry == true
@@ -44,6 +45,22 @@ import Foundation
         unavailableBodyFields = []
         setRecommendations(RecommendationSet(items: [], insufficient: [], freshness: .current, generation: .notRequested))
         generate()
+    }
+
+    /// 恢复已保存内容不是重新确认，不清空旧建议、不自动发请求。
+    /// v1 备份没有经用户核对的动作关联；缺少关联时保留建议并提示重新核对，不能猜动作。
+    public func restore(_ plan: ConfirmedPlan, subjects: [AdviceSubject]) {
+        invalidateAttempt()
+        pendingPlan = plan
+        self.subjects = subjects
+        failure = nil
+        unavailableBodyFields = []
+    }
+
+    /// 导入只接回已存资料，供之后的请求使用；不将导入误当用户确认刷新事件。
+    public func restoreSavedInputs(abilities: AbilityProfile, profile: PersonalProfile) {
+        self.abilities = abilities
+        self.profile = profile
     }
 
     /// 只替换同步事实，不触发建议；调用方仍须使用 T06 的真实回执，不推断设备已同步。

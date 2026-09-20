@@ -10,6 +10,7 @@ import SlashWODWorkout
 @MainActor final class CaptureServices {
     let coordinator: CaptureCoordinator
     let repository: LocalTrainingRepository
+    let settings: SettingsCoordinator
     let health: HealthCoordinator
     let transport: WatchConnectivityPlanTransport
     let configurationNotice: String?
@@ -29,25 +30,32 @@ import SlashWODWorkout
         health = try HealthCoordinator(repository: repository, service: OwnerHealthDeletionService(transport: transport),
             journalStore: WorkoutFileStore(url: root.appendingPathComponent("health-journal.json")))
         let local = repository.snapshot().contents
-        // T18 尚未提供带服务/范围身份的持久授权，不能将旧的四个 bool 冒充有效 grant。
+        // 先关闭所有用途，随后由 T18 比对持久收据的服务/范围与本机授权。
         let grant = AIConsentGrant(service: .bailian, consent: initial.aiConsent)
         let base: any AIGateway
         if let configuration = try? BailianLocalConfiguration.bundled(), let prompts = try? PromptTemplate.bundled() {
             base = BailianAIGateway.make(enabled: false, grant: grant, prompts: prompts, configuration: configuration)
-            configurationNotice = "AI 授权尚未配置，可先手动填写。"
+            configurationNotice = nil
         } else {
-            base = FakeAIGateway(enabled: false, grant: grant).gateway
+            base = UnconfiguredAIGateway()
             configurationNotice = "AI 服务尚未配置，可先手动填写。"
         }
         let gateway = CaptureGatewayEvents(base)
-        // 初始化时无在途请求；不代表为尚未裁决的 P-05 设置实际撤权策略。
-        let advice = AdviceCoordinator(gateway: gateway, grant: grant, recommendationRevocation: .discardInFlight,
+        // P-05 未决：本次试用显式占位为丢弃在途，设置页可对比两种选项；不是产品默认。
+        let trialRevocation: AIRecommendationRevocationHandling = .discardInFlight
+        let advice = AdviceCoordinator(gateway: gateway, grant: grant, recommendationRevocation: trialRevocation,
             abilities: local.abilities, profile: local.personalProfile)
         let events = CaptureTransportEvents(transport)
         coordinator = CaptureCoordinator(repository: repository, files: try LocalDraftFiles(root: root.appendingPathComponent("Drafts")),
             gateway: gateway, transport: events, advice: advice)
         gateway.didDeliver = { [weak coordinator] in coordinator?.refreshConfirmedEffects() }
         events.didDeliver = { [weak coordinator] in coordinator?.refreshConfirmedEffects() }
+        settings = try SettingsCoordinator(repository: repository,
+            receiptStore: AIConsentReceiptFileStore(url: root.appendingPathComponent("ai-consent-receipt.json")),
+            service: .bailian, advice: advice, recommendationRevocation: trialRevocation,
+            didChangeAdvice: { [weak coordinator] in coordinator?.refreshConfirmedEffects() },
+            didImport: { [weak coordinator] in try coordinator?.restorePendingConnection() })
+        try coordinator.restorePendingConnection()
         transport.activate()
     }
 }
@@ -107,5 +115,27 @@ actor CaptureTextRecognition {
         }
         guard !sources.isEmpty else { throw AIGatewayFailure.invalidInput }
         return sources
+    }
+}
+
+/// 未配置服务时立即给出真实失败，不用永远挂起的测试网关冒充服务。
+@MainActor private final class UnconfiguredAIGateway: AIGateway {
+    private let fake = FakeAIGateway(enabled: false, grant: AIConsentGrant(service: .bailian, consent: SettingsCoordinator.noConsent))
+    var isEnabled: Bool { fake.gateway.isEnabled }
+    func setEnabled(_ enabled: Bool) { fake.gateway.setEnabled(enabled) }
+    func updateConsent(_ grant: AIConsentGrant, recommendationRevocation: AIRecommendationRevocationHandling) {
+        fake.gateway.updateConsent(grant, recommendationRevocation: recommendationRevocation)
+    }
+    func cancel(_ id: AIRequestID) { fake.gateway.cancel(id) }
+    func parse(sources: [WorkoutSource], receive: @escaping @MainActor (Result<WorkoutParseReview, AIGatewayFailure>) -> Void) -> AIRequestID {
+        // 利用协议生成请求身份，立即取消；不提交到假后端。
+        let id = fake.gateway.parse(sources: sources) { _ in }
+        fake.gateway.cancel(id)
+        receive(.failure(.missingConfiguration)); return id
+    }
+    func recommend(_ input: AIAdviceInput, receive: @escaping @MainActor (Result<ValidatedAdvice, AIGatewayFailure>) -> Void) -> AIRequestID {
+        let id = fake.gateway.recommend(input) { _ in }
+        fake.gateway.cancel(id)
+        receive(.failure(.missingConfiguration)); return id
     }
 }
