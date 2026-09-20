@@ -8,10 +8,15 @@ let package = Package(
         .library(name: "SlashWODCore", targets: ["SlashWODCore"]),
         .library(name: "SlashWODUI", targets: ["SlashWODUI"]),
         .library(name: "SlashWODPersistence", targets: ["SlashWODPersistence"]),
-        .library(name: "SlashWODPersistenceTestSupport", targets: ["SlashWODPersistenceTestSupport"])
+        .library(name: "SlashWODPersistenceTestSupport", targets: ["SlashWODPersistenceTestSupport"]),
+        .library(name: "SlashWODConnectivity", targets: ["SlashWODConnectivity"]),
+        .library(name: "SlashWODSyncTestSupport", targets: ["SlashWODSyncTestSupport"])
     ],
     targets: [
         .target(name: "SlashWODCore"),
+        .target(name: "SlashWODConnectivity", dependencies: ["SlashWODCore"]),
+        .target(name: "SlashWODSyncTestSupport", dependencies: ["SlashWODCore"]),
+        .testTarget(name: "SlashWODSyncTests", dependencies: ["SlashWODCore", "SlashWODSyncTestSupport", "SlashWODPersistenceTestSupport"]),
         .target(name: "SlashWODPersistence", dependencies: ["SlashWODCore"]),
         .target(name: "SlashWODPersistenceTestSupport", dependencies: ["SlashWODCore", "SlashWODPersistence"]),
         .target(name: "SlashWODUI", dependencies: ["SlashWODCore"]),

@@ -102,3 +102,11 @@ store.writes = [.succeed, .partialWrite, .succeed] // saving 成功，正式提�
 ```
 
 两端 `project.yml` 均依赖新存储 product；现有 `check.sh` 的 `swift test` 自动包含新测试 target，两端构建也会编译存储 target。**脚本没有修改。** 当前验证结果：120 项独立源码测试通过（既有 100 + T05 逻辑 20）；新增 3 项 SwiftData 实际存储测试未能执行。`check.sh` 默认模块缓存无写权限，重定向缓存后又受嵌套沙箱限制；SwiftData 宏加载同样失败，两端 `xcodebuild` 包解析失败。工程生成成功，不能据此声称包或 App 构建通过。真实输出、后续复验及风险见 [008](../codingplan/008-持久化与保存失败恢复.md)；需求对应测试见 [对照表](Tests/需求对照表.md#t05-持久化与保存失败恢复)。
+
+## T06 跨设备同步
+
+新增 Core 的 `DeviceSyncTransport`／`SyncCoordinator`／`SyncReceiver`，复用 T02 消息、版本判定、回执和同步状态。训练前课表使用独立 `SlashWODConnectivity` product；镜像会话实际传输与控制留给 T07。确定性假传输独立在 `SlashWODSyncTestSupport`，生产 App 不链接。协议、接线、持久化账本与边界见 [SYNC.md](SlashWODCore/SYNC.md)。
+
+未确认始终保持 awaiting；离线遥控不排队，恢复连接不自动执行；镜像新实例先对齐、隔离旧未决操作。接收去重账本通过 T05 原子文档接口保存，需使用专属存储 URL。没有自动重试或超时阈值。两端 `project.yml` 已依赖实际 WC product；标准 `check.sh` 无改动，新包测试和 adapter 会自动纳入检查。
+
+本轮独立逻辑验证 **142 项通过**（原 120 + T06 22），真实 WC adapter 已通过 iOS/watchOS Simulator 目标的 Swift 6 独立编译；标准 `check.sh` 与完整两端 App 构建仍受当前缓存写权限阻塞。**真实 WatchConnectivity 未做真机验证**，不能将这些结果称为完整构建或 AC-09 真机通过。真实输出与接手步骤见 [009](../codingplan/009-跨设备同步.md)。

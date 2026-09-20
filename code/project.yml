@@ -33,6 +33,8 @@ targets:
         product: SlashWODUI
       - package: SlashWODCore
         product: SlashWODPersistence
+      - package: SlashWODCore
+        product: SlashWODConnectivity
       - target: SlashWODWatch
         embed: true
     scheme: {}
@@ -52,4 +54,6 @@ targets:
         product: SlashWODUI
       - package: SlashWODCore
         product: SlashWODPersistence
+      - package: SlashWODCore
+        product: SlashWODConnectivity
     scheme: {}
