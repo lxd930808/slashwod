@@ -3,11 +3,14 @@ import SlashWODCore
 import SlashWODPersistence
 import SlashWODConnectivity
 import Vision
+import SlashWODHealthKit
+import SlashWODWorkout
 
 /// App 生命周期内只有这一份仓储与录入协调器；T14/T18 接入时复用，不再创建另一份库。
 @MainActor final class CaptureServices {
     let coordinator: CaptureCoordinator
     let repository: LocalTrainingRepository
+    let health: HealthCoordinator
     let transport: WatchConnectivityPlanTransport
     let configurationNotice: String?
 
@@ -22,6 +25,9 @@ import Vision
             aiConsent: AIConsent(courseParsing: false, abilityRecommendations: false, bodyInformation: false, providerModelTraining: false),
             displayPreferences: DisplayPreferences(weightUnit: .kg))
         repository = try LocalTrainingRepository(store: SwiftDataDocumentStore(url: root.appendingPathComponent("training.store")), initialData: initial)
+        transport = WatchConnectivityPlanTransport()
+        health = try HealthCoordinator(repository: repository, service: OwnerHealthDeletionService(transport: transport),
+            journalStore: WorkoutFileStore(url: root.appendingPathComponent("health-journal.json")))
         let local = repository.snapshot().contents
         // T18 尚未提供带服务/范围身份的持久授权，不能将旧的四个 bool 冒充有效 grant。
         let grant = AIConsentGrant(service: .bailian, consent: initial.aiConsent)
@@ -37,7 +43,6 @@ import Vision
         // 初始化时无在途请求；不代表为尚未裁决的 P-05 设置实际撤权策略。
         let advice = AdviceCoordinator(gateway: gateway, grant: grant, recommendationRevocation: .discardInFlight,
             abilities: local.abilities, profile: local.personalProfile)
-        transport = WatchConnectivityPlanTransport()
         let events = CaptureTransportEvents(transport)
         coordinator = CaptureCoordinator(repository: repository, files: try LocalDraftFiles(root: root.appendingPathComponent("Drafts")),
             gateway: gateway, transport: events, advice: advice)

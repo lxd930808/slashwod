@@ -240,3 +240,9 @@ SLASHWOD_CONSTRAINED_BUILD=1 ./code/scripts/check.sh
 ```
 
 此选项将编译缓存放在 `code/DerivedData/`，关闭 SwiftPM／编译器自身的嵌套沙箱和 Xcode 的 manifest 缓存；仍受宿主沙箱限制，不跳过四项检查，也不更改签名或工程默认配置。Xcode 专用选项已在本轮 Xcode 27 环境验证，未来工具链升级须重新核对。
+
+### T16 / T17 健康与备份
+
+健康协议、执行日志、防重复与所有者删除协调见 [HEALTH-BACKUP.md](SlashWODCore/HEALTH-BACKUP.md)。训练详情提供删除确认；未完成的健康删除在统计页有手动重试入口。备份使用 `LocalTrainingRepository.exportBackup()` / `importBackup(Data)`，文件选择与设置页交给 T18。
+
+`./code/scripts/check.sh` 会在 `CODEX_SANDBOX=seatbelt` 的受限环境默认使用仓库内缓存和现有受限构建选项，仍执行完整检查；也可显式使用 `SLASHWOD_CONSTRAINED_BUILD=1`。普通环境保留原默认路径，`SLASHWOD_CONSTRAINED_BUILD=0` 可显式关闭自动检测。构建通过不代表真实健康读写或界面操作验收通过。

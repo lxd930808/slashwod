@@ -3,11 +3,12 @@ import Foundation
 @preconcurrency import WatchConnectivity
 import SlashWODCore
 
-/// 仅课表。没有 transferUserInfo / updateApplicationContext / 文件队列，也没有训练控制后备路径。
+/// 课表与独立的健康删除核对；没有离线训练控制队列。健康删除不属于训练遥控指令。
 /// App 启动时保留一个实例，设置 receivePlan 后显式 activate；T11/T07 负责业务接线。
 @MainActor
-public final class WatchConnectivityPlanTransport: NSObject, DeviceSyncTransport, WCSessionDelegate {
+public final class WatchConnectivityPlanTransport: NSObject, DeviceSyncTransport, HealthDeletionTransport, WCSessionDelegate {
     public let channel = SyncChannel.preparation
+    public var receiveHealthDeletion: (@MainActor (SessionID, HealthWorkoutID?) async throws -> HealthDeletionStatus)?
     public var receivePlan: (@MainActor (SyncPacket) async throws -> SyncPacket?)?
     public var reportIssue: (@MainActor (OperationFailure) -> Void)?
     private let session: WCSession
@@ -51,12 +52,39 @@ public final class WatchConnectivityPlanTransport: NSObject, DeviceSyncTransport
         })
     }
 
+    private struct DeletionRequest: Codable {
+        let kind: String
+        let session: SessionID
+        let expected: HealthWorkoutID?
+    }
+    public func deleteOnOwner(session id: SessionID, expected: HealthWorkoutID?) async -> HealthDeletionStatus {
+        guard isReachable else {
+            return .retryPending(workout: expected, failure: .explained("健康尚未删除，请连接原记录手表后手动重试"))
+        }
+        guard let data = try? JSONEncoder().encode(DeletionRequest(kind: "health-deletion-v1", session: id, expected: expected)) else {
+            return .awaitingConfirmation(workout: expected)
+        }
+        return await withCheckedContinuation { continuation in
+            session.sendMessageData(data, replyHandler: { data in
+                let status = (try? JSONDecoder().decode(HealthDeletionStatus.self, from: data)) ?? .awaitingConfirmation(workout: expected)
+                continuation.resume(returning: status)
+            }, errorHandler: { _ in continuation.resume(returning: .awaitingConfirmation(workout: expected)) })
+        }
+    }
+
     nonisolated public func session(_ session: WCSession, didReceiveMessageData messageData: Data,
                                     replyHandler: @escaping (Data) -> Void) {
         let reply = ReplyHandler(replyHandler)
         Task { @MainActor [weak self] in
             guard let self else { return }
             do {
+                if let deletion = try? JSONDecoder().decode(DeletionRequest.self, from: messageData), deletion.kind == "health-deletion-v1" {
+                    let status: HealthDeletionStatus
+                    if let receiveHealthDeletion { status = try await receiveHealthDeletion(deletion.session, deletion.expected) }
+                    else { status = .awaitingConfirmation(workout: deletion.expected) }
+                    reply.call(try JSONEncoder().encode(status))
+                    return
+                }
                 let packet = try JSONDecoder().decode(SyncPacket.self, from: messageData)
                 guard packet.channel == .preparation, case .plan = packet.message.payload,
                       let receivePlan else {

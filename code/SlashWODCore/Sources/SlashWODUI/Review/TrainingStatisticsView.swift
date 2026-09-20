@@ -6,12 +6,13 @@ public struct TrainingStatisticsView: View {
     private let records: [TrainingRecord]
     private let calendar: Calendar
     private let catalog: MovementCatalog?
+    private let onDelete: ((TrainingRecord) async throws -> Void)?
     private let onNotes: (TrainingRecord) -> Void
     @State private var displayedMonth: Date
 
     public init(records: [TrainingRecord], calendar: Calendar, initialDate: Date,
-                catalog: MovementCatalog?, onNotes: @escaping (TrainingRecord) -> Void) {
-        self.records = records; self.calendar = calendar; self.catalog = catalog; self.onNotes = onNotes
+                catalog: MovementCatalog?, onDelete: ((TrainingRecord) async throws -> Void)? = nil, onNotes: @escaping (TrainingRecord) -> Void) {
+        self.records = records; self.calendar = calendar; self.catalog = catalog; self.onNotes = onNotes; self.onDelete = onDelete
         _displayedMonth = State(initialValue: initialDate)
     }
     public var body: some View {
@@ -62,7 +63,7 @@ public struct TrainingStatisticsView: View {
                             let entries = value.recordsByDay[day] ?? []
                             NavigationLink {
                                 TrainingDayListView(day: day, records: entries, calendar: calendar,
-                                                    catalog: catalog, onNotes: onNotes)
+                                                    catalog: catalog, onDelete: onDelete, onNotes: onNotes)
                             } label: {
                                 VStack(spacing: 3) {
                                     Text("\(number)").monospacedDigit()
@@ -106,21 +107,24 @@ public struct MonthSummaryCard: View {
 }
 
 public struct TrainingDayListView: View {
+    @State private var removed: Set<SessionID> = []
+    private var visibleRecords: [TrainingRecord] { records.filter { !removed.contains($0.id) } }
     private let day: CalendarDay
     private let records: [TrainingRecord]
     private let calendar: Calendar
     private let catalog: MovementCatalog?
+    private let onDelete: ((TrainingRecord) async throws -> Void)?
     private let onNotes: (TrainingRecord) -> Void
     public init(day: CalendarDay, records: [TrainingRecord], calendar: Calendar,
-                catalog: MovementCatalog?, onNotes: @escaping (TrainingRecord) -> Void) {
-        self.day = day; self.records = records; self.calendar = calendar; self.catalog = catalog; self.onNotes = onNotes
+                catalog: MovementCatalog?, onDelete: ((TrainingRecord) async throws -> Void)? = nil, onNotes: @escaping (TrainingRecord) -> Void) {
+        self.day = day; self.records = records; self.calendar = calendar; self.catalog = catalog; self.onNotes = onNotes; self.onDelete = onDelete
     }
     public var body: some View {
         ReviewPage {
-            if records.isEmpty { Text("当天没有训练记录") }
-            if !records.isEmpty {
+            if visibleRecords.isEmpty { Text("当天没有训练记录") }
+            if !visibleRecords.isEmpty {
                 switch Result(catching: {
-                    try TrainingStatistics.monthly(records: records, month: YearMonth(year: day.year, month: day.month), calendar: calendar)
+                    try TrainingStatistics.monthly(records: visibleRecords, month: YearMonth(year: day.year, month: day.month), calendar: calendar)
                 }) {
                 case .success(let source):
                     let presentation = MonthlyPresentation(source)
@@ -135,9 +139,13 @@ public struct TrainingDayListView: View {
                 case .failure: ReviewNotice("当日汇总暂不可用")
                 }
             }
-            ForEach(records, id: \.id) { record in
+            ForEach(visibleRecords, id: \.id) { record in
                 NavigationLink {
-                    TrainingDetailView(record: record, calendar: calendar, catalog: catalog, onNotes: onNotes)
+                    TrainingDetailView(record: record, calendar: calendar, catalog: catalog,
+                        onDelete: onDelete.map { action in { record in
+                            try await action(record)
+                            removed.insert(record.id)
+                        } }, onNotes: onNotes)
                 } label: {
                     ReviewCard {
                         Text(record.startedAt, format: .dateTime.hour().minute()).font(.headline)

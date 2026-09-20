@@ -5,6 +5,7 @@ import WatchKit
 
 @main
 struct SlashWODWatchApp: App {
+    @Environment(\.scenePhase) private var scenePhase
     @WKApplicationDelegateAdaptor(WorkoutApplicationDelegate.self) private var delegate
     @State private var workout = WatchWorkoutRuntime.shared
     var body: some Scene {
@@ -39,6 +40,9 @@ struct SlashWODWatchApp: App {
             .id(workout.revision)
             .foregroundStyle(SlashWODColor.textPrimary.color(for: .dark))
             .preferredColorScheme(.dark)
+            .onChange(of: scenePhase) { _, phase in
+                if phase == .active { Task { await workout.retryHealthWrites() } }
+            }
         }
     }
 }

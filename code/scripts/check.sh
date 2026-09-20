@@ -7,10 +7,15 @@ LOG_DIR="$CODE_DIR/DerivedData/check-logs"
 mkdir -p "$LOG_DIR"
 
 # 受限 coding-agent 环境不能写用户级缓存，也不能创建工具自身的嵌套 sandbox。
-# 显式启用时仅调整工具缓存/子进程选项；不跳过测试、构建或改变宿主访问权限。
+# 显式启用或检测到 Codex seatbelt 时仅调整工具缓存/子进程选项；不跳过测试、构建或改变宿主访问权限。
 SWIFT_CHECK_OPTIONS=(--package-path SlashWODCore)
 XCODE_CHECK_OPTIONS=(CODE_SIGNING_ALLOWED=NO)
-if [[ "${SLASHWOD_CONSTRAINED_BUILD:-0}" == "1" ]]; then
+CONSTRAINED_BUILD="${SLASHWOD_CONSTRAINED_BUILD:-auto}"
+if [[ "$CONSTRAINED_BUILD" == "auto" && "${CODEX_SANDBOX:-}" == "seatbelt" ]]; then
+    CONSTRAINED_BUILD=1
+    echo '检测到受限环境：使用仓库内缓存，执行完整检查。'
+fi
+if [[ "$CONSTRAINED_BUILD" == "1" ]]; then
     export CLANG_MODULE_CACHE_PATH="$CODE_DIR/DerivedData/ModuleCache"
     export SWIFTPM_MODULECACHE_OVERRIDE="$CLANG_MODULE_CACHE_PATH"
     SWIFT_CHECK_OPTIONS+=(--disable-sandbox --cache-path "$CODE_DIR/DerivedData/SwiftPMCache")

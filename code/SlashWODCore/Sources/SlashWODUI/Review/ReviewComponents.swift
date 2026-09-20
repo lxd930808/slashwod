@@ -101,7 +101,10 @@ public struct TrainingHealthStatusView: View {
             case .retryPending(let failure):
                 VStack(alignment: .leading) { StatusBadge(state: .failure); Text("\(text)：\(ReviewText.failure(failure))") }
             case .notRequested, .awaitingConfirmation, .needsAuthorization:
-                VStack(alignment: .leading) { StatusBadge(state: .unconfirmed); Text(text) }
+                VStack(alignment: .leading) {
+                    StatusBadge(state: .unconfirmed); Text(text)
+                    if health == .needsAuthorization { Text("请到系统设置 → 健康 → 数据访问与设备开启权限。再次请求不会重新弹出已拒绝的授权。").font(.caption) }
+                }
             }
         }
     }

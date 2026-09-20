@@ -2,12 +2,17 @@ import SlashWODCore
 import SwiftUI
 
 public struct TrainingDetailView: View {
+    @Environment(\.dismiss) private var dismiss
+    @State private var confirmingDelete = false
+    @State private var deleting = false
+    @State private var deletionIssue: String?
+    private let onDelete: ((TrainingRecord) async throws -> Void)?
     private let record: TrainingRecord
     private let calendar: Calendar
     private let catalog: MovementCatalog?
     private let onNotes: (TrainingRecord) -> Void
-    public init(record: TrainingRecord, calendar: Calendar, catalog: MovementCatalog?, onNotes: @escaping (TrainingRecord) -> Void) {
-        self.record = record; self.calendar = calendar; self.catalog = catalog; self.onNotes = onNotes
+    public init(record: TrainingRecord, calendar: Calendar, catalog: MovementCatalog?, onDelete: ((TrainingRecord) async throws -> Void)? = nil, onNotes: @escaping (TrainingRecord) -> Void) {
+        self.record = record; self.calendar = calendar; self.catalog = catalog; self.onNotes = onNotes; self.onDelete = onDelete
     }
     public var body: some View {
         ReviewPage {
@@ -56,6 +61,22 @@ public struct TrainingDetailView: View {
             CourseAdviceView(content: record.startSnapshot.content, recommendations: record.startSnapshot.recommendations,
                              catalog: catalog, frozen: true)
             ReviewCard { TrainingHealthStatusView(record.conclusion) }
+            if onDelete != nil {
+                Button("删除训练记录", role: .destructive) { confirmingDelete = true }.disabled(deleting)
+                if let deletionIssue { ReviewNotice(deletionIssue) }
+            }
         }.navigationTitle("训练详情")
+        .confirmationDialog("删除这次训练？", isPresented: $confirmingDelete, titleVisibility: .visible) {
+            Button("删除训练", role: .destructive) {
+                deleting = true
+                Task {
+                    do { try await onDelete?(record); dismiss() }
+                    catch { deletionIssue = "删除尚未全部确认，请查看统计页的健康删除待处理入口。\(error)" }
+                    deleting = false
+                }
+            }
+        } message: {
+            Text("App 记录将从统计中移除，单独确认的能力保留。仅删除可准确关联的本 App 健康训练；健康删除未完成时会保留重试入口。")
+        }
     }
 }

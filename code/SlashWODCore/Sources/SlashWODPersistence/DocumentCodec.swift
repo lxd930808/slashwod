@@ -46,10 +46,11 @@ extension TrainingRecord {
 
 extension PersistenceDocument {
     func replacing(trainings: [TrainingRecord]? = nil, preparation: TrainingPreparation? = nil,
-                   retiredPlans: [RetiredPlan]? = nil, abilities: AbilityProfile? = nil) -> PersistenceDocument {
+                   retiredPlans: [RetiredPlan]? = nil, abilities: AbilityProfile? = nil,
+                   deletedTrainings: [DeletedTraining]? = nil) -> PersistenceDocument {
         let d = contents
         return PersistenceDocument(contents: LocalData(trainings: trainings ?? d.trainings,
-            deletedTrainings: d.deletedTrainings, abilities: abilities ?? d.abilities, personalProfile: d.personalProfile,
+            deletedTrainings: deletedTrainings ?? d.deletedTrainings, abilities: abilities ?? d.abilities, personalProfile: d.personalProfile,
             preparation: preparation ?? d.preparation, retiredPlans: retiredPlans ?? d.retiredPlans,
             aiConsent: d.aiConsent, displayPreferences: d.displayPreferences))
     }

@@ -4,7 +4,7 @@ import Observation
 
 /// 存储状态与领域训练状态分离。此类从不调用 reducer，也不重新计时。
 @MainActor
-@Observable public final class LocalTrainingRepository: TrainingReviewRepository {
+@Observable public final class LocalTrainingRepository: TrainingReviewRepository, HealthTrainingRepository {
     private let store: any PersistenceDocumentStore
     private var document: PersistenceDocument
     @ObservationIgnored private var committedBytes: Data?
@@ -112,6 +112,45 @@ import Observation
         guard document.contents.abilities == expecting else { throw PersistenceError.concurrentModification }
         _ = try AbilityProfileEditor(profile: profile, catalog: MovementCatalog())
         try persist(document.replacing(abilities: profile))
+    }
+
+    public func updateHealth(_ status: EndedHealthWriteStatus, for id: SessionID) throws {
+        let original = try find(id)
+        guard let end = original.endedAt, original.localSave == .saved else { throw PersistenceError.invalidSaveState }
+        let updated = try TrainingRecord(id: original.id, startedAt: original.startedAt,
+            conclusion: .ended(at: end, health: status), segments: original.segments, pauses: original.pauses,
+            heartRate: original.heartRate, activeEnergy: original.activeEnergy, startSnapshot: original.startSnapshot,
+            notes: original.notes, localSave: original.localSave, phoneSync: original.phoneSync)
+        try persist(document.replacing(updated))
+    }
+
+    public func deleteTraining(id: SessionID, status: HealthDeletionStatus) throws {
+        if document.contents.deletedTrainings.contains(where: { $0.id == id }) { return }
+        let record = document.contents.trainings.first { $0.id == id }
+        var retired = document.contents.retiredPlans
+        if let record, !retired.contains(where: { $0.id == record.startSnapshot.planID }) {
+            retired.append(RetiredPlan(id: record.startSnapshot.planID, version: record.startSnapshot.planVersion, reason: .used))
+        }
+        let d = document.contents
+        let pending = d.preparation.pendingPlan?.id == record?.startSnapshot.planID ? nil : d.preparation.pendingPlan
+        try persist(document.replacing(trainings: d.trainings.filter { $0.id != id },
+            preparation: TrainingPreparation(draft: d.preparation.draft, pendingPlan: pending), retiredPlans: retired,
+            deletedTrainings: d.deletedTrainings + [DeletedTraining(id: id, healthDeletion: status)]))
+    }
+
+    public func updateHealthDeletion(_ status: HealthDeletionStatus, for id: SessionID) throws {
+        guard document.contents.deletedTrainings.contains(where: { $0.id == id }) else { throw PersistenceError.recordNotFound(id) }
+        let deleted = document.contents.deletedTrainings.map { $0.id == id ? DeletedTraining(id: id, healthDeletion: status) : $0 }
+        try persist(document.replacing(deletedTrainings: deleted))
+    }
+
+    public func exportBackup() throws -> Data { try BackupService.export(document.contents) }
+
+    /// T18 在用户选择文件并确认恢复后调用；解码/合并/原子提交全部成功才报告完成。
+    public func importBackup(_ bytes: Data) throws -> [String] {
+        let result = try BackupService.merge(BackupService.decode(bytes), into: document.contents, isNewLibrary: committedBytes == nil)
+        try persist(PersistenceDocument(contents: result.data))
+        return result.notices
     }
 
     private func find(_ id: SessionID) throws -> TrainingRecord {

@@ -16,6 +16,8 @@ final class WatchWorkoutRuntime {
     private(set) var revision = 0
     private let device = HealthKitWorkoutDevice()
     private let preparation = WatchConnectivityPlanTransport()
+    private var health: HealthCoordinator?
+    private var repository: LocalTrainingRepository?
     private var mirror: WorkoutMirrorBinding?
     private var coordinator: SyncCoordinator?
     private var receiver: SyncReceiver?
@@ -25,13 +27,36 @@ final class WatchWorkoutRuntime {
 
     private init() {
         do {
+            try openHealthRepository()
             let store = try journalStore()
             if let journal = try store.load() {
                 try install(plan: journal.plan, store: store)
                 startID = controller?.state.id
             }
         } catch { issue = "无法读取训练恢复资料：\(error)" }
+        preparation.receiveHealthDeletion = { [weak self] id, expected in
+            guard let self, let health = self.health, let repository = self.repository else {
+                return .awaitingConfirmation(workout: expected)
+            }
+            try await health.deleteTraining(id, expected: expected)
+            return repository.snapshot().contents.deletedTrainings.first { $0.id == id }?.healthDeletion ?? .awaitingConfirmation(workout: expected)
+        }
+        preparation.activate()
         device.onMirrorChannel = { [weak self] channel in self?.bindMirror(channel) }
+    }
+    private func openHealthRepository() throws {
+        let initial = LocalData(trainings: [], deletedTrainings: [],
+            abilities: try AbilityProfile(records: [], selections: [], deletedRecordIDs: []),
+            personalProfile: PersonalProfile(nickname: nil, birthMonth: nil, sex: nil, height: nil, bodyWeight: nil),
+            preparation: TrainingPreparation(draft: nil, pendingPlan: nil), retiredPlans: [],
+            aiConsent: AIConsent(courseParsing: false, abilityRecommendations: false, bodyInformation: false, providerModelTraining: false),
+            displayPreferences: DisplayPreferences(weightUnit: .kg))
+        let repository = try LocalTrainingRepository(store: SwiftDataDocumentStore(url: directory.appending(path: "trainings.store")),
+                                                     initialData: initial)
+        self.repository = repository
+        let health = try HealthCoordinator(repository: repository, service: HealthKitHealthService(),
+            journalStore: WorkoutFileStore(url: directory.appending(path: "health-journal.json")))
+        self.health = health
     }
     private func journalStore() throws -> WorkoutJournalStore {
         try WorkoutJournalStore(store: WorkoutFileStore(url: directory.appending(path: "active.json")))
@@ -47,22 +72,30 @@ final class WatchWorkoutRuntime {
         try install(plan: plan, store: journalStore())
     }
     private func install(plan: ConfirmedPlan, store: WorkoutJournalStore) throws {
-        let initial = LocalData(trainings: [], deletedTrainings: [],
-            abilities: try AbilityProfile(records: [], selections: [], deletedRecordIDs: []),
-            personalProfile: PersonalProfile(nickname: nil, birthMonth: nil, sex: nil, height: nil, bodyWeight: nil),
-            preparation: TrainingPreparation(draft: nil, pendingPlan: nil), retiredPlans: [],
-            aiConsent: AIConsent(courseParsing: false, abilityRecommendations: false, bodyInformation: false, providerModelTraining: false),
-            displayPreferences: DisplayPreferences(weightUnit: .kg))
-        let repository = try LocalTrainingRepository(store: SwiftDataDocumentStore(url: directory.appending(path: "trainings.store")),
-                                                     initialData: initial)
+        if repository == nil { try openHealthRepository() }
+        guard let repository else { throw PersistenceError.storageUnavailable }
         let next = try WorkoutController(plan: plan, device: device, store: store, repository: repository)
+        next.onLocalCompletion = { [weak self] id in
+            do { try await self?.health?.localTrainingEnded(id) }
+            catch { self?.issue = "App 记录已保留，健康保存尚未确认：\(error)" }
+        }
         next.onChange = { [weak self] in self?.revision += 1 }
         controller = next
+        Task { [weak self] in await self?.retryHealthWrites() }
         if let id = next.state.id ?? startID {
             coordinator = try SyncCoordinator(plan: plan, sessionID: id, preparation: preparation)
             receiver = try SyncReceiver(channel: .mirror(instance: UUID()), sessionID: id, planVersion: plan.version,
                 store: WorkoutFileStore(url: directory.appending(path: "mirror-inbox.json")))
         }
+    }
+    func retryHealthWrites() async {
+        do {
+            // 只接纳本机训练日志产生的完成身份，不扫描导入记录。
+            if let id = controller?.state.id, controller?.state.phase == .finished {
+                try await health?.localTrainingEnded(id)
+            }
+            try await health?.retryRecoverableWrites()
+        } catch { issue = "健康保存尚未确认：\(error)" }
     }
     private func bindMirror(_ channel: HealthKitMirrorChannel) {
         guard let controller, let coordinator, let receiver else { return }

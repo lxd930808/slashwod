@@ -8,6 +8,7 @@ public final class WorkoutController {
     public private(set) var journal: WorkoutJournal
     public private(set) var lastIssue: String?
     public private(set) var requiresRecovery: Bool
+    public var onLocalCompletion: (@MainActor (SessionID) async -> Void)?
     public var onFinalSnapshot: (@MainActor () async -> Void)?
     private var defersEndCleanup = false
     public var onChange: (@MainActor () -> Void)?
@@ -135,6 +136,7 @@ public final class WorkoutController {
     /// 远端结束时，T06 必须先提交并发送回执，再释放镜像会话。
     public func completeEnd() async {
         guard state.phase == .finished else { return }
+        if let id = state.id { await onLocalCompletion?(id) }
         await onFinalSnapshot?()
         device.endConfirmedSession()
     }
@@ -227,6 +229,7 @@ public final class WorkoutController {
 
     public func completedRecord() throws -> TrainingRecord? {
         guard let completion = state.completion else { return nil }
+        if let repository, repository.snapshot().contents.deletedTrainings.contains(where: { $0.id == completion.id }) { return nil }
         let cutoff = completion.conclusion.recordedThrough
         let samples = journal.heartRate.filter { $0.timestamp >= completion.startedAt && $0.timestamp <= cutoff }
         let gaps = try journal.gaps.compactMap { gap -> HeartRateGap? in
@@ -240,12 +243,24 @@ public final class WorkoutController {
                 during: RecordedInterval(start: completion.startedAt, end: cutoff), pauses: completion.pauses,
                 coverage: .incomplete).recordValue()
         } else { energy = try EstimatedActiveEnergy(kilocalories: nil, completeness: .missingSamples) }
-        return try completion.makeRecord(heartRate: HeartRateSeries(samples: samples, gaps: gaps), activeEnergy: energy,
+        let result = try completion.makeRecord(heartRate: HeartRateSeries(samples: samples, gaps: gaps), activeEnergy: energy,
             notes: TrainingNotes(strengthAndSkill: nil, wod: nil, conditioning: nil), localSave: .notSaved, phoneSync: .notRequested)
+        if let repository, let durable = try repository.durableRecord(id: completion.id), durable.localSave == .saved {
+            // 健康结果与补记可独立更新；不可借同 ID 接纳另一份结束/过程数据。
+            guard durable.startedAt == result.startedAt, durable.recordedThrough == result.recordedThrough,
+                  durable.conclusion.isInterrupted == result.conclusion.isInterrupted,
+                  durable.startSnapshot == result.startSnapshot, durable.segments == result.segments,
+                  durable.pauses == result.pauses, durable.heartRate == result.heartRate,
+                  durable.activeEnergy == result.activeEnergy else { throw PersistenceError.identityConflict(result.id) }
+            return durable
+        }
+        return result
     }
 
     public func preserveCompletion() throws {
         guard let repository, let record = try completedRecord() else { return }
+        if repository.snapshot().contents.deletedTrainings.contains(where: { $0.id == record.id }) { return }
+        if record.localSave == .saved { return }
         _ = try repository.stage(record)
         _ = try repository.retry(id: record.id)
     }
