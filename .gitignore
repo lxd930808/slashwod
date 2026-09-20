@@ -1,0 +1,40 @@
+# macOS
+.DS_Store
+._*
+
+# Xcode: local user state and generated build products
+DerivedData/
+build/
+*.xcuserstate
+xcuserdata/
+*.xcscmblueprint
+*.xccheckout
+*.hmap
+*.ipa
+*.dSYM
+*.dSYM.zip
+*.xcarchive
+*.xcresult
+
+# Swift Package Manager: keep Package.resolved under version control
+.build/
+.swiftpm/
+
+# Local credentials and signing assets
+.env
+.env.*
+!.env.example
+*.p12
+*.p8
+*.mobileprovision
+*.provisionprofile
+**/Secrets.xcconfig
+
+# Local scratch files; shared agent instructions and plans stay tracked
+.venv/
+__pycache__/
+*.pyc
+node_modules/
+*.swp
+*.swo
+*~
