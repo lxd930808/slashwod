@@ -1,0 +1,52 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<title>Watch · 恢复与中断</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<style>
+body{margin:0;font-family:-apple-system,"SF Compact Text","PingFang SC",system-ui,sans-serif;background:#000000;color:#FFFFFF;-webkit-font-smoothing:antialiased}
+a{color:#FF8A62;text-decoration:none}
+a:hover{color:#FFB396}
+</style>
+</helmet>
+<div style="width: 410px; height: 502px; box-sizing: border-box; background: #000000; color: #FFFFFF; border-radius: 58px; overflow: hidden; padding: 26px 22px 22px 22px; display: flex; flex-direction: column; gap: 12px;">
+
+  <div style="background: #14200F; border: 1px solid #2E5A22; border-radius: 22px; padding: 13px 15px; display: flex; align-items: center; gap: 10px;">
+    <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="#8FD7AE" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round" style="flex-shrink: 0;"><path d="M20 6 9 17l-5-5"/></svg>
+    <div style="flex-grow: 1; display: flex; flex-direction: column; gap: 2px;">
+      <span style="font-size: 17px; font-weight: 700; color: #8FD7AE;">已恢复训练</span>
+      <span style="font-size: 13px; line-height: 1.4; color: #A9C6B0;">回到 WOD 阶段，保持原来的运行状态</span>
+    </div>
+  </div>
+
+  <span style="font-size: 60px; font-weight: 700; letter-spacing: -2px; font-variant-numeric: tabular-nums; line-height: 1; color: #FF6A3D;">27:18</span>
+
+  <div style="height: 1px; background: #2A2A2E;"></div>
+
+  <span style="font-size: 13px; font-weight: 700; letter-spacing: 0.4px; color: #6F6C66;">若系统无法恢复，则改为：</span>
+
+  <div style="background: #221C0B; border: 1px solid #52441A; border-radius: 22px; padding: 13px 15px; display: flex; flex-direction: column; gap: 8px;">
+    <div style="display: flex; align-items: center; gap: 9px;">
+      <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="#F5B93F" stroke-width="2.4" stroke-linecap="round" style="flex-shrink: 0;"><circle cx="12" cy="12" r="9.2"/><path d="M12 7.6v5"/><circle cx="12" cy="16.6" r="0.9" fill="#F5B93F" stroke="none"/></svg>
+      <span style="flex-grow: 1; font-size: 16px; font-weight: 700; color: #F5D68F;">训练中断 · 数据不完整</span>
+    </div>
+    <p style="margin: 0; font-size: 14px; line-height: 1.45; color: #D7C596;">已保留记录，截至 19:41。之后无法确认的时间不补算，也不写入 Apple「健康」。</p>
+  </div>
+
+  <a href="WStart.dc.html" style="margin-top: auto; width: 100%; height: 58px; border-radius: 29px; background: #FF6A3D; color: #24120A; display: flex; align-items: center; justify-content: center; font-size: 18px; font-weight: 700;">沿用课表，接着练</a>
+  <p style="margin: 0 4px; text-align: center; font-size: 12.5px; line-height: 1.4; color: #6F6C66;">将形成一条新的独立记录</p>
+
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":410,"height":502}}'>
+class Component extends DCLogic {
+  renderVals() { return {}; }
+}
+</script>
+</body>
+</html>

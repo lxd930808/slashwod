@@ -1,0 +1,76 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<title>本地保存失败</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<style>
+body{margin:0;font-family:-apple-system,"SF Pro Text","PingFang SC",system-ui,sans-serif;background:#F4F2EE;-webkit-font-smoothing:antialiased}
+a{color:#C2431C;text-decoration:none}
+a:hover{color:#8F3012}
+</style>
+</helmet>
+<div style="width: 393px; height: 852px; box-sizing: border-box; background: #F4F2EE; color: #16150F; position: relative; overflow: hidden;">
+
+  <div style="box-sizing: border-box; padding: 84px 20px 0 20px; display: flex; flex-direction: column; gap: 16px;">
+
+    <div style="width: 66px; height: 66px; border-radius: 22px; background: #FBE2DB; display: flex; align-items: center; justify-content: center;">
+      <svg width="30" height="30" viewBox="0 0 24 24" fill="none" stroke="#9E3A1A" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="9.2"/><path d="M12 7.4v5.6"/><circle cx="12" cy="16.8" r="1" fill="#9E3A1A" stroke="none"/></svg>
+    </div>
+
+    <div style="display: flex; flex-direction: column; gap: 7px;">
+      <h1 style="margin: 0; font-size: 28px; font-weight: 700; letter-spacing: -0.4px;">训练已结束，但未能保存</h1>
+      <p style="margin: 0; font-size: 15px; line-height: 1.6; color: #5B5850;">本次训练已在 19:00 结束，SlashWOD 本机记录暂时没有写入成功。已取得的数据仍在，等待重试。</p>
+    </div>
+
+    <div style="background: #FFFFFF; border-radius: 20px; padding: 6px 4px; box-shadow: 0 1px 2px rgba(22,21,15,0.05);">
+      <div style="display: flex; align-items: center; gap: 10px; padding: 12px 14px;">
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#2C7A46" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6 9 17l-5-5"/></svg>
+        <span style="flex-grow: 1; font-size: 15px;">训练已结束</span>
+        <span style="font-size: 14px; font-weight: 600; color: #6E6A60; font-variant-numeric: tabular-nums;">19:00</span>
+      </div>
+      <div style="height: 1px; background: #F0ECE5; margin: 0 14px;"></div>
+      <div style="display: flex; align-items: center; gap: 10px; padding: 12px 14px;">
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#2C7A46" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6 9 17l-5-5"/></svg>
+        <span style="flex-grow: 1; font-size: 15px;">Watch 记录已收到</span>
+        <span style="font-size: 14px; font-weight: 600; color: #6E6A60;">31:05 · 2 阶段</span>
+      </div>
+      <div style="height: 1px; background: #F0ECE5; margin: 0 14px;"></div>
+      <div style="display: flex; align-items: center; gap: 10px; padding: 12px 14px;">
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#9E3A1A" stroke-width="2.4" stroke-linecap="round"><path d="M6 6l12 12M18 6 6 18"/></svg>
+        <span style="flex-grow: 1; font-size: 15px; font-weight: 600;">写入本机记录</span>
+        <span style="font-size: 14px; font-weight: 600; color: #9E3A1A;">失败</span>
+      </div>
+      <div style="height: 1px; background: #F0ECE5; margin: 0 14px;"></div>
+      <div style="display: flex; align-items: center; gap: 10px; padding: 12px 14px;">
+        <span style="width: 18px; height: 18px; border-radius: 9px; border: 2px solid #E3DFD8; box-sizing: border-box;"></span>
+        <span style="flex-grow: 1; font-size: 15px; color: #8C887E;">保存到 Apple「健康」</span>
+        <span style="font-size: 14px; color: #8C887E;">等待本机保存</span>
+      </div>
+    </div>
+
+    <div style="background: #FBF0DF; border-radius: 16px; padding: 13px 14px; display: flex; gap: 10px; align-items: flex-start;">
+      <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="#7A5410" stroke-width="2" stroke-linecap="round" style="flex-shrink: 0; margin-top: 2px;"><path d="M12 8.6v4.8"/><circle cx="12" cy="16.6" r="0.9" fill="#7A5410" stroke="none"/><circle cx="12" cy="12" r="9.2"/></svg>
+      <p style="margin: 0; font-size: 13px; line-height: 1.6; color: #7A5410;">重试不会重新计时或重复创建训练，结束时间仍为 19:00。选择「稍后处理」不代表放弃，首页会保留待处理入口。</p>
+    </div>
+
+  </div>
+
+  <div style="position: absolute; left: 0; right: 0; bottom: 0; padding: 16px 20px 32px 20px; display: flex; flex-direction: column; gap: 10px;">
+    <button type="button" style="width: 100%; height: 54px; border-radius: 17px; border: none; background: #C2431C; color: #FFFFFF; font-size: 17px; font-weight: 700;">重试保存</button>
+    <a href="Main.dc.html" style="width: 100%; height: 52px; border-radius: 16px; background: #FFFFFF; border: 1px solid #E3DFD8; color: #16150F; display: flex; align-items: center; justify-content: center; font-size: 16px; font-weight: 600;">稍后处理</a>
+  </div>
+
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":393,"height":852}}'>
+class Component extends DCLogic {
+  renderVals() { return {}; }
+}
+</script>
+</body>
+</html>

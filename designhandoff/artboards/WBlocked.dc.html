@@ -1,0 +1,42 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<title>Watch · 内容未同步</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<style>
+body{margin:0;font-family:-apple-system,"SF Compact Text","PingFang SC",system-ui,sans-serif;background:#000000;color:#FFFFFF;-webkit-font-smoothing:antialiased}
+a{color:#FF8A62;text-decoration:none}
+a:hover{color:#FFB396}
+</style>
+</helmet>
+<div style="width: 410px; height: 502px; box-sizing: border-box; background: #000000; color: #FFFFFF; border-radius: 58px; overflow: hidden; padding: 30px 24px 26px 24px; display: flex; flex-direction: column; gap: 16px;">
+
+  <div style="display: flex; align-items: center; gap: 8px;">
+    <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="#FF8A62" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M13 3 6 13h5l-1 8 7-10h-5z"/></svg>
+    <span style="font-size: 17px; font-weight: 600; color: #FF8A62;">SlashWOD</span>
+  </div>
+
+  <div style="flex-grow: 1; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 14px; text-align: center;">
+    <div style="width: 66px; height: 66px; border-radius: 33px; background: #2A1B14; display: flex; align-items: center; justify-content: center;">
+      <svg width="32" height="32" viewBox="0 0 24 24" fill="none" stroke="#FF8A62" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="9.2"/><path d="M12 7.4v5.6"/><circle cx="12" cy="16.8" r="1" fill="#FF8A62" stroke="none"/></svg>
+    </div>
+    <h1 style="margin: 0; font-size: 23px; font-weight: 700; line-height: 1.3;">还没有当天训练内容</h1>
+    <p style="margin: 0; font-size: 17px; line-height: 1.45; color: #B5B2AB;">请在 iPhone 录入并确认后同步，同步完成才能开始记录。</p>
+  </div>
+
+  <button type="button" style="width: 100%; height: 56px; border-radius: 28px; border: none; background: #1F1F23; color: #FFFFFF; font-size: 18px; font-weight: 600;">检查同步</button>
+
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":410,"height":502}}'>
+class Component extends DCLogic {
+  renderVals() { return {}; }
+}
+</script>
+</body>
+</html>

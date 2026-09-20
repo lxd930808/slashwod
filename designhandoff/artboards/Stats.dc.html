@@ -1,0 +1,140 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<title>统计 · 月历与月度汇总</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<style>
+body{margin:0;font-family:-apple-system,"SF Pro Text","PingFang SC",system-ui,sans-serif;background:#F4F2EE;-webkit-font-smoothing:antialiased}
+a{color:#C2431C;text-decoration:none}
+a:hover{color:#8F3012}
+</style>
+</helmet>
+<div style="width: 393px; height: 852px; box-sizing: border-box; background: #F4F2EE; color: #16150F; position: relative; overflow: hidden;">
+
+  <div style="box-sizing: border-box; padding: 62px 20px 0 20px; display: flex; flex-direction: column; gap: 14px;">
+
+    <h1 style="margin: 0; font-size: 34px; font-weight: 700; letter-spacing: -0.6px;">统计</h1>
+
+    <div style="background: #FFFFFF; border-radius: 22px; padding: 14px 14px 12px 14px; display: flex; flex-direction: column; gap: 10px; box-shadow: 0 1px 2px rgba(22,21,15,0.05);">
+
+      <div style="display: flex; align-items: center;">
+        <button type="button" aria-label="上一月" style="width: 36px; height: 36px; border-radius: 12px; border: none; background: transparent; color: #5B5850; display: flex; align-items: center; justify-content: center;">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="m15 5-7 7 7 7"/></svg>
+        </button>
+        <span style="flex-grow: 1; text-align: center; font-size: 17px; font-weight: 700;">2026 年 9 月</span>
+        <button type="button" aria-label="下一月" style="width: 36px; height: 36px; border-radius: 12px; border: none; background: transparent; color: #CFC9BE; display: flex; align-items: center; justify-content: center;">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="m9 5 7 7-7 7"/></svg>
+        </button>
+      </div>
+
+      <div style="display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 2px;">
+        <span style="text-align: center; font-size: 12px; font-weight: 600; color: #8C887E;">一</span>
+        <span style="text-align: center; font-size: 12px; font-weight: 600; color: #8C887E;">二</span>
+        <span style="text-align: center; font-size: 12px; font-weight: 600; color: #8C887E;">三</span>
+        <span style="text-align: center; font-size: 12px; font-weight: 600; color: #8C887E;">四</span>
+        <span style="text-align: center; font-size: 12px; font-weight: 600; color: #8C887E;">五</span>
+        <span style="text-align: center; font-size: 12px; font-weight: 600; color: #8C887E;">六</span>
+        <span style="text-align: center; font-size: 12px; font-weight: 600; color: #8C887E;">日</span>
+      </div>
+
+      <div style="display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 2px;">
+        <span></span>
+        <a href="DayList.dc.html" style="height: 42px; border-radius: 12px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; color: #16150F;"><span style="font-size: 15px; font-variant-numeric: tabular-nums;">1</span><span style="width: 5px; height: 5px; border-radius: 3px; background: #C2431C;"></span></a>
+        <span style="height: 42px; display: flex; align-items: center; justify-content: center; font-size: 15px; color: #9A958A; font-variant-numeric: tabular-nums;">2</span>
+        <a href="DayList.dc.html" style="height: 42px; border-radius: 12px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; color: #16150F;"><span style="font-size: 15px; font-variant-numeric: tabular-nums;">3</span><span style="width: 5px; height: 5px; border-radius: 3px; background: #C2431C;"></span></a>
+        <span style="height: 42px; display: flex; align-items: center; justify-content: center; font-size: 15px; color: #9A958A; font-variant-numeric: tabular-nums;">4</span>
+        <a href="DayList.dc.html" style="height: 42px; border-radius: 12px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; color: #16150F;"><span style="font-size: 15px; font-variant-numeric: tabular-nums;">5</span><span style="width: 5px; height: 5px; border-radius: 3px; background: #C2431C;"></span></a>
+        <span style="height: 42px; display: flex; align-items: center; justify-content: center; font-size: 15px; color: #9A958A; font-variant-numeric: tabular-nums;">6</span>
+
+        <a href="DayList.dc.html" style="height: 42px; border-radius: 12px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; color: #16150F;"><span style="font-size: 15px; font-variant-numeric: tabular-nums;">7</span><span style="width: 5px; height: 5px; border-radius: 3px; background: #C2431C;"></span></a>
+        <span style="height: 42px; display: flex; align-items: center; justify-content: center; font-size: 15px; color: #9A958A; font-variant-numeric: tabular-nums;">8</span>
+        <a href="DayList.dc.html" style="height: 42px; border-radius: 12px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; color: #16150F;"><span style="font-size: 15px; font-variant-numeric: tabular-nums;">9</span><span style="width: 5px; height: 5px; border-radius: 3px; background: #C2431C;"></span></a>
+        <span style="height: 42px; display: flex; align-items: center; justify-content: center; font-size: 15px; color: #9A958A; font-variant-numeric: tabular-nums;">10</span>
+        <a href="DayList.dc.html" style="height: 42px; border-radius: 12px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; color: #16150F;"><span style="font-size: 15px; font-variant-numeric: tabular-nums;">11</span><span style="width: 5px; height: 5px; border-radius: 3px; background: #C2431C;"></span></a>
+        <a href="DayList.dc.html" style="height: 42px; border-radius: 12px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; color: #16150F;"><span style="font-size: 15px; font-variant-numeric: tabular-nums;">12</span><span style="width: 5px; height: 5px; border-radius: 3px; background: #C2431C;"></span></a>
+        <span style="height: 42px; display: flex; align-items: center; justify-content: center; font-size: 15px; color: #9A958A; font-variant-numeric: tabular-nums;">13</span>
+
+        <a href="DayList.dc.html" style="height: 42px; border-radius: 12px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; color: #16150F;"><span style="font-size: 15px; font-variant-numeric: tabular-nums;">14</span><span style="width: 5px; height: 5px; border-radius: 3px; background: #C2431C;"></span></a>
+        <span style="height: 42px; display: flex; align-items: center; justify-content: center; font-size: 15px; color: #9A958A; font-variant-numeric: tabular-nums;">15</span>
+        <a href="DayList.dc.html" style="height: 42px; border-radius: 12px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; color: #16150F;"><span style="font-size: 15px; font-variant-numeric: tabular-nums;">16</span><span style="width: 5px; height: 5px; border-radius: 3px; background: #C2431C;"></span></a>
+        <span style="height: 42px; display: flex; align-items: center; justify-content: center; font-size: 15px; color: #9A958A; font-variant-numeric: tabular-nums;">17</span>
+        <a href="DayList.dc.html" style="height: 42px; border-radius: 12px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; color: #16150F;"><span style="font-size: 15px; font-variant-numeric: tabular-nums;">18</span><span style="width: 5px; height: 5px; border-radius: 3px; background: #7A5410;"></span></a>
+        <span style="height: 42px; display: flex; align-items: center; justify-content: center; font-size: 15px; color: #9A958A; font-variant-numeric: tabular-nums;">19</span>
+        <a href="DayList.dc.html" style="height: 42px; border-radius: 12px; background: #C2431C; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; color: #FFFFFF;"><span style="font-size: 15px; font-weight: 700; font-variant-numeric: tabular-nums;">20</span><span style="display: flex; gap: 3px;"><span style="width: 5px; height: 5px; border-radius: 3px; background: #FFFFFF;"></span><span style="width: 5px; height: 5px; border-radius: 3px; background: #FFFFFF;"></span></span></a>
+
+        <span style="height: 42px; display: flex; align-items: center; justify-content: center; font-size: 15px; color: #CFC9BE; font-variant-numeric: tabular-nums;">21</span>
+        <span style="height: 42px; display: flex; align-items: center; justify-content: center; font-size: 15px; color: #CFC9BE; font-variant-numeric: tabular-nums;">22</span>
+        <span style="height: 42px; display: flex; align-items: center; justify-content: center; font-size: 15px; color: #CFC9BE; font-variant-numeric: tabular-nums;">23</span>
+        <span style="height: 42px; display: flex; align-items: center; justify-content: center; font-size: 15px; color: #CFC9BE; font-variant-numeric: tabular-nums;">24</span>
+        <span style="height: 42px; display: flex; align-items: center; justify-content: center; font-size: 15px; color: #CFC9BE; font-variant-numeric: tabular-nums;">25</span>
+        <span style="height: 42px; display: flex; align-items: center; justify-content: center; font-size: 15px; color: #CFC9BE; font-variant-numeric: tabular-nums;">26</span>
+        <span style="height: 42px; display: flex; align-items: center; justify-content: center; font-size: 15px; color: #CFC9BE; font-variant-numeric: tabular-nums;">27</span>
+
+        <span style="height: 42px; display: flex; align-items: center; justify-content: center; font-size: 15px; color: #CFC9BE; font-variant-numeric: tabular-nums;">28</span>
+        <span style="height: 42px; display: flex; align-items: center; justify-content: center; font-size: 15px; color: #CFC9BE; font-variant-numeric: tabular-nums;">29</span>
+        <span style="height: 42px; display: flex; align-items: center; justify-content: center; font-size: 15px; color: #CFC9BE; font-variant-numeric: tabular-nums;">30</span>
+      </div>
+
+      <div style="display: flex; align-items: center; gap: 14px; padding: 4px 4px 0 4px; border-top: 1px solid #F0ECE5;">
+        <span style="display: inline-flex; align-items: center; gap: 5px; font-size: 11px; color: #6E6A60; margin-top: 8px;"><span style="width: 5px; height: 5px; border-radius: 3px; background: #C2431C;"></span>有训练</span>
+        <span style="display: inline-flex; align-items: center; gap: 5px; font-size: 11px; color: #6E6A60; margin-top: 8px;"><span style="width: 5px; height: 5px; border-radius: 3px; background: #7A5410;"></span>含中断记录</span>
+      </div>
+
+    </div>
+
+    <div style="display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px;">
+      <div style="background: #FFFFFF; border-radius: 18px; padding: 13px 14px; display: flex; flex-direction: column; gap: 3px; box-shadow: 0 1px 2px rgba(22,21,15,0.05);">
+        <span style="font-size: 12px; font-weight: 600; color: #6E6A60;">训练天数</span>
+        <span style="font-size: 26px; font-weight: 700; font-variant-numeric: tabular-nums; line-height: 1.15;">11 天</span>
+      </div>
+      <div style="background: #FFFFFF; border-radius: 18px; padding: 13px 14px; display: flex; flex-direction: column; gap: 3px; box-shadow: 0 1px 2px rgba(22,21,15,0.05);">
+        <span style="font-size: 12px; font-weight: 600; color: #6E6A60;">训练次数</span>
+        <span style="font-size: 26px; font-weight: 700; font-variant-numeric: tabular-nums; line-height: 1.15;">13 次</span>
+      </div>
+      <div style="background: #FFFFFF; border-radius: 18px; padding: 13px 14px; display: flex; flex-direction: column; gap: 3px; box-shadow: 0 1px 2px rgba(22,21,15,0.05);">
+        <span style="font-size: 12px; font-weight: 600; color: #6E6A60;">累计时长</span>
+        <span style="font-size: 26px; font-weight: 700; font-variant-numeric: tabular-nums; line-height: 1.15;">8 时 04 分</span>
+      </div>
+      <div style="background: #FFFFFF; border-radius: 18px; padding: 13px 14px; display: flex; flex-direction: column; gap: 3px; box-shadow: 0 1px 2px rgba(22,21,15,0.05);">
+        <span style="font-size: 12px; font-weight: 600; color: #6E6A60;">活动热量（估算）</span>
+        <span style="font-size: 26px; font-weight: 700; font-variant-numeric: tabular-nums; line-height: 1.15;">4 210</span>
+        <span style="font-size: 11px; color: #7A5410;">2 次缺少热量数据</span>
+      </div>
+    </div>
+
+    <div style="display: flex; align-items: flex-start; gap: 8px; padding: 0 2px;">
+      <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="#6E6A60" stroke-width="2" stroke-linecap="round" style="flex-shrink: 0; margin-top: 2px;"><circle cx="12" cy="12" r="9.2"/><path d="M12 11v5.4"/><circle cx="12" cy="7.9" r="0.9" fill="#6E6A60" stroke="none"/></svg>
+      <p style="margin: 0; font-size: 12px; line-height: 1.55; color: #6E6A60;">含 1 条中断记录，数据不完整。时长与热量已扣除主动暂停，缺失部分不按 0 计入。</p>
+    </div>
+
+  </div>
+
+  <div style="position: absolute; left: 16px; right: 16px; bottom: 16px; height: 60px; display: flex; align-items: center; justify-content: space-around; background: rgba(255,255,255,0.80); backdrop-filter: saturate(180%) blur(24px); -webkit-backdrop-filter: saturate(180%) blur(24px); border: 1px solid rgba(22,21,15,0.07); border-radius: 26px; box-shadow: 0 10px 30px rgba(22,21,15,0.12);">
+    <a href="Main.dc.html" style="width: 92px; min-height: 48px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px; color: #6E6A60;">
+      <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M13 3 6 13h5l-1 8 7-10h-5z"/></svg>
+      <span style="font-size: 11px; font-weight: 600;">今日</span>
+    </a>
+    <a href="Stats.dc.html" style="width: 92px; min-height: 48px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px; color: #C2431C;">
+      <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="5" width="18" height="16" rx="3.4"/><path d="M3 10h18M8 3v4M16 3v4"/></svg>
+      <span style="font-size: 11px; font-weight: 600;">统计</span>
+    </a>
+    <a href="Profile.dc.html" style="width: 92px; min-height: 48px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px; color: #6E6A60;">
+      <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="8" r="4"/><path d="M4 20.2c0-4 3.6-6.2 8-6.2s8 2.2 8 6.2"/></svg>
+      <span style="font-size: 11px; font-weight: 600;">我的</span>
+    </a>
+  </div>
+
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":393,"height":852}}'>
+class Component extends DCLogic {
+  renderVals() { return {}; }
+}
+</script>
+</body>
+</html>

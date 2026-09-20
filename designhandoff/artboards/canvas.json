@@ -1,0 +1,322 @@
+{
+  "v": 3,
+  "attachments": {},
+  "boards": {
+    "AbilityDetail.dc.html": {
+      "h": 852,
+      "is_interactive": true,
+      "title": "动作能力详情 · 前蹲",
+      "w": 393,
+      "x": 946,
+      "y": 4212
+    },
+    "AbilityReview.dc.html": {
+      "h": 852,
+      "is_interactive": true,
+      "title": "能力描述核对 · 单位待补充",
+      "w": 393,
+      "x": 1419,
+      "y": 4212
+    },
+    "AdviceFailed.dc.html": {
+      "h": 852,
+      "title": "首页 · 未同步与建议失败",
+      "w": 393,
+      "x": 2365,
+      "y": 0
+    },
+    "Capture.dc.html": {
+      "h": 852,
+      "is_interactive": true,
+      "title": "录入训练 · 图片上限 5 张",
+      "w": 393,
+      "x": 473,
+      "y": 0
+    },
+    "DayList.dc.html": {
+      "h": 852,
+      "is_interactive": true,
+      "title": "某日训练列表 · 同日两次",
+      "w": 393,
+      "x": 473,
+      "y": 2732
+    },
+    "Detail.dc.html": {
+      "h": 1080,
+      "is_interactive": true,
+      "title": "训练详情 · 心率与复盘",
+      "w": 393,
+      "x": 946,
+      "y": 2732
+    },
+    "EndConfirm.dc.html": {
+      "h": 852,
+      "is_interactive": true,
+      "title": "结束训练 · 第二步确认",
+      "w": 393,
+      "x": 1419,
+      "y": 1480
+    },
+    "HomeEmpty.dc.html": {
+      "h": 852,
+      "title": "首页 · 无待练内容",
+      "w": 393,
+      "x": 0,
+      "y": 0
+    },
+    "Live.dc.html": {
+      "h": 852,
+      "is_interactive": true,
+      "title": "训练中 · iPhone 同步展示",
+      "w": 393,
+      "x": 473,
+      "y": 1480
+    },
+    "LivePaused.dc.html": {
+      "h": 852,
+      "is_interactive": true,
+      "title": "暂停中 · 心率缺失与断连",
+      "w": 393,
+      "x": 946,
+      "y": 1480
+    },
+    "Main.dc.html": {
+      "h": 1014,
+      "is_interactive": true,
+      "title": "首页 · 待练就绪",
+      "w": 393,
+      "x": 1892,
+      "y": 0
+    },
+    "Notes.dc.html": {
+      "h": 852,
+      "is_interactive": true,
+      "title": "训练后补记",
+      "w": 393,
+      "x": 1419,
+      "y": 2732
+    },
+    "NotesToProfile.dc.html": {
+      "h": 852,
+      "title": "补记更新能力 · 核对",
+      "w": 393,
+      "x": 1892,
+      "y": 2732
+    },
+    "Parsing.dc.html": {
+      "h": 852,
+      "title": "AI 解析中",
+      "w": 393,
+      "x": 946,
+      "y": 0
+    },
+    "Profile.dc.html": {
+      "h": 852,
+      "is_interactive": true,
+      "title": "我的 · 能力档案",
+      "w": 393,
+      "x": 0,
+      "y": 4212
+    },
+    "Review.dc.html": {
+      "h": 1000,
+      "is_interactive": true,
+      "title": "解析核对与确认",
+      "w": 393,
+      "x": 1419,
+      "y": 0
+    },
+    "SaveFailed.dc.html": {
+      "h": 852,
+      "title": "本地保存失败",
+      "w": 393,
+      "x": 1892,
+      "y": 1480
+    },
+    "Settings.dc.html": {
+      "h": 960,
+      "is_interactive": true,
+      "title": "设置 · AI 授权与备份",
+      "w": 393,
+      "x": 1892,
+      "y": 4212
+    },
+    "StartSheet.dc.html": {
+      "h": 852,
+      "is_interactive": true,
+      "title": "开始训练 · 选择起始部分",
+      "w": 393,
+      "x": 0,
+      "y": 1480
+    },
+    "Stats.dc.html": {
+      "h": 852,
+      "is_interactive": true,
+      "title": "统计 · 月历与月度汇总",
+      "w": 393,
+      "x": 0,
+      "y": 2732
+    },
+    "WBlocked.dc.html": {
+      "h": 502,
+      "title": "Watch · 内容未同步",
+      "w": 410,
+      "x": 0,
+      "y": 5600
+    },
+    "WEnd.dc.html": {
+      "h": 502,
+      "is_interactive": true,
+      "title": "Watch · 确认结束",
+      "w": 410,
+      "x": 2450,
+      "y": 5600
+    },
+    "WLive.dc.html": {
+      "h": 502,
+      "is_interactive": true,
+      "title": "Watch · 训练中",
+      "w": 410,
+      "x": 980,
+      "y": 5600
+    },
+    "WPaused.dc.html": {
+      "h": 502,
+      "is_interactive": true,
+      "title": "Watch · 暂停中",
+      "w": 410,
+      "x": 1960,
+      "y": 5600
+    },
+    "WRecovered.dc.html": {
+      "h": 502,
+      "is_interactive": true,
+      "title": "Watch · 恢复与中断",
+      "w": 410,
+      "x": 2940,
+      "y": 5600
+    },
+    "WStart.dc.html": {
+      "h": 502,
+      "is_interactive": true,
+      "title": "Watch · 选择起始部分",
+      "w": 410,
+      "x": 490,
+      "y": 5600
+    },
+    "WSwitch.dc.html": {
+      "h": 502,
+      "is_interactive": true,
+      "title": "Watch · 已切换与撤销",
+      "w": 410,
+      "x": 1470,
+      "y": 5600
+    },
+    "ProfileInfo.dc.html": {
+      "x": 473,
+      "y": 4212,
+      "w": 393,
+      "h": 852,
+      "title": "个人资料 · 昵称与身体资料",
+      "is_interactive": true
+    }
+  },
+  "createdOnFiles": {
+    "at": "2026-09-20T09:00:00Z",
+    "v": 1
+  },
+  "designSystems": [],
+  "launch": {
+    "view": "canvas"
+  },
+  "notes": {
+    "n1": {
+      "color": "gray",
+      "size": 24,
+      "text": "设计基线\n\niPhone 15 / iOS 27：393 × 852 pt，安全区上 59、下 34。系统字体（SF + 苹方），动态字体需在实现时验证。\n\nApple Watch Ultra 2 / watchOS 27：410 × 502 pt，始终深色。\n\n导航：底部浮动玻璃标签栏（今日 / 统计 / 我的）。所有可点目标 ≥ 44 pt（Watch ≥ 52 pt）。\n\n未画系统状态栏；实际由系统绘制。",
+      "w": 460,
+      "x": -560,
+      "y": 0
+    },
+    "n2": {
+      "color": "gray",
+      "size": 24,
+      "text": "颜色与语义\n\n底色 #F4F2EE，卡片 #FFFFFF，正文 #16150F，次要 #6E6A60。\n主色 #C2431C（深色界面用 #FF6A3D）。\n\n状态色有固定含义：琥珀 #7A5410 = 需要你补充或核对（缺单位、依据未更新、数据不完整）；绿 #2C7A46 = 已完成且已核实（已同步、已存入健康）；灰 #8C887E = 未知／未设置，不等于 0。\n\n估算值一律带「（估算）」，缺失一律写「暂无数据」，不显示 0。",
+      "w": 460,
+      "x": -560,
+      "y": 680
+    },
+    "t1": {
+      "kind": "title1",
+      "maxW": 2758,
+      "text": "训练前 · 录入、核对、建议",
+      "w": 240,
+      "x": 0,
+      "y": -300
+    },
+    "t2": {
+      "kind": "title1",
+      "maxW": 2285,
+      "text": "训练中 · 记录、暂停、两步结束",
+      "w": 240,
+      "x": 0,
+      "y": 1180
+    },
+    "t3": {
+      "kind": "title1",
+      "maxW": 2285,
+      "text": "训练后 · 月历、复盘、补记",
+      "w": 240,
+      "x": 0,
+      "y": 2432
+    },
+    "t4": {
+      "kind": "title1",
+      "maxW": 2285,
+      "text": "能力档案与设置",
+      "w": 240,
+      "x": 0,
+      "y": 3912
+    },
+    "t5": {
+      "kind": "title1",
+      "maxW": 3350,
+      "text": "watchOS · Apple Watch Ultra 2（410 × 502 pt）",
+      "w": 240,
+      "x": 0,
+      "y": 5300
+    }
+  },
+  "order": [
+    "Main.dc.html",
+    "HomeEmpty.dc.html",
+    "Capture.dc.html",
+    "Parsing.dc.html",
+    "Review.dc.html",
+    "AdviceFailed.dc.html",
+    "StartSheet.dc.html",
+    "Live.dc.html",
+    "LivePaused.dc.html",
+    "EndConfirm.dc.html",
+    "SaveFailed.dc.html",
+    "Stats.dc.html",
+    "DayList.dc.html",
+    "Detail.dc.html",
+    "Notes.dc.html",
+    "NotesToProfile.dc.html",
+    "Profile.dc.html",
+    "ProfileInfo.dc.html",
+    "AbilityDetail.dc.html",
+    "AbilityReview.dc.html",
+    "Settings.dc.html",
+    "WBlocked.dc.html",
+    "WStart.dc.html",
+    "WLive.dc.html",
+    "WSwitch.dc.html",
+    "WPaused.dc.html",
+    "WEnd.dc.html",
+    "WRecovered.dc.html"
+  ],
+  "pages": [],
+  "title": "SlashWOD iOS & watchOS 界面设计"
+}

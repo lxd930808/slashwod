@@ -1,0 +1,99 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<title>解析核对与确认</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<style>
+body{margin:0;font-family:-apple-system,"SF Pro Text","PingFang SC",system-ui,sans-serif;background:#F4F2EE;-webkit-font-smoothing:antialiased}
+a{color:#C2431C;text-decoration:none}
+a:hover{color:#8F3012}
+textarea{font:inherit;color:inherit}
+</style>
+</helmet>
+<div style="width: 393px; height: 1000px; box-sizing: border-box; background: #F4F2EE; color: #16150F; position: relative; overflow: hidden;">
+
+  <div style="box-sizing: border-box; padding: 58px 12px 8px 12px; display: flex; align-items: center;">
+    <a href="Capture.dc.html" style="min-width: 60px; min-height: 44px; display: flex; align-items: center; font-size: 17px; font-weight: 500;">取消</a>
+    <div style="flex-grow: 1; display: flex; flex-direction: column; align-items: center;">
+      <span style="font-size: 17px; font-weight: 600;">核对训练内容</span>
+      <span style="font-size: 12px; color: #6E6A60;">草稿已自动保存</span>
+    </div>
+    <span style="min-width: 60px;"></span>
+  </div>
+
+  <div style="box-sizing: border-box; padding: 6px 20px 120px 20px; display: flex; flex-direction: column; gap: 14px;">
+
+    <div style="background: #FBF0DF; border-radius: 16px; padding: 13px 14px; display: flex; flex-direction: column; gap: 9px;">
+      <div style="display: flex; align-items: center; gap: 8px;">
+        <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="#7A5410" stroke-width="2" stroke-linecap="round"><path d="M12 8.6v4.8"/><circle cx="12" cy="16.6" r="0.9" fill="#7A5410" stroke="none"/><circle cx="12" cy="12" r="9.2"/></svg>
+        <span style="font-size: 14px; font-weight: 700; color: #5A3D0B;">1 处需要你选择</span>
+      </div>
+      <p style="margin: 0; font-size: 13px; line-height: 1.55; color: #7A5410;">两张图片中同一位置的前蹲重量不一致，已保留候选，未替你选值。</p>
+      <div style="display: flex; gap: 8px;">
+        <button type="button" style="flex-grow: 1; height: 42px; border-radius: 12px; border: 2px solid #7A5410; background: #FFFFFF; color: #5A3D0B; font-size: 15px; font-weight: 700;">50 kg</button>
+        <button type="button" style="flex-grow: 1; height: 42px; border-radius: 12px; border: 1px solid #D8C79C; background: #FFFFFF; color: #5A3D0B; font-size: 15px; font-weight: 600;">60 kg</button>
+      </div>
+    </div>
+
+    <div style="background: #FFFFFF; border-radius: 20px; padding: 14px 15px; display: flex; flex-direction: column; gap: 9px; box-shadow: 0 1px 2px rgba(22,21,15,0.05);">
+      <label for="f-strength" style="display: flex; align-items: center; gap: 8px; font-size: 15px; font-weight: 700;">
+        <span style="width: 4px; height: 15px; border-radius: 2px; background: #C2431C;"></span>
+        力量／技巧
+      </label>
+      <textarea id="f-strength" rows="4" style="width: 100%; box-sizing: border-box; border: 1px solid #E3DFD8; border-radius: 13px; padding: 11px 12px; font-size: 16px; line-height: 1.55; background: #FBFAF8; resize: none;">前蹲 5 组 × 5 次，60
+每组间休息 2 分钟
+之后 3 组挺举技术练习</textarea>
+      <div style="display: flex; align-items: center; gap: 8px; padding: 9px 11px; border-radius: 12px; background: #FBF0DF;">
+        <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="#7A5410" stroke-width="2" stroke-linecap="round" style="flex-shrink: 0;"><path d="M12 8.6v4.8"/><circle cx="12" cy="16.6" r="0.9" fill="#7A5410" stroke="none"/><circle cx="12" cy="12" r="9.2"/></svg>
+        <span style="flex-grow: 1; font-size: 13px; line-height: 1.45; color: #5A3D0B;">“60” 缺少单位</span>
+        <button type="button" style="height: 30px; padding: 0 10px; border-radius: 9px; border: 1px solid #D8C79C; background: #FFFFFF; color: #5A3D0B; font-size: 13px; font-weight: 600;">kg</button>
+        <button type="button" style="height: 30px; padding: 0 10px; border-radius: 9px; border: 1px solid #D8C79C; background: #FFFFFF; color: #5A3D0B; font-size: 13px; font-weight: 600;">lb</button>
+        <button type="button" style="height: 30px; padding: 0 10px; border-radius: 9px; border: 2px solid #7A5410; background: #FFFFFF; color: #5A3D0B; font-size: 13px; font-weight: 700;">保留原文</button>
+      </div>
+    </div>
+
+    <div style="background: #FFFFFF; border-radius: 20px; padding: 14px 15px; display: flex; flex-direction: column; gap: 9px; box-shadow: 0 1px 2px rgba(22,21,15,0.05);">
+      <label for="f-wod" style="display: flex; align-items: center; gap: 8px; font-size: 15px; font-weight: 700;">
+        <span style="width: 4px; height: 15px; border-radius: 2px; background: #C2431C;"></span>
+        WOD
+      </label>
+      <textarea id="f-wod" rows="4" style="width: 100%; box-sizing: border-box; border: 1px solid #E3DFD8; border-radius: 13px; padding: 11px 12px; font-size: 16px; line-height: 1.55; background: #FBFAF8; resize: none;">For Time（限时 12 分钟）
+21-15-9
+双摇跳绳 / 硬拉 100 kg</textarea>
+    </div>
+
+    <div style="background: #FFFFFF; border-radius: 20px; padding: 14px 15px; display: flex; flex-direction: column; gap: 9px; box-shadow: 0 1px 2px rgba(22,21,15,0.05);">
+      <label for="f-cond" style="display: flex; align-items: center; gap: 8px; font-size: 15px; font-weight: 700;">
+        <span style="width: 4px; height: 15px; border-radius: 2px; background: #C2431C;"></span>
+        素质
+      </label>
+      <textarea id="f-cond" rows="2" style="width: 100%; box-sizing: border-box; border: 1px solid #E3DFD8; border-radius: 13px; padding: 11px 12px; font-size: 16px; line-height: 1.55; background: #FBFAF8; resize: none;">划船机 3 × 500 m，组间休息 90 秒</textarea>
+      <p style="margin: 0; font-size: 12px; line-height: 1.5; color: #6E6A60;">留空的分类确认后不会出现在训练内容中。</p>
+    </div>
+
+    <div style="display: flex; align-items: flex-start; gap: 8px; padding: 0 2px;">
+      <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="#6E6A60" stroke-width="2" stroke-linecap="round" style="flex-shrink: 0; margin-top: 2px;"><circle cx="12" cy="12" r="9.2"/><path d="M12 11v5.4"/><circle cx="12" cy="7.9" r="0.9" fill="#6E6A60" stroke="none"/></svg>
+      <p style="margin: 0; font-size: 12px; line-height: 1.55; color: #6E6A60;">只保留这三个正式分类。图片中的热身安排不单独保留，需要的话可以自己写进对应分类。</p>
+    </div>
+
+  </div>
+
+  <div style="position: absolute; left: 0; right: 0; bottom: 0; padding: 14px 20px 30px 20px; background: linear-gradient(180deg,rgba(244,242,238,0) 0%,#F4F2EE 30%); display: flex; flex-direction: column; gap: 8px;">
+    <a href="Main.dc.html" style="width: 100%; height: 54px; border-radius: 17px; background: #C2431C; color: #FFFFFF; display: flex; align-items: center; justify-content: center; font-size: 17px; font-weight: 700;">确认并同步到 Watch</a>
+    <p style="margin: 0; text-align: center; font-size: 12px; line-height: 1.5; color: #6E6A60;">确认后替换当前待练内容，并按已同意范围生成个人建议。</p>
+  </div>
+
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":393,"height":1000}}'>
+class Component extends DCLogic {
+  renderVals() { return {}; }
+}
+</script>
+</body>
+</html>
