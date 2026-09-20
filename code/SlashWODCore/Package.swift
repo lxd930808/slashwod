@@ -10,10 +10,16 @@ let package = Package(
         .library(name: "SlashWODPersistence", targets: ["SlashWODPersistence"]),
         .library(name: "SlashWODPersistenceTestSupport", targets: ["SlashWODPersistenceTestSupport"]),
         .library(name: "SlashWODConnectivity", targets: ["SlashWODConnectivity"]),
-        .library(name: "SlashWODSyncTestSupport", targets: ["SlashWODSyncTestSupport"])
+        .library(name: "SlashWODSyncTestSupport", targets: ["SlashWODSyncTestSupport"]),
+        .library(name: "SlashWODWorkout", targets: ["SlashWODWorkout"]),
+        .library(name: "SlashWODHealthKit", targets: ["SlashWODHealthKit"])
     ],
     targets: [
         .target(name: "SlashWODCore"),
+        .target(name: "SlashWODWorkout", dependencies: ["SlashWODCore"]),
+        .target(name: "SlashWODHealthKit", dependencies: ["SlashWODWorkout", "SlashWODCore"]),
+        .target(name: "SlashWODWorkoutTestSupport", dependencies: ["SlashWODWorkout", "SlashWODCore"]),
+        .testTarget(name: "SlashWODWorkoutTests", dependencies: ["SlashWODWorkout", "SlashWODWorkoutTestSupport", "SlashWODPersistence", "SlashWODPersistenceTestSupport", "SlashWODSyncTestSupport"]),
         .target(name: "SlashWODConnectivity", dependencies: ["SlashWODCore"]),
         .target(name: "SlashWODSyncTestSupport", dependencies: ["SlashWODCore"]),
         .testTarget(name: "SlashWODSyncTests", dependencies: ["SlashWODCore", "SlashWODSyncTestSupport", "SlashWODPersistenceTestSupport"]),

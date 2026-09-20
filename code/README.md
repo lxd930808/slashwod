@@ -110,3 +110,17 @@ store.writes = [.succeed, .partialWrite, .succeed] // saving 成功，正式提�
 未确认始终保持 awaiting；离线遥控不排队，恢复连接不自动执行；镜像新实例先对齐、隔离旧未决操作。接收去重账本通过 T05 原子文档接口保存，需使用专属存储 URL。没有自动重试或超时阈值。两端 `project.yml` 已依赖实际 WC product；标准 `check.sh` 无改动，新包测试和 adapter 会自动纳入检查。
 
 本轮独立逻辑验证 **142 项通过**（原 120 + T06 22），真实 WC adapter 已通过 iOS/watchOS Simulator 目标的 Swift 6 独立编译；标准 `check.sh` 与完整两端 App 构建仍受当前缓存写权限阻塞。**真实 WatchConnectivity 未做真机验证**，不能将这些结果称为完整构建或 AC-09 真机通过。真实输出与接手步骤见 [009](../codingplan/009-跨设备同步.md)。
+
+## T07 Watch 训练设备层
+
+新增 `SlashWODWorkout`（协议、T03 驱动、持久日志、T06 镜像传输）、`SlashWODHealthKit`（真实会话、采集、恢复与镜像）、独立假设备测试 target。说明与后续接线见 [WORKOUT-DEVICE.md](SlashWODCore/WORKOUT-DEVICE.md)，真实验证结果及完整未验证清单见 [010](../codingplan/010-watchOS训练记录.md)。iPhone 启动入口已尽早安装镜像 handler；Watch 入口已接系统恢复、Action Intent 和活动状态下的屏幕切换。业务准备／训练／保存失败页面仍由 T11／T14 接入，当前占位 App 不是完整可体验的训练流程。
+
+标准脚本未修改。当前环境仍不能通过原样 `./code/scripts/check.sh`（默认模块缓存权限／嵌套沙箱）；补充包验证可从仓库根目录运行：
+
+```sh
+CLANG_MODULE_CACHE_PATH="$PWD/code/DerivedData/t07/cache" \
+SWIFTPM_MODULECACHE_OVERRIDE="$PWD/code/DerivedData/t07/cache" \
+swift test --disable-sandbox --package-path code/SlashWODCore
+```
+
+这是不同于标准脚本的补充验证，不代表 App 构建或真机行为通过。健康写入／删除未实现；全部 HealthKit 设备行为 **未验证**。

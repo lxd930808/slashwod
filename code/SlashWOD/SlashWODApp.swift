@@ -1,9 +1,12 @@
 import SlashWODCore
 import SlashWODUI
 import SwiftUI
+import SlashWODHealthKit
 
 @main
 struct SlashWODApp: App {
+    // Set the handler on EVERY foreground/background launch, before creating scenes.
+    private let workoutMirror = PhoneWorkoutMirrorService()
     var body: some Scene {
         WindowGroup {
             RootView()

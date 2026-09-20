@@ -1,0 +1,84 @@
+import Foundation
+import SlashWODCore
+
+/// Persistence/wire representation of accepted T03 inputs, not a parallel state representation.
+/// Decoding always replays the original reducer. No Domain or Session Codable conformance changes.
+public enum WorkoutInput: Codable, Equatable, Sendable {
+    case select(TrainingPart), start(SessionID), advance(TrainingPart), undo, pause, resume
+    case requestEnd, cancelEnd, end, checkpoint, interrupted, recoveryFailed, recovered
+
+    func event(in state: TrainingSessionState) throws -> SessionEvent {
+        switch self {
+        case .select(let part): .command(.selectStart(part), source: .watch)
+        case .start(let id): .command(.start(id: id, authorization: .ready), source: .watch)
+        case .advance(let part): .command(.advance(to: part), source: .watch)
+        case .undo: .command(.undoLastSwitch, source: .watch)
+        case .pause: .command(.pause, source: .watch)
+        case .resume: .command(.resume, source: .watch)
+        case .requestEnd: .command(.requestEnd, source: .watch)
+        case .cancelEnd: .command(.cancelEnd, source: .watch)
+        case .end: .command(.confirmEnd, source: .watch)
+        case .checkpoint: .checkpoint
+        case .interrupted: .interruptionDetected(evidence: .appLastKnownOnly)
+        case .recoveryFailed: .recoveryFailed
+        case .recovered:
+            if let id = state.id, let version = state.snapshot?.planVersion {
+                .recover(id: id, planVersion: version, timing: state.timing)
+            } else { throw WorkoutDeviceError.invalidJournal }
+        }
+    }
+}
+
+public struct WorkoutJournalEntry: Codable, Equatable, Sendable {
+    public let input: WorkoutInput
+    public let date: Date
+}
+
+public struct WorkoutJournal: Codable, Equatable, Sendable {
+    public let version: Int
+    public let plan: ConfirmedPlan
+    public internal(set) var entries: [WorkoutJournalEntry] = []
+    /// Written before a native effect. An unresolved effect must never be replayed after a crash.
+    public internal(set) var pending: WorkoutJournalEntry?
+    public internal(set) var heartRate: [HeartRateSample] = []
+    public internal(set) var gaps: [HeartRateGap] = []
+    public internal(set) var energy: [WorkoutEnergySample] = []
+
+    public init(plan: ConfirmedPlan) { version = 1; self.plan = plan }
+
+    public func replay() throws -> TrainingSessionState {
+        guard version == 1 else { throw WorkoutDeviceError.invalidJournal }
+        var state = TrainingSessionState(plan: plan)
+        for entry in entries {
+            state = try TrainingSessionStateMachine.reduce(state, event: entry.input.event(in: state), at: entry.date).state
+        }
+        return state
+    }
+
+    mutating func append(_ input: WorkoutInput, at date: Date, state: TrainingSessionState) throws -> TrainingSessionState {
+        let next = try TrainingSessionStateMachine.reduce(state, event: input.event(in: state), at: date).state
+        if input == .checkpoint, entries.last?.input == .checkpoint { entries.removeLast() }
+        entries.append(WorkoutJournalEntry(input: input, date: date))
+        pending = nil
+        return next
+    }
+}
+
+/// A dedicated document slot; never share with T05 training data or T06's inbox.
+@MainActor
+public final class WorkoutJournalStore {
+    private let store: any PersistenceDocumentStore
+    private var raw: Data?
+    public init(store: any PersistenceDocumentStore) throws { self.store = store; raw = try store.read() }
+    public func load() throws -> WorkoutJournal? {
+        guard let raw else { return nil }
+        let journal = try JSONDecoder().decode(WorkoutJournal.self, from: raw)
+        _ = try journal.replay()
+        return journal
+    }
+    public func save(_ journal: WorkoutJournal) throws {
+        let next = try JSONEncoder().encode(journal)
+        try store.replace(with: next, expecting: raw)
+        raw = next
+    }
+}

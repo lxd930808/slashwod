@@ -1,0 +1,274 @@
+import Foundation
+import Testing
+import SlashWODCore
+import SlashWODWorkout
+import SlashWODWorkoutTestSupport
+import SlashWODPersistenceTestSupport
+import SlashWODPersistence
+import SlashWODSyncTestSupport
+
+enum WFixture {
+    static func uuid(_ n: Int) -> UUID { UUID(uuidString: String(format: "77000000-0000-0000-0000-%012d", n))! }
+    static let id = SessionID(uuid(1))
+    static let version = PlanVersionID(uuid(2))
+    static func at(_ n: Double) -> Date { Date(timeIntervalSince1970: 1_789_927_200 + n) }
+    static var initial: LocalData {
+        LocalData(trainings: [], deletedTrainings: [], abilities: try! AbilityProfile(records: [], selections: [], deletedRecordIDs: []),
+            personalProfile: PersonalProfile(nickname: nil, birthMonth: nil, sex: nil, height: nil, bodyWeight: nil),
+            preparation: TrainingPreparation(draft: nil, pendingPlan: nil), retiredPlans: [],
+            aiConsent: AIConsent(courseParsing: false, abilityRecommendations: false, bodyInformation: false, providerModelTraining: false),
+            displayPreferences: DisplayPreferences(weightUnit: .kg))
+    }
+    static func plan() throws -> ConfirmedPlan {
+        let text = TrainingSection(text: "虚构训练", unitStatus: .unspecified)
+        return try ConfirmedPlan(id: PlanID(uuid(3)), version: version,
+            enteredOn: CalendarDay(year: 2026, month: 9, day: 20),
+            content: TrainingContent(strengthAndSkill: text, wod: text, conditioning: text),
+            watchSync: .acknowledged(version: version),
+            recommendations: RecommendationSet(items: [], insufficient: [], freshness: .current, generation: .notRequested))
+    }
+}
+@MainActor final class WorkoutRig {
+    let disk = FaultInjectingDocumentStore.Disk()
+    let device = FakeWorkoutDevice()
+    let storage: FaultInjectingDocumentStore
+    let repository: LocalTrainingRepository
+    var controller: WorkoutController!
+    var now = WFixture.at(0)
+    init() throws {
+        storage = FaultInjectingDocumentStore(disk: disk)
+        repository = try LocalTrainingRepository(store: FaultInjectingDocumentStore(disk: .init()), initialData: WFixture.initial)
+        controller = try WorkoutController(plan: WFixture.plan(), device: device,
+            store: WorkoutJournalStore(store: storage), repository: repository, clock: { [weak self] in self!.now })
+    }
+    func start() async throws { try await controller.start(id: WFixture.id, at: WFixture.at(0)) }
+    func proof(_ n: Double) -> WorkoutEvidence {
+        WorkoutEvidence(identity: WorkoutIdentity(id: WFixture.id, version: WFixture.version, startedAt: WFixture.at(0)),
+                        timing: controller.state.timing, through: WFixture.at(n))
+    }
+    func prove(_ n: Double) { now = WFixture.at(n); device.proof = proof(n) }
+    func restart() throws {
+        controller = try WorkoutController(plan: WFixture.plan(), device: device,
+            store: WorkoutJournalStore(store: FaultInjectingDocumentStore(disk: disk)), clock: { [weak self] in self!.now })
+    }
+}
+
+@MainActor struct WorkoutRequirementsTests {
+    @Test(arguments: [WorkoutAuthorization.healthDataUnavailable, .workoutWriteDenied, .workoutWriteNotDetermined])
+    func noAuthorizationBypass(permission: WorkoutAuthorization) async throws {
+        let r = try WorkoutRig(); r.device.permission = permission
+        await #expect(throws: WorkoutDeviceError.authorization(permission)) { try await r.controller.start(id: WFixture.id, at: WFixture.at(0)) }
+        await #expect(throws: SessionRejection.notStarted) { try await r.controller.advance(to: .wod, at: WFixture.at(1)) }
+        try r.controller.checkpoint(at: WFixture.at(100))
+        #expect(r.device.effects.isEmpty)
+        #expect(r.controller.state.phase == .ready)
+        #expect(r.controller.state.startedAt == nil)
+        #expect(r.controller.state.reliableThrough == nil)
+        #expect(permission.guidance != nil)
+        await #expect(throws: WorkoutDeviceError.authorization(permission)) {
+            try await r.device.perform(.begin(WorkoutIdentity(id: WFixture.id, version: WFixture.version, startedAt: WFixture.at(0)), .wod), at: WFixture.at(0))
+        }
+    }
+    @Test func deniedRequestDoesNotPretendToReprompt() async throws {
+        let r = try WorkoutRig(); r.device.permission = .workoutWriteDenied
+        #expect(try await r.controller.requestAuthorization() == .workoutWriteDenied)
+        #expect(r.device.authorizationRequests == 0)
+        r.device.permission = .workoutWriteNotDetermined; r.device.authorizationResult = .workoutWriteDenied
+        #expect(try await r.controller.requestAuthorization() == .workoutWriteDenied)
+        await #expect(throws: WorkoutDeviceError.authorization(.workoutWriteDenied)) { try await r.start() }
+    }
+    @Test func failedNativeStartNeverStartsTimer() async throws {
+        let r = try WorkoutRig(); r.device.nextFailure = .startFailed
+        await #expect(throws: WorkoutDeviceError.startFailed) { try await r.start() }
+        #expect(r.controller.state.phase == .ready)
+        #expect(r.controller.state.reliableThrough == nil)
+        #expect(r.device.mirroringCalls == 0)
+    }
+    @Test func noEvidenceDoesNotExtendToDiscovery() async throws {
+        let r = try WorkoutRig(); try await r.start()
+        r.prove(30); try r.controller.checkpoint(at: WFixture.at(30))
+        r.now = WFixture.at(600); r.device.proof = nil
+        r.device.emit(.failed(.anotherWorkoutStarted))
+        let record = try #require(try r.controller.completedRecord())
+        #expect(record.conclusion == .interrupted(recordedThrough: WFixture.at(30)))
+        #expect(record.segments.reduce(0) { $0 + $1.totalDuration(excluding: record.pauses) } == 30)
+        #expect(record.conclusion.healthWrite == .notApplicable)
+        #expect(r.controller.state.phase == .finished)
+    }
+    @Test func latestHeartRateIsNotContinuityEvidence() async throws {
+        let r = try WorkoutRig(); try await r.start()
+        r.prove(30); try r.controller.checkpoint(at: WFixture.at(30))
+        r.device.emit(.heartRate(try HeartRateSample(timestamp: WFixture.at(590), beatsPerMinute: 120)))
+        r.now = WFixture.at(600); r.device.emit(.failed(.anotherWorkoutStarted))
+        let record = try #require(try r.controller.completedRecord())
+        #expect(record.recordedThrough == WFixture.at(30))
+        #expect(record.heartRate.samples.isEmpty)
+    }
+    @Test func lockedQueryDoesNotEndSessionOrBlockSave() async throws {
+        let r = try WorkoutRig(); try await r.start(); r.device.locked = true; r.device.query()
+        #expect(r.controller.state.phase == .active)
+        r.prove(10); try await r.controller.requestEnd(at: WFixture.at(10))
+        r.prove(20); try await r.controller.confirmEnd(at: WFixture.at(20))
+        #expect(try r.repository.durableRecord(id: WFixture.id)?.localSave == .saved)
+        #expect(try r.controller.completedRecord()?.recordedThrough == WFixture.at(20))
+        #expect(r.device.effects.last == .end)
+    }
+    @Test(arguments: [false, true]) func recoverOnlyFromReturnedSession(paused: Bool) async throws {
+        let r = try WorkoutRig(); try await r.start()
+        if paused { r.prove(10); try await r.controller.pause(at: WFixture.at(10)) }
+        r.prove(30); try r.controller.checkpoint(at: WFixture.at(30))
+        let before = r.controller.state
+        try r.restart()
+        #expect(r.controller.requiresRecovery)
+        #expect(r.device.recoveryCalls == 0) // Opening the app did not invoke/claim recovery.
+        r.device.recoveredProof = r.proof(600)
+        try await r.controller.handleActiveWorkoutRecovery(at: WFixture.at(600))
+        #expect(r.controller.state.id == before.id)
+        #expect(r.controller.state.currentPart == before.currentPart)
+        #expect(r.controller.state.timing == before.timing)
+        #expect(r.controller.state.reliableThrough == WFixture.at(600))
+        #expect(r.controller.journal.gaps.last?.interval.start == WFixture.at(30))
+        #expect(r.device.effects.count == (paused ? 2 : 1)) // No replay/start/resume.
+    }
+    @Test(arguments: [false, true]) func recoveryNilOrErrorIsIncomplete(error: Bool) async throws {
+        let r = try WorkoutRig(); try await r.start(); r.prove(30); try r.controller.checkpoint(at: WFixture.at(30))
+        try r.restart()
+        if error { r.device.recoveryError = .unavailable }
+        try await r.controller.handleActiveWorkoutRecovery(at: WFixture.at(600))
+        #expect(r.controller.state.completion?.conclusion == .interrupted(recordedThrough: WFixture.at(30)))
+        #expect(r.device.effects.count == 1)
+        let restored = try WorkoutJournalStore(store: FaultInjectingDocumentStore(disk: r.disk)).load()
+        #expect(try restored?.replay().completion == r.controller.state.completion)
+    }
+    @Test func wrongRecoveryIdentityCannotExtendRecord() async throws {
+        let r = try WorkoutRig(); try await r.start(); try r.restart()
+        r.device.recoveredProof = WorkoutEvidence(identity: WorkoutIdentity(id: SessionID(WFixture.uuid(99)), version: WFixture.version,
+            startedAt: WFixture.at(0)), timing: .running, through: WFixture.at(600))
+        try await r.controller.handleActiveWorkoutRecovery(at: WFixture.at(600))
+        #expect(r.controller.state.completion?.conclusion == .interrupted(recordedThrough: WFixture.at(0)))
+    }
+    @Test func ordinaryLaunchCannotClaimRecovery() async throws {
+        let r = try WorkoutRig(); try await r.start(); try r.restart()
+        r.device.recoveredProof = r.proof(600)
+        try r.controller.finishUnrecoverableLaunch(at: WFixture.at(600))
+        #expect(r.device.recoveryCalls == 0)
+        #expect(r.controller.state.completion?.conclusion.isInterrupted == true)
+    }
+    @Test func stagePauseResumeUndoAndEndFollowT03() async throws {
+        let r = try WorkoutRig(); try await r.start()
+        r.prove(10); try await r.controller.switchToNextPart(at: WFixture.at(10))
+        #expect(r.controller.state.currentPart == .wod)
+        r.prove(20); try await r.controller.undo(at: WFixture.at(20))
+        #expect(r.controller.state.currentPart == .strengthAndSkill)
+        #expect(r.controller.state.closedSegments.isEmpty)
+        r.prove(30); try await r.controller.pause(at: WFixture.at(30))
+        r.prove(60); try await r.controller.resume(at: WFixture.at(60))
+        r.prove(70); try await r.controller.requestEnd(at: WFixture.at(70))
+        #expect(r.device.effects.last == .resume)
+        r.prove(80); try await r.controller.confirmEnd(at: WFixture.at(80))
+        #expect(r.controller.state.completion?.totalDuration == 50)
+        #expect(Array(r.device.effects.dropFirst()) == [.advance(.wod), .undo(.strengthAndSkill), .pause, .resume, .end])
+        #expect(try r.controller.journal.replay() == r.controller.state)
+    }
+    @Test func nativeSystemPauseUsesEventDate() async throws {
+        let r = try WorkoutRig(); try await r.start(); r.now = WFixture.at(100)
+        r.device.emit(.timingChanged(.paused, WFixture.at(10)))
+        #expect(r.controller.state.pauseStartedAt == WFixture.at(10))
+        #expect(r.controller.state.timing == .paused)
+    }
+    @Test func phoneStartRemainsDisabled() async throws {
+        let r = try WorkoutRig()
+        let receipt = await r.controller.applyRemote(.start(part: .wod))
+        guard case .rejected = receipt else { Issue.record("手机开练不得执行"); return }
+        #expect(r.device.effects.isEmpty)
+    }
+    @Test func writeAheadFailurePreventsSystemEffect() async throws {
+        let r = try WorkoutRig(); r.storage.writes = [.fail]
+        await #expect(throws: PersistenceError.storageUnavailable) { try await r.start() }
+        #expect(r.device.effects.isEmpty)
+    }
+    @Test func uncommittedEffectCannotReplayAfterCrash() async throws {
+        let r = try WorkoutRig(); try await r.start(); r.prove(10)
+        r.storage.writes = [.succeed, .fail, .fail]
+        await #expect(throws: (any Error).self) { try await r.controller.pause(at: WFixture.at(10)) }
+        try r.restart()
+        r.device.recoveredProof = r.proof(600)
+        try await r.controller.handleActiveWorkoutRecovery(at: WFixture.at(600))
+        #expect(r.device.effects.filter { $0 == .pause }.count == 1)
+        #expect(r.controller.state.completion?.conclusion.isInterrupted == true)
+    }
+    @Test func missingAndPauseCrossingEnergyNotZeroOrOvercounted() async throws {
+        let r = try WorkoutRig(); try await r.start()
+        r.device.emit(.energy(try WorkoutEnergySample(id: WFixture.uuid(20), interval: RecordedInterval(start: WFixture.at(1), end: WFixture.at(5)), kilocalories: 5)))
+        r.device.emit(.energy(try WorkoutEnergySample(id: WFixture.uuid(21), interval: RecordedInterval(start: WFixture.at(5), end: WFixture.at(15)), kilocalories: 100)))
+        r.prove(10); try await r.controller.pause(at: WFixture.at(10))
+        r.prove(20); try await r.controller.resume(at: WFixture.at(20))
+        r.prove(30); try await r.controller.requestEnd(at: WFixture.at(30))
+        r.prove(40); try await r.controller.confirmEnd(at: WFixture.at(40))
+        let record = try #require(try r.controller.completedRecord())
+        #expect(record.heartRate.samples.isEmpty)
+        #expect(record.activeEnergy.kilocalories == 5)
+        #expect(record.activeEnergy.completeness == .cannotSeparateActivePauses)
+    }
+    @Test func remoteEndKeepsMirrorUntilReceiptAndFinalSnapshot() async throws {
+        let r = try WorkoutRig(); try await r.start(); r.prove(20)
+        var finalSnapshotSubmitted = false
+        r.controller.onFinalSnapshot = {
+            #expect(r.device.endCleanupCalls == 0)
+            #expect(r.controller.state.phase == .finished)
+            finalSnapshotSubmitted = true
+        }
+        #expect(await r.controller.applyRemote(.confirmEnd) == .applied)
+        #expect(r.device.endCleanupCalls == 0) // T06 still needs to persist/send the receipt.
+        await r.controller.completeEnd()
+        #expect(finalSnapshotSubmitted)
+        #expect(r.device.endCleanupCalls == 1)
+        #expect(r.controller.state.completion?.conclusion.recordedThrough == WFixture.at(20))
+    }
+    @Test func checkpointWriteFailureStopsDeviceAndPreservesConfirmedTime() async throws {
+        let r = try WorkoutRig(); try await r.start(); r.prove(10)
+        r.storage.writes = [.fail, .succeed, .succeed]
+        #expect(throws: PersistenceError.storageUnavailable) { try r.controller.checkpoint(at: WFixture.at(10)) }
+        #expect(r.device.abandonCalls == 1)
+        #expect(r.controller.state.completion?.conclusion == .interrupted(recordedThrough: WFixture.at(10)))
+        let saved = try WorkoutJournalStore(store: FaultInjectingDocumentStore(disk: r.disk)).load()
+        #expect(try saved?.replay().completion == r.controller.state.completion)
+    }
+    @Test func receiptWaitsForNativeConfirmationAndConcurrentControlIsRejected() async throws {
+        let r = try WorkoutRig(); try await r.start(); r.prove(10)
+        r.device.holdNextEffect = true
+        let operation = Task { await r.controller.applyRemote(.pause) }
+        await r.device.waitForHeldEffect()
+        #expect(r.controller.state.timing == .running)
+        #expect(r.controller.journal.pending != nil)
+        await #expect(throws: WorkoutDeviceError.busy) { try await r.controller.advance(to: .wod, at: WFixture.at(10)) }
+        r.device.completeHeldEffect()
+        #expect(await operation.value == .applied)
+        #expect(r.controller.state.timing == .paused)
+        #expect(r.controller.journal.pending == nil)
+    }
+    @Test func invalidCheckpointProofDoesNotAdvanceTime() async throws {
+        let r = try WorkoutRig(); try await r.start()
+        r.device.proof = WorkoutEvidence(identity: WorkoutIdentity(id: WFixture.id, version: WFixture.version, startedAt: WFixture.at(0)),
+            timing: .paused, through: WFixture.at(100))
+        #expect(throws: WorkoutDeviceError.operationUnconfirmed) { try r.controller.checkpoint(at: WFixture.at(100)) }
+        #expect(r.controller.state.reliableThrough == WFixture.at(0))
+    }
+}
+
+@MainActor struct WorkoutFileStoreTests {
+    @Test func realFileJournalRoundTripAndOldWriterConflict() throws {
+        let directory = FileManager.default.temporaryDirectory.appending(path: UUID().uuidString)
+        defer { try? FileManager.default.removeItem(at: directory) }
+        let url = directory.appending(path: "workout.json")
+        let first = try WorkoutJournalStore(store: WorkoutFileStore(url: url))
+        let stale = try WorkoutJournalStore(store: WorkoutFileStore(url: url))
+        #expect(try first.load() == nil)
+        let journal = WorkoutJournal(plan: try WFixture.plan())
+        try first.save(journal)
+        let reopened = try WorkoutJournalStore(store: WorkoutFileStore(url: url))
+        #expect(try reopened.load() == journal)
+        #expect(throws: PersistenceError.concurrentModification) { try stale.save(journal) }
+        #expect(try reopened.load()?.replay().phase == .ready)
+    }
+}
