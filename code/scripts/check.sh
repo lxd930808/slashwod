@@ -1,0 +1,57 @@
+#!/bin/bash
+set -euo pipefail
+
+CODE_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
+cd "$CODE_DIR"
+LOG_DIR="$CODE_DIR/DerivedData/check-logs"
+mkdir -p "$LOG_DIR"
+
+run_step() {
+    local label="$1"
+    local log="$2"
+    shift 2
+    printf '\n▶ %s\n' "$label"
+    if "$@" > "$log" 2>&1; then
+        printf '✓ %s\n' "$label"
+        sed -n '/Test run with/p; /BUILD SUCCEEDED/p; /Created project at/p' "$log"
+    else
+        local result=$?
+        printf '✗ %s（退出码 %s）\n' "$label" "$result" >&2
+        tail -n 60 "$log" >&2
+        printf '完整日志：%s\n' "$log" >&2
+        exit "$result"
+    fi
+}
+
+check_colors() {
+    # 覆盖跨行构造及 .init；色值定义与唯一 SwiftUI 转换入口除外。
+    local result=0
+    rg --line-number --no-heading --color never --multiline \
+        --glob '*.swift' --glob '!SlashWODColor.swift' --glob '!SlashWODColor+SwiftUI.swift' \
+        '\b0[xX](?:[0-9a-fA-F]_*){1,8}\b|#[0-9a-fA-F]{3,8}\b|#colorLiteral\s*\(|\b(?:Color|UIColor|NSColor|CGColor)\s*(?:\.\s*init\s*)?\(|\.\s*init\s*\(\s*(?:(?:red|white|hue|displayP3Red|srgbRed|gray|colorSpace)\s*:|\.(?:sRGB|sRGBLinear|displayP3)\s*,)' \
+        SlashWOD SlashWODWatch SlashWODCore/Sources/SlashWODUI || result=$?
+    case "$result" in
+        0) echo '禁止字面色值或直接颜色构造；请使用 SlashWODColor 语义 token。' >&2; return 1 ;;
+        1) echo '语义色源码检查通过。' ;;
+        *) return "$result" ;;
+    esac
+}
+
+run_step "1/4：语义色源码检查" "$LOG_DIR/colors.log" check_colors
+
+run_step "2/4：macOS 核心包与组件单元测试" "$LOG_DIR/swift-test.log" \
+    swift test --package-path SlashWODCore
+
+run_step "生成 Xcode 工程" "$LOG_DIR/xcodegen.log" xcodegen generate
+
+run_step "3/4：iOS App 构建" "$LOG_DIR/ios-build.log" \
+    xcodebuild -project SlashWOD.xcodeproj -scheme SlashWOD -configuration Debug \
+    -destination 'generic/platform=iOS Simulator' -derivedDataPath DerivedData/iOS \
+    CODE_SIGNING_ALLOWED=NO build
+
+run_step "4/4：watchOS App 构建" "$LOG_DIR/watchos-build.log" \
+    xcodebuild -project SlashWOD.xcodeproj -scheme SlashWODWatch -configuration Debug \
+    -destination 'generic/platform=watchOS Simulator' -derivedDataPath DerivedData/watchOS \
+    CODE_SIGNING_ALLOWED=NO build
+
+printf '\n✓ 自检全部通过：语义色检查、包测试、iOS 构建、watchOS 构建。\n日志：%s\n' "$LOG_DIR"

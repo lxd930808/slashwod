@@ -1,0 +1,51 @@
+name: SlashWOD
+options:
+  minimumXcodeGenVersion: 2.46.0
+  developmentLanguage: zh-Hans
+  deploymentTarget:
+    iOS: "26.0"
+    watchOS: "26.0"
+settings:
+  base:
+    # 语言模式，与 Package.swift 的 swiftLanguageModes: [.v6] 一致。
+    SWIFT_VERSION: "6"
+    MARKETING_VERSION: "0.1.0"
+    CURRENT_PROJECT_VERSION: "1"
+packages:
+  SlashWODCore:
+    path: SlashWODCore
+targets:
+  SlashWOD:
+    type: application
+    platform: iOS
+    sources: [SlashWOD]
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.slashwod.SlashWOD
+        TARGETED_DEVICE_FAMILY: "1"
+        GENERATE_INFOPLIST_FILE: YES
+        INFOPLIST_KEY_CFBundleDisplayName: SlashWOD
+        INFOPLIST_KEY_UILaunchScreen_Generation: YES
+        INFOPLIST_KEY_UIApplicationSceneManifest_Generation: YES
+        INFOPLIST_KEY_UISupportedInterfaceOrientations: UIInterfaceOrientationPortrait
+    dependencies:
+      - package: SlashWODCore
+        product: SlashWODUI
+      - target: SlashWODWatch
+        embed: true
+    scheme: {}
+  SlashWODWatch:
+    type: application
+    platform: watchOS
+    sources: [SlashWODWatch]
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.slashwod.SlashWOD.watchkitapp
+        GENERATE_INFOPLIST_FILE: YES
+        INFOPLIST_KEY_CFBundleDisplayName: SlashWOD
+        INFOPLIST_KEY_WKApplication: YES
+        INFOPLIST_KEY_WKCompanionAppBundleIdentifier: com.slashwod.SlashWOD
+    dependencies:
+      - package: SlashWODCore
+        product: SlashWODUI
+    scheme: {}

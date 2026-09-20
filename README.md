@@ -4,7 +4,7 @@
 
 ## 当前阶段
 
-项目处于开发准备阶段。2026-09-20 已确认首版功能范围，需求基线、待解决清单和验收清单已整理。尚未创建 Xcode 工程、业务代码或测试，目前没有可运行的 App，也没有构建命令。
+2026-09-20 已建立 T01 工程与设计基座，待 review：iOS / watchOS 占位 App、明暗语义色、三个共用组件及包测试已落地，两端构建通过。尚未实现业务功能，未执行装机验证。首版需求范围已确认，产品功能仍按后续任务开发与验收。
 
 已确认范围见 [首版需求文档](需求文档/slashwod.md)，文末保留原始思维导图：
 
@@ -21,12 +21,24 @@
 - 需求附件：[内置动作库](需求文档/内置动作库.md)与[领域术语](CONTEXT.md)；确认过程见[需求完善记录](codingplan/001-需求完善.md)。
 - Coding agent：先读 [AGENTS.md](AGENTS.md)，再读原始需求与 [任务目录](codingplan/README.md)。
 - 兼容入口：[agent.md](agent.md) 与 [CLAUDE.md](CLAUDE.md) 均指向统一规则。
-- 代码目录：[code/](code/README.md)，后续存放 iOS / watchOS 工程。
+- 工程与运行说明：[code/README.md](code/README.md)；实现与验证记录：[T01 任务](codingplan/004-工程搭建与设计基座.md)。
 
 各工具对规则文件的自动读取方式不同。开始新会话时，可直接告诉 agent：
 
 > 请先阅读根目录 AGENTS.md、docs/coding-agent-collaboration.md、需求文档/slashwod.md 和 codingplan/README.md，检查 Git 状态，再继续本次任务。
 
+## 运行与自检
+
+已验证环境：Xcode 27.0、Swift 6.4、XcodeGen 2.46.0；App 最低 iOS 26.0 / watchOS 26.0，包测试宿主 macOS 26.0 起。
+
+从仓库根目录运行已实际通过的自检命令：
+
+```sh
+./code/scripts/check.sh
+```
+
+脚本自动生成工程，并依次完成 Mac 包测试及两端模拟器目标构建。也可在 `code/` 内执行已验证的 `xcodegen generate`，再用 Xcode 打开生成的 `SlashWOD.xcodeproj`，选择 `SlashWOD` 或 `SlashWODWatch` scheme 查看占位页。iOS 占位页已在 iPhone 17 Pro 模拟器（iOS 26.5）实测启动并核对背景像素；**watchOS 占位页因本机无 watchOS 模拟器 runtime，仅构建通过、未运行验证**。完整生成、测试、构建命令及缓存说明见 [工程说明](code/README.md)。
+
 ## 尚未确定的事项
 
-AI 已选定阿里云百炼与 `qwen3.8-flash`。最低系统版本、工程结构、AI 调用成本、实际留存与部署核查、部分权限和异常交互仍待落实。首轮必测 iPhone 15／iOS 27 与 Ultra 2／watchOS 27；App 免注册、不做自动云备份，AI 数据只在中国大陆处理与存储。原生 Swift / SwiftUI 是待评估方向；创建工程时须补充实际环境要求、运行步骤和验证命令。
+AI 已选定阿里云百炼与 `qwen3.8-flash`。AI 调用成本、实际留存与部署核查、部分权限和异常交互仍待落实。首轮必测 iPhone 15／iOS 27 与 Ultra 2／watchOS 27；App 免注册、不做自动云备份，AI 数据只在中国大陆处理与存储。工程已采用 Swift / SwiftUI 和本地 Swift Package；尚无运行期第三方依赖，最低系统的装机兼容性仍待验证。

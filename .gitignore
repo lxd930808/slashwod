@@ -3,6 +3,7 @@
 ._*
 
 # Xcode: local user state and generated build products
+*.xcodeproj/
 DerivedData/
 build/
 *.xcuserstate
