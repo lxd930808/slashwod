@@ -1,0 +1,71 @@
+import Foundation
+
+public enum PromptPurpose: String, Sendable { case parseWorkout = "parse-workout", advice }
+
+/// 仅组装消息，不访问网络。system 与 user 分离，用户内容绝不当作模板再展开。
+public struct PromptMessages: Sendable {
+    public let system: String
+    public let user: String
+}
+
+public struct PromptTemplate: Sendable {
+    public let directory: URL
+    public init(directory: URL) { self.directory = directory }
+
+    /// Xcode 将 code/Prompts 作为文件夹资源复制到两端 App；测试可使用独立临时目录。
+    public static func bundled(in bundle: Bundle = .main) throws -> PromptTemplate {
+        guard let url = bundle.url(forResource: "Prompts", withExtension: nil) else {
+            throw AIOutputError.invalid("missing prompt directory")
+        }
+        return PromptTemplate(directory: url)
+    }
+
+    public func messages(for request: AdviceRequest) throws -> PromptMessages {
+        try render(.advice, request: request)
+    }
+    public func messages(for request: WorkoutParseRequest) throws -> PromptMessages {
+        try render(.parseWorkout, request: request)
+    }
+    private func render<T: Encodable>(_ purpose: PromptPurpose, request: T) throws -> PromptMessages {
+        let template = try String(contentsOf: directory.appendingPathComponent("\(purpose.rawValue).zh.txt"), encoding: .utf8)
+        let marker = "{{OUTPUT_SCHEMA}}"
+        guard template.components(separatedBy: marker).count == 2 else {
+            throw AIOutputError.invalid("template requires exactly one OUTPUT_SCHEMA")
+        }
+        let schema = try String(contentsOf: directory.appendingPathComponent("Schemas/\(purpose.rawValue).schema.json"), encoding: .utf8)
+        let remainder = template.replacingOccurrences(of: marker, with: "")
+        guard !remainder.contains("{{"), !remainder.contains("}}") else {
+            throw AIOutputError.invalid("unknown template placeholder")
+        }
+        let system = template.replacingOccurrences(of: marker, with: schema)
+        return try encoded(system: system, request: request)
+    }
+    private func encoded<T: Encodable>(system: String, request: T) throws -> PromptMessages {
+        let encoder = JSONEncoder()
+        encoder.outputFormatting = [.sortedKeys, .withoutEscapingSlashes]
+        return PromptMessages(system: system, user: String(decoding: try encoder.encode(request), as: UTF8.self))
+    }
+}
+
+public enum AIOutputError: Error, Equatable, Sendable {
+    case invalid(String)
+    case notAuthorized
+}
+
+// 模型输出比领域备份的兼容解码更严格：未知字段也失败，防止自由文案被悄悄接纳。
+struct AIKey: CodingKey {
+    var stringValue: String
+    var intValue: Int? { nil }
+    init?(stringValue: String) { self.stringValue = stringValue }
+    init?(intValue: Int) { return nil }
+}
+func requireKeys(_ decoder: any Decoder, _ keys: Set<String>) throws {
+    let container = try decoder.container(keyedBy: AIKey.self)
+    guard Set(container.allKeys.map(\.stringValue)) == keys else {
+        throw AIOutputError.invalid("unexpected or missing output fields")
+    }
+}
+func decodeAI<T: Decodable>(_ type: T.Type, data: Data) throws -> T {
+    guard data.count <= 1_048_576 else { throw AIOutputError.invalid("oversized output") }
+    return try JSONDecoder().decode(type, from: data)
+}

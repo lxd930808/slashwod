@@ -1,0 +1,227 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "urn:slashwod:advice:1",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "version",
+    "items"
+  ],
+  "properties": {
+    "version": {
+      "const": 1
+    },
+    "items": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "subjectID",
+          "status",
+          "action",
+          "value",
+          "unit",
+          "abilityID",
+          "basisIDs",
+          "reason"
+        ],
+        "properties": {
+          "subjectID": {
+            "type": "string"
+          },
+          "status": {
+            "enum": [
+              "suggested",
+              "insufficient"
+            ]
+          },
+          "action": {
+            "enum": [
+              "weight",
+              "pace",
+              "practice",
+              null
+            ]
+          },
+          "value": {
+            "type": [
+              "number",
+              "null"
+            ],
+            "exclusiveMinimum": 0
+          },
+          "unit": {
+            "enum": [
+              "kg",
+              "lb",
+              "secondsPerKm",
+              "secondsPerMachineCal",
+              null
+            ]
+          },
+          "abilityID": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "uuid"
+          },
+          "basisIDs": {
+            "type": "array",
+            "uniqueItems": true,
+            "items": {
+              "type": "string"
+            }
+          },
+          "reason": {
+            "enum": [
+              "missingAbility",
+              "unknownUnit",
+              "insufficientEvidence",
+              null
+            ]
+          }
+        },
+        "allOf": [
+          {
+            "if": {
+              "properties": {
+                "status": {
+                  "const": "insufficient"
+                }
+              }
+            },
+            "then": {
+              "properties": {
+                "action": {
+                  "type": "null"
+                },
+                "value": {
+                  "type": "null"
+                },
+                "unit": {
+                  "type": "null"
+                },
+                "abilityID": {
+                  "type": "null"
+                },
+                "basisIDs": {
+                  "maxItems": 0
+                },
+                "reason": {
+                  "enum": [
+                    "missingAbility",
+                    "unknownUnit",
+                    "insufficientEvidence"
+                  ]
+                }
+              }
+            },
+            "else": {
+              "properties": {
+                "action": {
+                  "enum": [
+                    "weight",
+                    "pace",
+                    "practice"
+                  ]
+                },
+                "abilityID": {
+                  "type": "string",
+                  "format": "uuid"
+                },
+                "basisIDs": {
+                  "minItems": 2
+                },
+                "reason": {
+                  "type": "null"
+                }
+              }
+            }
+          },
+          {
+            "if": {
+              "properties": {
+                "action": {
+                  "const": "practice"
+                }
+              }
+            },
+            "then": {
+              "properties": {
+                "value": {
+                  "type": "null"
+                },
+                "unit": {
+                  "type": "null"
+                }
+              }
+            }
+          },
+          {
+            "if": {
+              "properties": {
+                "action": {
+                  "enum": [
+                    "weight",
+                    "pace"
+                  ]
+                }
+              }
+            },
+            "then": {
+              "properties": {
+                "value": {
+                  "type": "number",
+                  "exclusiveMinimum": 0
+                },
+                "unit": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          {
+            "if": {
+              "properties": {
+                "action": {
+                  "const": "weight"
+                }
+              }
+            },
+            "then": {
+              "properties": {
+                "unit": {
+                  "enum": [
+                    "kg",
+                    "lb"
+                  ]
+                }
+              }
+            }
+          },
+          {
+            "if": {
+              "properties": {
+                "action": {
+                  "const": "pace"
+                }
+              }
+            },
+            "then": {
+              "properties": {
+                "unit": {
+                  "enum": [
+                    "secondsPerKm",
+                    "secondsPerMachineCal"
+                  ]
+                }
+              }
+            }
+          }
+        ]
+      }
+    }
+  }
+}

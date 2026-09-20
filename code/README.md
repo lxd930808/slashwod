@@ -60,12 +60,12 @@ xcodebuild -project SlashWOD.xcodeproj -scheme SlashWODWatch -configuration Debu
 | `SlashWODCore/Sources/SlashWODCore/` | `SlashWODColor` 色值与 `Domain/` 领域契约；不依赖 UI 或设备框架 |
 | `SlashWODCore/Sources/SlashWODUI/` | SwiftUI 色值转换及三个共用组件 |
 | `SlashWODCore/Tests/` | Mac 直接执行的单元与组件渲染测试 |
-| [Prompts/](Prompts/README.md) | 提示词约定，实际内容由 T10 编写 |
-| [Fixtures/](Fixtures/README.md) | 虚构样例约定，具体数据等后续任务契约明确后添加 |
+| [Prompts/](Prompts/README.md) | T10 解析与建议提示词、输出 schema |
+| [Fixtures/](Fixtures/README.md) | T10 五类虚构输入、响应、预期与离线评估 |
 
 颜色以 [设计交接](../designhandoff/README.md) 为基线，功能代码使用具名 token，不写字面色值。估算标题组件现名为 `EstimatedTitleLabel`（原 `EstimatedValueLabel`，只负责标题、不接收数值），会归一化已有的连续末尾后缀，其 `text` 固定只带一个「（估算）」且无隐藏开关；缺失标签不接受数值或自定义替代文案；状态徽标必须传入 `state`，成功只能显式写为 `.success(.synced)`、`.success(.savedToHealth)` 或 `.success(.deleted)`，没有布尔、可选值、原始字符串或默认成功入口。状态在 UI 包内，只是展示契约，不核实外部操作或取代后续业务结果校验。
 
-提示词为 `Prompts/` 下独立 UTF-8 `.txt` 文件，解析与建议分开保存；候选命名与需求约束见该目录 README。最终文件名、变量注入和加载方式由 T10 定稿，本次没有实际提示词、加载器或 AI 调用。提示词不得含密钥和真实数据，模型输出必须经 App 侧校验，改动后用虚构样例评估。
+提示词为 `Prompts/` 下独立 UTF-8 `.txt` 文件，解析与建议分开保存；T10 已实现加载器、结构化输出与校验，详见本文末节。本次没有 AI 调用；提示词效果未验证。
 
 ## T02 验证补充（2026-09-20）
 
@@ -128,3 +128,50 @@ swift test --disable-sandbox --package-path code/SlashWODCore
 ### T13 能力档案与动作库
 
 [能力档案说明及 128 条字段映射](SlashWODCore/ABILITIES.md)：工程内目录、别名候选、核对／确认、当前与历史、纠错／删除，以及默认 kg 的只读显示换算。入口在 `SlashWODCore/Abilities`，沿用 T02 类型；没有新增界面、AI 或补记。映射待确认项与验证证据见 [任务 011](../codingplan/011-能力档案与内置动作库.md)。
+
+## T10 提示词与输出校验
+
+实现位于 [Core/AI](SlashWODCore/Sources/SlashWODCore/AI)，沿用 T02 的 `TrainingSection`、`CourseUnitStatus`、`UsedMaterial`、`RecommendationBasis` 与 `RecommendationSet`，没有另一套依据校验或本地重量公式。两个独立提示词是 [parse-workout.zh.txt](Prompts/parse-workout.zh.txt) 与 [advice.zh.txt](Prompts/advice.zh.txt)，当前均为 v1.0.0；能力描述解析未在本任务新增。输出 schema v1 与领域持久化 v1 是不同协议，不更改领域 Codable 兼容性。
+
+### 文件加载和变量注入（定稿）
+
+`project.yml` 将 `code/Prompts` 整个文件夹复制进两端 App 资源。`try PromptTemplate.bundled(in: .main)` 定位目录；每次 `messages(for:)` 按用途重新用 UTF-8 读取对应 `.txt` 和 `Schemas/<用途>.schema.json`，没有缓存或源码中的备用提示词。缺文件、错编码、缺失／重复／未知占位符均失败。
+
+唯一模板变量为 `{{OUTPUT_SCHEMA}}`，恰好出现一次，替换为对应 schema 原文后成为 **system** 消息。`AdviceRequest` 或 `WorkoutParseRequest` 用 `JSONEncoder` 的 sortedKeys／withoutEscapingSlashes 编为独立 **user** 消息；用户文字不做第二次模板替换、不拼进 system，不支持任意键值注入。目录可注入以便离线测试；实际 App 使用 bundle。编辑 `.txt` 并重新构建／启动即改变下一次组装的内容，不改业务代码；离线目录加载下一次直接生效。本版不实现联网更新提示词。
+
+T09 接线形状（仅说明，不包含网络代码）：
+
+```swift
+let template = try PromptTemplate.bundled()
+let messages = try template.messages(for: request) // request 为下述已授权上下文
+// T09 将 messages.system / messages.user 传入相应角色；绝不能直接显示响应文字。
+let result = try AdviceValidator.validate(responseData, request: request)
+// T12 再通过同意、请求身份、课表版本、开练状态门禁，才能展示 result.recommendations。
+// catch：生成失败；保留原课表、允许手动重试，不显示 responseData，不自动重试。
+```
+
+### 请求与可信上下文
+
+- `AdviceRequest` 的公开构造器检查 AI 总开关与个人能力用于建议的同意；独立检查身体资料同意，只加入已填写的四项，缺项用 `unavailableBodyFields` 如实提示。拒绝供应商模型训练不阻断构造。昵称、心率、活动热量、历史、任意 metadata 没有编码字段；按 subjects 的 movement 过滤掉无关能力。调用方只传当前已确认能力，不传历史列表。
+- `AdviceSubject` 是已确认课表的项目引用，含部分、内置动作 ID 与原文片段；片段必须出现在对应部分。T11 必须由用户核对来建立动作关联，不能从本次建议返回值反向构造校验上下文。T13 仍负责能力是否使用合法目录及当前选择。未知／歧义动作不能擅自匹配一个已知能力来获得建议。
+- `WorkoutParseRequest` 只包含选定课程的来源片段；构造时检查总开关与课表解析同意。`WorkoutSource.id` 为来源 ID，`occurrence` 是**独立确认的同一处课表内容身份**，不确定时每条用不同身份。文本相同不代表同一处，正常重复组不能共享 occurrence。
+- 图片字节识别、原图位置、正式／非正式内容分离与来源单位判断属于 T09/T11 的接入和用户核对步骤。本轮只实现基于文本来源快照的整理契约；**没有 OCR、视觉核验，也不能用同一个待验证响应自己生成来源快照来证明自己正确**。对未经核对的识别文字／单位／同一处关系，必须保留待核对状态；无法提供独立来源时不可把结果标为已验证课表。五类样例中的图片使用虚构转录，不声称完成真实多图解析。
+- 以上请求构造是数据白名单与初始授权检查；请求发出前／返回后仍须 T09/T12 重新检查当前同意、已关闭的在途请求与课表生命周期。缓存旧 request 不能当作继续调用许可，正文中的用户文本也不能被用作新指令。没有网络、费用、密钥或网关实现。
+
+### 校验与展示边界
+
+两个 schema 都禁止未知字段；Swift 对每层对象强制全部字段及精确枚举，并限制响应最大 1 MiB。建议成功字段只允许动作、值、单位、项目和依据引用；不允许任意建议文本、能力断言、医疗／健康风险／体成分字段。医疗语句即使换同义词或混进 ID／枚举也不能形成有效输出，不依赖关键词黑名单。
+
+`AdviceValidator.validate` 校验每个项目恰好出现一次；suggested 必须引用实际提供且同动作的能力，项目所在部分单位不能为 unspecified，数值正且有限、单位与能力类型匹配。insufficient 的处方字段必须全空、依据为空、原因是固定枚举；不能携带具体数值。没有可用项目时返回 `.insufficientInformation`，部分可用时保留其建议与其他项目不足；任何非法输出抛错，调用方进入生成失败，不能直接显示原始 JSON。原课表作为 `originalContent` 原样保留，不保存建议为成绩、不要求采纳。
+
+v1 建议语言支持力量重量、单项有氧配速、已知掌握情况的技巧练习。它不开放自由长文、未验证替代动作、整体配速或整体完成时间；若模型认为单项资料仍不够，必须 insufficient。App 不计算建议值、不设本地权重；超出此结构的建议需要扩展 schema 与校验后再开放。单位状态继承 T02 的**部分级别**，同一部分存在不明单位时保守地标该部分项目不足，不对局部单位可靠性作隐含猜测。
+
+依据的 `basisIDs` 从本次请求解析为 `UsedMaterial` 原值；`actualUsed` 从结构化建议引用的动作能力、对应课表及请求中全部已授权身体字段独立构造，直接调用 **`RecommendationBasis.validate(actualUsed:)`**，拒绝多列、少列、重复、错列以及未提供依据。没有把 basisIDs 自己传回去当 actualUsed。`AdviceBasisSummary.text` 只渲染这些值快照，保持重复次数／单次最大区别，不展示模型自写依据。缺失／未授权的身体字段不推断、在 `unavailableBodyFields` 提示，也不撤掉其他有依据的建议。
+
+这里验证的是**可观察的引用依赖与说明一致性**，无法证明模型内心真的用了哪个字段、建议值科学合理或能力记录足够支持某强度；本版要求所有提供的身体字段参与，提示词约束实际参考，真实输出质量仍须 T09 回归。不能把结构通过包装成训练安全性或医学结论。
+
+`WorkoutParseValidator.validate` 只从引用的来源重建文字／单位状态，拒绝编造、遗漏、重复引用、第四类、未证实去重及拆开冲突。同一处数值冲突必须保留全部候选，候选独立存于 `WorkoutParseReview.candidates`，不放进已选文字。结果仅供核对草稿，调用方须解决候选再走已有用户确认流程；不能忽略 candidates 直接形成正式课表。
+
+### 离线复验
+
+运行 `./code/scripts/evaluate-prompts.sh`（可追加报告目录），执行生产校验器的 Swift 测试，保留模板／schema／样例／实现／测试 SHA-256、真实日志和退出码。详见 [样例说明](Fixtures/README.md)、[最新记录](Fixtures/Evaluations/t10-v1-final/report.md) 与 [任务 012](../codingplan/012-提示词设计与离线评估.md)。没有模型调用，**提示词效果与视觉识别效果未验证**。标准自检仍用 `./code/scripts/check.sh`，本轮结果及权限限制写入任务记录，不将补充测试等同于两端构建通过。

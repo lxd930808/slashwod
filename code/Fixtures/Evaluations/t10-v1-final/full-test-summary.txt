@@ -1,0 +1,7 @@
+工作区缓存 + swift test --disable-sandbox --package-path code/SlashWODCore
+􁁛  Test run with 25 tests in 3 suites passed after 0.017 seconds.
+􁁛  Test run with 6 tests in 0 suites passed after 0.535 seconds.
+􁁛  Test run with 22 tests in 3 suites passed after 0.005 seconds.
+􁁛  Test run with 23 tests in 3 suites passed after 0.033 seconds.
+􁁛  Test run with 130 tests in 7 suites passed after 6.593 seconds.
+共 206 个测试函数；参数化用例在测试函数内展开。

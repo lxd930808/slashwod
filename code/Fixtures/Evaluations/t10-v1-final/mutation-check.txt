@@ -1,0 +1,25 @@
+T10 临时源码副本变异验证；未修改工作区生产代码。
+命令：swift test --disable-sandbox --package-path <临时副本>/code/SlashWODCore --filter AI
+预期：原版通过，每次只放松一条关键规则后，相应测试实际失败（不是编译失败）。
+baseline exit=0
+basis-exact-match: exit=1; compiled-and-tests-rejected=True
+  􀢄  Test rejectAdviceMutation(_:) recorded an issue with 1 argument mutation → "basis-wrong" at AIRejectionTests.swift:37:9: Expectation failed（应抛错但未抛错；返回值省略）
+  􀢄  Test rejectAdviceMutation(_:) recorded an issue with 1 argument mutation → "basis-duplicate" at AIRejectionTests.swift:37:9: Expectation failed（应抛错但未抛错；返回值省略）
+invented-ability: exit=1; compiled-and-tests-rejected=True
+  􀢄  Test rejectAdviceMutation(_:) recorded an issue with 1 argument mutation → "invent-ability" at AIRejectionTests.swift:37:9: Expectation failed（应抛错但未抛错；返回值省略）
+  􀢄  Test rejectAdviceMutation(_:) with 18 test cases failed after 0.008 seconds with 1 issue.
+insufficient-number: exit=1; compiled-and-tests-rejected=True
+  􀢄  Test insufficientHasNoPrescription(_:) recorded an issue with 1 argument field → "value" at AIRejectionTests.swift:64:9: Expectation failed（应抛错但未抛错；返回值省略）
+  􀢄  Test insufficientHasNoPrescription(_:) with 6 test cases failed after 0.006 seconds with 1 issue.
+unknown-unit: exit=1; compiled-and-tests-rejected=True
+  􀢄  Test unknownUnitCannotBecomeKnown() recorded an issue at AIRejectionTests.swift:71:9: Expectation failed（应抛错但未抛错；返回值省略）
+  􀢄  Test unknownUnitCannotBecomeKnown() failed after 0.008 seconds with 1 issue.
+fourth-category: exit=1; compiled-and-tests-rejected=True
+  􀢄  Test rejectParseMutation(_:) recorded an issue with 1 argument mutation → "fourth-category" at AIRejectionTests.swift:123:9: Expectation failed（应抛错但未抛错；返回值省略）
+  􀢄  Test rejectParseMutation(_:) with 13 test cases failed after 0.006 seconds with 1 issue.
+medical-free-text: exit=1; compiled-and-tests-rejected=True
+  􀢄  Test rejectParseMutation(_:) recorded an issue with 1 argument mutation → "guess-unit" at AIRejectionTests.swift:123:9: Expectation failed（应抛错但未抛错；返回值省略）
+  􀢄  Test rejectParseMutation(_:) recorded an issue with 1 argument mutation → "extra-field" at AIRejectionTests.swift:123:9: Expectation failed（应抛错但未抛错；返回值省略）
+医疗／体成分对应失败原始位置（仅省略超长返回值）：
+􀢄  Test rejectAdviceMutation(_:) recorded an issue with 1 argument mutation → "BMI" at AIRejectionTests.swift:37:9
+􀢄  Test rejectAdviceMutation(_:) recorded an issue with 1 argument mutation → "medical" at AIRejectionTests.swift:37:9

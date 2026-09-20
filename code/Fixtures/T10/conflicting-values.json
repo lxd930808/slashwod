@@ -1,0 +1,52 @@
+{
+  "fictional": true,
+  "scenario": "数值冲突",
+  "version": "00000000-0000-0000-0000-000000000002",
+  "sources": [
+    {
+      "id": "image1-line1",
+      "occurrence": "location1",
+      "text": "前蹲 5×5，60 kg",
+      "unitStatus": "explicitInText"
+    },
+    {
+      "id": "image2-line1",
+      "occurrence": "location1",
+      "text": "前蹲 5×5，65 kg",
+      "unitStatus": "explicitInText"
+    }
+  ],
+  "parseOutput": {
+    "version": 1,
+    "groups": [
+      {
+        "part": "strengthAndSkill",
+        "sourceIDs": [
+          "image1-line1",
+          "image2-line1"
+        ],
+        "decision": "candidates"
+      }
+    ]
+  },
+  "expectedContent": {
+    "strengthAndSkill": {
+      "text": "",
+      "unitStatus": "notApplicable"
+    },
+    "wod": {
+      "text": "",
+      "unitStatus": "notApplicable"
+    },
+    "conditioning": {
+      "text": "",
+      "unitStatus": "notApplicable"
+    }
+  },
+  "expectedCandidates": [
+    [
+      "前蹲 5×5，60 kg",
+      "前蹲 5×5，65 kg"
+    ]
+  ]
+}

@@ -18,7 +18,11 @@ targets:
   SlashWOD:
     type: application
     platform: iOS
-    sources: [SlashWOD]
+    sources:
+      - path: SlashWOD
+      - path: Prompts
+        type: folder
+        buildPhase: resources
     entitlements:
       path: SlashWOD/SlashWOD.entitlements
       properties:
@@ -51,7 +55,11 @@ targets:
   SlashWODWatch:
     type: application
     platform: watchOS
-    sources: [SlashWODWatch]
+    sources:
+      - path: SlashWODWatch
+      - path: Prompts
+        type: folder
+        buildPhase: resources
     entitlements:
       path: SlashWODWatch/SlashWODWatch.entitlements
       properties:
