@@ -202,3 +202,15 @@ v1 建议语言支持力量重量、单项有氧配速、已知掌握情况的�
 仅查阅实现所需的公开接口：固定北京现有域名 `https://dashscope.aliyuncs.com/compatible-mode/v1/chat/completions`、模型 `qwen3.8-flash`、非流式 `enable_thinking=false`、`response_format=json_object`；结构和依据仍由 T10 validator 核对。[官方 Chat 接口](https://help.aliyun.com/zh/model-studio/qwen-api-via-openai-chat-completions)说明北京旧域名仍支持，[模型页](https://help.aliyun.com/zh/model-studio/qwen3-8-flash)列明模型能力；[官方 FAQ](https://help.aliyun.com/zh/model-studio/faq-about-alibaba-cloud-model-studio)提供不用于训练的公开声明。这些不是实际账户配置或全链路证明，不能据此把 P-01 标为完成。**按 D-02 未执行留存期限、删除方式与大陆实际链路核查；未执行真实调用、效果或地域验证。**
 
 离线测试见 [需求对照表 T09](Tests/需求对照表.md#t09-ai-网关与同意门禁)，实际输出、构建阻塞与接手步骤见 [任务 013](../codingplan/013-AI网关与同意门禁.md)。
+
+## T12 个性化建议时机与冻结
+
+[AdviceCoordinator](SlashWODCore/Sources/SlashWODCore/AI/AdviceCoordinator.swift) 是 MainActor 纯协调器，注入 T09 `any AIGateway`，不连接真实服务、不做 UI、存储或网络自动重试。测试使用 `FakeAIGateway.gateway`，输出继续经过 T10 `AdviceValidator`。需求映射见 [T12 对照表](Tests/需求对照表.md#t12-个性化建议生成与冻结--ac-05ac-06)，验证及待确认见 [014](../codingplan/014-个性化建议生成与冻结.md)。
+
+- **确认时**：传入 `ConfirmedPlan` 和 T11 已核对的 `AdviceSubject`，调用 `confirm`；编辑／取消／解析草稿不调用它。编辑或整份替换必须有新课表版本，并先标未同步；旧建议不继承到新版本。相同身份、版本与内容的重复通知不重发。
+- **资料变化时**：把确认后的完整当前档案交给 `abilitiesConfirmed`；仅相关当前能力有变化才刷新。`personalProfileConfirmed` 仅在已授权的出生年月／性别／身高／体重发生变化时刷新，昵称不触发。旧建议保留并标 outdated，失败不清标识。`unavailableBodyFields` 是当前待练的缺项提示，不是另一份历史建议。
+- **授权与开关**：同一设置来源经 `updateConsent` 和 `setEnabled` 进入协调器，再转给网关；不要另行直接改网关开关造成事件遗漏。P-05 的在途撤权策略必须显式指定，测试策略不代表产品默认。关闭使在途永久失效；重新开启只对当前缺少建议的正式待练发新请求。
+- **失败时**：读取 `failure`／`offersManualRetry`；只有用户点击才调用 `retry`。既定的新课表、相关能力变更、重开事件仍可触发新的生成，网络恢复没有入口、队列或计时器。
+- **同步与开练**：同步事实经 `updateWatchSync` 更新，不触发生成。T03/T07 使用当前 `pendingPlan` 完成正常开始门禁与实际启动，权威开始成功后在同一 MainActor 事务中把 T03 的 `TrainingStartSnapshot` 交给 `trainingDidStart`，中间不得 await；启动失败不调用。跨设备接线必须使用 Watch 实际开练快照，不能用响应到达时的手机建议重建。此入口校验身份、版本、内容并移出待练槽、取消请求；不保存可变的本次或历史建议。训练及复盘只读 T03/T02 原快照，包含开练时的 generating／失败／outdated 状态。
+
+这里只提供纯逻辑接线边界和 T03 组合测试，尚未接入 T18 界面、T05 持久化事务或真实跨设备开练通知。重启恢复不能把载入旧 `ConfirmedPlan` 当成新的用户确认事件来调用 `confirm`；相关恢复装配留给集成任务，须保持已有快照和建议。
