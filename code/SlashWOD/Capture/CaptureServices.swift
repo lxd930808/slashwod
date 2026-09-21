@@ -27,6 +27,11 @@ import SlashWODWorkout
             displayPreferences: DisplayPreferences(weightUnit: .kg))
         repository = try LocalTrainingRepository(store: SwiftDataDocumentStore(url: root.appendingPathComponent("training.store")), initialData: initial)
         transport = WatchConnectivityPlanTransport()
+        let confirmationOrder = try PhonePlanConfirmationOrder(
+            store: WorkoutFileStore(url: root.appendingPathComponent("plan-confirmation-order.json")))
+        transport.preparePlanTransfer = { [repository] packet in
+            try confirmationOrder.transfer(packet, currentPlan: repository.snapshot().contents.preparation.pendingPlan)
+        }
         health = try HealthCoordinator(repository: repository, service: OwnerHealthDeletionService(transport: transport),
             journalStore: WorkoutFileStore(url: root.appendingPathComponent("health-journal.json")))
         let local = repository.snapshot().contents

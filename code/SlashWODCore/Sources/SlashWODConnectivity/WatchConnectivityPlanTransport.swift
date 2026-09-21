@@ -10,7 +10,8 @@ public final class WatchConnectivityPlanTransport: NSObject, DeviceSyncTransport
     public let channel = SyncChannel.preparation
     public var receiveHealthDeletion: (@MainActor (SessionID, HealthWorkoutID?) async throws -> HealthDeletionStatus)?
     public var receiveRecord: (@MainActor (SyncPacket) throws -> SyncPacket?)?
-    public var receivePlan: (@MainActor (SyncPacket) async throws -> SyncPacket?)?
+    public var receivePlan: (@MainActor (ConfirmedPlanTransfer) async throws -> SyncPacket?)?
+    public var preparePlanTransfer: (@MainActor (SyncPacket) throws -> ConfirmedPlanTransfer)?
     public var reportIssue: (@MainActor (OperationFailure) -> Void)?
     private let session: WCSession
 
@@ -40,7 +41,12 @@ public final class WatchConnectivityPlanTransport: NSObject, DeviceSyncTransport
             return
         }
         let data: Data
-        do { data = try JSONEncoder().encode(packet) }
+        do {
+            if case .plan = packet.message.payload {
+                guard let preparePlanTransfer else { throw SyncError.identityMismatch }
+                data = try JSONEncoder().encode(preparePlanTransfer(packet))
+            } else { data = try JSONEncoder().encode(packet) }
+        }
         catch { completion(.notSent(.explained("同步消息编码失败"))); return }
         session.sendMessageData(data, replyHandler: { @Sendable data in
             let result: SyncTransportResult
@@ -90,19 +96,21 @@ public final class WatchConnectivityPlanTransport: NSObject, DeviceSyncTransport
                     reply.call(try JSONEncoder().encode(status))
                     return
                 }
+                if let transfer = try? JSONDecoder().decode(ConfirmedPlanTransfer.self, from: messageData) {
+                    guard let receivePlan else { throw SyncError.wrongChannel }
+                    if let receipt = try await receivePlan(transfer) {
+                        reply.call(try JSONEncoder().encode(receipt))
+                    }
+                    return
+                }
                 let packet = try JSONDecoder().decode(SyncPacket.self, from: messageData)
                 guard packet.channel == .preparation else { throw SyncError.wrongChannel }
                 if case .record = packet.message.payload {
                     if let receipt = try receiveRecord?(packet) { reply.call(try JSONEncoder().encode(receipt)) }
                     return
                 }
-                guard case .plan = packet.message.payload, let receivePlan else {
-                    reportIssue?(.explained("收到不支持的课表消息"))
-                    return
-                }
-                if let receipt = try await receivePlan(packet) {
-                    reply.call(try JSONEncoder().encode(receipt))
-                }
+                // 无持久确认顺序的旧版裸课表不建立当前身份。
+                throw SyncError.identityMismatch
             } catch { reportIssue?(.explained("消息接收或持久化失败，未确认同步")) }
         }
     }

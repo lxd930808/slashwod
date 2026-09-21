@@ -24,8 +24,12 @@ final class WatchWorkoutRuntime {
     private var coordinator: SyncCoordinator?
     private var receiver: SyncReceiver?
     private var preparationReceiver: SyncReceiver?
+    private var pendingPreparation: WatchPlanPreparation?
+    private let recoveryDispatch = WorkoutRecoveryDispatch()
     private var startID: SessionID?
+    private var preparedFromSessionID: SessionID?
     private var heartbeat: Task<Void, Never>?
+    private var storageReady = false
     private let directory = URL.applicationSupportDirectory.appending(path: "WorkoutDevice", directoryHint: .isDirectory)
 
     private init() {
@@ -33,6 +37,7 @@ final class WatchWorkoutRuntime {
             try openHealthRepository()
             let slot = try loadSlot()
             startID = slot?.id
+            preparedFromSessionID = slot?.preparationSession
             let store = try journalStore(id: slot?.id)
             if let journal = try store.load() {
                 let restored = try journal.replay()
@@ -40,7 +45,34 @@ final class WatchWorkoutRuntime {
                 try install(plan: journal.plan, store: store)
                 startID = slot?.id ?? controller?.state.id
             } else if slot != nil { throw WorkoutDeviceError.invalidJournal }
+            storageReady = true
         } catch { issue = "无法读取训练恢复资料：\(error)" }
+        do {
+            let root = directory
+            pendingPreparation = try WatchPlanPreparation(
+                store: WorkoutFileStore(url: root.appending(path: "current-preparation.json")),
+                inboxStore: { transfer in
+                    try WorkoutFileStore(url: root.appending(path: "preparation-\(transfer.source)-\(transfer.revision).json"))
+                })
+            preparationReceiver = pendingPreparation?.receiver
+        } catch { issue = "无法读取当前待练身份，不能开始：\(error)" }
+        preparation.receivePlan = { [weak self] transfer in
+            guard let self, self.storageReady, let pendingPreparation = self.pendingPreparation else { throw SyncError.invalidInbox }
+            defer { self.revision += 1 }
+            guard self.controller?.requiresRecovery != true,
+                  self.controller == nil || self.controller?.state.phase == .ready || self.controller?.state.phase == .finished else {
+                throw WorkoutDeviceError.busy
+            }
+            if let controller = self.controller, controller.state.phase == .finished,
+               controller.state.plan?.version == transfer.packet.message.planVersion,
+               transfer.packet.message.sessionID != self.preparationReceiver?.context.sessionID {
+                throw SessionRejection.planNotConfirmed
+            }
+            let receipt = try await pendingPreparation.receive(transfer)
+            guard let receiver = pendingPreparation.receiver else { throw SyncError.invalidInbox }
+            try self.prepare(from: receiver)
+            return receipt
+        }
         preparation.receiveHealthDeletion = { [weak self] id, expected in
             guard let self, let health = self.health, let repository = self.repository else {
                 return .awaitingConfirmation(workout: expected)
@@ -51,6 +83,7 @@ final class WatchWorkoutRuntime {
         preparation.reportIssue = { [weak self] _ in self?.issue = "消息接收或持久化失败，未确认同步。" }
         preparation.activate()
         device.onMirrorChannel = { [weak self] channel in self?.bindMirror(channel) }
+        Task { [weak self] in await self?.ordinaryLaunch() }
     }
     private func openHealthRepository() throws {
         let initial = LocalData(trainings: [], deletedTrainings: [],
@@ -73,7 +106,12 @@ final class WatchWorkoutRuntime {
     private struct Slot: Codable {
         let version: Int
         let id: SessionID
-        init(id: SessionID) { version = 1; self.id = id }
+        // 续练使用新训练 ID，但仍须记录它依赖的那次配对准备身份。
+        // 旧格式缺字段时为 nil，不能作为已核对的新绑定使用。
+        let preparationSession: SessionID?
+        init(id: SessionID, preparationSession: SessionID?) {
+            version = 1; self.id = id; self.preparationSession = preparationSession
+        }
     }
     private func loadSlot() throws -> Slot? {
         let store = try WorkoutFileStore(url: directory.appending(path: "current-session.json"))
@@ -82,9 +120,9 @@ final class WatchWorkoutRuntime {
         guard slot.version == 1 else { throw WorkoutDeviceError.invalidJournal }
         return slot
     }
-    private func saveSlot(_ id: SessionID) throws {
+    private func saveSlot(_ id: SessionID, preparationSession: SessionID?) throws {
         let store = try WorkoutFileStore(url: directory.appending(path: "current-session.json"))
-        try store.replace(with: JSONEncoder().encode(Slot(id: id)), expecting: store.read())
+        try store.replace(with: JSONEncoder().encode(Slot(id: id, preparationSession: preparationSession)), expecting: store.read())
     }
     private func journalStore(id: SessionID? = nil) throws -> WorkoutJournalStore {
         let name = id.map { "session-\($0.rawValue).json" } ?? "active.json"
@@ -93,32 +131,26 @@ final class WatchWorkoutRuntime {
     var presentation: WatchWorkoutPresentation {
         _ = revision // T07 onChange 驱动 Observation；不以 .id 每秒重建导航和焦点。
         return WatchWorkoutPresentation(controller: controller, hasPreparedIdentity: startID != nil
+            && preparedFromSessionID != nil
+            && preparedFromSessionID == pendingPreparation?.current?.packet.message.sessionID
+            && pendingPreparation?.matches(controller?.state.plan) == true
             && preparationReceiver?.acceptedPlan == controller?.state.plan)
-    }
-    /// 调用方必须先从业务确认当前 session/version；此处不从来包推断当前身份。
-    func configurePreparation(from receiver: SyncReceiver) throws {
-        guard receiver.channel == .preparation else { throw SyncError.wrongChannel }
-        guard controller == nil || controller?.state.phase == .ready || controller?.state.phase == .finished else {
-            throw WorkoutDeviceError.busy
-        }
-        preparationReceiver = receiver
-        preparation.receivePlan = { [weak self] packet in
-            guard let self else { return nil }
-            guard self.controller == nil || self.controller?.state.phase == .ready || self.controller?.state.phase == .finished else {
-                throw WorkoutDeviceError.busy
-            }
-            let receipt = try await receiver.receive(packet) { _ in .rejected(.explained("准备通道不执行训练控制")) }
-            if receiver.acceptedPlan != nil { try self.prepare(from: receiver) }
-            return receipt
-        }
-        if receiver.acceptedPlan != nil { try prepare(from: receiver) }
-        preparation.activate()
     }
     /// T11 仅在课表回执持久化后，使用当前准备接收器调用。
     func prepare(from receiver: SyncReceiver) throws {
-        guard receiver.channel == .preparation, let plan = receiver.acceptedPlan else { throw SessionRejection.planNotConfirmed }
+        guard receiver.channel == .preparation, let plan = receiver.acceptedPlan,
+              pendingPreparation?.matches(plan) == true,
+              pendingPreparation?.current?.packet.message.sessionID == receiver.context.sessionID else {
+            throw SessionRejection.planNotConfirmed
+        }
         if let controller {
             guard (controller.state.phase == .ready || controller.state.phase == .finished), !controller.requiresRecovery else { throw WorkoutDeviceError.busy }
+            // 重启或重复收包不能把显式续练的新 journal 指针退回原中断会话。
+            if controller.state.plan == plan, startID != nil,
+               preparedFromSessionID == receiver.context.sessionID {
+                preparationReceiver = receiver
+                return
+            }
             if controller.state.phase == .finished {
                 try controller.preserveCompletion()
                 guard try controller.completedRecord()?.localSave == .saved else { throw PersistenceError.storageUnavailable }
@@ -128,8 +160,9 @@ final class WatchWorkoutRuntime {
         if let existing = try store.load(), existing.plan != plan { throw WorkoutDeviceError.identityMismatch }
         preparationReceiver = nil // 换槽失败时阻止旧控制器冒充新准备身份。
         try store.save(try store.load() ?? WorkoutJournal(plan: plan))
-        try saveSlot(receiver.context.sessionID)
+        try saveSlot(receiver.context.sessionID, preparationSession: receiver.context.sessionID)
         startID = receiver.context.sessionID
+        preparedFromSessionID = receiver.context.sessionID
         try install(plan: plan, store: store)
         preparationReceiver = receiver
     }
@@ -211,16 +244,30 @@ final class WatchWorkoutRuntime {
     }
     func checkSync() {
         preparation.activate()
+        Task { [weak self] in await self?.restorePreparation() }
+    }
+    private func restorePreparation() async {
+        guard storageReady, controller?.requiresRecovery != true,
+              controller == nil || controller?.state.phase == .ready || controller?.state.phase == .finished else { return }
         do {
-            if let preparationReceiver, preparationReceiver.acceptedPlan != nil {
-                try prepare(from: preparationReceiver)
-                issue = nil
-            } else { issue = "训练内容未同步，请在 iPhone 核对当前课表并重新同步。" }
+            guard let pendingPreparation, let current = pendingPreparation.current else {
+                issue = "训练内容未同步，请在 iPhone 核对当前课表并重新同步。"; return
+            }
+            // 身份已落盘而 T06 收件箱尚未提交时，从持久当前版本完成幂等接收。
+            if pendingPreparation.acceptedPlan == nil { _ = try await pendingPreparation.receive(current) }
+            guard let receiver = pendingPreparation.receiver else { throw SyncError.invalidInbox }
+            try prepare(from: receiver)
+            issue = nil; revision += 1
         } catch { report(error) }
+    }
+    func ordinaryLaunch() async {
+        if recoveryDispatch.ordinaryLaunch(controller) == .awaitingSystemEvidence {
+            issue = "训练状态待核对：尚未收到系统恢复结果，不能判定训练已中断。"
+        } else { await restorePreparation() }
     }
     func continueInterrupted() throws {
         guard let previous = controller else { throw SessionRejection.noInterruptedSession }
-        let verifiedReceiver = preparationReceiver
+        let verifiedReceiver = pendingPreparation?.matches(preparationReceiver?.acceptedPlan) == true ? preparationReceiver : nil
         let plan = try WorkoutContinuation.plan(from: previous, acceptedPlan: verifiedReceiver?.acceptedPlan, at: Date())
         try previous.preserveCompletion()
         guard try previous.completedRecord()?.localSave == .saved else { throw PersistenceError.storageUnavailable }
@@ -230,7 +277,8 @@ final class WatchWorkoutRuntime {
         guard try store.load() == nil else { throw SessionRejection.reusedSessionID }
         preparationReceiver = nil
         try store.save(WorkoutJournal(plan: plan))
-        try saveSlot(id) // 指针最后提交；旧日志和旧完成记录都保留，不覆盖 active.json。
+        try saveSlot(id, preparationSession: verifiedReceiver?.context.sessionID) // 指针最后提交，保留旧日志。
+        preparedFromSessionID = verifiedReceiver?.context.sessionID
         heartbeat?.cancel(); mirror?.disconnect(); mirror = nil
         startID = id
         try install(plan: plan, store: store)
@@ -244,7 +292,8 @@ final class WatchWorkoutRuntime {
                 _ = try await device.recover(matching: TrainingSessionState(), at: Date())
                 device.abandon(); issue = "缺少本地会话关联，不能确认恢复。"; return
             }
-            try await controller.handleActiveWorkoutRecovery(at: Date())
+            try await recoveryDispatch.systemCallback(controller, at: Date())
+            issue = nil
             if controller.state.phase == .active {
                 startHeartbeat()
                 do { try await NextTrainingPartIntent().donate() }

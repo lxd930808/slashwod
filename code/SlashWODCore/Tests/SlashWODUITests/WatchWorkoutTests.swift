@@ -243,6 +243,35 @@ import Testing
         #expect(r.view.screen == .paused)
         #expect(r.device.effects.filter { $0 == .pause }.count == 1)
     }
+    @Test("普通启动无回调持续待核对，明确不可恢复回调才转中断且截止不延长")
+    func ordinaryLaunchWaitsForExplicitSystemResult() async throws {
+        let r = try WatchUIRig(); try await r.start(); try r.checkpoint(30); try r.restart()
+        let dispatch = WorkoutRecoveryDispatch()
+        for _ in 0..<3 { #expect(dispatch.ordinaryLaunch(r.controller) == .awaitingSystemEvidence) }
+        #expect(r.view.screen == .recovering)
+        #expect(r.device.recoveryCalls == 0)
+        #expect(r.controller.state.completion == nil)
+        try await dispatch.systemCallback(r.controller, at: WatchUIRig.date(3600))
+        #expect(r.view.screen == .interrupted)
+        #expect(r.controller.state.completion?.conclusion.recordedThrough == WatchUIRig.date(30))
+        #expect(r.controller.state.completion?.conclusion.isInterrupted == true)
+        #expect(try r.controller.completedRecord()?.healthWrite == .notApplicable)
+        try await dispatch.systemCallback(r.controller, at: WatchUIRig.date(3700))
+        #expect(r.device.recoveryCalls == 1)
+    }
+    @Test("普通启动之后才到恢复回调，仍恢复同一训练，重复回调不再次恢复")
+    func lateRecoveryCallbackUsesSameSession() async throws {
+        let r = try WatchUIRig(); try await r.start(); try r.checkpoint(30); try r.restart()
+        let dispatch = WorkoutRecoveryDispatch()
+        #expect(dispatch.ordinaryLaunch(r.controller) == .awaitingSystemEvidence)
+        r.device.recoveredProof = r.proof(60)
+        try await dispatch.systemCallback(r.controller, at: WatchUIRig.date(60))
+        #expect(r.view.screen == .live)
+        #expect(r.controller.state.id == r.id)
+        #expect(dispatch.ordinaryLaunch(r.controller) == .noRecoveryNeeded)
+        try await dispatch.systemCallback(r.controller, at: WatchUIRig.date(70))
+        #expect(r.device.recoveryCalls == 1)
+    }
     @Test("Watch 按钮标签在普通和辅助字号下的渲染尺寸至少 52 pt", arguments: [DynamicTypeSize.large, .accessibility3])
     func watchButtonMinimumLayout(size: DynamicTypeSize) throws {
         let view = Button("暂停") {}.buttonStyle(WatchTrainingButtonStyle())

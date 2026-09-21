@@ -41,7 +41,7 @@ struct SlashWODWatchApp: App {
             .foregroundStyle(SlashWODColor.textPrimary.color(for: .dark))
             .preferredColorScheme(.dark)
             .onChange(of: scenePhase) { _, phase in
-                if phase == .active { Task { await workout.retryHealthWrites() } }
+                if phase == .active { Task { await workout.ordinaryLaunch(); await workout.retryHealthWrites() } }
             }
         }
     }
