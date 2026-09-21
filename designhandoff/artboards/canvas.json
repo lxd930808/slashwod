@@ -219,6 +219,254 @@
       "h": 852,
       "title": "个人资料 · 昵称与身体资料",
       "is_interactive": true
+    },
+    "T19Welcome.dc.html": {
+      "w": 393,
+      "h": 852,
+      "title": "T19 待裁决 · 为下一次训练准备",
+      "x": 0,
+      "y": 6600,
+      "is_interactive": true
+    },
+    "T19StartHub.dc.html": {
+      "w": 393,
+      "h": 852,
+      "title": "T19 待裁决 · 今天，从这里开始",
+      "x": 473,
+      "y": 6600,
+      "is_interactive": true
+    },
+    "T19ConsentCourse.dc.html": {
+      "w": 393,
+      "h": 852,
+      "title": "T19 待裁决 · AI 解析课表",
+      "x": 946,
+      "y": 6600,
+      "is_interactive": true
+    },
+    "T19ConsentAbility.dc.html": {
+      "w": 393,
+      "h": 852,
+      "title": "T19 待裁决 · 生成个人训练建议",
+      "x": 1419,
+      "y": 6600,
+      "is_interactive": true
+    },
+    "T19ConsentBody.dc.html": {
+      "w": 393,
+      "h": 852,
+      "title": "T19 待裁决 · 让建议参考身体资料",
+      "x": 1892,
+      "y": 6600,
+      "is_interactive": true
+    },
+    "T19ConsentTraining.dc.html": {
+      "w": 393,
+      "h": 852,
+      "title": "T19 待裁决 · 供应商模型训练用途",
+      "x": 2365,
+      "y": 6600,
+      "is_interactive": true
+    },
+    "T19AIChoices.dc.html": {
+      "w": 393,
+      "h": 852,
+      "title": "T19 待裁决 · AI 用途选择",
+      "x": 2838,
+      "y": 6600,
+      "is_interactive": true
+    },
+    "T19AIService.dc.html": {
+      "w": 393,
+      "h": 852,
+      "title": "T19 待裁决 · 服务与数据说明",
+      "x": 3311,
+      "y": 6600,
+      "is_interactive": true
+    },
+    "T19HealthFirst.dc.html": {
+      "w": 393,
+      "h": 852,
+      "title": "T19 待裁决 · 开练前，了解健康权限",
+      "x": 3784,
+      "y": 6600,
+      "is_interactive": true
+    },
+    "T19HealthDenied.dc.html": {
+      "w": 393,
+      "h": 852,
+      "title": "T19 待裁决 · 请在系统设置中修改",
+      "x": 4257,
+      "y": 6600,
+      "is_interactive": true
+    },
+    "T19WHealthFirst.dc.html": {
+      "w": 410,
+      "h": 502,
+      "title": "T19 待裁决 · 记录前，允许访问健康",
+      "x": 4730,
+      "y": 6600,
+      "is_interactive": true
+    },
+    "T19WHealthDenied.dc.html": {
+      "w": 410,
+      "h": 502,
+      "title": "T19 待裁决 · 暂时不能开始",
+      "x": 5203,
+      "y": 6600,
+      "is_interactive": true
+    },
+    "T19CameraPermission.dc.html": {
+      "w": 393,
+      "h": 852,
+      "title": "T19 待裁决 · 拍下今天的课表",
+      "x": 5676,
+      "y": 6600,
+      "is_interactive": true
+    },
+    "T19MovementBrowse.dc.html": {
+      "w": 393,
+      "h": 852,
+      "title": "T19 待裁决 · 选择内置动作",
+      "x": 0,
+      "y": 7850,
+      "is_interactive": true
+    },
+    "T19MovementVariants.dc.html": {
+      "w": 393,
+      "h": 852,
+      "title": "T19 待裁决 · 找到 4 个候选",
+      "x": 473,
+      "y": 7850,
+      "is_interactive": true
+    },
+    "T19MovementConfirm.dc.html": {
+      "w": 393,
+      "h": 852,
+      "title": "T19 待裁决 · 核对所选动作",
+      "x": 946,
+      "y": 7850,
+      "is_interactive": true
+    },
+    "T19MovementEmpty.dc.html": {
+      "w": 393,
+      "h": 852,
+      "title": "T19 待裁决 · 没有找到匹配动作",
+      "x": 1419,
+      "y": 7850,
+      "is_interactive": true
+    },
+    "T19DeleteConfirm.dc.html": {
+      "w": 393,
+      "h": 852,
+      "title": "T19 待裁决 · 删除这次训练？",
+      "x": 0,
+      "y": 9100,
+      "is_interactive": true
+    },
+    "T19DeletePending.dc.html": {
+      "w": 393,
+      "h": 852,
+      "title": "T19 待裁决 · App 记录已删除",
+      "x": 473,
+      "y": 9100,
+      "is_interactive": true
+    },
+    "T19HealthRetry.dc.html": {
+      "w": 393,
+      "h": 852,
+      "title": "T19 待裁决 · 健康删除待处理",
+      "x": 946,
+      "y": 9100,
+      "is_interactive": true
+    },
+    "T19DeleteDone.dc.html": {
+      "w": 393,
+      "h": 852,
+      "title": "T19 待裁决 · 本次删除已完成",
+      "x": 1419,
+      "y": 9100,
+      "is_interactive": true
+    },
+    "T19Backup.dc.html": {
+      "w": 393,
+      "h": 852,
+      "title": "T19 待裁决 · 备份与待处理",
+      "x": 0,
+      "y": 10350,
+      "is_interactive": true
+    },
+    "T19ExportFile.dc.html": {
+      "w": 393,
+      "h": 852,
+      "title": "T19 待裁决 · 存储备份",
+      "x": 473,
+      "y": 10350,
+      "is_interactive": true
+    },
+    "T19ExportResult.dc.html": {
+      "w": 393,
+      "h": 852,
+      "title": "T19 待裁决 · 备份已导出",
+      "x": 946,
+      "y": 10350,
+      "is_interactive": true
+    },
+    "T19ImportFile.dc.html": {
+      "w": 393,
+      "h": 852,
+      "title": "T19 待裁决 · 选择备份文件",
+      "x": 1419,
+      "y": 10350,
+      "is_interactive": true
+    },
+    "T19ImportConfirm.dc.html": {
+      "w": 393,
+      "h": 852,
+      "title": "T19 待裁决 · 合并这份备份？",
+      "x": 1892,
+      "y": 10350,
+      "is_interactive": true
+    },
+    "T19ImportResult.dc.html": {
+      "w": 393,
+      "h": 852,
+      "title": "T19 待裁决 · 导入已完成",
+      "x": 2365,
+      "y": 10350,
+      "is_interactive": true
+    },
+    "T19ImportFailure.dc.html": {
+      "w": 393,
+      "h": 852,
+      "title": "T19 待裁决 · 无法导入此文件",
+      "x": 2838,
+      "y": 10350,
+      "is_interactive": true
+    },
+    "T19BirthEmpty.dc.html": {
+      "w": 393,
+      "h": 852,
+      "title": "T19 待裁决 · 个人资料",
+      "x": 0,
+      "y": 11600,
+      "is_interactive": true
+    },
+    "T19BirthPicker.dc.html": {
+      "w": 393,
+      "h": 852,
+      "title": "T19 待裁决 · 出生年月",
+      "x": 473,
+      "y": 11600,
+      "is_interactive": true
+    },
+    "T19BirthFilled.dc.html": {
+      "w": 393,
+      "h": 852,
+      "title": "T19 待裁决 · 核对个人资料",
+      "x": 946,
+      "y": 11600,
+      "is_interactive": true
     }
   },
   "createdOnFiles": {
@@ -285,6 +533,54 @@
       "w": 240,
       "x": 0,
       "y": 5300
+    },
+    "t19-0": {
+      "kind": "title1",
+      "text": "T19 待裁决 · 首启、权限与四项独立同意",
+      "w": 440,
+      "maxW": 6800,
+      "x": 0,
+      "y": 6430
+    },
+    "t19-1": {
+      "kind": "title1",
+      "text": "T19 待裁决 · 内置动作选择",
+      "w": 440,
+      "maxW": 6800,
+      "x": 0,
+      "y": 7680
+    },
+    "t19-2": {
+      "kind": "title1",
+      "text": "T19 待裁决 · 删除确认与健康重试",
+      "w": 440,
+      "maxW": 6800,
+      "x": 0,
+      "y": 8930
+    },
+    "t19-3": {
+      "kind": "title1",
+      "text": "T19 待裁决 · 备份文件流程",
+      "w": 440,
+      "maxW": 6800,
+      "x": 0,
+      "y": 10180
+    },
+    "t19-4": {
+      "kind": "title1",
+      "text": "T19 待裁决 · 出生年月",
+      "w": 440,
+      "maxW": 6800,
+      "x": 0,
+      "y": 11430
+    },
+    "t19-review": {
+      "color": "gray",
+      "size": 24,
+      "text": "T19 补稿，所有方案待产品裁决。\n不作为新增需求或实施授权。\n本地评审入口：../t19-review.html\n逐项取舍表：codingplan/021。\n系统画面仅示意；未验证系统操作。",
+      "w": 460,
+      "x": -560,
+      "y": 6600
     }
   },
   "order": [
@@ -315,7 +611,38 @@
     "WSwitch.dc.html",
     "WPaused.dc.html",
     "WEnd.dc.html",
-    "WRecovered.dc.html"
+    "WRecovered.dc.html",
+    "T19Welcome.dc.html",
+    "T19StartHub.dc.html",
+    "T19ConsentCourse.dc.html",
+    "T19ConsentAbility.dc.html",
+    "T19ConsentBody.dc.html",
+    "T19ConsentTraining.dc.html",
+    "T19AIChoices.dc.html",
+    "T19AIService.dc.html",
+    "T19HealthFirst.dc.html",
+    "T19HealthDenied.dc.html",
+    "T19WHealthFirst.dc.html",
+    "T19WHealthDenied.dc.html",
+    "T19CameraPermission.dc.html",
+    "T19MovementBrowse.dc.html",
+    "T19MovementVariants.dc.html",
+    "T19MovementConfirm.dc.html",
+    "T19MovementEmpty.dc.html",
+    "T19DeleteConfirm.dc.html",
+    "T19DeletePending.dc.html",
+    "T19HealthRetry.dc.html",
+    "T19DeleteDone.dc.html",
+    "T19Backup.dc.html",
+    "T19ExportFile.dc.html",
+    "T19ExportResult.dc.html",
+    "T19ImportFile.dc.html",
+    "T19ImportConfirm.dc.html",
+    "T19ImportResult.dc.html",
+    "T19ImportFailure.dc.html",
+    "T19BirthEmpty.dc.html",
+    "T19BirthPicker.dc.html",
+    "T19BirthFilled.dc.html"
   ],
   "pages": [],
   "title": "SlashWOD iOS & watchOS 界面设计"

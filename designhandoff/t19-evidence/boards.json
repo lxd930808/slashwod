@@ -1,0 +1,281 @@
+[
+  {
+    "file": "T19Welcome.dc.html",
+    "name": "Welcome",
+    "title": "为下一次训练准备",
+    "group": 0,
+    "annotation": "D01 推荐 B：首启只作简短介绍，不弹系统权限或四项同意。按钮进入示意入口，不更改原首页。",
+    "w": 393,
+    "h": 852
+  },
+  {
+    "file": "T19StartHub.dc.html",
+    "name": "StartHub",
+    "title": "今天，从这里开始",
+    "group": 0,
+    "annotation": "仅供评审串联首用时机，不是新增首页布局；实际接到既有 HomeEmpty / Capture / Review / Profile。",
+    "w": 393,
+    "h": 852
+  },
+  {
+    "file": "T19ConsentCourse.dc.html",
+    "name": "ConsentCourse",
+    "title": "AI 解析课表",
+    "group": 0,
+    "annotation": "D01/D02 待裁决：AI 解析课表到用时单独询问；开关初始为未同意。演示开关不存储、不发请求。完成只保留这一项；暂不使用应撤销本页临时勾选。",
+    "w": 393,
+    "h": 852
+  },
+  {
+    "file": "T19ConsentAbility.dc.html",
+    "name": "ConsentAbility",
+    "title": "生成个人训练建议",
+    "group": 0,
+    "annotation": "D01/D02 待裁决：生成个人训练建议到用时单独询问；开关初始为未同意。演示开关不存储、不发请求。完成只保留这一项；暂不使用应撤销本页临时勾选。",
+    "w": 393,
+    "h": 852
+  },
+  {
+    "file": "T19ConsentBody.dc.html",
+    "name": "ConsentBody",
+    "title": "让建议参考身体资料",
+    "group": 0,
+    "annotation": "D01/D02 待裁决：让建议参考身体资料到用时单独询问；开关初始为未同意。演示开关不存储、不发请求。完成只保留这一项；暂不使用应撤销本页临时勾选。",
+    "w": 393,
+    "h": 852
+  },
+  {
+    "file": "T19ConsentTraining.dc.html",
+    "name": "ConsentTraining",
+    "title": "供应商模型训练用途",
+    "group": 0,
+    "annotation": "D01/D02 待裁决：供应商模型训练用途到用时单独询问；开关初始为未同意。演示开关不存储、不发请求。完成只保留这一项；暂不使用应撤销本页临时勾选。",
+    "w": 393,
+    "h": 852
+  },
+  {
+    "file": "T19AIChoices.dc.html",
+    "name": "AIChoices",
+    "title": "AI 用途选择",
+    "group": 0,
+    "annotation": "既有 Settings 四项用途入口的补充状态；此画板全部为未同意，独立演示页不共享状态。没有 AI 总开关、全选或从属项。",
+    "w": 393,
+    "h": 852
+  },
+  {
+    "file": "T19AIService.dc.html",
+    "name": "AIService",
+    "title": "服务与数据说明",
+    "group": 0,
+    "annotation": "保留 P-01 / D-02 / P-08，不承诺未经核查的留存或大陆链路。此页可滚动，首屏同意页已有留存未知提示。",
+    "w": 393,
+    "h": 852
+  },
+  {
+    "file": "T19HealthFirst.dc.html",
+    "name": "HealthFirst",
+    "title": "开练前，了解健康权限",
+    "group": 0,
+    "annotation": "D01 推荐按首次开练触发；按钮只是画板跳转，不宣称手机能代替 Watch 授权。未询问与已拒绝必须用可观察的状态分流。",
+    "w": 393,
+    "h": 852
+  },
+  {
+    "file": "T19HealthDenied.dc.html",
+    "name": "HealthDenied",
+    "title": "请在系统设置中修改",
+    "group": 0,
+    "annotation": "只展示系统设置引导，无「再次请求权限」。不承诺能直接深链健康子页；打开通用设置后沿文字路径操作。",
+    "w": 393,
+    "h": 852
+  },
+  {
+    "file": "T19WHealthFirst.dc.html",
+    "name": "WHealthFirst",
+    "title": "记录前，允许访问健康",
+    "group": 0,
+    "annotation": "首次请求：系统 sheet 本身不仿造为 App 开关。授权表单返回后检查写权限与启动条件，不把 completion 成功当授权成功；稍后退出不写成拒绝。",
+    "w": 410,
+    "h": 502
+  },
+  {
+    "file": "T19WHealthDenied.dc.html",
+    "name": "WHealthDenied",
+    "title": "暂时不能开始",
+    "group": 0,
+    "annotation": "拒绝后的 Watch 恒定深色稿；返回操作实际应回 WStart 待练内容，不再触发首次授权。打开系统设置不是授权成功。",
+    "w": 410,
+    "h": 502
+  },
+  {
+    "file": "T19CameraPermission.dc.html",
+    "name": "CameraPermission",
+    "title": "拍下今天的课表",
+    "group": 0,
+    "annotation": "D01 时机示意：首次与已拒绝两种分支并列评审。拒绝后只能引导系统设置；相册原生选取与系统权限表单未绘制。",
+    "w": 393,
+    "h": 852
+  },
+  {
+    "file": "T19MovementBrowse.dc.html",
+    "name": "MovementBrowse",
+    "title": "选择内置动作",
+    "group": 1,
+    "annotation": "D03 待裁决：搜索含别名＋分类浏览；主稿列代表行，非 128 条检索实现。点击前蹲／划船机保留相应身份，确认后进入各自能力字段。",
+    "w": 393,
+    "h": 852
+  },
+  {
+    "file": "T19MovementVariants.dc.html",
+    "name": "MovementVariants",
+    "title": "找到 4 个候选",
+    "group": 1,
+    "annotation": "D04 待裁决：变式两行常显；含糊检索必须点选。此场景只展开双力臂的 4 条，均与内置目录编号一一对应。",
+    "w": 393,
+    "h": 852
+  },
+  {
+    "file": "T19MovementConfirm.dc.html",
+    "name": "MovementConfirm",
+    "title": "核对所选动作",
+    "group": 1,
+    "annotation": "D04 推荐仅泛称／系列加核对步；精确名称在后续编辑页持续显示完整变式。原始画板示例 CF-103，点击候选时以参数保留实际动作。",
+    "w": 393,
+    "h": 852
+  },
+  {
+    "file": "T19MovementEmpty.dc.html",
+    "name": "MovementEmpty",
+    "title": "没有找到匹配动作",
+    "group": 1,
+    "annotation": "无创建新动作、提交收录、视频教学等新增入口；原输入不被清空或强行映射。",
+    "w": 393,
+    "h": 852
+  },
+  {
+    "file": "T19DeleteConfirm.dc.html",
+    "name": "DeleteConfirm",
+    "title": "删除这次训练？",
+    "group": 2,
+    "annotation": "D05 文案待裁决，联动删除本身已经确认。入口沿用 Detail 右上图标；取消回原详情。本图确认后的下一页演示健康失败分支。",
+    "w": 393,
+    "h": 852
+  },
+  {
+    "file": "T19DeletePending.dc.html",
+    "name": "DeletePending",
+    "title": "App 记录已删除",
+    "group": 2,
+    "annotation": "仅在 App 本地删除落盘已确认时显示此页；文案不笼统显示「删除成功」。D06 主稿展示删除后即时入口＋设置持久入口。",
+    "w": 393,
+    "h": 852
+  },
+  {
+    "file": "T19HealthRetry.dc.html",
+    "name": "HealthRetry",
+    "title": "健康删除待处理",
+    "group": 2,
+    "annotation": "D06：重试执行删除，与再次请求权限不同。演示重试跳成功仅为一个分支；失败、断连、关联不明保持待处理，不提供清除／强制完成。",
+    "w": 393,
+    "h": 852
+  },
+  {
+    "file": "T19DeleteDone.dc.html",
+    "name": "DeleteDone",
+    "title": "本次删除已完成",
+    "group": 2,
+    "annotation": "绿色只用于两处均成功的受控样例，不代表底层心率／能量样本全部删除。结果不明不得进入此页。",
+    "w": 393,
+    "h": 852
+  },
+  {
+    "file": "T19Backup.dc.html",
+    "name": "Backup",
+    "title": "备份与待处理",
+    "group": 3,
+    "annotation": "D06/D07：设置内常驻重试入口；导出主稿采用系统文件保存面板，待裁决。",
+    "w": 393,
+    "h": 852
+  },
+  {
+    "file": "T19ExportFile.dc.html",
+    "name": "ExportFile",
+    "title": "存储备份",
+    "group": 3,
+    "annotation": "D07 推荐文件面板，系统外观不作为像素级规格；实际控件由系统绘制。替代方案为分享表单，会多一次选择目的地且不能声称对方已收到。",
+    "w": 393,
+    "h": 852
+  },
+  {
+    "file": "T19ExportResult.dc.html",
+    "name": "ExportResult",
+    "title": "备份已导出",
+    "group": 3,
+    "annotation": "只有文件写出结果明确成功才进入；位置只在系统返回可靠信息时展示，不猜路径；取消回设置，不报失败或成功。失败见流程说明。",
+    "w": 393,
+    "h": 852
+  },
+  {
+    "file": "T19ImportFile.dc.html",
+    "name": "ImportFile",
+    "title": "选择备份文件",
+    "group": 3,
+    "annotation": "D07：导入必须选可读取的文件；云盘未下载／无访问权时停在读文件阶段，不开始合并，不把文件发送给 AI。",
+    "w": 393,
+    "h": 852
+  },
+  {
+    "file": "T19ImportConfirm.dc.html",
+    "name": "ImportConfirm",
+    "title": "合并这份备份？",
+    "group": 3,
+    "annotation": "确认前完成文件有效性检查，不把预览计数当已导入；合并规则全部来自需求，不设逐条覆盖选项。",
+    "w": 393,
+    "h": 852
+  },
+  {
+    "file": "T19ImportResult.dc.html",
+    "name": "ImportResult",
+    "title": "导入已完成",
+    "group": 3,
+    "annotation": "D08 推荐独立结果页：摘要＋可展开逐项原因。示例 2 新训练＋1 能力历史＋4 跳过；已使用／已替换等互斥原因不硬塞进同一份样例，完整映射见说明。",
+    "w": 393,
+    "h": 852
+  },
+  {
+    "file": "T19ImportFailure.dc.html",
+    "name": "ImportFailure",
+    "title": "无法导入此文件",
+    "group": 3,
+    "annotation": "此页仅示例校验失败且未写入。若合并已落盘、后续连接失败，应显示已合并＋连接未恢复，禁止套用「没有合并」；详见失败矩阵。",
+    "w": 393,
+    "h": 852
+  },
+  {
+    "file": "T19BirthEmpty.dc.html",
+    "name": "BirthEmpty",
+    "title": "个人资料",
+    "group": 4,
+    "annotation": "D09/D10：未填写状态。此页为 ProfileInfo 出生年月区域局部补稿，不替换昵称等其他字段。",
+    "w": 393,
+    "h": 852
+  },
+  {
+    "file": "T19BirthPicker.dc.html",
+    "name": "BirthPicker",
+    "title": "出生年月",
+    "group": 4,
+    "annotation": "D09 推荐独立年／月双列菜单，不含日。年份仅截取示例，不是范围限制；完整年月前主操作禁用。已有值重进应定位原值，本稿演示未填入口。",
+    "w": 393,
+    "h": 852
+  },
+  {
+    "file": "T19BirthFilled.dc.html",
+    "name": "BirthFilled",
+    "title": "核对个人资料",
+    "group": 4,
+    "annotation": "D10 推荐「不填」进入资料草稿，外层完成后才落盘；取消返回原值。此示例日期纯属虚构。保存失败留在编辑页重试，不冒报已保存。",
+    "w": 393,
+    "h": 852
+  }
+]
