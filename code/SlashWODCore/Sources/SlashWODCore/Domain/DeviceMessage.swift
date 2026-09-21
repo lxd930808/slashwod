@@ -18,6 +18,7 @@ public enum DevicePayload: Codable, Equatable, Sendable {
     case command(SessionCommand)
     case receipt(replyTo: MessageID, result: CommandReceipt)
     case record(TrainingRecord)
+    case continuation(InterruptedContinuation)
 }
 public struct DeviceMessage: Codable, Equatable, Sendable {
     public let id: MessageID
@@ -32,6 +33,11 @@ public struct DeviceMessage: Codable, Equatable, Sendable {
         case .record(let record):
             guard record.id == sessionID, record.startSnapshot.planVersion == planVersion else {
                 throw ContractError.invalidValue("record envelope identity mismatch")
+            }
+        case .continuation(let notice):
+            try notice.validate()
+            guard notice.session == sessionID, notice.plan.version == planVersion else {
+                throw ContractError.invalidValue("continuation envelope identity mismatch")
             }
         case .command, .receipt: break
         }

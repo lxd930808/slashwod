@@ -20,6 +20,8 @@ final class WatchWorkoutRuntime {
     private var health: HealthCoordinator?
     private(set) var recordDelivery: TrainingRecordDelivery?
     private(set) var healthDelivery: HealthStatusDelivery?
+    private(set) var continuationDelivery: ContinuationDelivery?
+    private var continuations: [InterruptedContinuation] = []
     private var repository: LocalTrainingRepository?
     private var mirror: WorkoutMirrorBinding?
     private var coordinator: SyncCoordinator?
@@ -38,6 +40,7 @@ final class WatchWorkoutRuntime {
         do {
             try openHealthRepository()
             let slot = try loadSlot()
+            continuations = slot?.continuations ?? []
             startID = slot?.id
             preparedFromSessionID = slot?.preparationSession
             let store = try journalStore(id: slot?.id)
@@ -83,6 +86,7 @@ final class WatchWorkoutRuntime {
             return repository.snapshot().contents.deletedTrainings.first { $0.id == id }?.healthDeletion ?? .awaitingConfirmation(workout: expected)
         }
         preparation.reportIssue = { [weak self] _ in self?.issue = "消息接收或持久化失败，未确认同步。" }
+        retryContinuationDelivery()
         preparation.activate()
         device.onMirrorChannel = { [weak self] channel in self?.bindMirror(channel) }
         Task { [weak self] in await self?.ordinaryLaunch() }
@@ -104,7 +108,11 @@ final class WatchWorkoutRuntime {
             Task { [weak self] in await self?.healthDelivery?.retry() }
         }
         healthDelivery = try HealthStatusDelivery(store: WorkoutFileStore(url: directory.appending(path: "health-status-delivery.json")), transport: preparation)
-        preparation.onReachable = { [weak self] in Task { await self?.healthDelivery?.retry() } }
+        continuationDelivery = try ContinuationDelivery(store: WorkoutFileStore(url: directory.appending(path: "continuation-delivery.json")), transport: preparation)
+        preparation.onReachable = { [weak self] in
+            self?.retryContinuationDelivery()
+            Task { await self?.healthDelivery?.retry() }
+        }
         recordDelivery = delivery
         let health = try HealthCoordinator(repository: repository, service: HealthKitHealthService(),
             journalStore: WorkoutFileStore(url: directory.appending(path: "health-journal.json")))
@@ -116,8 +124,10 @@ final class WatchWorkoutRuntime {
         // 续练使用新训练 ID，但仍须记录它依赖的那次配对准备身份。
         // 旧格式缺字段时为 nil，不能作为已核对的新绑定使用。
         let preparationSession: SessionID?
-        init(id: SessionID, preparationSession: SessionID?) {
+        let continuations: [InterruptedContinuation]?
+        init(id: SessionID, preparationSession: SessionID?, continuations: [InterruptedContinuation]) {
             version = 1; self.id = id; self.preparationSession = preparationSession
+            self.continuations = continuations
         }
     }
     private func loadSlot() throws -> Slot? {
@@ -127,9 +137,9 @@ final class WatchWorkoutRuntime {
         guard slot.version == 1 else { throw WorkoutDeviceError.invalidJournal }
         return slot
     }
-    private func saveSlot(_ id: SessionID, preparationSession: SessionID?) throws {
+    private func saveSlot(_ id: SessionID, preparationSession: SessionID?, notices: [InterruptedContinuation]? = nil) throws {
         let store = try WorkoutFileStore(url: directory.appending(path: "current-session.json"))
-        try store.replace(with: JSONEncoder().encode(Slot(id: id, preparationSession: preparationSession)), expecting: store.read())
+        try store.replace(with: JSONEncoder().encode(Slot(id: id, preparationSession: preparationSession, continuations: notices ?? continuations)), expecting: store.read())
     }
     private func journalStore(id: SessionID? = nil) throws -> WorkoutJournalStore {
         let name = id.map { "session-\($0.rawValue).json" } ?? "active.json"
@@ -168,12 +178,14 @@ final class WatchWorkoutRuntime {
                 }
             }
         }
-        let store = try journalStore(id: receiver.context.sessionID)
+        // 续练 Slot 已提交但控制器安装失败时仍恢复新日志，不能退回中断来源。
+        let targetID = preparedFromSessionID == receiver.context.sessionID ? (startID ?? receiver.context.sessionID) : receiver.context.sessionID
+        let store = try journalStore(id: targetID)
         if let existing = try store.load(), existing.plan != plan { throw WorkoutDeviceError.identityMismatch }
         preparationReceiver = nil // 换槽失败时阻止旧控制器冒充新准备身份。
         try store.save(try store.load() ?? WorkoutJournal(plan: plan))
-        try saveSlot(receiver.context.sessionID, preparationSession: receiver.context.sessionID)
-        startID = receiver.context.sessionID
+        try saveSlot(targetID, preparationSession: receiver.context.sessionID)
+        startID = targetID
         preparedFromSessionID = receiver.context.sessionID
         try install(plan: plan, store: store)
         preparationReceiver = receiver
@@ -281,6 +293,7 @@ final class WatchWorkoutRuntime {
         issue = result.guidance; revision += 1
     }
     func checkSync() {
+        retryContinuationDelivery()
         preparation.activate()
         Task { [weak self] in await self?.restorePreparation() }
     }
@@ -307,22 +320,36 @@ final class WatchWorkoutRuntime {
     func continueInterrupted() throws {
         guard let previous = controller else { throw SessionRejection.noInterruptedSession }
         let verifiedReceiver = pendingPreparation?.matches(preparationReceiver?.acceptedPlan) == true ? preparationReceiver : nil
-        let plan = try WorkoutContinuation.plan(from: previous, acceptedPlan: verifiedReceiver?.acceptedPlan, at: Date())
-        try previous.preserveCompletion()
-        guard try previous.completedRecord()?.localSave == .saved else { throw PersistenceError.storageUnavailable }
-        retainCompletedRecords()
         let id = SessionID(UUID())
+        let notice = try WorkoutContinuation.prepare(from: previous, currentSession: startID,
+            acceptedPlan: verifiedReceiver?.acceptedPlan, session: id, at: Date())
+        let plan = notice.plan
+        retainCompletedRecords()
+        let notices = continuations + [notice]
         let store = try journalStore(id: id)
         guard try store.load() == nil else { throw SessionRejection.reusedSessionID }
         preparationReceiver = nil
         try store.save(WorkoutJournal(plan: plan))
-        try saveSlot(id, preparationSession: verifiedReceiver?.context.sessionID) // 指针最后提交，保留旧日志。
+        try saveSlot(id, preparationSession: verifiedReceiver?.context.sessionID, notices: notices) // 身份通知与新指针一起提交。
+        continuations = notices
         preparedFromSessionID = verifiedReceiver?.context.sessionID
         heartbeat?.cancel(); mirror?.disconnect(); mirror = nil
         startID = id
-        try install(plan: plan, store: store)
+        do { try install(plan: plan, store: store) }
+        catch {
+            controller = nil; coordinator = nil; receiver = nil
+            throw error // 已提交的 Slot 保留新身份；检查同步／重启从同一日志恢复。
+        }
         preparationReceiver = verifiedReceiver
-        issue = plan.watchSync == .notRequested ? "沿用课表尚未核实同步，不能开始。" : "将开始新的独立记录，原中断记录已保留。"
+        issue = "将开始新的独立记录，原中断记录已保留。"
+        retryContinuationDelivery()
+    }
+    func retryContinuationDelivery() {
+        do {
+            // Slot 是创建事实来源；若创建后出站账本写入失败，重启仍可补齐同一身份。
+            for notice in continuations { try continuationDelivery?.retain(notice) }
+            try continuationDelivery?.retry()
+        } catch { issue = "续练身份尚未同步到手机，已保留，请重试：\(error)" }
     }
     func recoverFromSystemCallback() async {
         do {

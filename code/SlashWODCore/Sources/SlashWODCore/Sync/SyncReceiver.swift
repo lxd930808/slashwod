@@ -186,6 +186,29 @@ public final class SyncReceiver {
         return try reply(packet, .applied)
     }
 
+    /// 关联通知也是幂等数据写入。身份校验由持久的当前关联负责，不能信任裸入站快照。
+    public func receiveContinuation(_ packet: SyncPacket, association: PhoneSessionAssociation,
+                                    preservePrevious: (TrainingRecord) throws -> Void,
+                                    configure: (PhoneSessionAssociation.Context) throws -> Void) throws -> SyncPacket {
+        guard channel == .preparation, packet.channel == channel,
+              case .continuation(let notice) = packet.message.payload,
+              packet.message.sessionID == context.sessionID, notice.session == context.sessionID,
+              packet.message.planVersion == context.planVersion, notice.plan.version == context.planVersion,
+              packet.sequence > 0 else { throw SyncError.identityMismatch }
+        if let entry = inbox.entries.first(where: { $0.packet.message.id == packet.message.id }), entry.packet != packet {
+            throw SyncError.identityMismatch
+        }
+        try association.accept(notice, preservePrevious: preservePrevious)
+        // 即便上次在落盘后、configure 前退出，本次仍完成绑定；旧通知只回执，不回退身份。
+        if let current = association.current, current.session == notice.session { try configure(current) }
+        if !inbox.entries.contains(where: { $0.packet.message.id == packet.message.id }) {
+            var next = inbox
+            next.entries.append(.init(packet: packet, receipt: .applied))
+            try commit(next)
+        }
+        return try reply(packet, .applied)
+    }
+
     private func commitRejection(_ packet: SyncPacket, _ failure: OperationFailure) throws -> SyncPacket {
         let result = CommandReceipt.rejected(failure)
         var next = inbox

@@ -70,3 +70,13 @@ Watch `HealthStatusDelivery` 将增量写入独立原子出站箱；首次完整
 G02 所有暂停、继续、结束继续走原 T06 镜像协调器。上述数据重试不能发送任何控制命令；既有不排队、不重放规则未变。
 
 本机重查 Xcode 27 iPhoneOS SDK `WCSession.h` 的 sendMessageData／replyHandler／errorHandler 和 isReachable（93–97 行附近），沿用 [Apple sendMessageData](https://developer.apple.com/documentation/watchconnectivity/wcsession/sendmessagedata(_:replyhandler:errorhandler:))。当前仍是可达时交互发送，后台投递时机及配对设备行为转 T21，不承诺离线立即同步。
+
+## AC-12：当前中断的直接续练身份
+
+新增 `DevicePayload.continuation`，沿用 `SyncPacket`、`SyncCoordinator` 的 preparation 通道和关联回执；WC 只适配编码及路由，没有第二套传输或训练控制队列。旧 payload 编码不变，两端须使用同一版本；旧 App 无法解码新类型时保持未确认。
+
+Watch 仅从当前 Slot 对应的中断控制器调用 `WorkoutContinuation.prepare`，核实当前接收课表、保存旧记录，然后用空 `WorkoutJournal(plan:)` 创建新准备会话。新 ID 与通知一起提交到 Slot，出站写入失败可重建；通知数据通过 `ContinuationDelivery` 调用 T06 发送。可达回调与手动重试只重发身份数据，不重放开始／暂停／结束。通知没获匹配回执、或回执没落盘时显示“续练身份尚未同步到手机”；课表此前已在 Watch 持久接收的事实与手机身份通知的送达事实分开，离线仍可经用户确认开始独立训练。
+
+手机 `PhoneSessionAssociation` 从原镜像身份文件迁移，要求来源是当前身份、课表及冻结建议完全相符、来源记录确为中断；先经原 `receiveRecord` 幂等保存旧记录，再原子保存新镜像身份及已消费来源，配置镜像后由 T06 返回回执。通知中的旧过程数据仅用于独立旧记录归档，不进入新日志。新完整记录继续走原记录接收器。重复通知可补回执，不能再次消费来源或回退当前镜像；历史页面不提供此入口。
+
+SDK 核对：Xcode 27 `WCSession.h` 的发送／回执失败均可进入 errorHandler，故沿用 `.unconfirmed`；本次未新增 Apple API。真实消息尺寸、后台唤醒、镜像与 WC 到达先后仍在 T21 配对设备验证；包测试覆盖新镜像握手、记录回传、断连与回执故障。

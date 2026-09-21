@@ -11,6 +11,7 @@ public final class WatchConnectivityPlanTransport: NSObject, DeviceSyncTransport
     public var receiveHealthUpdate: (@MainActor (ConfirmedHealthUpdate) throws -> Bool)?
     public var onReachable: (@MainActor () -> Void)?
     public var receiveHealthDeletion: (@MainActor (SessionID, HealthWorkoutID?) async throws -> HealthDeletionStatus)?
+    public var receiveContinuation: (@MainActor (SyncPacket) throws -> SyncPacket?)?
     public var receiveRecord: (@MainActor (SyncPacket) throws -> SyncPacket?)?
     public var receivePlan: (@MainActor (ConfirmedPlanTransfer) async throws -> SyncPacket?)?
     public var preparePlanTransfer: (@MainActor (SyncPacket) throws -> ConfirmedPlanTransfer)?
@@ -35,7 +36,7 @@ public final class WatchConnectivityPlanTransport: NSObject, DeviceSyncTransport
     public func send(_ packet: SyncPacket,
                      completion: @escaping @MainActor @Sendable (SyncTransportResult) -> Void) {
         guard packet.channel == .preparation, Self.supports(packet.message.payload) else {
-            completion(.notSent(.explained("WatchConnectivity 只传输课表和完成记录")))
+            completion(.notSent(.explained("WatchConnectivity 只传输课表、续练身份和完成记录")))
             return
         }
         guard isReachable else {
@@ -62,7 +63,7 @@ public final class WatchConnectivityPlanTransport: NSObject, DeviceSyncTransport
     }
 
     private static func supports(_ payload: DevicePayload) -> Bool {
-        switch payload { case .plan, .record: true; case .command, .receipt: false }
+        switch payload { case .plan, .record, .continuation: true; case .command, .receipt: false }
     }
 
     public func sendHealthUpdate(_ update: ConfirmedHealthUpdate) async -> Bool {
@@ -77,7 +78,7 @@ public final class WatchConnectivityPlanTransport: NSObject, DeviceSyncTransport
     nonisolated public func sessionReachabilityDidChange(_ session: WCSession) {
         Task { @MainActor [weak self] in
             guard let self, self.isReachable else { return }
-            self.onReachable?() // 只用于健康状态数据回传，不重放训练控制。
+            self.onReachable?() // 只用于关联／健康状态数据回传，不重放训练控制。
         }
     }
 
@@ -128,6 +129,10 @@ public final class WatchConnectivityPlanTransport: NSObject, DeviceSyncTransport
                 }
                 let packet = try JSONDecoder().decode(SyncPacket.self, from: messageData)
                 guard packet.channel == .preparation else { throw SyncError.wrongChannel }
+                if case .continuation = packet.message.payload {
+                    if let receipt = try receiveContinuation?(packet) { reply.call(try JSONEncoder().encode(receipt)) }
+                    return
+                }
                 if case .record = packet.message.payload {
                     if let receipt = try receiveRecord?(packet) { reply.call(try JSONEncoder().encode(receipt)) }
                     return

@@ -38,6 +38,9 @@ struct SlashWODWatchApp: App {
                             }.accessibilityIdentifier("Watch.pendingSave")
                         }
                         if let issue = workout.issue ?? workout.controller?.lastIssue { ReviewNotice(issue) }
+                        if let delivery = workout.continuationDelivery {
+                            ContinuationDeliveryView(delivery: delivery, retry: workout.retryContinuationDelivery)
+                        }
                         if let delivery = workout.healthDelivery { HealthStatusDeliveryView(delivery: delivery) }
                         if workout.controller == nil || workout.controller?.state.phase == .finished,
                            let delivery = workout.recordDelivery {
@@ -83,6 +86,18 @@ private struct HealthStatusDeliveryView: View {
         if delivery.pendingCount > 0 {
             Text("健康已保存，手机状态尚待同步：\(delivery.pendingCount) 项")
             Button("重试健康状态同步") { Task { await delivery.retry() } }
+        }
+        if let issue = delivery.issue { ReviewNotice(issue) }
+    }
+}
+
+private struct ContinuationDeliveryView: View {
+    @ObservedObject var delivery: ContinuationDelivery
+    let retry: () -> Void
+    var body: some View {
+        if delivery.pendingCount > 0 {
+            Text("续练身份尚未同步到手机")
+            Button("重试续练身份同步", action: retry)
         }
         if let issue = delivery.issue { ReviewNotice(issue) }
     }

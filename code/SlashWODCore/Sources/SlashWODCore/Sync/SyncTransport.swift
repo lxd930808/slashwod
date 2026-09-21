@@ -7,7 +7,7 @@ public enum SyncChannel: Codable, Equatable, Sendable {
     case mirror(instance: UUID)
 }
 
-/// 在冻结 DeviceMessage 外增加传输元数据，不改变 T02 编码。
+/// 在 DeviceMessage 外增加传输元数据；AC-12 仅新增 continuation payload，旧消息编码不变。
 /// sequence 由发送方提供，单个连接/发送方向内严格递增；不用于猜测课表版本大小。
 public struct SyncPacket: Codable, Equatable, Sendable {
     public let channel: SyncChannel

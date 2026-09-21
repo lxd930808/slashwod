@@ -11,8 +11,7 @@ import SlashWODWorkout
     let workoutMirror = PhoneWorkoutMirrorService()
     let liveWorkout = PhoneLiveWorkout()
     private var mirrorContext: PhoneMirrorContext?
-    private var mirrorContextStore: WorkoutFileStore?
-    private struct PhoneMirrorContext: Codable { let plan: ConfirmedPlan; let session: SessionID }
+    private typealias PhoneMirrorContext = PhoneSessionAssociation.Context
     let coordinator: CaptureCoordinator
     let repository: LocalTrainingRepository
     let settings: SettingsCoordinator
@@ -80,10 +79,29 @@ import SlashWODWorkout
             return try receiver.receiveRecord(packet, repository: repository)
         }
         // 已确认的发送身份独立持久化，重开 App 不用新随机身份替换活动训练。
-        mirrorContextStore = try WorkoutFileStore(url: root.appendingPathComponent("phone-mirror-context.json"))
+        let association = try PhoneSessionAssociation(store: WorkoutFileStore(url: root.appendingPathComponent("phone-mirror-context.json")))
         workoutMirror.onBinding = { [liveWorkout] binding, sender in liveWorkout.attach(binding, coordinator: sender) }
-        if let raw = try mirrorContextStore?.read() {
-            try configureMirror(JSONDecoder().decode(PhoneMirrorContext.self, from: raw), root: root)
+        if let current = association.current { try configureMirror(current, root: root) }
+        var continuationReceivers: [SessionID: SyncReceiver] = [:]
+        transport.receiveContinuation = { [weak self] packet in
+            guard let self, case .continuation(let notice) = packet.message.payload else { throw SyncError.identityMismatch }
+            let receiver: SyncReceiver
+            if let existing = continuationReceivers[notice.session] { receiver = existing }
+            else {
+                receiver = try SyncReceiver(channel: .preparation, sessionID: notice.session,
+                    planVersion: notice.plan.version,
+                    store: WorkoutFileStore(url: root.appendingPathComponent("continuation-inbox-\(notice.session.rawValue).json")))
+                continuationReceivers[notice.session] = receiver
+            }
+            return try receiver.receiveContinuation(packet, association: association, preservePrevious: { record in
+                let previousPacket = SyncPacket(channel: .preparation, sequence: packet.sequence,
+                    message: try DeviceMessage(id: packet.message.id, sessionID: record.id,
+                        planVersion: record.startSnapshot.planVersion, payload: .record(record)))
+                guard let receipt = try self.transport.receiveRecord?(previousPacket),
+                      case .receipt(_, .applied) = receipt.message.payload else { throw PersistenceError.storageUnavailable }
+            }, configure: { context in
+                if self.mirrorContext != context { try self.configureMirror(context, root: root) }
+            })
         }
         transport.preparePlanTransfer = { [weak self, repository] packet in
             guard let self, case .plan(let plan) = packet.message.payload else { throw SyncError.identityMismatch }
@@ -93,9 +111,7 @@ import SlashWODWorkout
             let transfer = try confirmationOrder.transfer(packet, currentPlan: repository.snapshot().contents.preparation.pendingPlan)
             let context = PhoneMirrorContext(plan: plan, session: packet.message.sessionID)
             if self.mirrorContext?.session != context.session || self.mirrorContext?.plan.version != plan.version {
-                if let store = self.mirrorContextStore {
-                    try store.replace(with: JSONEncoder().encode(context), expecting: store.read())
-                }
+                try association.establish(context)
                 try self.configureMirror(context, root: root)
             }
             return transfer

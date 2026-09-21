@@ -94,6 +94,15 @@ public final class SyncCoordinator {
                           watchInstruction: "手机暂不可达，记录已保留，请稍后重试")
     }
 
+    /// 只传关联数据，不包含开始／暂停／结束指令。仍由 T06 校验完整回执。
+    @discardableResult
+    public func sendContinuation(_ notice: InterruptedContinuation, id: MessageID) throws -> CommandDelivery {
+        try notice.validate()
+        guard notice.session == sessionID, notice.plan.version == plan.version else { throw SyncError.identityMismatch }
+        return try submit(.continuation(notice), id: id, using: preparation, isPlan: false,
+                          watchInstruction: "续练身份尚未同步到手机，请连接后重试")
+    }
+
     @discardableResult
     public func sendCommand(_ command: SessionCommand, id: MessageID) throws -> CommandDelivery {
         guard let mirror, mirror.isReachable else {
