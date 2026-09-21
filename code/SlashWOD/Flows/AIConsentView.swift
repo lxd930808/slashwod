@@ -42,6 +42,7 @@ struct AIConsentView: View {
     var completed: ((Bool) -> Void)? = nil
     @Environment(\.dismiss) private var dismiss
     @State private var choice = false
+    @State private var loadedChoice = false
     @State private var failure: String?
     var body: some View {
         ReviewPage {
@@ -62,7 +63,10 @@ struct AIConsentView: View {
         }
         .navigationTitle(purpose.title)
         .toolbar { ToolbarItem(placement: .cancellationAction) { Button("取消") { dismiss() } } }
-        .onAppear { choice = purpose.value(in: model.consent) }
+        .onAppear {
+            guard !loadedChoice else { return }
+            choice = purpose.value(in: model.consent); loadedChoice = true
+        }
     }
     private func save(_ value: Bool) {
         do {

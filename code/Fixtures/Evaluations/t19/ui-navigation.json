@@ -1,0 +1,585 @@
+{
+  "device": "iPhone 17 Pro",
+  "runtime": "iOS 26.5",
+  "note": "虚构/空资料；序号 85、87 为动作导航修复后的复验。系统文件远程面板不出现在运行时语义树内，另见截图。",
+  "captures": [
+    {
+      "type": "runtime-snapshot",
+      "rs": "1",
+      "screenHash": "13vsx4l",
+      "seq": 3,
+      "count": 68,
+      "targets": [
+        "e30|tap|button|录入训练||",
+        "e31|tap|button|手动填写训练内容||",
+        "e46|tap|tab|今日|1|sun.max",
+        "e48|tap|tab|统计|0|chart.bar",
+        "e50|tap|tab|我的|0|person"
+      ],
+      "scroll": [
+        "e20|swipe|scroll-view|||"
+      ],
+      "text": [
+        "e26|text|text|9月21日 周一||",
+        "e28|text|text|准备好下一次训练||",
+        "e29|text|text|还没有待练内容。拍摄课表、从相册选择，或手动录入后核对。||",
+        "e32|text|text|已完成的训练保存在「统计」中，每次只准备一份待练内容。||",
+        "e33|text|text|AI 服务尚未配置，可先手动填写。||"
+      ],
+      "udid": "DF63DF47-3FD0-4172-A442-5099494769B4"
+    },
+    {
+      "type": "runtime-snapshot",
+      "rs": "1",
+      "screenHash": "11glr65",
+      "seq": 5,
+      "count": 65,
+      "targets": [
+        "e27|tap|button|个人资料||",
+        "e28|tap|button|设置 · AI 与备份||",
+        "e29|tap|button|填写能力||",
+        "e30|tap|button|我的记录 · 能力档案||",
+        "e43|tap|tab|今日|0|sun.max",
+        "e45|tap|tab|统计|0|chart.bar",
+        "e47|tap|tab|我的|1|person"
+      ],
+      "scroll": [
+        "e20|swipe|scroll-view|||"
+      ],
+      "text": [
+        "e26|text|text|未填写||"
+      ],
+      "udid": "DF63DF47-3FD0-4172-A442-5099494769B4"
+    },
+    {
+      "type": "runtime-snapshot",
+      "rs": "1",
+      "screenHash": "1d1my8v",
+      "seq": 9,
+      "count": 132,
+      "targets": [
+        "e54|tap|button|发送身体资料以生成建议、未同意 · 查看说明并选择||",
+        "e40|typeText|text-field|昵称|未填写|",
+        "e50|typeText|text-field|身高（cm）|未填写|",
+        "e52|typeText|text-field|体重（kg）|未填写|",
+        "e16|tap|button|我的||BackButton",
+        "e20|tap|button|完成||",
+        "e41|tap|button|出生年月、未填写||",
+        "e47|tap|button|性别、不填（未填写）||",
+        "e58|tap|button|查看完整服务与发送范围||",
+        "e72|tap|tab|今日|0|sun.max",
+        "e74|tap|tab|统计|0|chart.bar",
+        "e76|tap|tab|我的|1|person",
+        "e115|tap|button|年|未选择|",
+        "e116|tap|button|||",
+        "e118|tap|button|月|未选择|",
+        "e119|tap|button|||",
+        "e125|tap|button|不填||",
+        "e126|tap|button|取消||"
+      ],
+      "scroll": [
+        "e25|swipe|scroll-view|||",
+        "e107|swipe|scroll-view|||"
+      ],
+      "text": [
+        "e38|text|text|全部可留空。出生年月、性别、身高、体重获单独授权后可参与建议，用到时写进建议依据；留空表示未知，不会被推测。||",
+        "e39|text|text|昵称||",
+        "e112|text|text|仅选择年与月，可以不填。||",
+        "e113|text|text|年||",
+        "e114|text|text|月||",
+        "e117|text|text|选择年份||",
+        "e120|text|text|选择月份||",
+        "e42|text|text|出生年月||",
+        "e43|text|text|未填写||",
+        "e121|text|text|尚未选择完整年月||",
+        "e45|text|text|只填写到月份，不需要具体日期。||",
+        "e122|text|text|选择后先返回个人资料页核对，点击个人资料「完成」才保存。||",
+        "e46|text|text|性别||",
+        "e48|text|text|不填（未填写）||",
+        "e123|text|text|「不填」会清空这项草稿；取消则保留进入前的内容。||",
+        "e49|text|text|身高（cm）||",
+        "e51|text|text|体重（kg）||",
+        "e53|text|text|体重显示随重量单位偏好换算。只有编辑体重并完成保存才记录新数值及当前输入单位。||",
+        "e55|text|text|发送身体资料以生成建议||",
+        "e56|text|text|未同意 · 查看说明并选择||",
+        "e57|text|text|在独立说明页完成选择才保存授权。关闭仍可使用另已授权的课表解析与基于动作能力的建议；不会发送心率、热量或完整历史。||"
+      ],
+      "udid": "DF63DF47-3FD0-4172-A442-5099494769B4"
+    },
+    {
+      "type": "runtime-snapshot",
+      "rs": "1",
+      "screenHash": "08f31b9",
+      "seq": 24,
+      "count": 735,
+      "targets": [
+        "e44|tap|button|过头蹲、Overhead Squat、杠铃与举重、—||",
+        "e49|tap|button|实力推、Shoulder Press、杠铃与举重、—||",
+        "e17|typeText|text-field||中文、英文或别名|",
+        "e15|tap|button|填写能力||BackButton",
+        "e36|tap|button|动作分类、全部||",
+        "e39|tap|button|前蹲、Front Squat、杠铃与举重、—||",
+        "e54|tap|button|借力推、Push Press、杠铃与举重、—||",
+        "e713|tap|tab|今日|0|sun.max",
+        "e715|tap|tab|统计|0|chart.bar",
+        "e717|tap|tab|我的|1|person"
+      ],
+      "scroll": [
+        "e23|swipe|scroll-view|||"
+      ],
+      "text": [
+        "e37|text|text|全部||",
+        "e38|text|text|内置 128 条 · 先分清完整名称、器械与方式。含糊名称不会替你选择第一项。||",
+        "e40|text|text|前蹲||",
+        "e41|text|text|Front Squat||",
+        "e42|text|text|杠铃与举重||",
+        "e43|text|text|—||",
+        "e45|text|text|过头蹲||",
+        "e46|text|text|Overhead Squat||",
+        "e47|text|text|杠铃与举重||",
+        "e48|text|text|—||",
+        "e50|text|text|实力推||",
+        "e51|text|text|Shoulder Press||",
+        "e52|text|text|杠铃与举重||",
+        "e53|text|text|—||",
+        "e55|text|text|借力推||",
+        "e56|text|text|Push Press||",
+        "e57|text|text|杠铃与举重||",
+        "e58|text|text|—||"
+      ],
+      "udid": "DF63DF47-3FD0-4172-A442-5099494769B4"
+    },
+    {
+      "type": "runtime-snapshot",
+      "rs": "1",
+      "screenHash": "19614l2",
+      "seq": 28,
+      "count": 192,
+      "targets": [
+        "e33|tap|button|上个月||chevron.left",
+        "e35|tap|button|下个月||chevron.right",
+        "e46|tap|button|2026年9月1日，无训练记录||",
+        "e49|tap|button|2026年9月2日，无训练记录||",
+        "e52|tap|button|2026年9月3日，无训练记录||",
+        "e55|tap|button|2026年9月4日，无训练记录||",
+        "e58|tap|button|2026年9月5日，无训练记录||",
+        "e61|tap|button|2026年9月6日，无训练记录||",
+        "e64|tap|button|2026年9月7日，无训练记录||",
+        "e67|tap|button|2026年9月8日，无训练记录||",
+        "e70|tap|button|2026年9月9日，无训练记录||",
+        "e73|tap|button|2026年9月10日，无训练记录||",
+        "e76|tap|button|2026年9月11日，无训练记录||",
+        "e79|tap|button|2026年9月12日，无训练记录||",
+        "e82|tap|button|2026年9月13日，无训练记录||",
+        "e85|tap|button|2026年9月14日，无训练记录||",
+        "e88|tap|button|2026年9月15日，无训练记录||",
+        "e91|tap|button|2026年9月16日，无训练记录||",
+        "e94|tap|button|2026年9月17日，无训练记录||",
+        "e97|tap|button|2026年9月18日，无训练记录||",
+        "e100|tap|button|2026年9月19日，无训练记录||",
+        "e103|tap|button|2026年9月20日，无训练记录||",
+        "e106|tap|button|2026年9月21日，无训练记录||",
+        "e109|tap|button|2026年9月22日，无训练记录||",
+        "e112|tap|button|2026年9月23日，无训练记录||",
+        "e115|tap|button|2026年9月24日，无训练记录||",
+        "e118|tap|button|2026年9月25日，无训练记录||",
+        "e121|tap|button|2026年9月26日，无训练记录||",
+        "e124|tap|button|2026年9月27日，无训练记录||",
+        "e127|tap|button|2026年9月28日，无训练记录||",
+        "e130|tap|button|2026年9月29日，无训练记录||",
+        "e133|tap|button|2026年9月30日，无训练记录||",
+        "e167|tap|tab|今日|0|sun.max",
+        "e169|tap|tab|统计|1|chart.bar",
+        "e171|tap|tab|我的|0|person"
+      ],
+      "scroll": [
+        "e20|swipe|scroll-view|||",
+        "e36|swipe|scroll-view|||"
+      ],
+      "text": [
+        "e34|text|text|2026年9月||",
+        "e39|text|text|日||",
+        "e40|text|text|一||",
+        "e41|text|text|二||",
+        "e42|text|text|三||",
+        "e43|text|text|四||",
+        "e44|text|text|五||",
+        "e45|text|text|六||",
+        "e47|text|text|1||",
+        "e50|text|text|2||",
+        "e53|text|text|3||",
+        "e56|text|text|4||",
+        "e59|text|text|5||",
+        "e62|text|text|6||",
+        "e65|text|text|7||",
+        "e68|text|text|8||",
+        "e71|text|text|9||",
+        "e74|text|text|10||",
+        "e77|text|text|11||",
+        "e80|text|text|12||",
+        "e83|text|text|13||",
+        "e86|text|text|14||",
+        "e89|text|text|15||",
+        "e92|text|text|16||",
+        "e95|text|text|17||",
+        "e98|text|text|18||",
+        "e101|text|text|19||",
+        "e104|text|text|20||",
+        "e107|text|text|21||",
+        "e110|text|text|22||",
+        "e113|text|text|23||",
+        "e116|text|text|24||",
+        "e119|text|text|25||",
+        "e122|text|text|26||",
+        "e125|text|text|27||",
+        "e128|text|text|28||",
+        "e131|text|text|29||",
+        "e134|text|text|30||",
+        "e140|text|text|点击日期查看当天各次训练||",
+        "e141|text|text|有训练||",
+        "e142|text|text|含中断记录||",
+        "e143|text|text|本月汇总||",
+        "e145|text|text|训练天数||",
+        "e147|text|text|训练次数||",
+        "e146|text|text|0 天||",
+        "e148|text|text|0 次||",
+        "e151|text|text|活动热量（估算）||",
+        "e149|text|text|累计时长||",
+        "e150|text|text|暂无数据||",
+        "e152|text|text|暂无数据||",
+        "e153|text|text|数据不完整 · 热量缺失||",
+        "e154|text|text|本月还没有训练记录。录入内容不会计为训练。||"
+      ],
+      "udid": "DF63DF47-3FD0-4172-A442-5099494769B4"
+    },
+    {
+      "type": "runtime-snapshot",
+      "rs": "1",
+      "screenHash": "1pe3kut",
+      "seq": 36,
+      "count": 113,
+      "targets": [
+        "e16|tap|button|选择内置动作||BackButton",
+        "e34|tap|button|使用此动作||",
+        "e35|tap|button|重新选择||",
+        "e48|tap|tab|今日|0|sun.max",
+        "e50|tap|tab|统计|0|chart.bar",
+        "e52|tap|tab|我的|1|person",
+        "e80|tap|button|取消||",
+        "e95|tap|button|掌握情况、未知||",
+        "e97|tap|switch|补充可选水平|0|",
+        "e99|tap|switch||0|",
+        "e100|tap|switch|填写完成日期（可选）|0|",
+        "e102|tap|switch||0|",
+        "e104|tap|button|加入核对，尚不更新档案||"
+      ],
+      "scroll": [
+        "e22|swipe|scroll-view|||",
+        "e86|swipe|scroll-view|||"
+      ],
+      "text": [
+        "e28|text|text|你选择的是||",
+        "e91|text|text|面墙倒立撑||",
+        "e92|text|text|Chest-to-wall Handstand Push-up||",
+        "e29|text|text|面墙倒立撑||",
+        "e93|text|text|倒立与倒立撑||",
+        "e30|text|text|Chest-to-wall Handstand Push-up||",
+        "e94|text|text|—||",
+        "e31|text|text|倒立与倒立撑||",
+        "e32|text|text|—||",
+        "e96|text|text|未知||",
+        "e33|text|text|请核对完整名称与变式；不同动作的能力分别保存。确认保存前，不写入能力档案。||",
+        "e98|text|text|补充可选水平||",
+        "e101|text|text|填写完成日期（可选）||",
+        "e103|text|text|录入日期：2026年9月21日||"
+      ],
+      "udid": "DF63DF47-3FD0-4172-A442-5099494769B4"
+    },
+    {
+      "type": "runtime-snapshot",
+      "rs": "1",
+      "screenHash": "0s4f582",
+      "seq": 49,
+      "count": 117,
+      "targets": [
+        "e38|tap|button|使用 AI 解析课表、未同意 · 查看说明并选择||",
+        "e41|tap|button|发送相关个人能力以生成建议、未同意 · 查看说明并选择||",
+        "e44|tap|button|发送身体资料以生成建议、未同意 · 查看说明并选择||",
+        "e47|tap|button|允许供应商用于模型训练、未同意 · 查看说明并选择||",
+        "e15|tap|button|我的||BackButton",
+        "e34|tap|button|健康删除待处理（0 项）||",
+        "e35|tap|button|健康权限与系统设置||",
+        "e92|tap|tab|今日|0|sun.max",
+        "e94|tap|tab|统计|0|chart.bar",
+        "e96|tap|tab|我的|1|person"
+      ],
+      "scroll": [
+        "e21|swipe|scroll-view|||"
+      ],
+      "text": [
+        "e36|text|text|AI 数据处理||",
+        "e37|text|text|四项授权分别生效；每次请求仍需满足对应用途的条件。||",
+        "e39|text|text|使用 AI 解析课表||",
+        "e40|text|text|未同意 · 查看说明并选择||",
+        "e42|text|text|发送相关个人能力以生成建议||",
+        "e43|text|text|未同意 · 查看说明并选择||",
+        "e45|text|text|发送身体资料以生成建议||",
+        "e46|text|text|未同意 · 查看说明并选择||",
+        "e48|text|text|允许供应商用于模型训练||",
+        "e49|text|text|未同意 · 查看说明并选择||",
+        "e50|text|text|服务与发送范围||",
+        "e51|text|text|已选服务：阿里云百炼，模型 qwen3.8-flash。当前接入采用北京 API 地址，不自动切换境外服务。||",
+        "e52|text|text|解析仅发送所选课程内容；当前实现先在设备识别图片文字，再发送识别文字与候选，不上传图片文件。推荐发送已确认的本次课表与相关当前动作能力；身体资料仅在单独同意后附带，留空字段不发送。||"
+      ],
+      "udid": "DF63DF47-3FD0-4172-A442-5099494769B4"
+    },
+    {
+      "type": "runtime-snapshot",
+      "rs": "1",
+      "screenHash": "0zu4ixy",
+      "seq": 51,
+      "count": 80,
+      "targets": [
+        "e15|tap|button|设置||BackButton",
+        "e18|tap|button|取消||",
+        "e36|tap|button|查看服务与完整数据说明||",
+        "e37|tap|switch|使用 AI 解析课表|0|",
+        "e39|tap|switch||0|",
+        "e41|tap|button|完成选择||",
+        "e42|tap|button|暂不使用此用途||",
+        "e55|tap|tab|今日|0|sun.max",
+        "e57|tap|tab|统计|0|chart.bar",
+        "e59|tap|tab|我的|1|person"
+      ],
+      "scroll": [
+        "e24|swipe|scroll-view|||"
+      ],
+      "text": [
+        "e30|text|text|阿里云百炼 · qwen3.8-flash||",
+        "e31|text|text|这项用途会发送什么||",
+        "e32|text|text|仅发送你选定课表的文字与识别候选。当前试用由设备先识别图片文字，暂不发送图片文件。不同意也可手动录入与修改课表。||",
+        "e35|text|text|供应商留存范围、具体期限和删除方式尚未查明；首轮内部试用暂缓核查。||",
+        "e38|text|text|使用 AI 解析课表||",
+        "e40|text|text|只保存本页选择，不改变其他三项同意。无建议也可按已同步课表训练。||"
+      ],
+      "udid": "DF63DF47-3FD0-4172-A442-5099494769B4"
+    },
+    {
+      "type": "runtime-snapshot",
+      "rs": "1",
+      "screenHash": "08e497u",
+      "seq": 54,
+      "count": 117,
+      "targets": [
+        "e38|tap|button|使用 AI 解析课表、已同意 · 查看说明并选择||",
+        "e41|tap|button|发送相关个人能力以生成建议、未同意 · 查看说明并选择||",
+        "e44|tap|button|发送身体资料以生成建议、未同意 · 查看说明并选择||",
+        "e47|tap|button|允许供应商用于模型训练、未同意 · 查看说明并选择||",
+        "e15|tap|button|我的||BackButton",
+        "e34|tap|button|健康删除待处理（0 项）||",
+        "e35|tap|button|健康权限与系统设置||",
+        "e92|tap|tab|今日|0|sun.max",
+        "e94|tap|tab|统计|0|chart.bar",
+        "e96|tap|tab|我的|1|person"
+      ],
+      "scroll": [
+        "e21|swipe|scroll-view|||"
+      ],
+      "text": [
+        "e36|text|text|AI 数据处理||",
+        "e37|text|text|四项授权分别生效；每次请求仍需满足对应用途的条件。||",
+        "e39|text|text|使用 AI 解析课表||",
+        "e40|text|text|已同意 · 查看说明并选择||",
+        "e42|text|text|发送相关个人能力以生成建议||",
+        "e43|text|text|未同意 · 查看说明并选择||",
+        "e45|text|text|发送身体资料以生成建议||",
+        "e46|text|text|未同意 · 查看说明并选择||",
+        "e48|text|text|允许供应商用于模型训练||",
+        "e49|text|text|未同意 · 查看说明并选择||",
+        "e50|text|text|服务与发送范围||",
+        "e51|text|text|已选服务：阿里云百炼，模型 qwen3.8-flash。当前接入采用北京 API 地址，不自动切换境外服务。||",
+        "e52|text|text|解析仅发送所选课程内容；当前实现先在设备识别图片文字，再发送识别文字与候选，不上传图片文件。推荐发送已确认的本次课表与相关当前动作能力；身体资料仅在单独同意后附带，留空字段不发送。||"
+      ],
+      "udid": "DF63DF47-3FD0-4172-A442-5099494769B4"
+    },
+    {
+      "type": "runtime-snapshot",
+      "rs": "1",
+      "screenHash": "1126c24",
+      "seq": 69,
+      "count": 118,
+      "targets": [
+        "e15|tap|button|我的||BackButton",
+        "e52|tap|button|暂停 AI 新调用||",
+        "e54|tap|button|试用设置 · P-05 待产品裁决||",
+        "e58|tap|tab|||",
+        "e59|tap|tab|kg|1|",
+        "e60|tap|tab|lb|0|",
+        "e95|tap|tab|今日|0|sun.max",
+        "e97|tap|tab|统计|0|chart.bar",
+        "e99|tap|tab|我的|1|person"
+      ],
+      "scroll": [
+        "e21|swipe|scroll-view|||"
+      ],
+      "text": [
+        "e49|text|text|关闭授权、暂停 AI 或清理本机图片，都不代表供应商已停止处理或删除此前发送的数据。资料在本机保存、不做自动云备份，与获得同意后向 AI 发送数据是两件事。||",
+        "e50|text|text|AI 按各项授权使用||",
+        "e51|text|text|暂停不改变四项授权。旧建议与已有的「依据未更新」标识保留；暂停后的晚到结果不展示、不写回。||",
+        "e53|text|text|恢复后仅在条件具备时为当前缺少建议的已确认待练课表补生成，不补历史、不上传草稿。||",
+        "e55|text|text|试用设置 · P-05 待产品裁决||",
+        "e57|text|text|重量显示单位||",
+        "e61|text|text|默认 kg。只换算显示，不改原始体重、能力或训练记录，不重新生成建议。||",
+        "e62|text|text|手动备份 · 无需密码||",
+        "e63|text|text|包含已保存训练、曲线、能力、个人资料及已确认待练内容与建议；不含未确认草稿、临时图片或 AI 授权。文件无密码保护，请自行保管。不做自动云备份。||",
+        "e68|text|text|AI 服务尚未配置，可先手动填写。||"
+      ],
+      "udid": "DF63DF47-3FD0-4172-A442-5099494769B4"
+    },
+    {
+      "type": "runtime-snapshot",
+      "rs": "1",
+      "screenHash": "0ttywyi",
+      "seq": 85,
+      "count": 77,
+      "targets": [
+        "e15|typeText|text-field||HSPU|",
+        "e17|tap|button|清除文本||",
+        "e18|tap|button|关闭||",
+        "e34|tap|button|使用此动作||",
+        "e35|tap|button|重新选择||",
+        "e36|tap|button|取消选择||",
+        "e52|tap|tab|今日|0|sun.max",
+        "e54|tap|tab|统计|0|chart.bar",
+        "e56|tap|tab|我的|1|person"
+      ],
+      "scroll": [
+        "e23|swipe|scroll-view|||"
+      ],
+      "text": [
+        "e29|text|text|你选择的是||",
+        "e30|text|text|严格倒立撑||",
+        "e31|text|text|Strict Handstand Push-up||",
+        "e32|text|text|倒立与倒立撑||",
+        "e33|text|text|请核对完整名称与变式；不同动作的能力分别保存。确认保存前，不写入能力档案。||"
+      ],
+      "udid": "DF63DF47-3FD0-4172-A442-5099494769B4"
+    },
+    {
+      "type": "runtime-snapshot",
+      "rs": "1",
+      "screenHash": "1a0p3vl",
+      "seq": 87,
+      "count": 106,
+      "targets": [
+        "e16|tap|button|我的||BackButton",
+        "e29|tap|button|选择内置动作||",
+        "e42|tap|tab|今日|0|sun.max",
+        "e44|tap|tab|统计|0|chart.bar",
+        "e46|tap|tab|我的|1|person",
+        "e74|tap|button|取消||",
+        "e88|tap|button|掌握情况、未知||",
+        "e90|tap|switch|补充可选水平|0|",
+        "e92|tap|switch||0|",
+        "e93|tap|switch|填写完成日期（可选）|0|",
+        "e95|tap|switch||0|",
+        "e97|tap|button|加入核对，尚不更新档案||"
+      ],
+      "scroll": [
+        "e22|swipe|scroll-view|||",
+        "e80|swipe|scroll-view|||"
+      ],
+      "text": [
+        "e28|text|text|选择内置动作，填写后核对保存；未填写能力表示未知。||",
+        "e85|text|text|严格倒立撑||",
+        "e86|text|text|Strict Handstand Push-up||",
+        "e87|text|text|倒立与倒立撑||",
+        "e89|text|text|未知||",
+        "e91|text|text|补充可选水平||",
+        "e94|text|text|填写完成日期（可选）||",
+        "e96|text|text|录入日期：2026年9月21日||"
+      ],
+      "udid": "DF63DF47-3FD0-4172-A442-5099494769B4"
+    },
+    {
+      "type": "runtime-snapshot",
+      "rs": "1",
+      "screenHash": "0qv76w6",
+      "seq": 109,
+      "count": 96,
+      "targets": [
+        "e53|tap|button|发送身体资料以生成建议、未同意 · 查看说明并选择||",
+        "e39|typeText|text-field|昵称|未填写|",
+        "e49|typeText|text-field|身高（cm）|未填写|",
+        "e51|typeText|text-field|体重（kg）|未填写|",
+        "e15|tap|button|我的||BackButton",
+        "e19|tap|button|完成||",
+        "e40|tap|button|出生年月、1999-04||",
+        "e46|tap|button|性别、不填（未填写）||",
+        "e57|tap|button|查看完整服务与发送范围||",
+        "e71|tap|tab|今日|0|sun.max",
+        "e73|tap|tab|统计|0|chart.bar",
+        "e75|tap|tab|我的|1|person"
+      ],
+      "scroll": [
+        "e24|swipe|scroll-view|||"
+      ],
+      "text": [
+        "e37|text|text|全部可留空。出生年月、性别、身高、体重获单独授权后可参与建议，用到时写进建议依据；留空表示未知，不会被推测。||",
+        "e38|text|text|昵称||",
+        "e41|text|text|出生年月||",
+        "e42|text|text|1999-04||",
+        "e44|text|text|只填写到月份，不需要具体日期。||",
+        "e45|text|text|性别||",
+        "e47|text|text|不填（未填写）||",
+        "e48|text|text|身高（cm）||",
+        "e50|text|text|体重（kg）||",
+        "e52|text|text|体重显示随重量单位偏好换算。只有编辑体重并完成保存才记录新数值及当前输入单位。||",
+        "e54|text|text|发送身体资料以生成建议||",
+        "e55|text|text|未同意 · 查看说明并选择||",
+        "e56|text|text|在独立说明页完成选择才保存授权。关闭仍可使用另已授权的课表解析与基于动作能力的建议；不会发送心率、热量或完整历史。||"
+      ],
+      "udid": "DF63DF47-3FD0-4172-A442-5099494769B4"
+    },
+    {
+      "type": "runtime-snapshot",
+      "rs": "1",
+      "screenHash": "0g8ko7j",
+      "seq": 113,
+      "count": 96,
+      "targets": [
+        "e53|tap|button|发送身体资料以生成建议、未同意 · 查看说明并选择||",
+        "e39|typeText|text-field|昵称|未填写|",
+        "e49|typeText|text-field|身高（cm）|未填写|",
+        "e51|typeText|text-field|体重（kg）|未填写|",
+        "e15|tap|button|我的||BackButton",
+        "e19|tap|button|完成||",
+        "e40|tap|button|出生年月、未填写||",
+        "e46|tap|button|性别、不填（未填写）||",
+        "e57|tap|button|查看完整服务与发送范围||",
+        "e71|tap|tab|今日|0|sun.max",
+        "e73|tap|tab|统计|0|chart.bar",
+        "e75|tap|tab|我的|1|person"
+      ],
+      "scroll": [
+        "e24|swipe|scroll-view|||"
+      ],
+      "text": [
+        "e37|text|text|全部可留空。出生年月、性别、身高、体重获单独授权后可参与建议，用到时写进建议依据；留空表示未知，不会被推测。||",
+        "e38|text|text|昵称||",
+        "e41|text|text|出生年月||",
+        "e42|text|text|未填写||",
+        "e44|text|text|只填写到月份，不需要具体日期。||",
+        "e45|text|text|性别||",
+        "e47|text|text|不填（未填写）||",
+        "e48|text|text|身高（cm）||",
+        "e50|text|text|体重（kg）||",
+        "e52|text|text|体重显示随重量单位偏好换算。只有编辑体重并完成保存才记录新数值及当前输入单位。||",
+        "e54|text|text|发送身体资料以生成建议||",
+        "e55|text|text|未同意 · 查看说明并选择||",
+        "e56|text|text|在独立说明页完成选择才保存授权。关闭仍可使用另已授权的课表解析与基于动作能力的建议；不会发送心率、热量或完整历史。||"
+      ],
+      "udid": "DF63DF47-3FD0-4172-A442-5099494769B4"
+    }
+  ]
+}

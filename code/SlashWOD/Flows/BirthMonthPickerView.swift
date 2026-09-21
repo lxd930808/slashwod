@@ -13,6 +13,8 @@ struct BirthMonthPickerView: View {
         let current = min(99, max(0, Calendar(identifier: .gregorian).component(.year, from: Date()) / 100))
         return Array((0...current).reversed()) + (current < 99 ? Array((current + 1)...99) : [])
     }
+    private var yearLabel: String { selection.year.map { String($0) + "年" } ?? "选择年份" }
+    private var monthLabel: String { selection.month.map { String($0) + "月" } ?? "选择月份" }
     var body: some View {
         NavigationStack {
             ReviewPage {
@@ -21,7 +23,7 @@ struct BirthMonthPickerView: View {
                     VStack(alignment: .leading) {
                         Text("年").font(.headline)
                         // 沿用 YearMonth 的 1...9999，按百年分组，避免铺开近万行；没有产品年龄限制。
-                        Menu(selection.year.map { "\($0)年" } ?? "选择年份") {
+                        Menu(yearLabel) {
                             ForEach(yearGroups, id: \.self) { group in
                                 Menu(String(max(1, group * 100)) + "–" + String(min(9999, group * 100 + 99))) {
                                     ForEach((max(1, group * 100)...min(9999, group * 100 + 99)).reversed(), id: \.self) { year in
@@ -33,7 +35,7 @@ struct BirthMonthPickerView: View {
                     }.frame(maxWidth: .infinity, alignment: .leading)
                     VStack(alignment: .leading) {
                         Text("月").font(.headline)
-                        Menu(selection.month.map { "\($0)月" } ?? "选择月份") {
+                        Menu(monthLabel) {
                             ForEach(1...12, id: \.self) { month in Button("\(month)月") { selection.month = month } }
                         }.frame(minHeight: 44).accessibilityLabel("月").accessibilityValue(selection.month.map(String.init) ?? "未选择")
                     }.frame(maxWidth: .infinity, alignment: .leading)

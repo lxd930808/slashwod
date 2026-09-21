@@ -1,0 +1,30 @@
+􁁛  Test run with 26 tests in 4 suites passed after 0.019 seconds.
+􁁛  Test "D01/D02 首启不请求权限，拒绝后只指向系统设置，模型训练仅设置入口" passed after 10.729 seconds.
+􁁛  Test "D04 选择器无自建入口，完整身份常显，三处入口复用内置选择器" passed after 10.729 seconds.
+􁁛  Test "D09/D10 年月无默认且不含日，完整才可使用，清空只改资料草稿" passed after 10.729 seconds.
+􁁛  Test "D08 独立导入结果页逐项呈现，成功落盘后才导航" passed after 10.729 seconds.
+􁁛  Test "D03/D04 分类覆盖全部128条，别名搜索与含糊候选不默认首项" passed after 10.729 seconds.
+􁁛  Test "D07 导出未确认写出不报成功，失败与取消不沿用上次成功" passed after 10.730 seconds.
+􁁛  Test "D05 删除确认含联动说明且只有明确状态可报告健康已删除" passed after 10.730 seconds.
+􁁛  Suite "T19 五项已裁决流程" passed after 10.730 seconds.
+􁁛  Test run with 52 tests in 5 suites passed after 10.731 seconds.
+􁁛  Test run with 22 tests in 3 suites passed after 0.006 seconds.
+􁁛  Test "D06 App删除且健康失败后重开仓储仍可重试，不恢复训练或误报完成" passed after 0.041 seconds.
+􁁛  Suite "T19 持久健康删除事项" passed after 0.041 seconds.
+􁁛  Test "D08 重复导入逐项说明，能力入历史不误计跳过，落盘失败无成功结果" passed after 0.249 seconds.
+􁁛  Test "D10 出生年月面板清空不保存，外层完成保存且不改变四项同意" passed after 0.249 seconds.
+􁁛  Test "D01 同意落盘失败不跳过首次说明，也不开放发送" passed after 0.249 seconds.
+􁁛  Test "D01 四项开启互不影响，拒绝也记住同服务已选择，重启不重复询问" passed after 0.249 seconds.
+􁁛  Suite "T19 独立用途说明与资料保存" passed after 0.250 seconds.
+􁁛  Test run with 112 tests in 11 suites passed after 0.258 seconds.
+􁁛  Test run with 172 tests in 11 suites passed after 9.153 seconds.
+
+默认检查摘要：
+✓ 1/4：语义色源码检查
+✓ 2/4：macOS 核心包与组件单元测试
+✓ 生成 Xcode 工程
+✓ 3/4：iOS App 构建
+** BUILD SUCCEEDED **
+✓ 4/4：watchOS App 构建
+** BUILD SUCCEEDED **
+✓ 自检全部通过：语义色检查、包测试、iOS 构建、watchOS 构建。

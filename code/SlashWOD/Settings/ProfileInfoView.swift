@@ -19,7 +19,7 @@ struct ProfileInfoView: View {
                         AdaptiveRow {
                             Text("出生年月")
                             Spacer()
-                            Text(draft?.birthMonth.isEmpty == false ? draft!.birthMonth : "未填写")
+                            Text(birthMonthLabel)
                             Image(systemName: "chevron.right")
                         }.frame(minHeight: 44)
                     }
@@ -76,6 +76,10 @@ struct ProfileInfoView: View {
                 draft = try PersonalProfileDraft(profile: data.personalProfile, preferences: data.displayPreferences)
             } catch { failure = "资料未能显示，请检查原始体重是否可换算。" }
         }
+    }
+    private var birthMonthLabel: String {
+        guard let value = BirthMonthSelection(draftText: draft?.birthMonth ?? "").value else { return "未填写" }
+        return "\(value.year) 年 \(value.month) 月"
     }
     private func binding(_ key: WritableKeyPath<PersonalProfileDraft, String>) -> Binding<String> {
         Binding(get: { draft?[keyPath: key] ?? "" }, set: { draft?[keyPath: key] = $0 })
