@@ -60,3 +60,13 @@
 Apple 依据仍为上文 `sendMessageData` 文档；本次重查 iPhoneOS 27 SDK 的 `WCSession.h:93-97`：errorHandler 同时可能表示发送失败或回执失败，因此提交后的错误继续保持 awaiting，不推断未送达。仅用当前 sendMessageData 接口，无后台文件转移或分包后备机制；若系统拒绝大消息则完整保留并显示可重试，最大可交付训练规模须真机测量。
 
 具名故障注入测试见 `RecordDeliveryTests.swift`，实际检查记录见任务 [019](../../codingplan/019-端到端接线与无障碍.md)。本链路已接线并通过假设备/磁盘验证；当前 Watch App 尚有占位页、准备接收及完整训练 UI 的既有缺口，不能据此宣称整套 AC-24 已打通。
+
+## 024 健康已确认状态增量（G07）
+
+首次完整记录快照仍冻结。新增 `ConfirmedHealthUpdate` 只携带 session、planVersion、startedAt 与已确认的 HealthWorkoutID；只有本地 saved 且健康 `.saved` 的记录可构造。它是健康数据回传，不是 SessionCommand，也不复用遥控队列。
+
+Watch `HealthStatusDelivery` 将增量写入独立原子出站箱；首次完整交付回执、健康补存／前台核对、WC 激活／恢复可达、用户主动重试触发发送。`sendMessageData` 回执必须回显完整增量且手机已确认落盘；缺记录、写失败或回执丢失保留待处理。手机只改健康字段，不覆盖补记、曲线或课表；重复幂等，已删除身份消费消息但不复活记录，已有其他健康 ID 则拒绝。未确认状态从不发送成已保存。
+
+G02 所有暂停、继续、结束继续走原 T06 镜像协调器。上述数据重试不能发送任何控制命令；既有不排队、不重放规则未变。
+
+本机重查 Xcode 27 iPhoneOS SDK `WCSession.h` 的 sendMessageData／replyHandler／errorHandler 和 isReachable（93–97 行附近），沿用 [Apple sendMessageData](https://developer.apple.com/documentation/watchconnectivity/wcsession/sendmessagedata(_:replyhandler:errorhandler:))。当前仍是可达时交互发送，后台投递时机及配对设备行为转 T21，不承诺离线立即同步。

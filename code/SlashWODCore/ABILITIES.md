@@ -176,3 +176,9 @@
 ## 验证入口
 
 `./code/scripts/check.sh`。T13 测试位于 [Abilities](Tests/SlashWODCoreTests/Abilities)，逐项对照附件、分类数量、19 个别名、所有目录项 cal 限制与映射，覆盖全部任务规则；T04 的编译负例继续验证 cal 无法传给活动能量／月度接口。具体执行证据和环境限制见 [011](../../codingplan/011-能力档案与内置动作库.md)。
+
+## 024 能力档案维护页面（G03）
+
+“我的 → 我的记录 · 能力档案”现在按 AbilityKey 展示当前与历史，已清空的组即使没有有效记录也显示未设置。手动新建沿用 ManualAbilityView；纠错复用 AbilityCandidateForm，允许改选内置动作，再通过原 `AbilityProfileEditor.correct` 原位修正。跨动作或指标分组须显式选择是否设为新组当前。删除与历史设为当前均有二次确认。
+
+页面通过 `AbilityMaintenance.save(expecting:edit:)` 调用 T13 编辑器并提交现有原子仓储，成功后才刷新建议；失败不改变已确认档案。删除当前不自动挑历史。没有重写 T13 的能力／历史规则，没有增加依赖或 AI 上传。

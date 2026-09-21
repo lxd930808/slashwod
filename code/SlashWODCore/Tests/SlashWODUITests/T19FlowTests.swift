@@ -168,3 +168,33 @@ struct T19FlowTests {
         #expect(consent.contains("try model.setConsent(purpose, to: value)"))
     }
 }
+
+@MainActor struct GapsAppWiringTests {
+    private func source(_ file: String) throws -> String {
+        let code = URL(fileURLWithPath: #filePath).deletingLastPathComponent().deletingLastPathComponent()
+            .deletingLastPathComponent().deletingLastPathComponent()
+        return try String(contentsOf: code.appendingPathComponent(file), encoding: .utf8)
+    }
+    @Test("G02 App 配置镜像且训练页无阶段切换按钮或命令")
+    func phonePageHasNoStageSwitchEntry() throws {
+        let page = try source("SlashWODCore/Sources/SlashWODUI/Watch/PhoneLiveWorkoutView.swift")
+        #expect(page.contains("ForEach(model.controls"))
+        for forbidden in [".advance(", ".advanceTo(", ".switchPart", ".undo", "WatchWorkoutCommand", "Button(\"切换", "Button(\"跳过"] {
+            #expect(!page.contains(forbidden))
+        }
+        #expect(try source("SlashWOD/Capture/CaptureServices.swift").contains("workoutMirror.configure(coordinator:"))
+        #expect(try source("SlashWOD/Capture/CaptureEntryView.swift").contains("PhoneLiveWorkoutView(model: liveWorkout)"))
+    }
+    @Test("G03/G04/G07 维护、持久待处理与健康增量均接实际 App 入口")
+    func maintenanceDeferredAndHealthEntrypointsAreWired() throws {
+        #expect(try source("SlashWOD/SlashWODApp.swift").contains("AbilityMaintenanceView(services:"))
+        let ability = try source("SlashWOD/Flows/AbilityMaintenanceView.swift")
+        for operation in [".correct(recordID:", ".delete(recordID:", ".confirmCurrent(recordID:"] { #expect(ability.contains(operation)) }
+        let watch = try source("SlashWODWatch/SlashWODWatchApp.swift")
+        #expect(watch.contains("deferSave: workout.deferLocalSave"))
+        #expect(watch.contains("ForEach(workout.pendingSaves"))
+        #expect(watch.contains("workout.retryPendingSave(record.id)"))
+        #expect(try source("SlashWOD/Capture/CaptureServices.swift").contains("transport.receiveHealthUpdate ="))
+        #expect(try source("SlashWODWatch/WatchWorkoutRuntime.swift").contains("healthDelivery?.retain(record)"))
+    }
+}

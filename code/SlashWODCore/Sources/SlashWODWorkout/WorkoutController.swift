@@ -261,6 +261,19 @@ public final class WorkoutController {
         return result
     }
 
+    /// 稍后处理是持久状态转换，不执行 retry，也不改变训练结束时刻。
+    public var completionSaveStatus: LocalSaveStatus? {
+        repository?.snapshot().contents.trainings.first { $0.id == state.id }?.localSave
+    }
+    public func deferCompletion() throws {
+        guard let repository, let record = try completedRecord(), record.localSave != .saved else {
+            throw PersistenceError.invalidSaveState
+        }
+        _ = try repository.stage(record)
+        _ = try repository.deferSave(id: record.id)
+        onChange?()
+    }
+
     public func preserveCompletion() throws {
         guard let repository, let record = try completedRecord() else { return }
         if repository.snapshot().contents.deletedTrainings.contains(where: { $0.id == record.id }) { return }

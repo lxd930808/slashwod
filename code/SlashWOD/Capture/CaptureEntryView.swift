@@ -1,5 +1,6 @@
 import SlashWODCore
 import SlashWODUI
+import SlashWODWorkout
 import SwiftUI
 
 /// Main / HomeEmpty / AdviceFailed 共用入口；仓储由根页面持有，不另开库。
@@ -8,16 +9,23 @@ struct CaptureEntryView: View {
     let catalog: MovementCatalog
     let calendar: Calendar
     @ObservedObject private var coordinator: CaptureCoordinator
+    @ObservedObject private var liveWorkout: PhoneLiveWorkout
     @State private var failure: String?
     @State private var route: CaptureRoute?
 
     init(services: CaptureServices, catalog: MovementCatalog, calendar: Calendar) {
         self.services = services; self.catalog = catalog; self.calendar = calendar
         _coordinator = ObservedObject(wrappedValue: services.coordinator)
+        _liveWorkout = ObservedObject(wrappedValue: services.liveWorkout)
     }
     var body: some View {
         ReviewPage {
             Text(Date(), format: .dateTime.month().day().weekday()).font(.footnote)
+            if liveWorkout.state != nil {
+                NavigationLink(liveWorkout.isActive ? "正在训练 · 查看与控制" : "本次训练已结束 · 查看状态") {
+                    PhoneLiveWorkoutView(model: liveWorkout)
+                }.accessibilityIdentifier("PhoneLive.entry")
+            }
             if let plan = coordinator.pendingPlan {
                 ReviewCard {
                     Text("待练内容").font(.title2.bold())

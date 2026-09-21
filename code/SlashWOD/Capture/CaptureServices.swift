@@ -8,6 +8,11 @@ import SlashWODWorkout
 
 /// App 生命周期内只有这一份仓储与录入协调器；T14/T18 接入时复用，不再创建另一份库。
 @MainActor final class CaptureServices {
+    let workoutMirror = PhoneWorkoutMirrorService()
+    let liveWorkout = PhoneLiveWorkout()
+    private var mirrorContext: PhoneMirrorContext?
+    private var mirrorContextStore: WorkoutFileStore?
+    private struct PhoneMirrorContext: Codable { let plan: ConfirmedPlan; let session: SessionID }
     let coordinator: CaptureCoordinator
     let repository: LocalTrainingRepository
     let settings: SettingsCoordinator
@@ -29,9 +34,7 @@ import SlashWODWorkout
         transport = WatchConnectivityPlanTransport()
         let confirmationOrder = try PhonePlanConfirmationOrder(
             store: WorkoutFileStore(url: root.appendingPathComponent("plan-confirmation-order.json")))
-        transport.preparePlanTransfer = { [repository] packet in
-            try confirmationOrder.transfer(packet, currentPlan: repository.snapshot().contents.preparation.pendingPlan)
-        }
+
         health = try HealthCoordinator(repository: repository, service: OwnerHealthDeletionService(transport: transport),
             journalStore: WorkoutFileStore(url: root.appendingPathComponent("health-journal.json")))
         let local = repository.snapshot().contents
@@ -63,6 +66,7 @@ import SlashWODWorkout
         try coordinator.restorePendingConnection()
         // 历史完整记录与当前待练课表独立；不得拿旧训练覆盖当前控制会话身份。
         var recordReceivers: [SessionID: SyncReceiver] = [:]
+        transport.receiveHealthUpdate = { [repository] update in try update.receive(repository: repository) }
         transport.receiveRecord = { [repository] packet in
             guard case .record(let record) = packet.message.payload else { throw SyncError.wrongChannel }
             let receiver: SyncReceiver
@@ -75,7 +79,36 @@ import SlashWODWorkout
             }
             return try receiver.receiveRecord(packet, repository: repository)
         }
+        // 已确认的发送身份独立持久化，重开 App 不用新随机身份替换活动训练。
+        mirrorContextStore = try WorkoutFileStore(url: root.appendingPathComponent("phone-mirror-context.json"))
+        workoutMirror.onBinding = { [liveWorkout] binding, sender in liveWorkout.attach(binding, coordinator: sender) }
+        if let raw = try mirrorContextStore?.read() {
+            try configureMirror(JSONDecoder().decode(PhoneMirrorContext.self, from: raw), root: root)
+        }
+        transport.preparePlanTransfer = { [weak self, repository] packet in
+            guard let self, case .plan(let plan) = packet.message.payload else { throw SyncError.identityMismatch }
+            if self.liveWorkout.isActive, self.mirrorContext?.session != packet.message.sessionID {
+                throw WorkoutDeviceError.busy
+            }
+            let transfer = try confirmationOrder.transfer(packet, currentPlan: repository.snapshot().contents.preparation.pendingPlan)
+            let context = PhoneMirrorContext(plan: plan, session: packet.message.sessionID)
+            if self.mirrorContext?.session != context.session || self.mirrorContext?.plan.version != plan.version {
+                if let store = self.mirrorContextStore {
+                    try store.replace(with: JSONEncoder().encode(context), expecting: store.read())
+                }
+                try self.configureMirror(context, root: root)
+            }
+            return transfer
+        }
         transport.activate()
+    }
+    private func configureMirror(_ context: PhoneMirrorContext, root: URL) throws {
+        let sender = try SyncCoordinator(plan: context.plan, sessionID: context.session, preparation: transport)
+        let receiver = try SyncReceiver(channel: .mirror(instance: UUID()), sessionID: context.session,
+            planVersion: context.plan.version,
+            store: WorkoutFileStore(url: root.appendingPathComponent("phone-mirror-inbox-\(context.session.rawValue).json")))
+        mirrorContext = context
+        workoutMirror.configure(coordinator: sender, receiver: receiver)
     }
 }
 

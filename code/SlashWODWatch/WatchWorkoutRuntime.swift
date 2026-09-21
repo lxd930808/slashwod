@@ -19,6 +19,7 @@ final class WatchWorkoutRuntime {
     private let preparation = WatchConnectivityPlanTransport()
     private var health: HealthCoordinator?
     private(set) var recordDelivery: TrainingRecordDelivery?
+    private(set) var healthDelivery: HealthStatusDelivery?
     private var repository: LocalTrainingRepository?
     private var mirror: WorkoutMirrorBinding?
     private var coordinator: SyncCoordinator?
@@ -98,7 +99,12 @@ final class WatchWorkoutRuntime {
         self.repository = repository
         let delivery = try TrainingRecordDelivery(store: WorkoutFileStore(url: directory.appending(path: "record-delivery.json")),
                                                   transport: preparation)
-        delivery.onConfirmed = { [weak repository] id in try repository?.confirmPhoneDelivery(id) }
+        delivery.onConfirmed = { [weak self, weak repository] id in
+            try repository?.confirmPhoneDelivery(id)
+            Task { [weak self] in await self?.healthDelivery?.retry() }
+        }
+        healthDelivery = try HealthStatusDelivery(store: WorkoutFileStore(url: directory.appending(path: "health-status-delivery.json")), transport: preparation)
+        preparation.onReachable = { [weak self] in Task { await self?.healthDelivery?.retry() } }
         recordDelivery = delivery
         let health = try HealthCoordinator(repository: repository, service: HealthKitHealthService(),
             journalStore: WorkoutFileStore(url: directory.appending(path: "health-journal.json")))
@@ -153,8 +159,13 @@ final class WatchWorkoutRuntime {
                 return
             }
             if controller.state.phase == .finished {
-                try controller.preserveCompletion()
-                guard try controller.completedRecord()?.localSave == .saved else { throw PersistenceError.storageUnavailable }
+                if let completedID = controller.state.id,
+                   case .deferred = try repository?.durableRecord(id: completedID)?.localSave {
+                    // 用户已明确稍后处理；允许换准备槽，旧记录仍由待处理列表持有。
+                } else {
+                    try controller.preserveCompletion()
+                    guard try controller.completedRecord()?.localSave == .saved else { throw PersistenceError.storageUnavailable }
+                }
             }
         }
         let store = try journalStore(id: receiver.context.sessionID)
@@ -205,15 +216,38 @@ final class WatchWorkoutRuntime {
             // 重启也从所有本地已保存记录补齐入账，不能只保留最新一次 journal。
             for record in repository.snapshot().contents.trainings where record.localSave == .saved {
                 if try recordDelivery.retain(record) { try recordDelivery.retry(record.id) }
+                try healthDelivery?.retain(record)
             }
+            Task { [weak self] in await self?.healthDelivery?.retry() }
         } catch { issue = "训练记录仍保留，未同步到手机：\(error)" }
     }
     func retryRecordDelivery(_ id: SessionID) {
         do { try recordDelivery?.retry(id) }
         catch { issue = "记录交付仍待确认，稍后可重试：\(error)" }
     }
+    var pendingSaves: [TrainingRecord] { repository?.pendingTrainings() ?? [] }
+    func deferLocalSave() {
+        do { try controller?.deferCompletion(); issue = "已移入待处理保存，可在下方入口重试。" }
+        catch { issue = "稍后处理未能持久保存，请保留此页并重试；训练已停止。" }
+        revision += 1
+    }
+    func retryPendingSave(_ id: SessionID) {
+        do {
+            _ = try repository?.retry(id: id)
+            Task { [weak self] in
+                do { try await self?.health?.localTrainingEnded(id) }
+                catch { self?.report(error) }
+                self?.retainCompletedRecords(); self?.revision += 1
+            }
+        } catch { report(error) }
+        revision += 1
+    }
     func retryLocalSave() {
-        do { try controller?.preserveCompletion(); retainCompletedRecords() }
+        do {
+            try controller?.preserveCompletion()
+            if let id = controller?.state.id { retryPendingSave(id) }
+            retainCompletedRecords()
+        }
         catch { issue = "本地保存尚未完成，训练恢复资料仍保留：\(error)" }
         revision += 1
     }

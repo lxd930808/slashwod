@@ -6,8 +6,10 @@ import SlashWODCore
 /// 课表与独立的健康删除核对；没有离线训练控制队列。健康删除不属于训练遥控指令。
 /// App 启动时保留一个实例，设置 receivePlan 后显式 activate；T11/T07 负责业务接线。
 @MainActor
-public final class WatchConnectivityPlanTransport: NSObject, DeviceSyncTransport, HealthDeletionTransport, WCSessionDelegate {
+public final class WatchConnectivityPlanTransport: NSObject, DeviceSyncTransport, HealthDeletionTransport, HealthStatusTransport, WCSessionDelegate {
     public let channel = SyncChannel.preparation
+    public var receiveHealthUpdate: (@MainActor (ConfirmedHealthUpdate) throws -> Bool)?
+    public var onReachable: (@MainActor () -> Void)?
     public var receiveHealthDeletion: (@MainActor (SessionID, HealthWorkoutID?) async throws -> HealthDeletionStatus)?
     public var receiveRecord: (@MainActor (SyncPacket) throws -> SyncPacket?)?
     public var receivePlan: (@MainActor (ConfirmedPlanTransfer) async throws -> SyncPacket?)?
@@ -63,6 +65,22 @@ public final class WatchConnectivityPlanTransport: NSObject, DeviceSyncTransport
         switch payload { case .plan, .record: true; case .command, .receipt: false }
     }
 
+    public func sendHealthUpdate(_ update: ConfirmedHealthUpdate) async -> Bool {
+        guard isReachable, let bytes = try? JSONEncoder().encode(update) else { return false }
+        return await withCheckedContinuation { continuation in
+            session.sendMessageData(bytes, replyHandler: { data in
+                // 回执必须回显完整身份及 workout，不能把别条记录的确认当成本条成功。
+                continuation.resume(returning: (try? JSONDecoder().decode(ConfirmedHealthUpdate.self, from: data)) == update)
+            }, errorHandler: { _ in continuation.resume(returning: false) })
+        }
+    }
+    nonisolated public func sessionReachabilityDidChange(_ session: WCSession) {
+        Task { @MainActor [weak self] in
+            guard let self, self.isReachable else { return }
+            self.onReachable?() // 只用于健康状态数据回传，不重放训练控制。
+        }
+    }
+
     private struct DeletionRequest: Codable {
         let kind: String
         let session: SessionID
@@ -89,6 +107,11 @@ public final class WatchConnectivityPlanTransport: NSObject, DeviceSyncTransport
         Task { @MainActor [weak self] in
             guard let self else { return }
             do {
+                if let update = try? JSONDecoder().decode(ConfirmedHealthUpdate.self, from: messageData), update.kind == "confirmed-health-v1" {
+                    if try receiveHealthUpdate?(update) == true { reply.call(try JSONEncoder().encode(update)) }
+                    else { reply.call(Data()) } // 记录未到或落盘未确认，保留出站箱。
+                    return
+                }
                 if let deletion = try? JSONDecoder().decode(DeletionRequest.self, from: messageData), deletion.kind == "health-deletion-v1" {
                     let status: HealthDeletionStatus
                     if let receiveHealthDeletion { status = try await receiveHealthDeletion(deletion.session, deletion.expected) }
@@ -118,7 +141,10 @@ public final class WatchConnectivityPlanTransport: NSObject, DeviceSyncTransport
     nonisolated public func session(_ session: WCSession,
                                     activationDidCompleteWith activationState: WCSessionActivationState,
                                     error: (any Error)?) {
-        guard error != nil else { return }
+        if error == nil {
+            Task { @MainActor [weak self] in if self?.isReachable == true { self?.onReachable?() } }
+            return
+        }
         Task { @MainActor [weak self] in self?.reportIssue?(.explained("WatchConnectivity 激活失败")) }
     }
 

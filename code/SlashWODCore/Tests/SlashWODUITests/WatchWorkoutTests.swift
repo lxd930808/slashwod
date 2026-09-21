@@ -285,3 +285,19 @@ import Testing
         // 仅 macOS 静态渲染尺寸；不证明 watchOS 真实触控或 VoiceOver 手势。
     }
 }
+
+@MainActor struct G04SkipTests {
+    @Test("G04 跳过直达任意后续非空部分，不产生中间阶段分段")
+    func skippingDoesNotCreateIntermediateSegments() async throws {
+        let r = try WatchUIRig(); try await r.start()
+        #expect(r.view.laterParts == [.wod, .conditioning])
+        try await r.command(.advanceTo(.conditioning), 30)
+        #expect(r.controller.state.closedSegments.map(\.part) == [.strengthAndSkill])
+        #expect(r.controller.state.currentPart == .conditioning)
+        #expect(r.view.laterParts.isEmpty)
+        try await r.command(.undo, 45)
+        #expect(r.controller.state.currentPart == .strengthAndSkill)
+        #expect(r.controller.state.closedSegments.isEmpty)
+        #expect(r.view.totalDuration == 45)
+    }
+}

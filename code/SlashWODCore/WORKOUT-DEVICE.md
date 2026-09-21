@@ -47,3 +47,14 @@ Watch `WatchWorkoutRuntime.prepare(from:)` 接受 T11 当前 preparation receive
 - [Apple Action button](https://developer.apple.com/documentation/appintents/actionbuttonarticle)：StartWorkoutIntent 注册、活动训练的下一动作 donation，需用户配置，真机效果未验证。
 
 标准入口仍为 `./code/scripts/check.sh`，真实结果见 [010](../../codingplan/010-watchOS训练记录.md)。所有真机项逐条列在该任务；源码编译、假设备测试和 Mac 文件／SwiftData 测试都不替代真机结果。
+
+## 024 手机控制与 Watch 补齐（G02／G04）
+
+- App 生命周期服务注册镜像 handler，在当前课表发送前持久保存手机已确认的 session／plan 关联并调用 `PhoneWorkoutMirrorService.configure`；启动恢复该关联，不从陌生镜像包猜会话身份。每个 HK handler 新建绑定，`PhoneLiveWorkout` 观察校验后的快照、连接状态与命令回执。
+- 手机今日页可进入 Live／LivePaused，显示当前阶段、最近核实计时、带采样时间及距今秒数的心率、活动热量估算和开练时建议。心率不标成持续实时值；快照重复读数显示未更新，断连显示连接与心率未更新。尚未设定未经真机确认的固定心率超时秒数。
+- 手机操作类型仅 pause／resume／requestEnd；结束确认在手机本地完成，第二步才发 T06 confirmEnd。取消不发消息，不解除暂停。断连保留最近投影并提示到 Watch 操作，不排队；新实例不重放。没有手机阶段切换入口。
+- Watch 可从屏幕直接选择后续非空部分；单次 `advance(to:)`，不调用连续 next。Action 按钮仍仅进入下一非空部分。
+- `deferCompletion` 仅 stage 完整结论并提交 `.deferred`，不 retry、不改结束时刻。Watch 根页从仓储列出持久待处理记录，独立详情可按 ID 重试；换准备槽后旧记录仍在。稍后处理落盘失败明确提示，不保证重启恢复。
+- 已核查 Xcode 27 `HKHealthStore.h` 的 handler 必须及时注册及后台回调语义；[Apple handler 文档](https://developer.apple.com/documentation/healthkit/hkhealthstore/workoutsessionmirroringstarthandler)。实际后台镜像、连接恢复、心率及健康状态时序仍转 T21。
+
+新增待接线边界：Watch `continueInterrupted()` 会产生新 sessionID，现有配对准备仍绑定原 preparationSession；手机仅接受已持久确认身份，因此该续练的新身份不会被自动接受。需要独立的配对会话关联通知／核验，再调用 configure；不能放宽 T06 身份校验或从任意入站快照反推。常规首次开练／同会话恢复不受此新身份边界影响。见 024 交接。

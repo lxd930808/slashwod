@@ -8,6 +8,7 @@ public struct AbilityCandidateForm: View {
     let movement: CatalogMovement
     let enteredOn: CalendarDay
     let initial: AbilityRecord?
+    let chooseMovement: (() -> Void)?
     let add: (AbilityPerformance, CalendarDay?) throws -> Void
     @State private var amount = ""
     @State private var repetitions = ""
@@ -23,14 +24,15 @@ public struct AbilityCandidateForm: View {
     @State private var performedDate = Date()
     @State private var failure: String?
     @State private var loadedInitial = false
-    public init(movement: CatalogMovement, enteredOn: CalendarDay, initial: AbilityRecord? = nil,
+    public init(movement: CatalogMovement, enteredOn: CalendarDay, initial: AbilityRecord? = nil, chooseMovement: (() -> Void)? = nil,
                 add: @escaping (AbilityPerformance, CalendarDay?) throws -> Void) {
-        self.movement = movement; self.enteredOn = enteredOn; self.initial = initial; self.add = add
+        self.movement = movement; self.enteredOn = enteredOn; self.initial = initial; self.chooseMovement = chooseMovement; self.add = add
     }
     public var body: some View {
         NavigationStack {
             ReviewPage {
                 MovementIdentityView(movement)
+                if let chooseMovement { Button("纠正动作选择", action: chooseMovement) }
                 ReviewCard {
                     switch movement.capability {
                     case .strength:

@@ -45,6 +45,8 @@ public enum WorkoutMirrorFrame: Codable, Sendable {
 /// 连接、对齐和断连均直接使用 T06；每个新 HealthKit 实例分配新的手机随机标识。
 @MainActor
 public final class WorkoutMirrorBinding {
+    public var onChange: (@MainActor () -> Void)?
+    public private(set) var heartRateChangedInLastSnapshot = false
     public private(set) var latestHeartRate: HeartRateSample?
     public private(set) var latestActiveEnergy: EstimatedActiveEnergy?
     public private(set) var lastIssue: String?
@@ -104,6 +106,7 @@ public final class WorkoutMirrorBinding {
     }
     private func receive(_ data: Data) {
         guard connected else { return }
+        defer { onChange?() }
         do {
             switch try JSONDecoder().decode(WorkoutMirrorFrame.self, from: data) {
             case .hello(let nonce):
@@ -119,9 +122,11 @@ public final class WorkoutMirrorBinding {
                 else { try coordinator.alignMirror(instance: nonce, state: state) }
                 receivedRevision = revision
                 // 历史读数携带原时间；对齐成功不能证明读数为最新。
+                let previousHeartRate = latestHeartRate
                 if let heartRate, let start = state.startedAt, let cutoff = state.reliableThrough,
                    heartRate.timestamp >= start, heartRate.timestamp <= cutoff { latestHeartRate = heartRate }
                 else { latestHeartRate = nil }
+                heartRateChangedInLastSnapshot = latestHeartRate != nil && latestHeartRate != previousHeartRate
                 latestActiveEnergy = energy
             case .packet(let packet):
                 guard packet.channel == transport?.channel else { return }
@@ -161,11 +166,13 @@ public final class WorkoutMirrorBinding {
     }
     public func markDataNotUpdated() {
         if let instance { coordinator.markMirrorDataNotUpdated(instance: instance) }
+        onChange?()
     }
     public func disconnect() {
         connected = false
         transport?.disconnect()
         if let instance { coordinator.disconnectMirror(instance: instance); receiver.disconnectMirror(instance: instance) }
+        onChange?()
     }
     private func send(_ frame: WorkoutMirrorFrame) {
         do { wire.send(try JSONEncoder().encode(frame)) { _ in } }

@@ -1,0 +1,122 @@
+{
+  "corrected": {
+    "type": "runtime-snapshot",
+    "rs": "1",
+    "screenHash": "1963va5",
+    "seq": 29,
+    "count": 75,
+    "targets": [
+      "e15|tap|button|我的||BackButton",
+      "e27|tap|button|填写新的能力变化||",
+      "e36|tap|button|纠正误录||",
+      "e37|tap|button|删除记录||",
+      "e50|tap|tab|今日|0|sun.max",
+      "e52|tap|tab|统计|0|chart.bar",
+      "e54|tap|tab|我的|1|person"
+    ],
+    "scroll": [
+      "e21|swipe|scroll-view|||AbilityDetail"
+    ],
+    "text": [
+      "e28|text|text|真实能力变化请填写新记录；误录请纠错，不会新增一条能力下降历史。||",
+      "e29|text|text|前蹲||",
+      "e30|text|text|连续 5 次||",
+      "e31|text|text|当前能力||",
+      "e32|text|text|55 kg||",
+      "e33|text|text|原始记录：55 kg × 5 次（连续完成）||",
+      "e34|text|text|录入于 2026年9月21日||",
+      "e35|text|text|完成日期不详||"
+    ],
+    "udid": "DF63DF47-3FD0-4172-A442-5099494769B4"
+  },
+  "deleted": {
+    "type": "runtime-snapshot",
+    "rs": "1",
+    "screenHash": "0tsfxtw",
+    "seq": 53,
+    "count": 87,
+    "targets": [
+      "e15|tap|button|我的||BackButton",
+      "e37|tap|button|填写新的能力变化||",
+      "e47|tap|button|纠正误录||",
+      "e48|tap|button|设为当前||",
+      "e49|tap|button|删除记录||",
+      "e62|tap|tab|今日|0|sun.max",
+      "e64|tap|tab|统计|0|chart.bar",
+      "e66|tap|tab|我的|1|person"
+    ],
+    "scroll": [
+      "e21|swipe|scroll-view|||AbilityDetail"
+    ],
+    "text": [
+      "e38|text|text|真实能力变化请填写新记录；误录请纠错，不会新增一条能力下降历史。||",
+      "e39|text|text|前蹲||",
+      "e40|text|text|连续 5 次||",
+      "e41|text|text|当前能力：未设置||AbilityDetail.unset",
+      "e42|text|text|历史记录||",
+      "e43|text|text|55 kg||",
+      "e44|text|text|原始记录：55 kg × 5 次（连续完成）||",
+      "e45|text|text|录入于 2026年9月21日||",
+      "e46|text|text|完成日期不详||"
+    ],
+    "udid": "DF63DF47-3FD0-4172-A442-5099494769B4"
+  },
+  "selected": {
+    "type": "runtime-snapshot",
+    "rs": "1",
+    "screenHash": "1hbv2f3",
+    "seq": 57,
+    "count": 85,
+    "targets": [
+      "e15|tap|button|我的||BackButton",
+      "e37|tap|button|填写新的能力变化||",
+      "e46|tap|button|纠正误录||",
+      "e47|tap|button|删除记录||",
+      "e60|tap|tab|今日|0|sun.max",
+      "e62|tap|tab|统计|0|chart.bar",
+      "e64|tap|tab|我的|1|person"
+    ],
+    "scroll": [
+      "e21|swipe|scroll-view|||AbilityDetail"
+    ],
+    "text": [
+      "e38|text|text|真实能力变化请填写新记录；误录请纠错，不会新增一条能力下降历史。||",
+      "e39|text|text|前蹲||",
+      "e40|text|text|连续 5 次||",
+      "e41|text|text|当前能力||",
+      "e42|text|text|55 kg||",
+      "e43|text|text|原始记录：55 kg × 5 次（连续完成）||",
+      "e44|text|text|录入于 2026年9月21日||",
+      "e45|text|text|完成日期不详||"
+    ],
+    "udid": "DF63DF47-3FD0-4172-A442-5099494769B4"
+  },
+  "largeType": {
+    "type": "runtime-snapshot",
+    "rs": "1",
+    "screenHash": "09hrifg",
+    "seq": 64,
+    "count": 82,
+    "targets": [
+      "e15|tap|button|我的||BackButton",
+      "e32|tap|button|纠正误录||",
+      "e33|tap|button|删除记录||",
+      "e60|tap|tab|今日|0|sun.max",
+      "e62|tap|tab|统计|0|chart.bar",
+      "e64|tap|tab|我的|1|person"
+    ],
+    "scroll": [
+      "e21|swipe|scroll-view|||AbilityDetail"
+    ],
+    "text": [
+      "e25|text|text|前蹲||",
+      "e26|text|text|连续 5 次||",
+      "e27|text|text|当前能力||",
+      "e28|text|text|55 kg||",
+      "e29|text|text|原始记录：55 kg × 5 次（连续完成）||",
+      "e30|text|text|录入于 2026年9月21日||",
+      "e31|text|text|完成日期不详||"
+    ],
+    "udid": "DF63DF47-3FD0-4172-A442-5099494769B4"
+  }
+}

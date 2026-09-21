@@ -24,8 +24,21 @@ struct SlashWODWatchApp: App {
                             checkSync: workout.checkSync,
                             continueInterrupted: { run { try workout.continueInterrupted() } },
                             retrySave: workout.retryLocalSave,
-                            requestAuthorization: { run { try await workout.authorize() } })
+                            requestAuthorization: { run { try await workout.authorize() } },
+                            deferSave: workout.deferLocalSave)
+                        ForEach(workout.pendingSaves, id: \.id) { record in
+                            NavigationLink("待处理保存 · \(record.startedAt.formatted(date: .abbreviated, time: .shortened))") {
+                                ScrollView {
+                                    VStack(alignment: .leading, spacing: 12) {
+                                        Text("训练已停止，本地保存尚未完成。")
+                                        Text("结束于 \(record.recordedThrough.formatted())")
+                                        Button("重试保存") { workout.retryPendingSave(record.id) }
+                                    }.padding()
+                                }
+                            }.accessibilityIdentifier("Watch.pendingSave")
+                        }
                         if let issue = workout.issue ?? workout.controller?.lastIssue { ReviewNotice(issue) }
+                        if let delivery = workout.healthDelivery { HealthStatusDeliveryView(delivery: delivery) }
                         if workout.controller == nil || workout.controller?.state.phase == .finished,
                            let delivery = workout.recordDelivery {
                             RecordDeliveryList(delivery: delivery, retry: workout.retryRecordDelivery)
@@ -59,6 +72,17 @@ private struct RecordDeliveryList: View {
     var body: some View {
         ForEach(delivery.items) { item in
             WatchRecordDeliveryView(record: item.record, status: item.status) { retry(item.id) }
+        }
+        if let issue = delivery.issue { ReviewNotice(issue) }
+    }
+}
+
+private struct HealthStatusDeliveryView: View {
+    @ObservedObject var delivery: HealthStatusDelivery
+    var body: some View {
+        if delivery.pendingCount > 0 {
+            Text("健康已保存，手机状态尚待同步：\(delivery.pendingCount) 项")
+            Button("重试健康状态同步") { Task { await delivery.retry() } }
         }
         if let issue = delivery.issue { ReviewNotice(issue) }
     }

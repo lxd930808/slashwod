@@ -9,11 +9,12 @@ public struct TrainingStatisticsView: View {
     private let catalog: MovementCatalog?
     private let onDelete: ((TrainingRecord) async throws -> Void)?
     private let onNotes: (TrainingRecord) -> Void
+    private let currentRecord: ((SessionID) -> TrainingRecord?)?
     @State private var displayedMonth: Date
 
     public init(records: [TrainingRecord], calendar: Calendar, initialDate: Date,
-                catalog: MovementCatalog?, onDelete: ((TrainingRecord) async throws -> Void)? = nil, onNotes: @escaping (TrainingRecord) -> Void) {
-        self.records = records; self.calendar = calendar; self.catalog = catalog; self.onNotes = onNotes; self.onDelete = onDelete
+                catalog: MovementCatalog?, currentRecord: ((SessionID) -> TrainingRecord?)? = nil, onDelete: ((TrainingRecord) async throws -> Void)? = nil, onNotes: @escaping (TrainingRecord) -> Void) {
+        self.records = records; self.calendar = calendar; self.catalog = catalog; self.onNotes = onNotes; self.onDelete = onDelete; self.currentRecord = currentRecord
         _displayedMonth = State(initialValue: initialDate)
     }
     public var body: some View {
@@ -60,7 +61,7 @@ public struct TrainingStatisticsView: View {
                             let entries = value.recordsByDay[day] ?? []
                             NavigationLink {
                                 TrainingDayListView(day: day, records: entries, calendar: calendar,
-                                    catalog: catalog, onDelete: onDelete, onNotes: onNotes)
+                                    catalog: catalog, currentRecord: currentRecord, onDelete: onDelete, onNotes: onNotes)
                             } label: {
                                 Text("\(number) 日 · \(entries.isEmpty ? "无训练记录" : "\(entries.count) 次训练")\(entries.contains { $0.conclusion.isInterrupted } ? " · 训练中断" : "")")
                                     .fixedSize(horizontal: false, vertical: true)
@@ -81,7 +82,7 @@ public struct TrainingStatisticsView: View {
                             let entries = value.recordsByDay[day] ?? []
                             NavigationLink {
                                 TrainingDayListView(day: day, records: entries, calendar: calendar,
-                                                    catalog: catalog, onDelete: onDelete, onNotes: onNotes)
+                                                    catalog: catalog, currentRecord: currentRecord, onDelete: onDelete, onNotes: onNotes)
                             } label: {
                                 VStack(spacing: 3) {
                                     Text("\(number)").monospacedDigit()
@@ -136,9 +137,10 @@ public struct TrainingDayListView: View {
     private let catalog: MovementCatalog?
     private let onDelete: ((TrainingRecord) async throws -> Void)?
     private let onNotes: (TrainingRecord) -> Void
+    private let currentRecord: ((SessionID) -> TrainingRecord?)?
     public init(day: CalendarDay, records: [TrainingRecord], calendar: Calendar,
-                catalog: MovementCatalog?, onDelete: ((TrainingRecord) async throws -> Void)? = nil, onNotes: @escaping (TrainingRecord) -> Void) {
-        self.day = day; self.records = records; self.calendar = calendar; self.catalog = catalog; self.onNotes = onNotes; self.onDelete = onDelete
+                catalog: MovementCatalog?, currentRecord: ((SessionID) -> TrainingRecord?)? = nil, onDelete: ((TrainingRecord) async throws -> Void)? = nil, onNotes: @escaping (TrainingRecord) -> Void) {
+        self.day = day; self.records = records; self.calendar = calendar; self.catalog = catalog; self.onNotes = onNotes; self.onDelete = onDelete; self.currentRecord = currentRecord
     }
     public var body: some View {
         ReviewPage {
@@ -162,7 +164,7 @@ public struct TrainingDayListView: View {
             }
             ForEach(visibleRecords, id: \.id) { record in
                 NavigationLink {
-                    TrainingDetailView(record: record, calendar: calendar, catalog: catalog,
+                    TrainingDetailView(record: record, calendar: calendar, catalog: catalog, currentRecord: currentRecord,
                         onDelete: onDelete.map { action in { record in
                             try await action(record)
                             removed.insert(record.id)

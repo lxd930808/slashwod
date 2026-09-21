@@ -11,14 +11,16 @@ public struct WatchWorkoutView: View {
     private let checkSync: () -> Void
     private let continueInterrupted: () -> Void
     private let retrySave: () -> Void
+    private let deferSave: () -> Void
     private let requestAuthorization: () -> Void
 
     public init(presentation: WatchWorkoutPresentation, command: @escaping (WatchWorkoutCommand) -> Void,
                 start: @escaping () -> Void, checkSync: @escaping () -> Void,
                 continueInterrupted: @escaping () -> Void, retrySave: @escaping () -> Void,
-                requestAuthorization: @escaping () -> Void) {
+                requestAuthorization: @escaping () -> Void, deferSave: @escaping () -> Void = {}) {
         self.presentation = presentation; self.command = command; self.start = start
         self.checkSync = checkSync; self.continueInterrupted = continueInterrupted
+        self.deferSave = deferSave
         self.retrySave = retrySave; self.requestAuthorization = requestAuthorization
     }
 
@@ -140,6 +142,18 @@ public struct WatchWorkoutView: View {
                 Button("切换到\(WatchWorkoutPresentation.title(next))") { command(.switchPart) }
                     .buttonStyle(WatchTrainingButtonStyle(primary: true))
             }
+            if presentation.laterParts.count > 1 {
+                NavigationLink("跳过到后续部分") {
+                    ScrollView {
+                        VStack(alignment: .leading, spacing: 12) {
+                            Text("选择实际开始的部分；跳过的部分不生成分段。")
+                            ForEach(Array(presentation.laterParts.dropFirst()), id: \.self) { part in
+                                SkipPartButton(part: part, command: command)
+                            }
+                        }.padding()
+                    }
+                }
+            }
             if presentation.state.timing == .paused {
                 Button("继续") { command(.resume) }.buttonStyle(WatchTrainingButtonStyle(primary: true))
             } else { Button("暂停") { command(.pause) } }
@@ -232,12 +246,16 @@ public struct WatchWorkoutView: View {
         }
     }
     @ViewBuilder private var completionStatus: some View {
-        if let record = try? presentation.controller?.completedRecord(), record.localSave == .saved {
+        if case .deferred = presentation.controller?.completionSaveStatus {
+            ReviewNotice("本次保存已移入待处理；可从待处理保存入口继续。训练已停止。")
+        } else if let record = try? presentation.controller?.completedRecord(), record.localSave == .saved {
             Text("App 记录已保留")
             TrainingHealthStatusView(record.conclusion)
         } else {
             ReviewNotice("本地保存尚未完成，训练已停止，不能确认记录已保存。")
             Button("重试本地保存", action: retrySave)
+            Button("稍后处理", action: deferSave)
+            Text("稍后处理会保留待处理入口，训练不会重新计时。").font(.caption)
         }
     }
     @ViewBuilder private func section(_ part: TrainingPart) -> some View {
@@ -295,5 +313,16 @@ public struct WatchTrainingButtonStyle: ButtonStyle {
             .foregroundStyle((primary ? SlashWODColor.background : .textPrimary).color(for: .dark))
             .background((primary ? SlashWODColor.accent : .card).color(for: .dark), in: RoundedRectangle(cornerRadius: 20))
             .contentShape(Rectangle()).opacity(configuration.isPressed ? 0.65 : 1)
+    }
+}
+
+private struct SkipPartButton: View {
+    @Environment(\.dismiss) private var dismiss
+    let part: TrainingPart
+    let command: (WatchWorkoutCommand) -> Void
+    var body: some View {
+        Button("直接进入\(WatchWorkoutPresentation.title(part))") {
+            command(.advanceTo(part)); dismiss()
+        }.accessibilityIdentifier("Watch.skip.\(part)")
     }
 }

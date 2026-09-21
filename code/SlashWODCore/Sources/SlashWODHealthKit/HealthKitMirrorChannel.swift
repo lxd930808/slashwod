@@ -45,6 +45,7 @@ extension HealthKitMirrorChannel: HKWorkoutSessionDelegate {
 public final class PhoneWorkoutMirrorService {
     private let healthStore = HKHealthStore()
     public private(set) var channel: HealthKitMirrorChannel?
+    public var onBinding: (@MainActor (WorkoutMirrorBinding, SyncCoordinator) -> Void)?
     public var onSession: (@MainActor (HealthKitMirrorChannel) -> Void)?
     public private(set) var binding: WorkoutMirrorBinding?
     private var coordinator: SyncCoordinator?
@@ -59,6 +60,7 @@ public final class PhoneWorkoutMirrorService {
         guard let coordinator, let receiver else { return }
         let next = WorkoutMirrorBinding(wire: channel, coordinator: coordinator, receiver: receiver)
         binding = next
+        onBinding?(next, coordinator)
         next.beginPhoneHandshake()
     }
     public init() {

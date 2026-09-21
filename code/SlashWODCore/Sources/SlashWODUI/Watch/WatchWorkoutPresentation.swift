@@ -37,6 +37,10 @@ public struct WatchWorkoutPresentation {
         state.phase == .active && controller?.requiresRecovery == false
             && controller?.journal.entries.contains(where: { $0.input == .recovered }) == true
     }
+    public var laterParts: [TrainingPart] {
+        guard let next = nextPart, let index = state.availableParts.firstIndex(of: next) else { return [] }
+        return Array(state.availableParts[index...])
+    }
     public var nextPart: TrainingPart? {
         guard state.phase == .active, state.timing == .running, !state.endConfirmationPending,
               controller?.requiresRecovery == false, let current = state.currentPart,
@@ -79,12 +83,13 @@ public struct WatchWorkoutPresentation {
 
 /// 屏幕和 Action intent 共用的命令适配；合法性与全部训练副作用仍由 T07 决定。
 public enum WatchWorkoutCommand: Equatable, Sendable {
-    case selectStart(TrainingPart), switchPart, undo, pause, resume, requestEnd, cancelEnd, confirmEnd
+    case selectStart(TrainingPart), advanceTo(TrainingPart), switchPart, undo, pause, resume, requestEnd, cancelEnd, confirmEnd
 
     @MainActor public func perform(on controller: WorkoutController, at date: Date) async throws {
         switch self {
         case .selectStart(let part): try await controller.selectStart(part, at: date)
         case .switchPart: try await controller.switchToNextPart(at: date)
+        case .advanceTo(let part): try await controller.advance(to: part, at: date)
         case .undo: try await controller.undo(at: date)
         case .pause: try await controller.pause(at: date)
         case .resume: try await controller.resume(at: date)

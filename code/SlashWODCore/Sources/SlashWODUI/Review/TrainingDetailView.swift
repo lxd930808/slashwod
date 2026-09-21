@@ -7,12 +7,14 @@ public struct TrainingDetailView: View {
     @State private var deleting = false
     @State private var deletionIssue: String?
     private let onDelete: ((TrainingRecord) async throws -> Void)?
-    private let record: TrainingRecord
+    private let initialRecord: TrainingRecord
+    private let currentRecord: ((SessionID) -> TrainingRecord?)?
+    private var record: TrainingRecord { currentRecord?(initialRecord.id) ?? initialRecord }
     private let calendar: Calendar
     private let catalog: MovementCatalog?
     private let onNotes: (TrainingRecord) -> Void
-    public init(record: TrainingRecord, calendar: Calendar, catalog: MovementCatalog?, onDelete: ((TrainingRecord) async throws -> Void)? = nil, onNotes: @escaping (TrainingRecord) -> Void) {
-        self.record = record; self.calendar = calendar; self.catalog = catalog; self.onNotes = onNotes; self.onDelete = onDelete
+    public init(record: TrainingRecord, calendar: Calendar, catalog: MovementCatalog?, currentRecord: ((SessionID) -> TrainingRecord?)? = nil, onDelete: ((TrainingRecord) async throws -> Void)? = nil, onNotes: @escaping (TrainingRecord) -> Void) {
+        self.initialRecord = record; self.currentRecord = currentRecord; self.calendar = calendar; self.catalog = catalog; self.onNotes = onNotes; self.onDelete = onDelete
     }
     public var body: some View {
         ReviewPage {

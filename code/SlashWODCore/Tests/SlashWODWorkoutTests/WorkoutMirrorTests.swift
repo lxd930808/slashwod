@@ -94,3 +94,82 @@ import SlashWODSyncTestSupport
         #expect(wire.submitted.isEmpty)
     }
 }
+
+@MainActor struct G02PhoneLiveTests {
+    @Test("G02 iPhone 训练页无阶段切换入口；结束两步确认与取消保持原状态")
+    func phoneControlsExcludeStageSwitchAndEndRequiresConfirmation() async throws {
+        let rig = try WorkoutRig(); try await rig.start(); rig.prove(10)
+        try rig.controller.checkpoint(at: WFixture.at(10))
+        let wire = FakeWorkoutMirrorChannel(), nonce = UUID()
+        let (binding, sender) = try WorkoutMirrorTests().makePhone(wire: wire, nonce: nonce)
+        let model = PhoneLiveWorkout(); model.attach(binding, coordinator: sender)
+        wire.deliver(try JSONEncoder().encode(WorkoutMirrorFrame.snapshot(instance: nonce, revision: 1,
+            journal: rig.controller.journal, lastHeartRate: nil)))
+        #expect(model.controls == [.pause, .requestEnd])
+        #expect(PhoneLiveWorkout.Control.allCases == [.pause, .resume, .requestEnd])
+        let count = wire.submitted.count
+        model.perform(.requestEnd)
+        #expect(model.endConfirmation)
+        #expect(wire.submitted.count == count)
+        model.cancelEnd()
+        #expect(model.state?.timing == .running)
+        #expect(wire.submitted.count == count)
+        model.perform(.requestEnd); model.confirmEnd()
+        #expect(wire.submitted.count == count + 1)
+        let frame = try JSONDecoder().decode(WorkoutMirrorFrame.self, from: #require(wire.submitted.last))
+        if case .packet(let packet) = frame { #expect(packet.message.payload == .command(.confirmEnd)) }
+        else { Issue.record("第二步必须发送 confirmEnd") }
+        #expect(model.state?.phase == .active) // 不乐观结束。
+    }
+    @Test("G02 断连暂停/结束不排队，重连只握手不自动执行；心率保留时间并标未更新")
+    func phoneDisconnectedCommandsNeverReplay() async throws {
+        let rig = try WorkoutRig(); try await rig.start(); rig.prove(10)
+        try rig.controller.checkpoint(at: WFixture.at(10))
+        let wire = FakeWorkoutMirrorChannel(), nonce = UUID()
+        let (binding, sender) = try WorkoutMirrorTests().makePhone(wire: wire, nonce: nonce)
+        let model = PhoneLiveWorkout(); model.attach(binding, coordinator: sender)
+        let sample = try HeartRateSample(timestamp: WFixture.at(9), beatsPerMinute: 123)
+        wire.deliver(try JSONEncoder().encode(WorkoutMirrorFrame.snapshot(instance: nonce, revision: 1,
+            journal: rig.controller.journal, lastHeartRate: sample)))
+        #expect(model.heartRate == sample)
+        wire.deliver(try JSONEncoder().encode(WorkoutMirrorFrame.snapshot(instance: nonce, revision: 2,
+            journal: rig.controller.journal, lastHeartRate: sample)))
+        #expect(model.heartRateNotice == "心率未更新")
+        binding.markDataNotUpdated()
+        #expect(model.heartRateNotice == "心率未更新")
+        model.perform(.requestEnd)
+        wire.disconnect()
+        let before = wire.submitted.count
+        model.perform(.pause); model.confirmEnd(); model.perform(.requestEnd)
+        #expect(wire.submitted.count == before)
+        #expect(model.notice?.contains("手表") == true)
+        #expect(model.heartRateNotice.contains("未更新"))
+        let fresh = FakeWorkoutMirrorChannel(), freshNonce = UUID()
+        let receiver = try SyncReceiver(channel: .mirror(instance: freshNonce), sessionID: WFixture.id,
+            planVersion: WFixture.version, store: FaultInjectingDocumentStore(disk: .init()))
+        let next = WorkoutMirrorBinding(wire: fresh, coordinator: sender, receiver: receiver)
+        model.attach(next, coordinator: sender); next.beginPhoneHandshake(instance: freshNonce)
+        fresh.deliver(try JSONEncoder().encode(WorkoutMirrorFrame.snapshot(instance: freshNonce, revision: 1,
+            journal: rig.controller.journal, lastHeartRate: sample)))
+        #expect(fresh.submitted.count == 1)
+        #expect(model.state?.timing == .running)
+        #expect(!model.endConfirmation)
+    }
+    @Test("G02 暂停镜像允许继续，取消结束不解除暂停")
+    func pausedPhoneCancelsEndWithoutResume() async throws {
+        let rig = try WorkoutRig(); try await rig.start(); rig.prove(10)
+        try await rig.controller.pause(at: WFixture.at(10))
+        let wire = FakeWorkoutMirrorChannel(), nonce = UUID()
+        let (binding, sender) = try WorkoutMirrorTests().makePhone(wire: wire, nonce: nonce)
+        let model = PhoneLiveWorkout(); model.attach(binding, coordinator: sender)
+        wire.deliver(try JSONEncoder().encode(WorkoutMirrorFrame.snapshot(instance: nonce, revision: 1,
+            journal: rig.controller.journal, lastHeartRate: nil)))
+        #expect(model.controls == [.resume, .requestEnd])
+        model.perform(.requestEnd); model.cancelEnd()
+        #expect(model.state?.timing == .paused)
+        #expect(wire.submitted.count == 1)
+        model.perform(.resume)
+        #expect(wire.submitted.count == 2)
+        #expect(model.state?.timing == .paused)
+    }
+}

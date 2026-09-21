@@ -5,8 +5,6 @@ import SlashWODHealthKit
 
 @main
 struct SlashWODApp: App {
-    // Set the handler on EVERY foreground/background launch, before creating scenes.
-    private let workoutMirror = PhoneWorkoutMirrorService()
     // Watch 的完整记录可能唤起后台启动；接收器不依赖首个页面的 task 才注册。
     private let initialServices = Result { try CaptureServices() }
     var body: some Scene { WindowGroup { RootView(initialServices: initialServices) } }
@@ -45,6 +43,7 @@ private struct RootView: View {
                         NavigationStack {
                             TrainingStatisticsView(records: services.repository.snapshot().contents.trainings.filter { $0.localSave == .saved },
                                 calendar: calendar, initialDate: Date(), catalog: catalog,
+                                currentRecord: { id in services.repository.snapshot().contents.trainings.first { $0.id == id } },
                                 onDelete: { record in
                                     do { try await services.health.deleteTraining(record.id) }
                                     catch {
@@ -69,8 +68,7 @@ private struct RootView: View {
                                     ManualAbilityView(services: services, catalog: catalog, enteredOn: today)
                                 }
                                 NavigationLink("我的记录 · 能力档案") {
-                                    ConfirmedAbilitiesView(profile: services.repository.snapshot().contents.abilities,
-                                        catalog: catalog, preferences: services.repository.snapshot().contents.displayPreferences)
+                                    AbilityMaintenanceView(services: services, catalog: catalog, enteredOn: today)
                                 }
                             }.navigationTitle("我的")
                         }
@@ -127,36 +125,5 @@ private struct NotesRoute: Identifiable {
     let catalog: MovementCatalog
     let enteredOn: CalendarDay
 }
-
-private struct ConfirmedAbilitiesView: View {
-    let profile: AbilityProfile
-    let catalog: MovementCatalog
-    let preferences: DisplayPreferences
-    var body: some View {
-        ReviewPage {
-            if profile.records.isEmpty { Text("尚未确认能力记录") }
-            ForEach(profile.records, id: \.id) { record in
-                ReviewCard {
-                    Text(catalog.movement(id: record.movement.id)?.chineseName ?? record.movement.id.rawValue).font(.headline)
-                    if case .strength(let strength) = record.performance,
-                       let displayed = try? WeightDisplay.display(originalWeight(strength), preferences: preferences) {
-                        Text("\(ReviewText.decimal(displayed.value)) \(displayed.unit.rawValue)\(displayed.isConverted ? "（换算）" : "")")
-                        Text("原始记录：\(ReviewText.performance(record.performance))").font(.footnote)
-                    } else { Text(ReviewText.performance(record.performance)) }
-                    Text(profile.selections.contains { $0.current == .selected(record.id) } ? "当前能力" : "历史记录").font(.caption)
-                    Text("录入于 \(ReviewText.day(record.enteredOn))").font(.caption)
-                    if let day = record.performedOn { Text("完成于 \(ReviewText.day(day))").font(.caption) }
-                }
-            }
-        }.navigationTitle("能力档案")
-    }
-}
-
-private func originalWeight(_ strength: StrengthPerformance) -> Weight {
-    switch strength {
-    case .repetitions(let weight, _), .oneRepMax(let weight): weight
-    }
-}
-
 
 private struct DeletionResultRoute: Identifiable { let id: SessionID }
