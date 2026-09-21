@@ -1,0 +1,78 @@
+{
+  "contents" : {
+    "abilities" : {
+      "deletedRecordIDs" : [
+
+      ],
+      "records" : [
+        {
+          "enteredOn" : {
+            "day" : 20,
+            "month" : 9,
+            "year" : 2026
+          },
+          "id" : "21000000-0000-0000-0000-000000000102",
+          "movement" : {
+            "capability" : {
+              "strength" : {
+
+              }
+            },
+            "id" : {
+              "rawValue" : "795f6b61-c8a0-5e83-9720-96b3788cc52c"
+            }
+          },
+          "performance" : {
+            "strength" : {
+              "_0" : {
+                "repetitions" : {
+                  "count" : 5,
+                  "weight" : {
+                    "unit" : "kg",
+                    "value" : 60
+                  }
+                }
+              }
+            }
+          }
+        }
+      ],
+      "selections" : [
+        {
+          "current" : {
+            "neverSet" : {
+
+            }
+          },
+          "key" : {
+            "movement" : {
+              "rawValue" : "795f6b61-c8a0-5e83-9720-96b3788cc52c"
+            },
+            "target" : {
+              "strengthRepetitions" : {
+                "_0" : 5
+              }
+            }
+          }
+        }
+      ]
+    },
+    "deletedTrainings" : [
+
+    ],
+    "personalProfile" : {
+      "birthMonth" : {
+        "month" : 6,
+        "year" : 1994
+      },
+      "nickname" : "虚构验收员甲"
+    },
+    "retiredPlans" : [
+
+    ],
+    "trainings" : [
+
+    ]
+  },
+  "version" : 1
+}

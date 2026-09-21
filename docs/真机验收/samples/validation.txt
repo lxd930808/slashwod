@@ -1,0 +1,10 @@
+Validated virtual backup: S01-统计与能力.json
+Validated virtual backup: S02-同身份冲突.json
+Validated virtual backup: S03-待练课表.json
+Validated virtual backup: S04-删除与替换标记.json
+Validated virtual backup: S05-只有历史无当前.json
+Production statistics: available(SlashWODCore.MonthlyTotals(trainingDays: 2, trainingCount: 3, duration: SlashWODCore.RecordedDurationSummary.available(seconds: 4500.0, completeness: SlashWODCore.DataCompleteness.incomplete), activeEnergy: SlashWODCore.ActiveEnergySummary.available(SlashWODCore.EstimatedActiveEnergy(kilocalories: Optional(300), completeness: SlashWODCore.EnergyCompleteness.missingSamples)), includesInterruptions: true, completeness: SlashWODCore.DataCompleteness.incomplete))
+Expected invalid backup rejected: S06-损坏备份.json
+Expected invalid backup rejected: S07-不兼容版本.json
+Virtual heart rate: average 130, maximum 160; pause reading 180 excluded.
+Fixture round trips and merge assertions passed; NO DEVICE ACCEPTANCE EXECUTED.

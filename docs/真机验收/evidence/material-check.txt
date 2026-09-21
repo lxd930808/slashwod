@@ -1,0 +1,7 @@
+PASS: AC-01..AC-25 prerequisites, steps, expectations, criteria and automation boundary present.
+PASS: 66 residual rows cover 004..021; 7 HealthKit rows and all required P/D dependencies present.
+PASS: 43 local file links resolve.
+PASS: all 25 AC result rows remain NOT EXECUTED; no device results populated.
+PASS: 5 valid JSON backups; 2 intentionally invalid backups rejected by production decoder (see validation.txt).
+PASS: 6 fictional printable cards; static HTML parsing only, browser rendering NOT EXECUTED.
+PASS: git diff --check. NO DEVICE ACCEPTANCE, REAL AI CALLS OR GIT COMMIT EXECUTED BY CODEX.

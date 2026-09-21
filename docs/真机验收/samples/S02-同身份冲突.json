@@ -1,0 +1,232 @@
+{
+  "contents" : {
+    "abilities" : {
+      "deletedRecordIDs" : [
+
+      ],
+      "records" : [
+        {
+          "enteredOn" : {
+            "day" : 20,
+            "month" : 9,
+            "year" : 2026
+          },
+          "id" : "21000000-0000-0000-0000-000000000101",
+          "movement" : {
+            "capability" : {
+              "strength" : {
+
+              }
+            },
+            "id" : {
+              "rawValue" : "795f6b61-c8a0-5e83-9720-96b3788cc52c"
+            }
+          },
+          "performance" : {
+            "strength" : {
+              "_0" : {
+                "repetitions" : {
+                  "count" : 5,
+                  "weight" : {
+                    "unit" : "kg",
+                    "value" : 80
+                  }
+                }
+              }
+            }
+          }
+        },
+        {
+          "enteredOn" : {
+            "day" : 20,
+            "month" : 9,
+            "year" : 2026
+          },
+          "id" : "21000000-0000-0000-0000-000000000102",
+          "movement" : {
+            "capability" : {
+              "strength" : {
+
+              }
+            },
+            "id" : {
+              "rawValue" : "795f6b61-c8a0-5e83-9720-96b3788cc52c"
+            }
+          },
+          "performance" : {
+            "strength" : {
+              "_0" : {
+                "repetitions" : {
+                  "count" : 5,
+                  "weight" : {
+                    "unit" : "kg",
+                    "value" : 60
+                  }
+                }
+              }
+            }
+          }
+        }
+      ],
+      "selections" : [
+        {
+          "current" : {
+            "selected" : {
+              "_0" : "21000000-0000-0000-0000-000000000102"
+            }
+          },
+          "key" : {
+            "movement" : {
+              "rawValue" : "795f6b61-c8a0-5e83-9720-96b3788cc52c"
+            },
+            "target" : {
+              "strengthRepetitions" : {
+                "_0" : 5
+              }
+            }
+          }
+        }
+      ]
+    },
+    "deletedTrainings" : [
+
+    ],
+    "personalProfile" : {
+      "birthMonth" : {
+        "month" : 6,
+        "year" : 1994
+      },
+      "nickname" : "虚构验收员甲"
+    },
+    "retiredPlans" : [
+
+    ],
+    "trainings" : [
+      {
+        "activeEnergy" : {
+          "completeness" : "complete",
+          "kilocalories" : 200
+        },
+        "conclusion" : {
+          "ended" : {
+            "at" : 811560600,
+            "health" : {
+              "notRequested" : {
+
+              }
+            }
+          }
+        },
+        "heartRate" : {
+          "gaps" : [
+            {
+              "interval" : {
+                "end" : 811560000,
+                "start" : 811559800
+              }
+            }
+          ],
+          "samples" : [
+            {
+              "beatsPerMinute" : 100,
+              "timestamp" : 811558800
+            },
+            {
+              "beatsPerMinute" : 180,
+              "timestamp" : 811559100
+            },
+            {
+              "beatsPerMinute" : 120,
+              "timestamp" : 811559400
+            },
+            {
+              "beatsPerMinute" : 140,
+              "timestamp" : 811559700
+            },
+            {
+              "beatsPerMinute" : 160,
+              "timestamp" : 811560300
+            }
+          ]
+        },
+        "id" : "21000000-0000-0000-0000-000000000001",
+        "localSave" : {
+          "saved" : {
+
+          }
+        },
+        "notes" : {
+          "wod" : "冲突版本：不得覆盖本机补记"
+        },
+        "pauses" : [
+          {
+            "interval" : {
+              "end" : 811559400,
+              "start" : 811559100
+            }
+          }
+        ],
+        "phoneSync" : {
+          "notRequested" : {
+
+          }
+        },
+        "segments" : [
+          {
+            "interval" : {
+              "end" : 811559700,
+              "start" : 811558800
+            },
+            "part" : "strengthAndSkill"
+          },
+          {
+            "interval" : {
+              "end" : 811560600,
+              "start" : 811559700
+            },
+            "part" : "wod"
+          }
+        ],
+        "startSnapshot" : {
+          "content" : {
+            "conditioning" : {
+              "text" : "平板支撑 3 × 20 秒",
+              "unitStatus" : "notApplicable"
+            },
+            "strengthAndSkill" : {
+              "text" : "【虚构验收】前蹲 5 × 5，40 kg",
+              "unitStatus" : "explicitInText"
+            },
+            "wod" : {
+              "text" : "【虚构验收】3 轮：划船 200 m、徒手深蹲 10 次",
+              "unitStatus" : "explicitInText"
+            }
+          },
+          "enteredOn" : {
+            "day" : 20,
+            "month" : 9,
+            "year" : 2026
+          },
+          "planID" : "21000000-0000-0000-0000-000000000301",
+          "planVersion" : "21000000-0000-0000-0000-000000000401",
+          "recommendations" : {
+            "freshness" : "current",
+            "generation" : {
+              "notRequested" : {
+
+              }
+            },
+            "insufficient" : [
+
+            ],
+            "items" : [
+
+            ]
+          }
+        },
+        "startedAt" : 811558800
+      }
+    ]
+  },
+  "version" : 1
+}

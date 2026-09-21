@@ -71,4 +71,15 @@ let retired = try BackupService.merge(read("S03-待练课表.json"),into:cleared
 precondition(retired.preparation.pendingPlan == nil)
 let stats = try TrainingStatistics.monthly(records:[r1,r2,r3],month:YearMonth(year:2026,month:9),calendar:calendar)
 print("Production statistics: \(stats.summary)")
+let heart = try TrainingStatistics.heartRate(for: r1)
+if case .available(let average, let maximum, _) = heart.summary {
+    precondition(average.value == 130 && maximum.value == 160)
+} else { fatalError("expected virtual heart-rate summary") }
+for name in ["S06-损坏备份.json", "S07-不兼容版本.json"] {
+    var rejected = false
+    do { _ = try read(name) } catch { rejected = true }
+    precondition(rejected)
+    print("Expected invalid backup rejected: \(name)")
+}
+print("Virtual heart rate: average 130, maximum 160; pause reading 180 excluded.")
 print("Fixture round trips and merge assertions passed; NO DEVICE ACCEPTANCE EXECUTED.")
