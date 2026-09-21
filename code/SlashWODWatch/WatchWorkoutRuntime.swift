@@ -65,7 +65,7 @@ final class WatchWorkoutRuntime {
             guard let self, self.storageReady, let pendingPreparation = self.pendingPreparation else { throw SyncError.invalidInbox }
             defer { self.revision += 1 }
             guard self.controller?.requiresRecovery != true,
-                  self.controller == nil || self.controller?.state.phase == .ready || self.controller?.state.phase == .finished else {
+                  self.controller == nil || self.controller?.canUpdatePreparedPlan == true || self.controller?.state.phase == .finished else {
                 throw WorkoutDeviceError.busy
             }
             if let controller = self.controller, controller.state.phase == .finished,
@@ -150,8 +150,8 @@ final class WatchWorkoutRuntime {
         return WatchWorkoutPresentation(controller: controller, hasPreparedIdentity: startID != nil
             && preparedFromSessionID != nil
             && preparedFromSessionID == pendingPreparation?.current?.packet.message.sessionID
-            && pendingPreparation?.matches(controller?.state.plan) == true
-            && preparationReceiver?.acceptedPlan == controller?.state.plan)
+            && pendingPreparation?.confirmsCourse(controller?.state.plan) == true
+            && preparationReceiver?.context.sessionID == preparedFromSessionID)
     }
     /// T11 仅在课表回执持久化后，使用当前准备接收器调用。
     func prepare(from receiver: SyncReceiver) throws {
@@ -165,6 +165,12 @@ final class WatchWorkoutRuntime {
             // 重启或重复收包不能把显式续练的新 journal 指针退回原中断会话。
             if controller.state.plan == plan, startID != nil,
                preparedFromSessionID == receiver.context.sessionID {
+                preparationReceiver = receiver
+                return
+            }
+            if controller.state.phase == .ready, controller.state.plan?.id == plan.id,
+               controller.state.plan?.version == plan.version, preparedFromSessionID == receiver.context.sessionID {
+                try controller.updatePreparedPlan(plan)
                 preparationReceiver = receiver
                 return
             }
@@ -319,10 +325,10 @@ final class WatchWorkoutRuntime {
     }
     func continueInterrupted() throws {
         guard let previous = controller else { throw SessionRejection.noInterruptedSession }
-        let verifiedReceiver = pendingPreparation?.matches(preparationReceiver?.acceptedPlan) == true ? preparationReceiver : nil
+        let verifiedReceiver = pendingPreparation?.confirmsCourse(previous.state.plan) == true ? preparationReceiver : nil
         let id = SessionID(UUID())
         let notice = try WorkoutContinuation.prepare(from: previous, currentSession: startID,
-            acceptedPlan: verifiedReceiver?.acceptedPlan, session: id, at: Date())
+            acceptedPlan: verifiedReceiver == nil ? nil : previous.state.plan, session: id, at: Date())
         let plan = notice.plan
         retainCompletedRecords()
         let notices = continuations + [notice]

@@ -45,6 +45,21 @@ public final class PhonePlanConfirmationOrder {
         guard document.format == 1 else { throw SyncError.invalidInbox }
     }
 
+    /// 手机进程重建后保留会话身份，递增既有传输批次；新 sender 的序号可从 1 开始。
+    /// 旧批次晚到仍被 Watch 的持久 revision 拒绝；不是重新确认或自动开练。
+    public func resumePreparation(session: SessionID, version: PlanVersionID) throws {
+        if document.entries.contains(where: { $0.version == version }), document.entries.last?.version != version {
+            throw SyncError.identityMismatch
+        }
+        let last = document.entries.last?.revision ?? 0
+        guard last < UInt64.max else { throw SyncError.invalidSequence }
+        var next = document
+        next.entries.append(Entry(session: session, version: version, revision: last + 1))
+        let data = try JSONEncoder().encode(next)
+        try store.replace(with: data, expecting: raw)
+        raw = data; document = next
+    }
+
     public func transfer(_ packet: SyncPacket, currentPlan: ConfirmedPlan?) throws -> ConfirmedPlanTransfer {
         guard packet.channel == .preparation, packet.sequence > 0,
               case .plan(let plan) = packet.message.payload, let currentPlan,
@@ -56,7 +71,7 @@ public final class PhonePlanConfirmationOrder {
         // 旧版本即使被旧备份重新传入也不分配更大的顺序。
         if document.entries.contains(where: { $0.version == plan.version }),
            document.entries.last?.version != plan.version { throw SyncError.identityMismatch }
-        if let entry = document.entries.first(where: {
+        if let entry = document.entries.last(where: {
             $0.session == packet.message.sessionID && $0.version == plan.version
         }) {
             return ConfirmedPlanTransfer(source: document.source, revision: entry.revision, packet: packet)
@@ -107,6 +122,13 @@ public final class WatchPlanPreparation {
               plan.id == current.plan?.id, plan.content == current.plan?.content else { return nil }
         return plan
     }
+    /// 开练只依赖当前已确认内容。建议附件落盘/安装失败不能撤销旧课表的开练资格。
+    public func confirmsCourse(_ plan: ConfirmedPlan?) -> Bool {
+        guard let plan, let acceptedPlan else { return false }
+        return plan.id == acceptedPlan.id && plan.version == acceptedPlan.version
+            && plan.content == acceptedPlan.content && plan.enteredOn == acceptedPlan.enteredOn
+            && plan.watchSync == .acknowledged(version: plan.version)
+    }
     public func matches(_ plan: ConfirmedPlan?) -> Bool {
         guard let plan, let acceptedPlan else { return false }
         return acceptedPlan == plan
@@ -125,8 +147,7 @@ public final class WatchPlanPreparation {
                       transfer.plan?.id == current.plan?.id,
                       transfer.plan?.version == current.plan?.version,
                       transfer.plan?.content == current.plan?.content,
-                      transfer.plan?.enteredOn == current.plan?.enteredOn,
-                      transfer.plan?.recommendations == current.plan?.recommendations else { throw SyncError.identityMismatch }
+                      transfer.plan?.enteredOn == current.plan?.enteredOn else { throw SyncError.identityMismatch }
             }
         }
         if document?.current.revision != transfer.revision {

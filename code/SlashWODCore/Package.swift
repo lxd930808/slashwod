@@ -20,7 +20,7 @@ let package = Package(
         .target(name: "SlashWODWorkout", dependencies: ["SlashWODCore"]),
         .target(name: "SlashWODHealthKit", dependencies: ["SlashWODWorkout", "SlashWODCore"]),
         .target(name: "SlashWODWorkoutTestSupport", dependencies: ["SlashWODWorkout", "SlashWODCore"]),
-        .testTarget(name: "SlashWODWorkoutTests", dependencies: ["SlashWODWorkout", "SlashWODWorkoutTestSupport", "SlashWODPersistence", "SlashWODPersistenceTestSupport", "SlashWODSyncTestSupport", "SlashWODHealthTestSupport"]),
+        .testTarget(name: "SlashWODWorkoutTests", dependencies: ["SlashWODConnectivity", "SlashWODUI", "SlashWODWorkout", "SlashWODWorkoutTestSupport", "SlashWODPersistence", "SlashWODPersistenceTestSupport", "SlashWODSyncTestSupport", "SlashWODHealthTestSupport"]),
         .target(name: "SlashWODConnectivity", dependencies: ["SlashWODCore"]),
         .target(name: "SlashWODSyncTestSupport", dependencies: ["SlashWODCore"]),
         .testTarget(name: "SlashWODSyncTests", dependencies: ["SlashWODCore", "SlashWODSyncTestSupport", "SlashWODPersistenceTestSupport"]),

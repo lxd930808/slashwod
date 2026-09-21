@@ -29,6 +29,14 @@ public final class WorkoutController {
         device.eventHandler = { [weak self] event in self?.receive(event) }
     }
 
+    public var canUpdatePreparedPlan: Bool { !busy && !requiresRecovery && state.phase == .ready }
+    public func updatePreparedPlan(_ plan: ConfirmedPlan) throws {
+        guard canUpdatePreparedPlan else { throw WorkoutDeviceError.busy }
+        let next = try journal.updatingPreparedPlan(plan)
+        try store.save(next)
+        journal = next; state = try next.replay(); onChange?()
+    }
+
     public func requestAuthorization() async throws -> WorkoutAuthorization {
         let current = device.authorization()
         guard current == .workoutWriteNotDetermined else { return current }

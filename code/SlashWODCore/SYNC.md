@@ -80,3 +80,13 @@ Watch 仅从当前 Slot 对应的中断控制器调用 `WorkoutContinuation.prep
 手机 `PhoneSessionAssociation` 从原镜像身份文件迁移，要求来源是当前身份、课表及冻结建议完全相符、来源记录确为中断；先经原 `receiveRecord` 幂等保存旧记录，再原子保存新镜像身份及已消费来源，配置镜像后由 T06 返回回执。通知中的旧过程数据仅用于独立旧记录归档，不进入新日志。新完整记录继续走原记录接收器。重复通知可补回执，不能再次消费来源或回退当前镜像；历史页面不提供此入口。
 
 SDK 核对：Xcode 27 `WCSession.h` 的发送／回执失败均可进入 errorHandler，故沿用 `.unconfirmed`；本次未新增 Apple API。真实消息尺寸、后台唤醒、镜像与 WC 到达先后仍在 T21 配对设备验证；包测试覆盖新镜像握手、记录回传、断连与回执故障。
+
+## 024：同一内容版本的建议更新与开练通知
+
+`PlanVersionID` 仍标识已确认的课表内容；建议附件改变不生成新内容版本，也不撤销该版本已有的真实内容回执。`SyncCoordinator.updateRecommendations` 更新实际发送的 plan，经原 preparation 通道发出完整课表；`recommendationsSync` 只接受最新附件消息匹配的回执（session、version、channel、sequence、replyTo），页面分别显示内容和建议状态。首包回执即使晚于附件请求，仍可确认同一内容版本；它不能确认新附件。确认编辑内容仍创建新版本，旧回执无效。
+
+配对信封允许同一 session／内容版本／传输批次的建议更新，T06 收件箱按序号拒绝乱序覆盖。Watch 只更新 ready 且没有在途设备操作的日志，保留已选择的起始部分。实际开练资格依据当前准备身份和已确认内容；附件安装或回执失败不撤销原课表资格。开始后拒绝修改日志，镜像／历史／续练均采用 Watch 的实际开练建议。
+
+手机在 T06 核验实际 active／finished 快照后调用 `CaptureCoordinator.trainingDidStart` → 原 T12 `AdviceCoordinator.trainingDidStart`；同一事务中冻结请求，持久清待练并记 used。冻结先于保存，保存失败也不允许晚到结果写回，后续快照可重试保存。离线未收到镜像时，完整记录或直接续练通知补上同一生命周期，不新增通道，也不排队训练控制命令。手机获知之前无法声称已经取消远端发生之后的本地请求；历史始终取 Watch 冻结快照。
+
+重建手机进程时，同一待练课表复用持久镜像关联中的 session；`PhonePlanConfirmationOrder.resumePreparation` 递增现有 revision，隔离旧进程的数据包并允许新 sender 的序号从 1 开始。没有自动发送、重新确认课表或自动开练。旧文件无需增加必填字段即可读取。恢复其他备份课表仍建立其自己的身份。

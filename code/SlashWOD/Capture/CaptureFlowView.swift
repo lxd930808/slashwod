@@ -221,7 +221,9 @@ struct CaptureFlowView: View {
         Text("已保存确认后的文字课表。原图副本不进入历史附件。")
         if let plan = model.confirmedPlan {
             switch plan.watchSync {
-            case .acknowledged: StatusBadge(state: .success(.synced))
+            case .acknowledged:
+                Text("课表内容已同步到 Watch")
+                RecommendationSyncView(model: model)
             case .failed:
                 StatusBadge(state: .failure)
                 Text("Watch 尚未收到本版课表，不能开始训练。")

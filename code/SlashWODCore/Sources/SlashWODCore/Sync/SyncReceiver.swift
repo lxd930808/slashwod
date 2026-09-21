@@ -108,6 +108,16 @@ public final class SyncReceiver {
         }
         switch (channel, message.payload) {
         case (.preparation, .plan(let plan)):
+            // 同一课表的建议附件也按 T06 序号递增，不能用旧包覆盖新建议。
+            let last = inbox.entries.filter { entry in
+                guard case .plan = entry.packet.message.payload else { return false }
+                return entry.packet.message.sessionID == message.sessionID && entry.packet.message.planVersion == message.planVersion
+            }.map { $0.packet.sequence }.max() ?? 0
+            guard packet.sequence > last else { return try commitRejection(packet, .explained("建议更新已过期")) }
+            if let acceptedPlan {
+                guard acceptedPlan.id == plan.id, acceptedPlan.content == plan.content,
+                      acceptedPlan.enteredOn == plan.enteredOn else { throw SyncError.identityMismatch }
+            }
             // acceptedPlan 与 applied 回执同一原子提交。收到就绪标记也不直接信任。
             var next = inbox
             next.acceptedPlan = try plan.withSyncStatus(.acknowledged(version: plan.version))

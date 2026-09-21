@@ -12,6 +12,7 @@ import SlashWODWorkout
     let liveWorkout = PhoneLiveWorkout()
     private var mirrorContext: PhoneMirrorContext?
     private typealias PhoneMirrorContext = PhoneSessionAssociation.Context
+    private let association: PhoneSessionAssociation
     let coordinator: CaptureCoordinator
     let repository: LocalTrainingRepository
     let settings: SettingsCoordinator
@@ -29,6 +30,7 @@ import SlashWODWorkout
             preparation: TrainingPreparation(draft: nil, pendingPlan: nil), retiredPlans: [],
             aiConsent: AIConsent(courseParsing: false, abilityRecommendations: false, bodyInformation: false, providerModelTraining: false),
             displayPreferences: DisplayPreferences(weightUnit: .kg))
+        association = try PhoneSessionAssociation(store: WorkoutFileStore(url: root.appendingPathComponent("phone-mirror-context.json")))
         repository = try LocalTrainingRepository(store: SwiftDataDocumentStore(url: root.appendingPathComponent("training.store")), initialData: initial)
         transport = WatchConnectivityPlanTransport()
         let confirmationOrder = try PhonePlanConfirmationOrder(
@@ -57,16 +59,26 @@ import SlashWODWorkout
             gateway: gateway, transport: events, advice: advice)
         gateway.didDeliver = { [weak coordinator] in coordinator?.refreshConfirmedEffects() }
         events.didDeliver = { [weak coordinator] in coordinator?.refreshConfirmedEffects() }
+        let association = self.association
+        let restoreConnection: () throws -> Void = { [weak coordinator] in
+            guard let coordinator, let plan = coordinator.pendingPlan,
+                  coordinator.advice.pendingPlan?.id != plan.id || coordinator.advice.pendingPlan?.version != plan.version else { return }
+            if let current = association.current, current.plan.id == plan.id, current.plan.version == plan.version,
+               current.plan.content == plan.content, current.plan.enteredOn == plan.enteredOn {
+                try confirmationOrder.resumePreparation(session: current.session, version: plan.version)
+                try coordinator.restorePendingConnection(sessionID: current.session)
+            } else { try coordinator.restorePendingConnection() }
+        }
         settings = try SettingsCoordinator(repository: repository,
             receiptStore: AIConsentReceiptFileStore(url: root.appendingPathComponent("ai-consent-receipt.json")),
             service: .bailian, advice: advice, recommendationRevocation: trialRevocation,
             didChangeAdvice: { [weak coordinator] in coordinator?.refreshConfirmedEffects() },
-            didImport: { [weak coordinator] in try coordinator?.restorePendingConnection() })
-        try coordinator.restorePendingConnection()
+            didImport: restoreConnection)
+        try restoreConnection()
         // 历史完整记录与当前待练课表独立；不得拿旧训练覆盖当前控制会话身份。
         var recordReceivers: [SessionID: SyncReceiver] = [:]
         transport.receiveHealthUpdate = { [repository] update in try update.receive(repository: repository) }
-        transport.receiveRecord = { [repository] packet in
+        transport.receiveRecord = { [weak self, repository] packet in
             guard case .record(let record) = packet.message.payload else { throw SyncError.wrongChannel }
             let receiver: SyncReceiver
             if let existing = recordReceivers[record.id] { receiver = existing }
@@ -76,15 +88,22 @@ import SlashWODWorkout
                     store: WorkoutFileStore(url: root.appendingPathComponent("record-inbox-\(record.id.rawValue).json")))
                 recordReceivers[record.id] = receiver
             }
-            return try receiver.receiveRecord(packet, repository: repository)
+            let reply = try receiver.receiveRecord(packet, repository: repository)
+            // 断连期间已经结束：完整记录同样证明实际开练，补上准备槽生命周期。
+            if let reply, case .receipt(_, .applied) = reply.message.payload,
+               self?.association.current?.session == record.id {
+                try self?.receiveTrainingStart(record.startSnapshot, session: record.id)
+            }
+            return reply
         }
         // 已确认的发送身份独立持久化，重开 App 不用新随机身份替换活动训练。
-        let association = try PhoneSessionAssociation(store: WorkoutFileStore(url: root.appendingPathComponent("phone-mirror-context.json")))
         workoutMirror.onBinding = { [liveWorkout] binding, sender in liveWorkout.attach(binding, coordinator: sender) }
         if let current = association.current { try configureMirror(current, root: root) }
         var continuationReceivers: [SessionID: SyncReceiver] = [:]
         transport.receiveContinuation = { [weak self] packet in
-            guard let self, case .continuation(let notice) = packet.message.payload else { throw SyncError.identityMismatch }
+            guard let self, packet.channel == .preparation, packet.sequence > 0,
+                  case .continuation(let notice) = packet.message.payload,
+                  packet.message.sessionID == notice.session, packet.message.planVersion == notice.plan.version else { throw SyncError.identityMismatch }
             let receiver: SyncReceiver
             if let existing = continuationReceivers[notice.session] { receiver = existing }
             else {
@@ -92,6 +111,10 @@ import SlashWODWorkout
                     planVersion: notice.plan.version,
                     store: WorkoutFileStore(url: root.appendingPathComponent("continuation-inbox-\(notice.session.rawValue).json")))
                 continuationReceivers[notice.session] = receiver
+            }
+            try notice.validate()
+            if association.current?.session == notice.previous.id {
+                try self.receiveTrainingStart(notice.previous.startSnapshot, session: notice.previous.id)
             }
             return try receiver.receiveContinuation(packet, association: association, preservePrevious: { record in
                 let previousPacket = SyncPacket(channel: .preparation, sequence: packet.sequence,
@@ -118,11 +141,20 @@ import SlashWODWorkout
         }
         transport.activate()
     }
+    private func receiveTrainingStart(_ snapshot: TrainingStartSnapshot, session: SessionID) throws {
+        try association.trainingDidStart(snapshot, session: session) { [coordinator] snapshot in
+            try coordinator.trainingDidStart(snapshot)
+        }
+    }
     private func configureMirror(_ context: PhoneMirrorContext, root: URL) throws {
         let sender = try SyncCoordinator(plan: context.plan, sessionID: context.session, preparation: transport)
         let receiver = try SyncReceiver(channel: .mirror(instance: UUID()), sessionID: context.session,
             planVersion: context.plan.version,
             store: WorkoutFileStore(url: root.appendingPathComponent("phone-mirror-inbox-\(context.session.rawValue).json")))
+        sender.onRemoteState = { [weak self] state in
+            guard let snapshot = state.snapshot, let session = state.id else { throw SyncError.identityMismatch }
+            try self?.receiveTrainingStart(snapshot, session: session)
+        }
         mirrorContext = context
         workoutMirror.configure(coordinator: sender, receiver: receiver)
     }

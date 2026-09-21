@@ -31,6 +31,7 @@ struct CaptureEntryView: View {
                     Text("待练内容").font(.title2.bold())
                     Text("录入于 \(ReviewText.day(plan.enteredOn))").font(.footnote)
                     syncStatus(plan)
+                    RecommendationSyncView(model: coordinator)
                     Button("编辑待练课表") { open(editing: true) }.frame(minHeight: 44)
                 }
                 if coordinator.advice.needsSubjectReview {
@@ -86,7 +87,7 @@ struct CaptureEntryView: View {
     }
     @ViewBuilder private func syncStatus(_ plan: ConfirmedPlan) -> some View {
         switch plan.watchSync {
-        case .acknowledged: StatusBadge(state: .success(.synced))
+        case .acknowledged: Text("课表内容已同步到 Watch").font(.footnote)
         case .notRequested: StatusBadge(state: .unconfirmed); Text("尚未同步到 Watch").font(.footnote)
         case .awaitingAcknowledgement: StatusBadge(state: .unconfirmed); Text("等待 Watch 确认同步").font(.footnote)
         case .failed(let reason): StatusBadge(state: .failure); Text("同步失败：\(ReviewText.failure(reason))").font(.footnote)
@@ -107,4 +108,24 @@ struct CaptureEntryView: View {
 private struct CaptureRoute: Identifiable {
     let id = UUID()
     let hasExistingDraft: Bool
+}
+
+
+struct RecommendationSyncView: View {
+    @ObservedObject var model: CaptureCoordinator
+    @State private var failure: String?
+    var body: some View {
+        if let plan = model.pendingPlan, plan.watchSync == .acknowledged(version: plan.version) {
+            switch model.recommendationsSync {
+            case .acknowledged: Text("本次建议状态已同步到 Watch").font(.footnote)
+            default:
+                Text("建议更新尚未收到 Watch 确认；可按手表已有内容开练。").font(.footnote)
+                Button("重试同步建议") {
+                    do { try model.retrySync(); failure = nil }
+                    catch { failure = "建议同步未能完成，请重试。" }
+                }.frame(minHeight: 44)
+                if let failure { Text(failure).font(.footnote) }
+            }
+        }
+    }
 }

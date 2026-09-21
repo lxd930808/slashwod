@@ -21,6 +21,8 @@ public enum CaptureError: Error, Equatable {
     private let files: any DraftFiles
     private let gateway: any AIGateway
     private let transport: any DeviceSyncTransport
+    private var confirming = false
+    @Published public private(set) var recommendationsSync: PlanSyncStatus = .notRequested
     private var attempt: UUID?
     private var requestID: AIRequestID?
 
@@ -37,10 +39,10 @@ public enum CaptureError: Error, Equatable {
         catch { cleanupWarning = "已完成草稿的图片副本清理失败，请重试清理。" }
     }
     /// 启动/导入后接回现有待练槽，不重新确认或抹去旧建议；重新同步由用户发起。
-    public func restorePendingConnection() throws {
+    public func restorePendingConnection(sessionID: SessionID? = nil) throws {
         guard let plan = pendingPlan else { return }
         guard advice.pendingPlan?.id != plan.id || advice.pendingPlan?.version != plan.version else { return }
-        let next = try SyncCoordinator(plan: plan, sessionID: SessionID(UUID()), preparation: transport)
+        let next = try SyncCoordinator(plan: plan, sessionID: sessionID ?? SessionID(UUID()), preparation: transport)
         try repository.savePreparation(TrainingPreparation(draft: repository.snapshot().contents.preparation.draft,
             pendingPlan: next.plan), retiredPlans: repository.snapshot().contents.retiredPlans)
         advice.restore(next.plan, subjects: [])
@@ -181,16 +183,24 @@ public enum CaptureError: Error, Equatable {
         // 此后正式内容已经保存；清理／网络失败分别报告，不把保存成功退回可重复确认的草稿。
         cancelParsing(); self.draft = nil; self.review = nil; failure = nil; confirmedPlan = plan; sync = nextSync; screen = .completed
         clean(draft.id)
+        confirming = true
+        defer { confirming = false }
         try advice.confirm(plan, subjects: review.subjects)
+        if let value = advice.pendingPlan { try nextSync.replacePlan(value) }
+        confirming = false
         _ = try nextSync.sendPlan(id: MessageID(UUID()))
         refreshConfirmedEffects()
         return confirmedPlan ?? plan
     }
     /// 组合根在 T09/T06 回调完成后调用。仍校验仓储中的身份版本，旧回调不能覆盖另一份内容。
     public func refreshConfirmedEffects() {
-        guard let sync, let current = pendingPlan, current.id == sync.plan.id, current.version == sync.plan.version,
+        guard !confirming, let sync, let current = pendingPlan, current.id == sync.plan.id, current.version == sync.plan.version,
               advice.pendingPlan?.version == current.version else { return }
         do {
+            if let value = advice.pendingPlan, value.recommendations != sync.plan.recommendations {
+                _ = try sync.updateRecommendations(value.recommendations, id: MessageID(UUID()))
+            }
+            recommendationsSync = sync.recommendationsSync
             try advice.updateWatchSync(sync.plan.watchSync, planID: current.id, version: current.version)
             guard let value = advice.pendingPlan else { return }
             try repository.savePreparation(TrainingPreparation(draft: repository.snapshot().contents.preparation.draft, pendingPlan: value),
@@ -201,7 +211,28 @@ public enum CaptureError: Error, Equatable {
     }
     public func retrySync() throws {
         guard let sync, pendingPlan?.version == sync.plan.version else { return }
-        _ = try sync.sendPlan(id: MessageID(UUID())); refreshConfirmedEffects()
+        if sync.plan.watchSync == .acknowledged(version: sync.plan.version), recommendationsSync != .acknowledged(version: sync.plan.version) {
+            _ = try sync.updateRecommendations(sync.plan.recommendations, id: MessageID(UUID()))
+        } else { _ = try sync.sendPlan(id: MessageID(UUID())) }
+        refreshConfirmedEffects()
+    }
+    /// 仅由 T06 已核验的 Watch 快照调用。先冻结请求，保存失败也不允许晚到结果写回。
+    public func trainingDidStart(_ snapshot: TrainingStartSnapshot) throws {
+        guard let current = pendingPlan, current.id == snapshot.planID, current.version == snapshot.planVersion else { return }
+        guard current.content == snapshot.content, current.enteredOn == snapshot.enteredOn else { throw SyncError.identityMismatch }
+        if advice.pendingPlan != nil { try advice.trainingDidStart(snapshot) }
+        sync = nil; confirmedPlan = nil
+        var retired = repository.snapshot().contents.retiredPlans
+        if !retired.contains(where: { $0.id == current.id && $0.version == current.version && $0.reason == .used }) {
+            retired.append(RetiredPlan(id: current.id, version: current.version, reason: .used))
+        }
+        do {
+            try repository.savePreparation(TrainingPreparation(draft: repository.snapshot().contents.preparation.draft, pendingPlan: nil), retiredPlans: retired)
+            recommendationsSync = .notRequested; failure = nil
+        } catch {
+            failure = "Watch 已开练，待练状态尚未保存；建议已冻结，请重新核对训练状态。"
+            throw error
+        }
     }
     private func clean(_ id: PlanID) {
         do { try files.removeDraft(id); cleanupWarning = nil }

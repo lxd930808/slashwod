@@ -4,6 +4,9 @@ import Foundation
 /// 所有成功都来自匹配的领域回执，transport 可达或系统发送完成均不是成功。
 @MainActor
 public final class SyncCoordinator {
+    public var onRemoteState: (@MainActor (TrainingSessionState) throws -> Void)?
+    public private(set) var recommendationsSync: PlanSyncStatus = .notRequested
+    private var latestPlanMessage: MessageID?
     public var onDeliveryChange: (@MainActor (MessageID, CommandDelivery) -> Void)?
     public private(set) var plan: ConfirmedPlan
     public let sessionID: SessionID
@@ -25,6 +28,7 @@ public final class SyncCoordinator {
         let version: PlanVersionID
         let generation: UInt64
         let isPlan: Bool
+        let preserveCourseSync: Bool
         let watchInstruction: String?
     }
     private var pending: [MessageID: Pending] = [:]
@@ -40,6 +44,16 @@ public final class SyncCoordinator {
     public func replacePlan(_ plan: ConfirmedPlan) throws {
         guard mirror == nil else { throw SyncError.wrongChannel }
         self.plan = try plan.withSyncStatus(.notRequested)
+        recommendationsSync = .notRequested; latestPlanMessage = nil
+    }
+
+    /// 附件更新不撤销同一内容版本的已有回执；附件交付仍须单独核验。
+    @discardableResult
+    public func updateRecommendations(_ value: RecommendationSet, id: MessageID) throws -> CommandDelivery {
+        guard mirror == nil else { throw SyncError.wrongChannel }
+        plan = try ConfirmedPlan(id: plan.id, version: plan.version, enteredOn: plan.enteredOn,
+            content: plan.content, watchSync: plan.watchSync, recommendations: value)
+        return try submit(.plan(plan), id: id, using: preparation, isPlan: true, preserveCourseSync: true)
     }
 
     public func attachMirror(_ transport: any DeviceSyncTransport) throws {
@@ -58,10 +72,18 @@ public final class SyncCoordinator {
         guard mirror?.channel == .mirror(instance: instance), mirror?.isReachable == true else {
             throw SyncError.alignmentRequired
         }
-        guard state.id == sessionID, state.snapshot?.planVersion == plan.version,
-              state.phase == .active || state.phase == .finished else { throw SyncError.identityMismatch }
+        try validateRemoteState(state)
         remoteState = state
         mirrorDataStatus = .aligned
+        try onRemoteState?(state)
+    }
+
+    /// 在绑定实例前也做同样核验，非法快照不能消耗该实例身份。
+    public func validateRemoteState(_ state: TrainingSessionState) throws {
+        guard state.id == sessionID, state.snapshot?.planVersion == plan.version,
+              state.snapshot?.planID == plan.id, state.snapshot?.content == plan.content,
+              state.snapshot?.enteredOn == plan.enteredOn,
+              state.phase == .active || state.phase == .finished else { throw SyncError.identityMismatch }
     }
 
     public func disconnectMirror(instance: UUID) {
@@ -126,12 +148,17 @@ public final class SyncCoordinator {
     }
 
     private func submit(_ payload: DevicePayload, id: MessageID, using transport: any DeviceSyncTransport,
-                        isPlan: Bool, watchInstruction: String? = nil) throws -> CommandDelivery {
+                        isPlan: Bool, preserveCourseSync: Bool = false, watchInstruction: String? = nil) throws -> CommandDelivery {
         try consume(id)
+        let keepAcknowledgement = preserveCourseSync && plan.watchSync == .acknowledged(version: plan.version)
+        if isPlan { latestPlanMessage = id }
         guard transport.isReachable else {
             let failure = OperationFailure.explained(watchInstruction ?? "请在手表上操作")
             deliveries[id] = .failed(failure)
-            if isPlan { plan = try plan.withSyncStatus(.failed(failure)) }
+            if isPlan {
+                recommendationsSync = .failed(failure)
+                if !keepAcknowledgement { plan = try plan.withSyncStatus(.failed(failure)) }
+            }
             return deliveries[id]!
         }
         guard sequence < UInt64.max else { throw SyncError.invalidSequence }
@@ -139,9 +166,12 @@ public final class SyncCoordinator {
         let message = try DeviceMessage(id: id, sessionID: sessionID, planVersion: plan.version, payload: payload)
         let packet = SyncPacket(channel: transport.channel, sequence: sequence, message: message)
         pending[id] = Pending(channel: packet.channel, sequence: sequence, version: plan.version,
-                              generation: generation, isPlan: isPlan, watchInstruction: watchInstruction)
+                              generation: generation, isPlan: isPlan, preserveCourseSync: keepAcknowledgement, watchInstruction: watchInstruction)
         deliveries[id] = .awaitingAcknowledgement(id)
-        if isPlan { plan = try plan.withSyncStatus(.awaitingAcknowledgement(id)) }
+        if isPlan {
+            recommendationsSync = .awaitingAcknowledgement(id)
+            if !keepAcknowledgement { plan = try plan.withSyncStatus(.awaitingAcknowledgement(id)) }
+        }
         let sentGeneration = generation
         transport.send(packet) { [weak self] result in
             self?.receive(result, for: id, generation: sentGeneration)
@@ -177,7 +207,16 @@ public final class SyncCoordinator {
     }
 
     private func updatePlanStatus(_ status: PlanSyncStatus, request: Pending, id: MessageID) {
-        guard request.isPlan, plan.version == request.version,
+        guard request.isPlan, plan.version == request.version else { return }
+        if latestPlanMessage == id { recommendationsSync = status }
+        // 首包回执可能晚于附件更新请求，但仍证明这个内容版本已经送达。
+        // 它只确认课表，不把最新版附件冒充为已确认。
+        if case .acknowledged = status {
+            do { plan = try plan.withSyncStatus(status) }
+            catch { lastTransportIssue = .explained("课表回执版本校验失败") }
+            return
+        }
+        guard !request.preserveCourseSync,
               plan.watchSync == .awaitingAcknowledgement(id) else { return }
         // 仍走 T02 的版本校验；这里的版本已由关联检查证明相等。
         do { plan = try plan.withSyncStatus(status) }

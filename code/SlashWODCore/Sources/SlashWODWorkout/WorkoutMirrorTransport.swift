@@ -94,15 +94,17 @@ public final class WorkoutMirrorBinding {
         } catch { lastIssue = "训练状态尚未核实，未发送对齐。" }
     }
     private func attach(_ instance: UUID, state: TrainingSessionState) throws {
+        try coordinator.validateRemoteState(state)
         guard !usedInstances.contains(instance) else { throw SyncError.reusedMirrorInstance }
         if let old = self.transport { old.disconnect() }
         let next = WorkoutMirrorTransport(instance: instance, wire: wire)
         try coordinator.attachMirror(next)
         if receiver.channel != .mirror(instance: instance) { try receiver.replaceMirror(instance: instance) }
-        try coordinator.alignMirror(instance: instance, state: state)
         guard let id = state.id, let version = state.snapshot?.planVersion else { throw SyncError.identityMismatch }
         try receiver.alignMirror(instance: instance, sessionID: id, planVersion: version)
         usedInstances.insert(instance); transport = next; self.instance = instance
+        // 先完成实例接线；生命周期落盘失败后，同实例的新快照仍可重试核对。
+        try coordinator.alignMirror(instance: instance, state: state)
     }
     private func receive(_ data: Data) {
         guard connected else { return }

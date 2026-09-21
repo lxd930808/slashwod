@@ -51,6 +51,22 @@ public final class PhoneSessionAssociation {
         }) else { throw SyncError.identityMismatch }
         try commit(Document(plan: context.plan, session: context.session, continuations: document?.continuations))
     }
+    /// 以已核验的 Watch 开练快照固定建议；手机后来生成或未确认送达的附件不能替代它。
+    public func trainingDidStart(_ snapshot: TrainingStartSnapshot, session: SessionID,
+                                freeze: (TrainingStartSnapshot) throws -> Void) throws {
+        guard let current, current.session == session,
+              current.plan.id == snapshot.planID, current.plan.version == snapshot.planVersion,
+              current.plan.content == snapshot.content, current.plan.enteredOn == snapshot.enteredOn else {
+            throw SyncError.identityMismatch
+        }
+        try freeze(snapshot)
+        let frozen = try ConfirmedPlan(id: snapshot.planID, version: snapshot.planVersion, enteredOn: snapshot.enteredOn,
+            content: snapshot.content, watchSync: .acknowledged(version: snapshot.planVersion), recommendations: snapshot.recommendations)
+        if frozen != current.plan {
+            try commit(Document(plan: frozen, session: session, continuations: document?.continuations))
+        }
+    }
+
     /// 在 T06 接收路径内调用。保存旧记录失败或关联落盘失败均不回 applied。
     public func accept(_ notice: InterruptedContinuation,
                        preservePrevious: (TrainingRecord) throws -> Void) throws {

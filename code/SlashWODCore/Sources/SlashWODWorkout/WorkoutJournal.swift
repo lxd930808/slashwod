@@ -46,6 +46,17 @@ public struct WorkoutJournal: Codable, Equatable, Sendable {
 
     public init(plan: ConfirmedPlan) { version = 1; self.plan = plan }
 
+    /// 只换未开练日志的建议附件，保留用户已选择的起始部分。
+    public func updatingPreparedPlan(_ value: ConfirmedPlan) throws -> WorkoutJournal {
+        guard pending == nil, try replay().phase == .ready,
+              plan.id == value.id, plan.version == value.version,
+              plan.content == value.content, plan.enteredOn == value.enteredOn,
+              value.watchSync == .acknowledged(version: value.version) else { throw WorkoutDeviceError.identityMismatch }
+        var next = WorkoutJournal(plan: value)
+        next.entries = entries
+        return next
+    }
+
     public func replay() throws -> TrainingSessionState {
         guard version == 1 else { throw WorkoutDeviceError.invalidJournal }
         var state = TrainingSessionState(plan: plan)
