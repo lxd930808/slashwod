@@ -222,7 +222,9 @@ import Testing
         #expect(intent.contains("try await WatchWorkoutRuntime.shared.switchPart()"))
         #expect(runtime.contains("func switchPart() async throws {\n        try await perform(.switchPart)"))
         #expect(view.components(separatedBy: "command(.switchPart)").count - 1 == 1)
-        #expect(!view.contains("@State") && !view.contains("TrainingSessionStateMachine"))
+        // T19 新增的只是权限说明面板导航；训练状态仍只能来自控制器。
+        let withoutPermissionPresentation = view.replacingOccurrences(of: "@State private var showingHealthExplanation = false", with: "")
+        #expect(!withoutPermissionPresentation.contains("@State") && !view.contains("TrainingSessionStateMachine"))
         #expect(!app.contains(".id(workout.revision)"))
         #expect(view.contains("minWidth: 52, maxWidth: .infinity, minHeight: 52"))
         #expect(view.contains(".preferredColorScheme(.dark)"))

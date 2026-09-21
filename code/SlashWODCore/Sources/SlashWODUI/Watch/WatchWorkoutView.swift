@@ -4,6 +4,7 @@ import SwiftUI
 
 /// 七块画板是同一控制器的状态分支；NavigationStack 只管理课表浏览。
 public struct WatchWorkoutView: View {
+    @State private var showingHealthExplanation = false
     private let presentation: WatchWorkoutPresentation
     private let command: (WatchWorkoutCommand) -> Void
     private let start: () -> Void
@@ -42,6 +43,24 @@ public struct WatchWorkoutView: View {
         .tint(SlashWODColor.accent.color(for: .dark))
         .preferredColorScheme(.dark)
         .monospacedDigit()
+        .sheet(isPresented: $showingHealthExplanation) {
+            ScrollView {
+                VStack(alignment: .leading, spacing: 14) {
+                    if presentation.controller?.authorization == .workoutWriteNotDetermined {
+                        Text("记录前，允许访问健康").font(.headline)
+                        Text("保存本次训练，读取心率与活动能量。接下来由系统分别列出权限项目。")
+                        Button("继续到系统授权", action: requestAuthorization)
+                    } else if presentation.controller?.authorization == .available {
+                        Text("已获得体能训练写入授权，请返回待练内容后手动开始。")
+                    } else {
+                        Text("暂时不能开始").font(.headline)
+                        Text(presentation.controller?.authorization.guidance ?? "此设备暂不能使用健康训练会话。")
+                        Text("iPhone 系统设置 → 健康 → 数据访问与设备 → SlashWOD；也请检查 Watch 健康权限。入口以系统版本为准。")
+                    }
+                    Button("返回待练内容") { showingHealthExplanation = false }
+                }.padding()
+            }.buttonStyle(WatchTrainingButtonStyle()).preferredColorScheme(.dark)
+        }
     }
 
     private var blocked: some View {
@@ -73,11 +92,11 @@ public struct WatchWorkoutView: View {
             }
             if let authorization = presentation.controller?.authorization, authorization != .available {
                 Text(authorization.guidance ?? "").font(.footnote)
-                if authorization == .workoutWriteNotDetermined {
-                    Button("允许体能训练记录", action: requestAuthorization)
-                }
             }
-            Button("开始", action: start)
+            Button("开始") {
+                if presentation.controller?.authorization == .available { start() }
+                else { showingHealthExplanation = true }
+            }
                 .buttonStyle(WatchTrainingButtonStyle(primary: true))
                 .accessibilityHint("从所选部分开始记录训练")
         }.accessibilityIdentifier("WStart")

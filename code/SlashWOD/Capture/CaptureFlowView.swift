@@ -7,6 +7,12 @@ import SwiftUI
 struct CaptureFlowView: View {
     @ObservedObject var model: CaptureCoordinator
     let hasExistingDraft: Bool
+    @ObservedObject var settings: SettingsCoordinator
+    @State private var consentPurpose: AIConsentPurpose?
+    @State private var consentContinuation: ConsentContinuation?
+    @State private var cameraExplanation = false
+    @State private var cameraReady = false
+    private enum ConsentContinuation { case parse, confirm }
     @Environment(\.colorScheme) private var scheme
     @Environment(\.dismiss) private var dismiss
     @Environment(\.scenePhase) private var scenePhase
@@ -82,6 +88,18 @@ struct CaptureFlowView: View {
                 } catch { report(error) }
             }
         }
+        .sheet(item: $consentPurpose, onDismiss: continueAfterConsent) { purpose in
+            NavigationStack {
+                AIConsentView(purpose: purpose, model: settings) { allowed in
+                    if purpose == .courseParsing {
+                        if allowed { consentContinuation = .parse } else { model.useManualEntry() }
+                    } else { consentContinuation = .confirm }
+                }
+            }
+        }
+        .sheet(isPresented: $cameraExplanation, onDismiss: {
+            if cameraReady { cameraReady = false; camera = true }
+        }) { CameraPermissionView { cameraReady = true } }
         .sheet(isPresented: $camera) {
             CameraPicker { data in
                 guard let data else { message = "未取得照片，请重试或从相册选择。"; return }
@@ -225,7 +243,7 @@ struct CaptureFlowView: View {
                 Button("开始解析（\(model.draft?.images.references.count ?? 0) 张）") { startParsing() }
                     .buttonStyle(CapturePrimaryButton()).disabled(importing || existing || model.draft?.images.references.isEmpty != false)
             } else if model.screen == .review {
-                Button("确认并同步到 Watch") { perform { _ = try model.confirm() } }
+                Button("确认并同步到 Watch") { confirmWithExplanation() }
                     .buttonStyle(CapturePrimaryButton()).disabled(!model.canConfirm)
                 Text("确认后替换当前待练内容，并按已同意范围生成个人建议。")
                     .font(.caption).foregroundStyle(color(.textSecondary)).multilineTextAlignment(.center)
@@ -250,6 +268,7 @@ struct CaptureFlowView: View {
         }
     }
     private func startParsing() {
+        if !settings.consent.courseParsing { consentPurpose = .courseParsing; return }
         stopRecognition()
         guard let draft = model.draft else { return }
         model.showRecognitionProgress()
@@ -267,14 +286,20 @@ struct CaptureFlowView: View {
     private func stopRecognition() { recognition?.cancel(); recognition = nil }
     private func openCamera() {
         guard UIImagePickerController.isSourceTypeAvailable(.camera) else { message = "此设备无法使用相机，可从相册选择或手动填写。"; return }
-        Task { @MainActor in
-            let status = AVCaptureDevice.authorizationStatus(for: .video)
-            let allowed: Bool
-            if status == .notDetermined { allowed = await AVCaptureDevice.requestAccess(for: .video) }
-            else { allowed = status == .authorized }
-            if allowed {
-                camera = true
-            } else { message = "未获相机权限，可到系统设置开启，或从相册选择、手动填写。" }
+        if AVCaptureDevice.authorizationStatus(for: .video) == .authorized { camera = true }
+        else { cameraExplanation = true }
+    }
+    private func confirmWithExplanation() {
+        if settings.needsExplanation(.abilityRecommendations) {
+            consentPurpose = .abilityRecommendations
+        } else { perform { _ = try model.confirm() } }
+    }
+    private func continueAfterConsent() {
+        let action = consentContinuation; consentContinuation = nil
+        switch action {
+        case .parse: startParsing()
+        case .confirm: confirmWithExplanation()
+        case nil: break
         }
     }
     private func today() throws -> CalendarDay {

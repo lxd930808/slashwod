@@ -128,7 +128,6 @@ private struct MovementLinkSheet: View {
     let part: TrainingPart
     @Environment(\.dismiss) private var dismiss
     @Environment(\.colorScheme) private var scheme
-    @State private var query = ""
     @State private var selectedLine = ""
     @State private var failure: String?
     private var lines: [String] { model.draft?.content[part].text.components(separatedBy: "\n").filter { !$0.isEmpty } ?? [] }
@@ -143,18 +142,20 @@ private struct MovementLinkSheet: View {
                     }
                 }
                 Section("由你选择内置动作，不自动匹配") {
-                    ForEach((try? MovementCatalog().search(query)) ?? [], id: \.id) { movement in
-                        Button("\(movement.chineseName) · \(movement.englishName)") {
-                            do {
-                                try model.linkMovement(movement.id, part: part, original: selectedLine)
-                                dismiss()
-                            } catch { failure = "关联未保存，请重试。" }
+                    if let catalog = try? MovementCatalog() {
+                        NavigationLink("选择内置动作") {
+                            MovementSelectionView(catalog: catalog, forAbility: false) { movement in
+                                do {
+                                    try model.linkMovement(movement.id, part: part, original: selectedLine)
+                                    dismiss()
+                                } catch { failure = "关联未保存，请重试。" }
+                            }
                         }.disabled(selectedLine.isEmpty)
                     }
+                    Text("找不到时可取消，保留课表原文。")
                 }
                 if let failure { Text(failure) }
             }
-            .searchable(text: $query, prompt: "查找内置动作")
             .navigationTitle("核对动作关联")
             .toolbar { Button("取消") { dismiss() } }
             .tint(SlashWODColor.accent.color(for: scheme))

@@ -28,6 +28,8 @@ struct CaptureEntryView: View {
                 if coordinator.advice.needsSubjectReview {
                     ReviewNotice("课表缺少已核对的动作关联，旧建议仍保留。如需生成新建议，请编辑课表并核对动作关联。")
                 }
+                ConsentChoiceLink(purpose: .abilityRecommendations, model: services.settings)
+                NavigationLink("开练前的健康权限") { HealthPermissionHelpView() }
                 CourseAdviceView(content: plan.content, recommendations: plan.recommendations, catalog: catalog, frozen: false)
                 if case .failed = plan.recommendations.generation {
                     Button("重试个人建议") {
@@ -72,7 +74,7 @@ struct CaptureEntryView: View {
             if let failure { ReviewNotice(failure) }
         }
         .navigationTitle("今日")
-        .sheet(item: $route) { route in CaptureFlowView(model: coordinator, hasExistingDraft: route.hasExistingDraft) }
+        .sheet(item: $route) { route in CaptureFlowView(model: coordinator, hasExistingDraft: route.hasExistingDraft, settings: services.settings) }
     }
     @ViewBuilder private func syncStatus(_ plan: ConfirmedPlan) -> some View {
         switch plan.watchSync {

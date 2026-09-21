@@ -71,12 +71,12 @@ public struct TrainingDetailView: View {
                 deleting = true
                 Task {
                     do { try await onDelete?(record); dismiss() }
-                    catch { deletionIssue = "删除尚未全部确认，请查看统计页的健康删除待处理入口。\(error)" }
+                    catch { deletionIssue = "App 记录尚未删除，请重试。" }
                     deleting = false
                 }
             }
         } message: {
-            Text("App 记录将从统计中移除，单独确认的能力保留。仅删除可准确关联的本 App 健康训练；健康删除未完成时会保留重试入口。")
+            Text(TrainingDeletionText.confirmation)
         }
     }
 }

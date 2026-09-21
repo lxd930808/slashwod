@@ -1,8 +1,9 @@
 import Foundation
 import Combine
 
-public enum AIConsentPurpose: CaseIterable, Sendable {
+public enum AIConsentPurpose: String, Codable, CaseIterable, Identifiable, Sendable {
     case courseParsing, abilityRecommendations, bodyInformation, providerModelTraining
+    public var id: String { rawValue }
     public func value(in consent: AIConsent) -> Bool {
         switch self {
         case .courseParsing: consent.courseParsing
@@ -25,7 +26,9 @@ public struct AIConsentReceipt: Codable, Equatable, Sendable {
     public let scopeVersion: Int
     public let consent: AIConsent
     public let enabled: Bool
-    public init(grant: AIConsentGrant, enabled: Bool) {
+    public let reviewedPurposes: Set<AIConsentPurpose>?
+    public init(grant: AIConsentGrant, enabled: Bool, reviewedPurposes: Set<AIConsentPurpose>? = nil) {
+        self.reviewedPurposes = reviewedPurposes
         service = grant.service.service; scopeVersion = grant.service.scopeVersion
         consent = grant.consent; self.enabled = enabled
     }
@@ -50,6 +53,8 @@ public struct AIConsentReceipt: Codable, Equatable, Sendable {
     // P-05 无默认参数；组合根显式传入试用占位，界面暴露两个选项，不代表产品决定。
     @Published public var recommendationRevocation: AIRecommendationRevocationHandling
     @Published public private(set) var importNotices: [String]?
+    @Published public private(set) var reviewedPurposes: Set<AIConsentPurpose>
+    public func needsExplanation(_ purpose: AIConsentPurpose) -> Bool { !reviewedPurposes.contains(purpose) }
     private let repository: any SettingsRepository
     private let receiptStore: any PersistenceDocumentStore
     private var receiptBytes: Data?
@@ -73,6 +78,7 @@ public struct AIConsentReceipt: Codable, Equatable, Sendable {
         let receipt = try loadedBytes.map { try JSONDecoder().decode(AIConsentReceipt.self, from: $0) }
         let local = repository.snapshot().contents.aiConsent
         let valid = receipt?.matches(service, consent: local) == true
+        reviewedPurposes = valid ? (receipt?.reviewedPurposes ?? Set(AIConsentPurpose.allCases.filter { $0.value(in: local) })) : []
         consent = valid ? local : Self.noConsent
         isEnabled = valid ? receipt!.enabled : true
         needsServiceConfirmation = !valid
@@ -82,16 +88,16 @@ public struct AIConsentReceipt: Codable, Equatable, Sendable {
 
     public func setConsent(_ purpose: AIConsentPurpose, to value: Bool) throws {
         let next = purpose.setting(value, in: consent)
-        guard next != consent || needsServiceConfirmation else { return }
+        guard next != consent || needsServiceConfirmation || needsExplanation(purpose) else { return }
         // 本机 bool + 服务收据都提交后才放行新同意；中途失败时重启比对不符，保守要求重确认。
         try repository.saveAIConsent(next)
-        do { try saveReceipt(consent: next, enabled: isEnabled) }
+        do { try saveReceipt(consent: next, enabled: isEnabled, reviewed: reviewedPurposes.union([purpose])) }
         catch {
             // 尽力恢复旧 bool，防止界面与本机快照不一致；失败也不能让新授权进入网关。
             try? repository.saveAIConsent(consent)
             throw error
         }
-        consent = next; needsServiceConfirmation = false
+        consent = next; needsServiceConfirmation = false; reviewedPurposes.insert(purpose)
         advice.updateConsent(AIConsentGrant(service: service, consent: next), recommendationRevocation: recommendationRevocation)
         didChangeAdvice()
     }
@@ -115,18 +121,24 @@ public struct AIConsentReceipt: Codable, Equatable, Sendable {
     }
     public func exportBackup() throws -> Data { try repository.exportBackup() }
     public func importBackup(_ bytes: Data) throws {
+        importNotices = nil
+        let incoming = try BackupService.decode(bytes).contents
         let before = repository.snapshot().contents
         let notices = try repository.importBackup(bytes)
         let after = repository.snapshot().contents
         advice.restoreSavedInputs(abilities: after.abilities, profile: after.personalProfile)
-        importNotices = ["新增 \(after.trainings.count - before.trainings.count) 条训练记录、\(after.abilities.records.count - before.abilities.records.count) 条能力历史"] + notices
+        let addedTrainings = after.trainings.count - before.trainings.count
+        let addedAbilities = after.abilities.records.count - before.abilities.records.count
+        let skippedPlan = incoming.pendingPlan != nil && (before.preparation.pendingPlan != nil || after.preparation.pendingPlan == nil) ? 1 : 0
+        let skipped = incoming.trainings.count - addedTrainings + incoming.abilities.records.count - addedAbilities + skippedPlan
+        importNotices = ["跳过 \(skipped) 条记录／课表", "新增 \(after.trainings.count - before.trainings.count) 条训练记录、\(after.abilities.records.count - before.abilities.records.count) 条能力历史"] + notices
             + ["导入不会向 Apple「健康」补写旧训练，也不会自动开始训练。"]
         // 已持久化的导入成功与运行时恢复失败分开报告，不误导用户反复导入。
         do { try didImport() }
         catch { importNotices?.append("备份已合并；待练连接尚未恢复，请重新打开 App 后同步 Watch。") }
     }
-    private func saveReceipt(consent: AIConsent, enabled: Bool) throws {
-        let bytes = try JSONEncoder().encode(AIConsentReceipt(grant: AIConsentGrant(service: service, consent: consent), enabled: enabled))
+    private func saveReceipt(consent: AIConsent, enabled: Bool, reviewed: Set<AIConsentPurpose>? = nil) throws {
+        let bytes = try JSONEncoder().encode(AIConsentReceipt(grant: AIConsentGrant(service: service, consent: consent), enabled: enabled, reviewedPurposes: reviewed ?? reviewedPurposes))
         try receiptStore.replace(with: bytes, expecting: receiptBytes)
         receiptBytes = bytes
     }

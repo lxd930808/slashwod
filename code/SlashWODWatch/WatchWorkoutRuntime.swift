@@ -30,6 +30,7 @@ final class WatchWorkoutRuntime {
     private var preparedFromSessionID: SessionID?
     private var heartbeat: Task<Void, Never>?
     private var storageReady = false
+    private var requestingAuthorization = false
     private let directory = URL.applicationSupportDirectory.appending(path: "WorkoutDevice", directoryHint: .isDirectory)
 
     private init() {
@@ -238,6 +239,9 @@ final class WatchWorkoutRuntime {
         mirror?.publishWatchSnapshot()
     }
     func authorize() async throws {
+        guard !requestingAuthorization else { return }
+        requestingAuthorization = true
+        defer { requestingAuthorization = false }
         guard let controller else { throw SessionRejection.planNotConfirmed }
         let result = try await controller.requestAuthorization()
         issue = result.guidance; revision += 1
@@ -261,6 +265,7 @@ final class WatchWorkoutRuntime {
         } catch { report(error) }
     }
     func ordinaryLaunch() async {
+        revision += 1 // 从系统设置返回时重读权限；不自动开始。
         if recoveryDispatch.ordinaryLaunch(controller) == .awaitingSystemEvidence {
             issue = "训练状态待核对：尚未收到系统恢复结果，不能判定训练已中断。"
         } else { await restorePreparation() }

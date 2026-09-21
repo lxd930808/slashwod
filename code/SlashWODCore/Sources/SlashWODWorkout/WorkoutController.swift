@@ -29,7 +29,11 @@ public final class WorkoutController {
         device.eventHandler = { [weak self] event in self?.receive(event) }
     }
 
-    public func requestAuthorization() async throws -> WorkoutAuthorization { try await device.requestAuthorization() }
+    public func requestAuthorization() async throws -> WorkoutAuthorization {
+        let current = device.authorization()
+        guard current == .workoutWriteNotDetermined else { return current }
+        return try await device.requestAuthorization()
+    }
     public var authorization: WorkoutAuthorization { device.authorization() }
 
     /// 不开放 dispatch(SessionEvent) 或由调用方提供授权结果的入口。

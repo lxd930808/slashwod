@@ -11,6 +11,11 @@ struct SettingsView: View {
     @State private var backup: BackupDocument?
     @State private var pendingImport: Data?
     @State private var confirmImport = false
+    @State private var importResult: ImportResultRoute?
+    @State private var exportResult: ExportResultRoute?
+    @State private var exportProgress = BackupExportProgress()
+    @State private var importingMerge = false
+    @State private var importFilename = "备份文件"
     @ObservedObject private var model: SettingsCoordinator
     init(services: CaptureServices) {
         self.services = services
@@ -19,16 +24,22 @@ struct SettingsView: View {
 
     var body: some View {
         ReviewPage {
+            ReviewCard {
+                NavigationLink("健康删除待处理（\(services.health.pendingDeletions.count) 项）") {
+                    HealthDeletionQueueView(services: services)
+                }
+                NavigationLink("健康权限与系统设置") { HealthPermissionHelpView() }
+            }
             Text("AI 数据处理").font(.headline)
             Text("四项授权分别生效；每次请求仍需满足对应用途的条件。").font(.footnote)
             ReviewCard {
-                ConsentToggle(purpose: .courseParsing, model: model)
+                ConsentChoiceLink(purpose: .courseParsing, model: model)
                 Divider()
-                ConsentToggle(purpose: .abilityRecommendations, model: model)
+                ConsentChoiceLink(purpose: .abilityRecommendations, model: model)
                 Divider()
-                ConsentToggle(purpose: .bodyInformation, model: model)
+                ConsentChoiceLink(purpose: .bodyInformation, model: model)
                 Divider()
-                ConsentToggle(purpose: .providerModelTraining, model: model)
+                ConsentChoiceLink(purpose: .providerModelTraining, model: model)
             }
             if model.needsServiceConfirmation {
                 ReviewNotice("尚未取得当前服务与发送范围的同意。请阅读下面的说明，再分别选择授权；旧服务的同意不会沿用。")
@@ -63,25 +74,24 @@ struct SettingsView: View {
             ReviewCard {
                 Text("手动备份 · 无需密码").font(.headline)
                 Text("包含已保存训练、曲线、能力、个人资料及已确认待练内容与建议；不含未确认草稿、临时图片或 AI 授权。文件无密码保护，请自行保管。不做自动云备份。").font(.footnote)
-                Button("导出备份") { perform { backup = BackupDocument(data: try model.exportBackup()); exporting = true } }
-                Button("导入备份并合并") { importing = true }
-            }
-            if let notices = model.importNotices {
-                ReviewCard {
-                    Text("本次导入结果").font(.headline)
-                    ForEach(Array(notices.enumerated()), id: \.offset) { _, notice in Text(notice).font(.footnote).textSelection(.enabled) }
-                }
+                Button("导出备份") { beginExport() }.disabled(exporting || importingMerge)
+                Button("导入备份并合并") { failure = nil; importing = true }.disabled(importingMerge || exporting)
             }
             if let notice = services.configurationNotice { ReviewNotice(notice) }
             if let failure { ReviewNotice(failure) }
         }
         .navigationTitle("设置")
-        .fileExporter(isPresented: $exporting, document: backup, contentType: .json, defaultFilename: "SlashWOD-backup") { result in
-            switch result {
-            case .success: failure = "备份已导出。"
-            case .failure: failure = "备份未能导出，请重试。"
+        .fileExporter(isPresented: $exporting, document: backup, contentTypes: [.json], defaultFilename: "SlashWOD-backup", onCompletion: { result in
+            exportProgress.completed(result)
+            switch exportProgress.state {
+            case .saved(let url): exportResult = ExportResultRoute(url: url)
+            case .failed: failure = "备份未能写出，请重试导出。"
+            default: break
             }
-        }
+            backup = nil
+        }, onCancellation: { exportProgress.cancelled(); backup = nil })
+        .navigationDestination(item: $importResult) { result in ImportResultView(result: result) }
+        .navigationDestination(item: $exportResult) { result in ExportResultView(result: result) }
         .fileImporter(isPresented: $importing, allowedContentTypes: [.json]) { result in
             do {
                 let url = try result.get()
@@ -89,18 +99,36 @@ struct SettingsView: View {
                 defer { if accessed { url.stopAccessingSecurityScopedResource() } }
                 let bytes = try Data(contentsOf: url)
                 _ = try BackupService.decode(bytes)
+                importFilename = url.lastPathComponent
                 pendingImport = bytes; confirmImport = true
-            } catch { failure = "未能读取有效备份，请检查文件及版本；本机资料未改变。" }
+            } catch {
+                pendingImport = nil
+                if (error as NSError).code != NSUserCancelledError { failure = "未能读取有效备份，请检查文件及版本；本机资料未改变。" }
+            }
         }
         .confirmationDialog("合并此备份？", isPresented: $confirmImport, titleVisibility: .visible) {
             Button("确认导入并合并") {
-                if let bytes = pendingImport { perform { try model.importBackup(bytes) } }
+                guard !importingMerge, let bytes = pendingImport else { return }
+                importingMerge = true
+                do {
+                    try model.importBackup(bytes)
+                    importResult = ImportResultRoute(filename: importFilename, notices: model.importNotices ?? [])
+                    failure = nil
+                } catch { failure = "本次合并未完成，请重试；本机资料未改变。" }
+                importingMerge = false
                 pendingImport = nil
             }
             Button("取消", role: .cancel) { pendingImport = nil }
         } message: {
-            Text("补入缺少的记录，同记录冲突保留本机；已有待练内容、已使用或已删除项目按规则跳过并说明。恢复内容须重新同步 Watch，不补写健康。")
+            Text("补入缺少的记录，同记录冲突保留本机。已有待练内容、可识别已删除、已使用或已替换项目按规则跳过；另一有效能力可入历史，当前选择保留本机（含主动清空）。恢复内容须重新同步 Watch，不补写健康、不自动开练。新设备仅有旧备份时，无法知道备份后未留下信息的删除或变更。")
         }
+    }
+    private func beginExport() {
+        failure = nil; exportProgress.cancelled()
+        do {
+            backup = BackupDocument(data: try model.exportBackup())
+            exportProgress.prepared(); exporting = true
+        } catch { failure = "备份文件未能生成，请重试导出。" }
     }
     private func policyChoice(_ choice: AIRecommendationRevocationHandling, title: String) -> some View {
         Button { model.recommendationRevocation = choice } label: {
@@ -114,42 +142,6 @@ struct SettingsView: View {
     private func perform(_ action: () throws -> Void) {
         do { try action(); failure = nil }
         catch { failure = "操作未能保存，请重试；不会报告为已完成。" }
-    }
-}
-
-struct ConsentToggle: View {
-    let purpose: AIConsentPurpose
-    @ObservedObject var model: SettingsCoordinator
-    @State private var failure: String?
-    var body: some View {
-        VStack(alignment: .leading, spacing: 6) {
-            Toggle(isOn: Binding(get: { purpose.value(in: model.consent) }, set: { value in
-                do { try model.setConsent(purpose, to: value); failure = nil }
-                catch { failure = "授权更改未能保存，请重试。" }
-            })) {
-                VStack(alignment: .leading, spacing: 4) {
-                    Text(title).font(.body.weight(.semibold))
-                    Text(detail).font(.caption).fixedSize(horizontal: false, vertical: true)
-                }
-            }
-            if let failure { ReviewNotice(failure) }
-        }
-    }
-    private var title: String {
-        switch purpose {
-        case .courseParsing: "使用 AI 解析课表"
-        case .abilityRecommendations: "发送相关个人能力以生成建议"
-        case .bodyInformation: "发送身体资料以生成建议"
-        case .providerModelTraining: "允许供应商用于模型训练"
-        }
-    }
-    private var detail: String {
-        switch purpose {
-        case .courseParsing: "仅解析你选中的课程内容；关闭不撤回其他用途授权"
-        case .abilityRecommendations: "发送本次课表及相关动作能力；关闭后不发起新的推荐请求"
-        case .bodyInformation: "出生年月、性别、身高、体重；关闭后新的建议请求不附带这些资料"
-        case .providerModelTraining: "单独授权模型训练用途，不扩大发送范围；关闭仍可使用不训练的解析与建议服务"
-        }
     }
 }
 

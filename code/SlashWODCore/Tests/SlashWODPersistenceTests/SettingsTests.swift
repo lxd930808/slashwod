@@ -285,3 +285,67 @@ import SlashWODSyncTestSupport
         #expect(throws: (any Error).self) { try draft.confirmed() }
     }
 }
+
+@MainActor @Suite("T19 独立用途说明与资料保存")
+struct T19ConsentPersistenceTests {
+    @Test("D01 四项开启互不影响，拒绝也记住同服务已选择，重启不重复询问")
+    func allFourChoicesAreIndependentAndRemembered() throws {
+        for purpose in AIConsentPurpose.allCases {
+            let r = try SettingsRig(consent: SettingsCoordinator.noConsent)
+            #expect(r.settings.needsExplanation(purpose))
+            try r.settings.setConsent(purpose, to: false)
+            #expect(!r.settings.needsExplanation(purpose))
+            #expect(r.settings.consent == SettingsCoordinator.noConsent)
+            let reopened = try SettingsCoordinator(repository: r.repo, receiptStore: r.receipt, service: .bailian,
+                advice: r.advice, recommendationRevocation: .discardInFlight, didChangeAdvice: {}, didImport: {})
+            #expect(!reopened.needsExplanation(purpose))
+            for other in AIConsentPurpose.allCases where other != purpose { #expect(reopened.needsExplanation(other)) }
+            try reopened.setConsent(purpose, to: true)
+            for other in AIConsentPurpose.allCases { #expect(other.value(in: reopened.consent) == (purpose == other)) }
+            let changed = try SettingsCoordinator(repository: r.repo, receiptStore: r.receipt,
+                service: AIServiceIdentity(service: "test-new-scope", scopeVersion: 2), advice: r.advice,
+                recommendationRevocation: .discardInFlight, didChangeAdvice: {}, didImport: {})
+            #expect(changed.reviewedPurposes.isEmpty)
+        }
+    }
+    @Test("D01 同意落盘失败不跳过首次说明，也不开放发送")
+    func failedChoiceRemainsUnreviewed() throws {
+        let r = try SettingsRig(consent: SettingsCoordinator.noConsent)
+        r.receipt.writes = [.fail]
+        #expect(throws: (any Error).self) { try r.settings.setConsent(.abilityRecommendations, to: true) }
+        #expect(r.settings.needsExplanation(.abilityRecommendations))
+        #expect(r.settings.consent == SettingsCoordinator.noConsent)
+    }
+    @Test("D10 出生年月面板清空不保存，外层完成保存且不改变四项同意")
+    func clearBirthMonthOnlyOnOuterConfirmation() throws {
+        let r = try SettingsRig()
+        let original = r.repo.snapshot().contents.personalProfile
+        let consent = r.settings.consent
+        var draft = try PersonalProfileDraft(profile: original, preferences: .init(weightUnit: .kg))
+        draft.birthMonth = ""
+        #expect(r.repo.snapshot().contents.personalProfile == original)
+        try r.settings.saveProfile(draft.confirmed(), expecting: original)
+        let reopened = try LocalTrainingRepository(store: r.store, initialData: PFixture.initial)
+        #expect(reopened.snapshot().contents.personalProfile.birthMonth == nil)
+        #expect(r.settings.consent == consent)
+    }
+    @Test("D08 重复导入逐项说明，能力入历史不误计跳过，落盘失败无成功结果")
+    func importResultExplainsDuplicatesAndCommitFailures() throws {
+        let r = try SettingsRig()
+        let bytes = try r.settings.exportBackup()
+        try r.settings.importBackup(bytes)
+        let notices = try #require(r.settings.importNotices)
+        #expect(notices.contains { $0 == "跳过 2 条记录／课表" })
+        #expect(notices.filter { $0.contains("重复记录，未再添加") }.count == 2)
+        let another = try BFixture.ability()
+        let incoming = BFixture.data(abilities: try BFixture.profile([another], current: .selected(another.id)))
+        try r.settings.importBackup(BackupService.export(incoming))
+        #expect(r.settings.importNotices?.contains { $0.contains("已合并到历史") } == true)
+        #expect(r.settings.importNotices?.contains { $0.contains("跳过 0") } == true)
+        let before = r.repo.snapshot()
+        r.store.writes = [.fail]
+        #expect(throws: (any Error).self) { try r.settings.importBackup(bytes) }
+        #expect(r.settings.importNotices == nil)
+        #expect(r.repo.snapshot() == before)
+    }
+}

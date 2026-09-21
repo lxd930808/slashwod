@@ -210,3 +210,29 @@ import SlashWODHealthTestSupport
         } catch { return .awaitingConfirmation(workout: expected) }
     }
 }
+
+@MainActor @Suite("T19 持久健康删除事项")
+struct T19DeletionPersistenceTests {
+    @Test("D06 App删除且健康失败后重开仓储仍可重试，不恢复训练或误报完成")
+    func deletionQueueSurvivesRepositoryReopen() async throws {
+        let store = PFixture.fake()
+        let repo = try PFixture.repository(store)
+        try repo.stage(PFixture.record())
+        try repo.retry(id: PFixture.id)
+        let journal = PFixture.fake(), service = FakeHealthService()
+        let health = try HealthCoordinator(repository: repo, service: service, journalStore: journal)
+        try await health.localTrainingEnded(PFixture.id)
+        service.deletionFails = true
+        try await health.deleteTraining(PFixture.id)
+        let reopened = try PFixture.repository(store)
+        let resumed = try HealthCoordinator(repository: reopened, service: service, journalStore: journal)
+        #expect(reopened.snapshot().contents.trainings.isEmpty)
+        #expect(resumed.pendingDeletions.map(\.id) == [PFixture.id])
+        #expect(!TrainingDeletionText.healthResult(resumed.pendingDeletions[0].healthDeletion).contains("已确认删除"))
+        service.deletionFails = false
+        try await resumed.retryDeletion(PFixture.id)
+        #expect(resumed.pendingDeletions.isEmpty)
+        #expect(reopened.snapshot().contents.deletedTrainings[0].healthDeletion == .deleted)
+        #expect(reopened.snapshot().contents.trainings.isEmpty)
+    }
+}

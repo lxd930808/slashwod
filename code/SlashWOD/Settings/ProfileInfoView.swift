@@ -7,6 +7,7 @@ struct ProfileInfoView: View {
     @Environment(\.dismiss) private var dismiss
     @State private var draft: PersonalProfileDraft?
     @State private var failure: String?
+    @State private var choosingBirthMonth = false
     var body: some View {
         ReviewPage {
             Text("全部可留空。出生年月、性别、身高、体重获单独授权后可参与建议，用到时写进建议依据；留空表示未知，不会被推测。").font(.footnote)
@@ -14,8 +15,15 @@ struct ProfileInfoView: View {
                 ReviewCard {
                     field("昵称", text: binding(\.nickname))
                     Divider()
-                    field("出生年月", text: binding(\.birthMonth))
-                    Text("仅填写到月份，格式：年-月；留空为未填写。").font(.caption)
+                    Button { choosingBirthMonth = true } label: {
+                        AdaptiveRow {
+                            Text("出生年月")
+                            Spacer()
+                            Text(draft?.birthMonth.isEmpty == false ? draft!.birthMonth : "未填写")
+                            Image(systemName: "chevron.right")
+                        }.frame(minHeight: 44)
+                    }
+                    Text("只填写到月份，不需要具体日期。").font(.caption)
                     Divider()
                     VStack(alignment: .leading, spacing: 4) {
                         Text("性别").font(.callout)
@@ -37,8 +45,8 @@ struct ProfileInfoView: View {
             }
             Text("体重显示随重量单位偏好换算。只有编辑体重并完成保存才记录新数值及当前输入单位。").font(.footnote)
             ReviewCard {
-                ConsentToggle(purpose: .bodyInformation, model: services.settings)
-                Text("这是一项独立授权，即时保存。关闭仍可使用另已授权的课表解析与基于动作能力的建议；不会发送心率、热量或完整历史。").font(.footnote)
+                ConsentChoiceLink(purpose: .bodyInformation, model: services.settings)
+                Text("在独立说明页完成选择才保存授权。关闭仍可使用另已授权的课表解析与基于动作能力的建议；不会发送心率、热量或完整历史。").font(.footnote)
                 NavigationLink("查看完整服务与发送范围") { ReviewPage { ServiceDisclosureView() }.navigationTitle("AI 数据说明") }
             }
             Text("资料保存在本机，随手动备份导出；无需注册登录，不做自动云备份。身体资料只有在单独同意后才会随建议请求发送给外部 AI。").font(.footnote)
@@ -57,6 +65,9 @@ struct ProfileInfoView: View {
                     catch { failure = "资料未能保存，或已在别处更改，请重新核对后重试。" }
                 }.disabled(draft == nil)
             }
+        }
+        .sheet(isPresented: $choosingBirthMonth) {
+            BirthMonthPickerView(initial: BirthMonthSelection(draftText: draft?.birthMonth ?? "").value) { draft?.birthMonth = $0 }
         }
         .onAppear {
             guard draft == nil else { return }

@@ -3,7 +3,7 @@ import SlashWODCore
 import SwiftUI
 
 /// 全部输入是待核对值：缺单位不默认填，普通连续完成不自动变为极限。
-struct AbilityCandidateForm: View {
+public struct AbilityCandidateForm: View {
     @Environment(\.dismiss) private var dismiss
     let movement: CatalogMovement
     let enteredOn: CalendarDay
@@ -23,10 +23,14 @@ struct AbilityCandidateForm: View {
     @State private var performedDate = Date()
     @State private var failure: String?
     @State private var loadedInitial = false
-    var body: some View {
+    public init(movement: CatalogMovement, enteredOn: CalendarDay, initial: AbilityRecord? = nil,
+                add: @escaping (AbilityPerformance, CalendarDay?) throws -> Void) {
+        self.movement = movement; self.enteredOn = enteredOn; self.initial = initial; self.add = add
+    }
+    public var body: some View {
         NavigationStack {
             ReviewPage {
-                Text(movement.chineseName).font(.title2.bold())
+                MovementIdentityView(movement)
                 ReviewCard {
                     switch movement.capability {
                     case .strength:

@@ -19,6 +19,8 @@ private struct RootView: View {
     @State private var catalog: MovementCatalog?
     @State private var failure: String?
     @State private var notesRoute: NotesRoute?
+    @State private var deletionResult: DeletionResultRoute?
+    @AppStorage("T19.welcomeCompleted") private var welcomeCompleted = false
     @State private var selectedTab = AppTab.today
     private let calendar: Calendar = {
         var value = Calendar(identifier: .gregorian)
@@ -49,19 +51,10 @@ private struct RootView: View {
                                         // 本地已删但健康状态提交失败时，离开详情，墓碑仍显示待处理。
                                         if services.repository.snapshot().contents.trainings.contains(where: { $0.id == record.id }) { throw error }
                                     }
+                                    deletionResult = DeletionResultRoute(id: record.id)
                                 }) { record in
                                     notesRoute = NotesRoute(record: record, services: services, catalog: catalog, enteredOn: today)
                                 }
-                            .safeAreaInset(edge: .bottom) {
-                                if !services.health.pendingDeletions.isEmpty {
-                                    NavigationLink {
-                                        HealthDeletionQueueView(services: services)
-                                    } label: {
-                                        Text("健康尚未确认删除（\(services.health.pendingDeletions.count) 项）· 查看并重试")
-                                            .font(.callout).padding()
-                                    }.background(SlashWODColor.background.color(for: colorScheme))
-                                }
-                            }
                         }
                     }
                     Tab("我的", systemImage: "person", value: AppTab.profile) {
@@ -71,6 +64,9 @@ private struct RootView: View {
                                     Text(services.repository.snapshot().contents.personalProfile.nickname ?? "未填写").font(.title2.bold())
                                     NavigationLink("个人资料") { ProfileInfoView(services: services) }
                                     NavigationLink("设置 · AI 与备份") { SettingsView(services: services) }
+                                }
+                                NavigationLink("填写能力") {
+                                    ManualAbilityView(services: services, catalog: catalog, enteredOn: today)
                                 }
                                 NavigationLink("我的记录 · 能力档案") {
                                     ConfirmedAbilitiesView(profile: services.repository.snapshot().contents.abilities,
@@ -87,12 +83,18 @@ private struct RootView: View {
                 }
             }
         }
+        .fullScreenCover(isPresented: Binding(get: { !welcomeCompleted }, set: { _ in })) {
+            WelcomeView { welcomeCompleted = true }
+        }
         .tint(SlashWODColor.accent.color(for: colorScheme))
         .buttonStyle(AccessibleButtonStyle())
         .monospacedDigit()
         .task { if catalog == nil { load() } }
         .onChange(of: scenePhase) { _, phase in
             if phase == .active { Task { try? await services?.health.retryRecoverableWrites() } }
+        }
+        .sheet(item: $deletionResult) { result in
+            if let services { DeletionResultView(services: services, id: result.id) }
         }
         .sheet(item: $notesRoute) { route in
             TrainingNotesView(record: route.record, repository: route.services.repository, catalog: route.catalog,
@@ -156,31 +158,5 @@ private func originalWeight(_ strength: StrengthPerformance) -> Weight {
     }
 }
 
-private struct HealthDeletionQueueView: View {
-    let services: CaptureServices
-    @State private var issue: String?
-    @State private var retrying: Set<SessionID> = []
-    var body: some View {
-        ReviewPage {
-            Text("App 记录已删除并排除统计；以下健康删除尚未完成。")
-            Text("请连接原记录手表后重试。若权限被拒，请到系统设置 → 健康 → 数据访问与设备开启权限。").font(.footnote)
-            ForEach(services.health.pendingDeletions, id: \.id) { deleted in
-                ReviewCard {
-                    Text("删除任务 · \(deleted.id.rawValue.uuidString.prefix(8))").font(.caption)
-                    if case .retryPending(_, let failure) = deleted.healthDeletion { Text(ReviewText.failure(failure)) }
-                    else { Text("健康条目的关联或删除结果仍待确认") }
-                    Button("重试健康删除") {
-                        retrying.insert(deleted.id)
-                        Task {
-                            do { try await services.health.retryDeletion(deleted.id); issue = nil }
-                            catch { issue = "删除结果仍未确认，请稍后重试。" }
-                            retrying.remove(deleted.id)
-                        }
-                    }.disabled(retrying.contains(deleted.id))
-                }
-            }
-            if services.health.pendingDeletions.isEmpty { Text("没有待处理的健康删除") }
-            if let issue { ReviewNotice(issue) }
-        }.navigationTitle("健康删除待处理")
-    }
-}
+
+private struct DeletionResultRoute: Identifiable { let id: SessionID }

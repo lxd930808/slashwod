@@ -136,26 +136,4 @@ private struct MovementSelection: Identifiable {
     var initial: AbilityRecord? = nil
 }
 
-private struct MovementSelectionView: View {
-    @Environment(\.dismiss) private var dismiss
-    let catalog: MovementCatalog
-    let choose: (CatalogMovement) -> Void
-    @State private var search = ""
-    var body: some View {
-        ReviewPage {
-            ForEach(catalog.search(search), id: \.id) { movement in
-                Button {
-                    dismiss(); choose(movement)
-                } label: {
-                    ReviewCard {
-                        Text(movement.chineseName)
-                        Text(movement.englishName).font(.caption)
-                        if let restriction = movement.recordingRestriction { Text(restriction).font(.caption) }
-                    }
-                }.disabled(movement.recordingRestriction != nil)
-            }
-        }.navigationTitle("选择内置动作").searchable(text: $search)
-    }
-}
-
 #endif
