@@ -43,9 +43,9 @@ public struct TrainingNotesView: View {
                 }
                 if let failure { ReviewNotice(failure) }
                 if wantsAbilities {
-                    Button("保存补记并核对能力") { save(reviewAbilities: true) }.buttonStyle(.borderedProminent).frame(minHeight: 44)
+                    Button("保存补记并核对能力") { save(reviewAbilities: true) }.buttonStyle(AccessibleButtonStyle(bordered: true)).frame(minHeight: 44)
                 }
-                Button("只保存补记") { save(reviewAbilities: false) }.buttonStyle(.bordered).frame(minHeight: 44)
+                Button("只保存补记") { save(reviewAbilities: false) }.buttonStyle(AccessibleButtonStyle(bordered: true)).frame(minHeight: 44)
                 Button("跳过") { dismiss() }.frame(minHeight: 44)
             }
             .navigationTitle("补记实际完成")
@@ -116,7 +116,7 @@ private struct NotesAbilityReviewView: View {
                     try editor.confirmAbilities(selected: selected.intersection(Set(editor.candidates.map { $0.record.id })))
                     confirmed()
                 } catch { failure = "能力未更新，请重试。若档案已变化，请返回重新核对；已保存的补记不受影响。" }
-            }.buttonStyle(.borderedProminent).disabled(selected.isDisjoint(with: editor.candidates.map { $0.record.id }))
+            }.buttonStyle(AccessibleButtonStyle(bordered: true)).disabled(selected.isDisjoint(with: editor.candidates.map { $0.record.id }))
                 .frame(minHeight: 44)
             Button("暂不更新") { editor.cancelAbilityReview(); skip() }.frame(minHeight: 44)
         }

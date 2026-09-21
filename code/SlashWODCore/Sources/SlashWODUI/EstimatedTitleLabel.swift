@@ -17,9 +17,12 @@ public struct EstimatedTitleLabel: View {
 
     public var text: String { "\(title)（估算）" }
 
+    public var accessibilityText: String { text }
+
     public var body: some View {
         Text(verbatim: text)
             .foregroundStyle(SlashWODColor.textPrimary.color(for: colorScheme))
             .fixedSize(horizontal: false, vertical: true)
+            .accessibilityLabel(Text(verbatim: accessibilityText))
     }
 }

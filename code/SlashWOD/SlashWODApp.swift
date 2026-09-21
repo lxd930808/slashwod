@@ -7,7 +7,9 @@ import SlashWODHealthKit
 struct SlashWODApp: App {
     // Set the handler on EVERY foreground/background launch, before creating scenes.
     private let workoutMirror = PhoneWorkoutMirrorService()
-    var body: some Scene { WindowGroup { RootView() } }
+    // Watch 的完整记录可能唤起后台启动；接收器不依赖首个页面的 task 才注册。
+    private let initialServices = Result { try CaptureServices() }
+    var body: some Scene { WindowGroup { RootView(initialServices: initialServices) } }
 }
 
 private struct RootView: View {
@@ -24,6 +26,11 @@ private struct RootView: View {
         value.locale = Locale(identifier: "zh_CN")
         return value
     }()
+
+    init(initialServices: Result<CaptureServices, any Error>) {
+        if case .success(let services) = initialServices { _services = State(initialValue: services) }
+        if case .failure = initialServices { _failure = State(initialValue: "本机资料未能打开，请重试；不会清空原有资料。") }
+    }
 
     var body: some View {
         Group {
@@ -81,7 +88,9 @@ private struct RootView: View {
             }
         }
         .tint(SlashWODColor.accent.color(for: colorScheme))
-        .task { if services == nil { load() } }
+        .buttonStyle(AccessibleButtonStyle())
+        .monospacedDigit()
+        .task { if catalog == nil { load() } }
         .onChange(of: scenePhase) { _, phase in
             if phase == .active { Task { try? await services?.health.retryRecoverableWrites() } }
         }
@@ -101,7 +110,7 @@ private struct RootView: View {
     private func load() {
         do {
             let catalog = try MovementCatalog()
-            let services = try CaptureServices()
+            let services = try services ?? CaptureServices()
             self.catalog = catalog; self.services = services; failure = nil
         } catch { failure = "本机资料未能打开，请重试；不会清空原有资料。" }
     }

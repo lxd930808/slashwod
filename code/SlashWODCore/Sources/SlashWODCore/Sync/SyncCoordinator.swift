@@ -4,6 +4,7 @@ import Foundation
 /// 所有成功都来自匹配的领域回执，transport 可达或系统发送完成均不是成功。
 @MainActor
 public final class SyncCoordinator {
+    public var onDeliveryChange: (@MainActor (MessageID, CommandDelivery) -> Void)?
     public private(set) var plan: ConfirmedPlan
     public let sessionID: SessionID
     public private(set) var deliveries: [MessageID: CommandDelivery] = [:]
@@ -84,6 +85,15 @@ public final class SyncCoordinator {
         return try submit(.plan(plan), id: id, using: preparation, isPlan: true)
     }
 
+    /// 完整记录仍走 T06 回执关联；结束后无需保留 HK 镜像会话。
+    @discardableResult
+    public func sendRecord(_ record: TrainingRecord, id: MessageID) throws -> CommandDelivery {
+        guard record.id == sessionID, record.startSnapshot.planVersion == plan.version,
+              record.localSave == .saved else { throw SyncError.identityMismatch }
+        return try submit(.record(record), id: id, using: preparation, isPlan: false,
+                          watchInstruction: "手机暂不可达，记录已保留，请稍后重试")
+    }
+
     @discardableResult
     public func sendCommand(_ command: SessionCommand, id: MessageID) throws -> CommandDelivery {
         guard let mirror, mirror.isReachable else {
@@ -110,7 +120,7 @@ public final class SyncCoordinator {
                         isPlan: Bool, watchInstruction: String? = nil) throws -> CommandDelivery {
         try consume(id)
         guard transport.isReachable else {
-            let failure = OperationFailure.explained("请在手表上操作")
+            let failure = OperationFailure.explained(watchInstruction ?? "请在手表上操作")
             deliveries[id] = .failed(failure)
             if isPlan { plan = try plan.withSyncStatus(.failed(failure)) }
             return deliveries[id]!
@@ -135,6 +145,7 @@ public final class SyncCoordinator {
         if case .mirror = request.channel {
             guard self.generation == generation, mirror?.channel == request.channel else { return }
         }
+        defer { if let delivery = deliveries[id] { onDeliveryChange?(id, delivery) } }
         switch result {
         case .unconfirmed(let issue):
             lastTransportIssue = issue // 保持 awaiting；连错误也不能证明请求未执行。

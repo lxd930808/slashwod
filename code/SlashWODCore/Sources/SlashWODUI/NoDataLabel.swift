@@ -9,9 +9,12 @@ public struct NoDataLabel: View {
 
     public var text: String { "暂无数据" }
 
+    public var accessibilityText: String { text }
+
     public var body: some View {
         Text(verbatim: text)
             .foregroundStyle(SlashWODColor.unknown.color(for: colorScheme))
             .fixedSize(horizontal: false, vertical: true)
+            .accessibilityLabel(Text(verbatim: accessibilityText))
     }
 }

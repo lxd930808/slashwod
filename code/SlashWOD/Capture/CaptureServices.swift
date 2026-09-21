@@ -56,6 +56,20 @@ import SlashWODWorkout
             didChangeAdvice: { [weak coordinator] in coordinator?.refreshConfirmedEffects() },
             didImport: { [weak coordinator] in try coordinator?.restorePendingConnection() })
         try coordinator.restorePendingConnection()
+        // 历史完整记录与当前待练课表独立；不得拿旧训练覆盖当前控制会话身份。
+        var recordReceivers: [SessionID: SyncReceiver] = [:]
+        transport.receiveRecord = { [repository] packet in
+            guard case .record(let record) = packet.message.payload else { throw SyncError.wrongChannel }
+            let receiver: SyncReceiver
+            if let existing = recordReceivers[record.id] { receiver = existing }
+            else {
+                receiver = try SyncReceiver(channel: .preparation, sessionID: record.id,
+                    planVersion: record.startSnapshot.planVersion,
+                    store: WorkoutFileStore(url: root.appendingPathComponent("record-inbox-\(record.id.rawValue).json")))
+                recordReceivers[record.id] = receiver
+            }
+            return try receiver.receiveRecord(packet, repository: repository)
+        }
         transport.activate()
     }
 }

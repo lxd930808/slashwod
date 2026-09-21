@@ -1,0 +1,41 @@
+􁁛  Test run with 26 tests in 4 suites passed after 0.018 seconds.
+􀟈  Suite "T20 V-07 辅助字号与可朗读状态" started.
+􀟈  Test "关键状态显式 accessibilityLabel 绑定且包含状态词" started.
+􀟈  Test "渲染字形断言能检测缺失或被截断的状态，而非只检查图片非空" started.
+􀟈  Test "触控标签实际渲染范围至少 iPhone 44 pt、Watch 52 pt" started.
+􀟈  Test "关键视图 accessibility3/4/5 在手机与手表宽度、浅深色渲染后状态文字仍完整存在" started.
+􀟈  Test case passing 2 arguments size → .accessibility3, scheme → .light to "关键视图 accessibility3/4/5 在手机与手表宽度、浅深色渲染后状态文字仍完整存在" started.
+􀟈  Test case passing 2 arguments size → .accessibility3, scheme → .dark to "关键视图 accessibility3/4/5 在手机与手表宽度、浅深色渲染后状态文字仍完整存在" started.
+􀟈  Test case passing 2 arguments size → .accessibility4, scheme → .dark to "关键视图 accessibility3/4/5 在手机与手表宽度、浅深色渲染后状态文字仍完整存在" started.
+􀟈  Test case passing 2 arguments size → .accessibility4, scheme → .light to "关键视图 accessibility3/4/5 在手机与手表宽度、浅深色渲染后状态文字仍完整存在" started.
+􀟈  Test case passing 2 arguments size → .accessibility5, scheme → .light to "关键视图 accessibility3/4/5 在手机与手表宽度、浅深色渲染后状态文字仍完整存在" started.
+􀟈  Test case passing 2 arguments size → .accessibility5, scheme → .dark to "关键视图 accessibility3/4/5 在手机与手表宽度、浅深色渲染后状态文字仍完整存在" started.
+􁁛  Test "关键状态显式 accessibilityLabel 绑定且包含状态词" passed after 11.039 seconds.
+􁁛  Test "触控标签实际渲染范围至少 iPhone 44 pt、Watch 52 pt" passed after 11.039 seconds.
+􁁛  Test "渲染字形断言能检测缺失或被截断的状态，而非只检查图片非空" passed after 11.039 seconds.
+􁁛  Test "关键视图 accessibility3/4/5 在手机与手表宽度、浅深色渲染后状态文字仍完整存在" with 6 test cases passed after 11.039 seconds.
+􁁛  Suite "T20 V-07 辅助字号与可朗读状态" passed after 11.040 seconds.
+􁁛  Test run with 20 tests in 2 suites passed after 11.040 seconds.
+􁁛  Test run with 22 tests in 3 suites passed after 0.004 seconds.
+􀟈  Suite "T20 Watch → iPhone 完整记录交付" started.
+􀟈  Test "成功落盘：匹配 applied 回执后 Watch 才显示已同步，完整曲线分段与快照不丢失" started.
+􀟈  Test "失败保留可重试：手机落盘失败不回成功，Watch 重启仍有完整记录并可主动重试" started.
+􀟈  Test "手机回执账本写失败后以持久记录恢复，不覆盖补记、不重复 stage 记录" started.
+􀟈  Test "伪造或不匹配回执不能冒报同步；确认状态落盘失败也可重试" started.
+􀟈  Test "断连与回执丢失保持未同步/待确认，重连不自动重发，手动重试幂等" started.
+􀟈  Test "中断记录同样交付，健康不适用且保持最后可靠截止、不补未知尾部" started.
+􀟈  Test "同身份不同完整记录拒绝，不覆盖首条结果；错误会话不会得到 applied" started.
+􀟈  Test "重复幂等：重复包、回执丢失后的新消息及重启都只有一条训练，手机补记不被覆盖" started.
+􀟈  Test "待交付快照写失败不发送；历史多条记录独立保留，后续健康更新不修改重试 payload" started.
+􁁛  Test "成功落盘：匹配 applied 回执后 Watch 才显示已同步，完整曲线分段与快照不丢失" passed after 0.004 seconds.
+􁁛  Test "伪造或不匹配回执不能冒报同步；确认状态落盘失败也可重试" passed after 0.004 seconds.
+􁁛  Test "断连与回执丢失保持未同步/待确认，重连不自动重发，手动重试幂等" passed after 0.005 seconds.
+􁁛  Test "中断记录同样交付，健康不适用且保持最后可靠截止、不补未知尾部" passed after 0.006 seconds.
+􁁛  Test "同身份不同完整记录拒绝，不覆盖首条结果；错误会话不会得到 applied" passed after 0.006 seconds.
+􁁛  Test "重复幂等：重复包、回执丢失后的新消息及重启都只有一条训练，手机补记不被覆盖" passed after 0.007 seconds.
+􁁛  Test "待交付快照写失败不发送；历史多条记录独立保留，后续健康更新不修改重试 payload" passed after 0.007 seconds.
+􁁛  Test "手机回执账本写失败后以持久记录恢复，不覆盖补记、不重复 stage 记录" passed after 0.093 seconds.
+􁁛  Test "失败保留可重试：手机落盘失败不回成功，Watch 重启仍有完整记录并可主动重试" passed after 0.093 seconds.
+􁁛  Suite "T20 Watch → iPhone 完整记录交付" passed after 0.093 seconds.
+􁁛  Test run with 107 tests in 9 suites passed after 0.221 seconds.
+􁁛  Test run with 172 tests in 11 suites passed after 8.923 seconds.

@@ -58,7 +58,7 @@ struct AbilityCandidateForm: View {
                     Text("录入日期：\(ReviewText.day(enteredOn))").font(.caption)
                 }
                 if let failure { ReviewNotice(failure) }
-                Button("加入核对，尚不更新档案") { submit() }.buttonStyle(.borderedProminent).frame(minHeight: 44)
+                Button("加入核对，尚不更新档案") { submit() }.buttonStyle(AccessibleButtonStyle(bordered: true)).frame(minHeight: 44)
             }.navigationTitle("填写能力指标")
                 .toolbar { ToolbarItem(placement: .cancellationAction) { Button("取消") { dismiss() } } }
         }

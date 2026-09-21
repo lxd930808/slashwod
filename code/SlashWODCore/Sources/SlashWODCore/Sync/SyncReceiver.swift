@@ -140,6 +140,52 @@ public final class SyncReceiver {
         }
     }
 
+    /// 历史记录接收使用独立的 session/version 接收器，不改变当前训练的控制关联。
+    /// 记录是幂等数据写入，不沿用不可重放的设备命令预留执行规则。
+    public func receiveRecord(_ packet: SyncPacket, repository: any TrainingRepository) throws -> SyncPacket? {
+        guard channel == .preparation, packet.channel == channel,
+              case .record(let record) = packet.message.payload else { throw SyncError.wrongChannel }
+        guard record.id == context.sessionID, record.startSnapshot.planVersion == context.planVersion,
+              packet.message.sessionID == record.id, packet.message.planVersion == record.startSnapshot.planVersion,
+              record.localSave == .saved else { throw SyncError.identityMismatch }
+        guard packet.sequence > 0 else { throw SyncError.invalidSequence }
+        if let entry = inbox.entries.first(where: { $0.packet.message.id == packet.message.id }) {
+            guard entry.packet == packet else { return try reply(packet, .rejected(.explained("消息身份冲突"))) }
+            if let receipt = entry.receipt { return try reply(packet, receipt) }
+        }
+        // 新消息 ID 的主动重试也必须匹配第一次交付的完整快照。
+        if let original = inbox.entries.first(where: { if case .record = $0.packet.message.payload { true } else { false } }) {
+            guard original.packet.message.payload == packet.message.payload else {
+                return try reply(packet, .rejected(.explained("训练记录身份冲突")))
+            }
+            if original.receipt == .applied {
+                return try reply(packet, .applied) // 不覆盖手机之后的补记，也不复活已删除的记录。
+            }
+        } else {
+            var reserved = inbox
+            reserved.entries.append(.init(packet: packet, receipt: nil))
+            try commit(reserved)
+        }
+        let staged = try record.deliveryCopy(localSave: .notSaved, phoneSync: .acknowledged)
+        // 若训练库已提交但回执账本提交失败，允许核对持久事实后完成回执。
+        // 只忽略手机可编辑的补记；其余字段必须与收到的快照一致。
+        if let durable = try repository.durableRecord(id: record.id), durable.localSave == .saved,
+           try durable.deliveryCopy(localSave: .notSaved, phoneSync: .acknowledged, notes: record.notes) == staged {
+            _ = try repository.stage(durable.deliveryCopy(localSave: .notSaved, phoneSync: .acknowledged))
+        } else {
+            _ = try repository.stage(staged)
+            _ = try repository.retry(id: record.id)
+        }
+        guard try repository.durableRecord(id: record.id)?.localSave == .saved else {
+            throw PersistenceError.storageUnavailable
+        }
+        var completed = inbox
+        let index = completed.entries.firstIndex { if case .record = $0.packet.message.payload { true } else { false } }!
+        completed.entries[index].receipt = .applied
+        try commit(completed)
+        return try reply(packet, .applied)
+    }
+
     private func commitRejection(_ packet: SyncPacket, _ failure: OperationFailure) throws -> SyncPacket {
         let result = CommandReceipt.rejected(failure)
         var next = inbox

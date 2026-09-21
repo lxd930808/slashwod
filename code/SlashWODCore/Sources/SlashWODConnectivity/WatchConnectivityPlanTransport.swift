@@ -9,6 +9,7 @@ import SlashWODCore
 public final class WatchConnectivityPlanTransport: NSObject, DeviceSyncTransport, HealthDeletionTransport, WCSessionDelegate {
     public let channel = SyncChannel.preparation
     public var receiveHealthDeletion: (@MainActor (SessionID, HealthWorkoutID?) async throws -> HealthDeletionStatus)?
+    public var receiveRecord: (@MainActor (SyncPacket) throws -> SyncPacket?)?
     public var receivePlan: (@MainActor (SyncPacket) async throws -> SyncPacket?)?
     public var reportIssue: (@MainActor (OperationFailure) -> Void)?
     private let session: WCSession
@@ -30,8 +31,8 @@ public final class WatchConnectivityPlanTransport: NSObject, DeviceSyncTransport
 
     public func send(_ packet: SyncPacket,
                      completion: @escaping @MainActor @Sendable (SyncTransportResult) -> Void) {
-        guard packet.channel == .preparation, case .plan = packet.message.payload else {
-            completion(.notSent(.explained("WatchConnectivity 只传输训练前课表")))
+        guard packet.channel == .preparation, Self.supports(packet.message.payload) else {
+            completion(.notSent(.explained("WatchConnectivity 只传输课表和完成记录")))
             return
         }
         guard isReachable else {
@@ -40,16 +41,20 @@ public final class WatchConnectivityPlanTransport: NSObject, DeviceSyncTransport
         }
         let data: Data
         do { data = try JSONEncoder().encode(packet) }
-        catch { completion(.notSent(.explained("课表编码失败"))); return }
+        catch { completion(.notSent(.explained("同步消息编码失败"))); return }
         session.sendMessageData(data, replyHandler: { @Sendable data in
             let result: SyncTransportResult
             do { result = .reply(try JSONDecoder().decode(SyncPacket.self, from: data)) }
-            catch { result = .unconfirmed(.explained("无法验证课表回执")) }
+            catch { result = .unconfirmed(.explained("无法验证同步回执")) }
             Task { @MainActor in completion(result) }
         }, errorHandler: { @Sendable _ in
             // Apple 的 errorHandler 同时覆盖发送失败与回执失败，不能据此确认“未送达”。
-            Task { @MainActor in completion(.unconfirmed(.explained("课表尚未确认送达"))) }
+            Task { @MainActor in completion(.unconfirmed(.explained("同步消息尚未确认送达"))) }
         })
+    }
+
+    private static func supports(_ payload: DevicePayload) -> Bool {
+        switch payload { case .plan, .record: true; case .command, .receipt: false }
     }
 
     private struct DeletionRequest: Codable {
@@ -86,15 +91,19 @@ public final class WatchConnectivityPlanTransport: NSObject, DeviceSyncTransport
                     return
                 }
                 let packet = try JSONDecoder().decode(SyncPacket.self, from: messageData)
-                guard packet.channel == .preparation, case .plan = packet.message.payload,
-                      let receivePlan else {
+                guard packet.channel == .preparation else { throw SyncError.wrongChannel }
+                if case .record = packet.message.payload {
+                    if let receipt = try receiveRecord?(packet) { reply.call(try JSONEncoder().encode(receipt)) }
+                    return
+                }
+                guard case .plan = packet.message.payload, let receivePlan else {
                     reportIssue?(.explained("收到不支持的课表消息"))
                     return
                 }
                 if let receipt = try await receivePlan(packet) {
                     reply.call(try JSONEncoder().encode(receipt))
                 }
-            } catch { reportIssue?(.explained("课表接收或持久化失败，未确认同步")) }
+            } catch { reportIssue?(.explained("消息接收或持久化失败，未确认同步")) }
         }
     }
 

@@ -11,7 +11,7 @@ struct CaptureReviewView: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 14) {
-            HStack {
+            AdaptiveRow {
                 Text(model.unsavedEdits.isEmpty ? "草稿已自动保存" : "有修改尚未保存")
                     .font(.caption).foregroundStyle(color(.textSecondary))
                 Spacer()
@@ -30,7 +30,7 @@ struct CaptureReviewView: View {
                         .font(.footnote)
                     ForEach(group.sources, id: \.id) { source in
                         Button(source.text) { run { try model.resolve(group.id, sourceIDs: [source.id]) } }
-                            .buttonStyle(.bordered).frame(minHeight: 44)
+                            .buttonStyle(AccessibleButtonStyle(bordered: true)).frame(minHeight: 44)
                     }
                     Button("并非重复，全部保留后编辑") {
                         run { try model.resolve(group.id, sourceIDs: Set(group.sources.map(\.id))) }
@@ -52,7 +52,7 @@ struct CaptureReviewView: View {
     }
     private func section(_ part: TrainingPart) -> some View {
         VStack(alignment: .leading, spacing: 9) {
-            HStack(spacing: 8) {
+            AdaptiveRow(spacing: 8) {
                 RoundedRectangle(cornerRadius: 2).fill(color(.accent)).frame(width: 4, height: 15)
                 Text(part.captureTitle).font(.headline)
             }
@@ -70,11 +70,11 @@ struct CaptureReviewView: View {
                         Label("单位未明确", systemImage: "exclamationmark.circle").font(.subheadline)
                         Text("请在对应重量后补上单位，或保留原文确认。")
                             .font(.caption)
-                        HStack {
+                        AdaptiveRow {
                             unitMenu("kg", part: part, text: section.text)
                             unitMenu("lb", part: part, text: section.text)
                             Button("保留原文") { run { try model.edit(part, text: section.text, unitStatus: .unspecified) } }
-                        }.buttonStyle(.bordered).frame(minHeight: 44).disabled(model.unsavedEdits[part] != nil)
+                        }.buttonStyle(AccessibleButtonStyle(bordered: true)).frame(minHeight: 44).disabled(model.unsavedEdits[part] != nil)
                     }.padding(10).foregroundStyle(color(.attention))
                         .background(color(.attention).opacity(0.10), in: RoundedRectangle(cornerRadius: 12))
                 }
@@ -138,7 +138,7 @@ private struct MovementLinkSheet: View {
                 Section("选择要关联的原文") {
                     ForEach(Array(lines.enumerated()), id: \.offset) { row in
                         Button { selectedLine = row.element } label: {
-                            HStack { Text(row.element); if selectedLine == row.element { Image(systemName: "checkmark") } }
+                            AdaptiveRow { Text(row.element); if selectedLine == row.element { Image(systemName: "checkmark") } }
                         }
                     }
                 }

@@ -28,7 +28,13 @@ struct SlashWODWatchApp: App {
                             }
                             .id(workout.revision)
                         }
-                        if let issue = workout.issue ?? workout.controller?.lastIssue { Text(issue).font(.caption) }
+                        if workout.controller?.state.phase == .finished {
+                            Button("重试本地保存") { workout.retryLocalSave() }
+                        }
+                        if let delivery = workout.recordDelivery {
+                            RecordDeliveryList(delivery: delivery, retry: workout.retryRecordDelivery)
+                        }
+                        if let issue = workout.issue ?? workout.controller?.lastIssue { ReviewNotice(issue) }
                         EstimatedTitleLabel("活动热量")
                         NoDataLabel()
                         StatusBadge(state: .unconfirmed)
@@ -37,12 +43,24 @@ struct SlashWODWatchApp: App {
                     .padding()
                 }
             }
-            .id(workout.revision)
+            .buttonStyle(AccessibleButtonStyle(minimum: 52))
+            .monospacedDigit()
             .foregroundStyle(SlashWODColor.textPrimary.color(for: .dark))
             .preferredColorScheme(.dark)
             .onChange(of: scenePhase) { _, phase in
                 if phase == .active { Task { await workout.retryHealthWrites() } }
             }
         }
+    }
+}
+
+private struct RecordDeliveryList: View {
+    @ObservedObject var delivery: TrainingRecordDelivery
+    let retry: (SessionID) -> Void
+    var body: some View {
+        ForEach(delivery.items) { item in
+            WatchRecordDeliveryView(record: item.record, status: item.status) { retry(item.id) }
+        }
+        if let issue = delivery.issue { ReviewNotice(issue) }
     }
 }

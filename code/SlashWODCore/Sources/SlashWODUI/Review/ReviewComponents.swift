@@ -7,6 +7,7 @@ public struct ReviewCard<Content: View>: View {
     public init(@ViewBuilder content: () -> Content) { self.content = content() }
     public var body: some View {
         VStack(alignment: .leading, spacing: 12) { content }
+            .fixedSize(horizontal: false, vertical: true)
             .frame(maxWidth: .infinity, alignment: .leading).padding(16)
             .background(SlashWODColor.card.color(for: scheme), in: RoundedRectangle(cornerRadius: 20))
     }
@@ -23,6 +24,8 @@ public struct ReviewPage<Content: View>: View {
         .background(SlashWODColor.background.color(for: scheme))
         .foregroundStyle(SlashWODColor.textPrimary.color(for: scheme))
         .tint(SlashWODColor.accent.color(for: scheme))
+        .buttonStyle(AccessibleButtonStyle())
+        .monospacedDigit()
     }
 }
 
@@ -30,10 +33,13 @@ public struct ReviewNotice: View {
     @Environment(\.colorScheme) private var scheme
     let text: String
     public init(_ text: String) { self.text = text }
+    public var accessibilityText: String { text }
     public var body: some View {
         Label(text, systemImage: "exclamationmark.circle").font(.footnote)
             .foregroundStyle(SlashWODColor.attention.color(for: scheme))
             .fixedSize(horizontal: false, vertical: true)
+            .accessibilityElement(children: .ignore)
+            .accessibilityLabel(Text(verbatim: accessibilityText))
     }
 }
 

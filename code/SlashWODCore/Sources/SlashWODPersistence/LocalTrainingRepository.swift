@@ -114,6 +114,14 @@ import Observation
         try persist(document.replacing(abilities: profile))
     }
 
+    /// 只能由 T06 已核实 applied 的记录交付回调调用。
+    public func confirmPhoneDelivery(_ id: SessionID) throws {
+        let record = try find(id)
+        guard record.localSave == .saved else { throw PersistenceError.invalidSaveState }
+        if record.phoneSync == .acknowledged { return }
+        try persist(document.replacing(record.deliveryCopy(localSave: .saved, phoneSync: .acknowledged)))
+    }
+
     public func updateHealth(_ status: EndedHealthWriteStatus, for id: SessionID) throws {
         let original = try find(id)
         guard let end = original.endedAt, original.localSave == .saved else { throw PersistenceError.invalidSaveState }

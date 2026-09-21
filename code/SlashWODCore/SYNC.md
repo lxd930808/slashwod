@@ -45,3 +45,18 @@
 `DeterministicSyncTransport.faults` 按顺序选择 deliver、notDelivered、replyLost、duplicate、hold；全部由 `deliver(at:)` 手动推进。选择索引可复现乱序，传旧版本 payload 可复现过期；`disconnect()` 丢弃尚未交付的包并报告未知，`reconnect()` 只恢复可达性，不发送任何包。`injectReply` 用于旧代次／错误身份／重复回调。submitted、delivered、inFlightCount、queuedForReconnectCount 与执行器效果都可断言；测试不只检查返回了失败。
 
 没有新增依赖、自动重试规则或超时值。待确认的是用户如何处置长期待确认（核对入口／主动再次操作的提示）、心率未更新阈值；时间对齐和并发编辑／开练的设备证据由 T07 真机验证后落实。本层保持未知，不将缺省参数当产品决定。
+
+## T20 完整记录交付（2026-09-21）
+
+前文“适配器只允许 plan”是 T06 交付时的边界；本任务沿用现有 `preparation` WC 通道扩展接纳 T02 已预留的 `DevicePayload.record`。`SyncCoordinator.sendRecord` 仍通过原 `submit/receive` 校验通道、序号、消息、会话与版本；`confirmed(rejected)` 不是同步成功。没有新传输协议、遥控队列或 T02 schema 变更。
+
+- `TrainingRecordDelivery` 是 T06 的业务接线，使用独立 `record-delivery.json` 保存完整已本地保存的快照与原 `WatchToPhoneSyncStatus`。先持久保存待确认状态才发送，只有匹配 applied 回执且本机确认状态提交成功后展示已同步。首次快照冻结，后续健康补存不改写在途 payload；不承诺本次快照之后的健康状态增量同步。
+- 初始化/重连不会重发已有条目。Watch 正常完成回调与中断后的状态回调入账；启动时从本地训练库补齐尚未入账的记录。失败/待确认条目可主动重试，新消息 ID 仍由同一协调器机制处理；旧尝试回调不能改变新尝试。当前 journal 更换不删除历史待交付快照。
+- 手机每条历史记录使用独立的 T06 `SyncReceiver` 和 `record-inbox-<session>.json`，不修改当前待练/控制会话的预期身份。这里从完整 record 信封建立的是历史数据的接收上下文，不授予开练/控制资格。
+- `receiveRecord` 先保存原始快照身份证据，再调用 T05 `stage` 与 `retry`；持久库确认 `.saved` 后才保存 applied 回执。记录是可幂等重复提交的数据，设备控制仍保持 T06 原来的 at-most-once 规则。训练库提交、回执账本提交之间失败后可再次核验落盘事实；不重复建立记录、不覆盖手机后续补记、不复活已删除记录，同身份不同 payload 明确拒绝。
+- Watch 库和交付账本的确认提交失败时保留待确认和重试入口。手机入库的同步状态代表本机已收妥，不代表 Watch 已收到回执。中断的 `TrainingConclusion` 原样交付，健康状态仍为 `.notApplicable`。
+- `CaptureServices` 配置接收器，iPhone App 初始化即创建这一份服务，覆盖后台启动注册；Watch 仍使用原有 `WatchConnectivityPlanTransport`。真实激活时序、后台唤起、长训练消息体大小上限、锁定落盘与收发延迟转 T21，不能由通用模拟器构建证明。
+
+Apple 依据仍为上文 `sendMessageData` 文档；本次重查 iPhoneOS 27 SDK 的 `WCSession.h:93-97`：errorHandler 同时可能表示发送失败或回执失败，因此提交后的错误继续保持 awaiting，不推断未送达。仅用当前 sendMessageData 接口，无后台文件转移或分包后备机制；若系统拒绝大消息则完整保留并显示可重试，最大可交付训练规模须真机测量。
+
+具名故障注入测试见 `RecordDeliveryTests.swift`，实际检查记录见任务 [019](../../codingplan/019-端到端接线与无障碍.md)。本链路已接线并通过假设备/磁盘验证；当前 Watch App 尚有占位页、准备接收及完整训练 UI 的既有缺口，不能据此宣称整套 AC-24 已打通。

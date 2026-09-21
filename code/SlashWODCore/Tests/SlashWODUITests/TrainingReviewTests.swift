@@ -4,7 +4,7 @@ import SlashWODUI
 import SwiftUI
 import Testing
 
-private enum ReviewFixture {
+enum ReviewFixture {
     static var calendar: Calendar {
         var value = Calendar(identifier: .gregorian); value.timeZone = TimeZone(secondsFromGMT: 0)!; return value
     }

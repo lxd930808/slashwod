@@ -17,6 +17,7 @@ final class WatchWorkoutRuntime {
     private let device = HealthKitWorkoutDevice()
     private let preparation = WatchConnectivityPlanTransport()
     private var health: HealthCoordinator?
+    private(set) var recordDelivery: TrainingRecordDelivery?
     private var repository: LocalTrainingRepository?
     private var mirror: WorkoutMirrorBinding?
     private var coordinator: SyncCoordinator?
@@ -54,6 +55,10 @@ final class WatchWorkoutRuntime {
         let repository = try LocalTrainingRepository(store: SwiftDataDocumentStore(url: directory.appending(path: "trainings.store")),
                                                      initialData: initial)
         self.repository = repository
+        let delivery = try TrainingRecordDelivery(store: WorkoutFileStore(url: directory.appending(path: "record-delivery.json")),
+                                                  transport: preparation)
+        delivery.onConfirmed = { [weak repository] id in try repository?.confirmPhoneDelivery(id) }
+        recordDelivery = delivery
         let health = try HealthCoordinator(repository: repository, service: HealthKitHealthService(),
             journalStore: WorkoutFileStore(url: directory.appending(path: "health-journal.json")))
         self.health = health
@@ -78,8 +83,13 @@ final class WatchWorkoutRuntime {
         next.onLocalCompletion = { [weak self] id in
             do { try await self?.health?.localTrainingEnded(id) }
             catch { self?.issue = "App 记录已保留，健康保存尚未确认：\(error)" }
+            self?.retainCompletedRecords()
         }
-        next.onChange = { [weak self] in self?.revision += 1 }
+        next.onChange = { [weak self] in
+            self?.revision += 1
+            // 中断路径不一定调用 completeEnd；本地保存后同样进入交付入口。
+            if self?.controller?.state.completion?.conclusion.isInterrupted == true { self?.retainCompletedRecords() }
+        }
         controller = next
         Task { [weak self] in await self?.retryHealthWrites() }
         if let id = next.state.id ?? startID {
@@ -96,6 +106,24 @@ final class WatchWorkoutRuntime {
             }
             try await health?.retryRecoverableWrites()
         } catch { issue = "健康保存尚未确认：\(error)" }
+        retainCompletedRecords()
+    }
+    private func retainCompletedRecords() {
+        guard let repository, let recordDelivery else { return }
+        do {
+            // 重启也从所有本地已保存记录补齐入账，不能只保留最新一次 journal。
+            for record in repository.snapshot().contents.trainings where record.localSave == .saved {
+                if try recordDelivery.retain(record) { try recordDelivery.retry(record.id) }
+            }
+        } catch { issue = "训练记录仍保留，未同步到手机：\(error)" }
+    }
+    func retryRecordDelivery(_ id: SessionID) {
+        do { try recordDelivery?.retry(id) }
+        catch { issue = "记录交付仍待确认，稍后可重试：\(error)" }
+    }
+    func retryLocalSave() {
+        do { try controller?.preserveCompletion(); retainCompletedRecords() }
+        catch { issue = "本地保存尚未完成，训练恢复资料仍保留：\(error)" }
     }
     private func bindMirror(_ channel: HealthKitMirrorChannel) {
         guard let controller, let coordinator, let receiver else { return }

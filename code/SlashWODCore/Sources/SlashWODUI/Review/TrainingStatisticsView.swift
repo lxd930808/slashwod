@@ -2,6 +2,7 @@ import SlashWODCore
 import SwiftUI
 
 public struct TrainingStatisticsView: View {
+    @Environment(\.dynamicTypeSize) private var size
     @Environment(\.colorScheme) private var scheme
     private let records: [TrainingRecord]
     private let calendar: Calendar
@@ -17,7 +18,7 @@ public struct TrainingStatisticsView: View {
     }
     public var body: some View {
         ReviewPage {
-            HStack {
+            AdaptiveRow {
                 Button { moveMonth(-1) } label: { Image(systemName: "chevron.left").frame(width: 44, height: 44) }
                     .accessibilityLabel("上个月")
                 Spacer()
@@ -52,7 +53,24 @@ public struct TrainingStatisticsView: View {
            let range = calendar.range(of: .day, in: .month, for: displayedMonth) {
             let leading = (calendar.component(.weekday, from: interval.start) - calendar.firstWeekday + 7) % 7
             ReviewCard {
-                LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 0), count: 7), spacing: 4) {
+                if size.isAccessibilitySize {
+                    ForEach(Array(range), id: \.self) { number in
+                        if let day = try? CalendarDay(year: calendar.component(.year, from: interval.start),
+                                                       month: calendar.component(.month, from: interval.start), day: number) {
+                            let entries = value.recordsByDay[day] ?? []
+                            NavigationLink {
+                                TrainingDayListView(day: day, records: entries, calendar: calendar,
+                                    catalog: catalog, onDelete: onDelete, onNotes: onNotes)
+                            } label: {
+                                Text("\(number) 日 · \(entries.isEmpty ? "无训练记录" : "\(entries.count) 次训练")\(entries.contains { $0.conclusion.isInterrupted } ? " · 训练中断" : "")")
+                                    .fixedSize(horizontal: false, vertical: true)
+                            }
+                        }
+                    }
+                } else {
+                // 横向容器在较窄设备仍提供完整 44 pt 日历命中区域。
+                ScrollView(.horizontal) {
+                LazyVGrid(columns: Array(repeating: GridItem(.flexible(minimum: 44), spacing: 0), count: 7), spacing: 4) {
                     ForEach(0..<7, id: \.self) { index in
                         Text(calendar.veryShortWeekdaySymbols[(index + calendar.firstWeekday - 1) % 7]).font(.caption)
                     }
@@ -74,16 +92,19 @@ public struct TrainingStatisticsView: View {
                             .accessibilityLabel("\(ReviewText.day(day))，\(entries.isEmpty ? "无训练记录" : "有训练记录，查看列表")\(entries.contains { $0.conclusion.isInterrupted } ? "，含中断记录" : "")")
                         }
                     }
+                }.frame(minWidth: 308)
+                }
                 }
                 Text("点击日期查看当天各次训练").font(.caption)
                     .foregroundStyle(SlashWODColor.textSecondary.color(for: scheme))
-                HStack { Label("有训练", systemImage: "circle.fill"); Label("含中断记录", systemImage: "exclamationmark.circle.fill") }.font(.caption)
+                AdaptiveRow { Label("有训练", systemImage: "circle.fill"); Label("含中断记录", systemImage: "exclamationmark.circle.fill") }.font(.caption)
             }
         }
     }
 }
 
 public struct MonthSummaryCard: View {
+    @Environment(\.dynamicTypeSize) private var size
     @Environment(\.colorScheme) private var scheme
     public let presentation: MonthlyPresentation
     public init(_ presentation: MonthlyPresentation) { self.presentation = presentation }
@@ -91,7 +112,7 @@ public struct MonthSummaryCard: View {
         ReviewCard {
             Text(presentation.heading).font(.headline)
             if let policy = presentation.policyNotice { Text(policy).font(.footnote) }
-            LazyVGrid(columns: [GridItem(.adaptive(minimum: 140), alignment: .leading)], alignment: .leading, spacing: 18) {
+            LazyVGrid(columns: size.isAccessibilitySize ? [GridItem(.flexible(), alignment: .leading)] : [GridItem(.adaptive(minimum: 140), alignment: .leading)], alignment: .leading, spacing: 18) {
                 VStack(alignment: .leading) { Text("训练天数").font(.caption); Text("\(presentation.totals.trainingDays) 天").font(.title3.bold()).monospacedDigit() }
                 VStack(alignment: .leading) { Text("训练次数").font(.caption); Text("\(presentation.totals.trainingCount) 次").font(.title3.bold()).monospacedDigit() }
                 VStack(alignment: .leading) { Text("累计时长").font(.caption); DurationSummaryView(presentation.totals.duration, showCompleteness: false) }

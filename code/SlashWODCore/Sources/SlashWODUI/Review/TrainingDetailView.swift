@@ -17,7 +17,7 @@ public struct TrainingDetailView: View {
     public var body: some View {
         ReviewPage {
             Text(record.startedAt, format: .dateTime.year().month().day().hour().minute()).font(.headline)
-            if record.conclusion.isInterrupted { ReviewNotice("中断记录 · 数据不完整，仅保留至最后可靠时点") }
+            TrainingRecordStatusView(record)
             switch Result(catching: { try TrainingStatistics.review(for: record, calendar: calendar) }) {
             case .success(let review):
                 ReviewCard {
@@ -44,7 +44,7 @@ public struct TrainingDetailView: View {
                 ReviewNotice("统计暂不可用，原始记录仍保留。未用 0 替代缺失结果。")
             }
             ReviewCard {
-                HStack {
+                AdaptiveRow {
                     Text("实际完成补记").font(.headline)
                     Spacer()
                     Button("编辑") { onNotes(record) }.frame(minHeight: 44)

@@ -120,13 +120,13 @@ struct CaptureFlowView: View {
                         .font(.headline)
                     Text("继续上次的草稿，或明确放弃后重新录入。首版同时只保留一份草稿。")
                         .font(.subheadline)
-                    HStack {
+                    AdaptiveRow {
                         Button("继续草稿") { perform { try model.resume(); existing = false } }
                         Button("放弃并重新录入") { discard = true }
-                    }.buttonStyle(.bordered).frame(minHeight: 44)
+                    }.buttonStyle(AccessibleButtonStyle(bordered: true)).frame(minHeight: 44)
                 }.padding(14).background(color(.attention).opacity(0.10), in: RoundedRectangle(cornerRadius: 16))
             }
-            HStack {
+            AdaptiveRow {
                 Text("本次图片").font(.headline)
                 Spacer()
                 Text("\(model.draft?.images.references.count ?? 0) / 5").monospacedDigit()
@@ -143,13 +143,13 @@ struct CaptureFlowView: View {
             }
             Text("单次最多 5 张，拍照与相册合并计算。移除一张后可再添加，不会静默丢弃。")
                 .font(.footnote).foregroundStyle(color(.textSecondary))
-            HStack {
+            AdaptiveRow {
                 Button { openCamera() } label: { Label("拍照", systemImage: "camera").frame(maxWidth: .infinity, minHeight: 44) }
                 PhotosPicker(selection: $photos, maxSelectionCount: max(1, 5 - (model.draft?.images.references.count ?? 0)),
                              matching: .images) {
                     Label("从相册选择", systemImage: "photo").frame(maxWidth: .infinity, minHeight: 44)
                 }
-            }.buttonStyle(.bordered).disabled(full || importing || existing)
+            }.buttonStyle(AccessibleButtonStyle(bordered: true)).disabled(full || importing || existing)
             if importing { ProgressView("正在保存所选图片") }
             Button("手动填写训练内容") { model.useManualEntry(); existing = false }
                 .frame(minHeight: 44).disabled(importing || (existing && model.review == nil))
@@ -185,7 +185,7 @@ struct CaptureFlowView: View {
             if let failure = model.failure {
                 StatusBadge(state: .failure)
                 Text(failure)
-                Button("重试解析") { startParsing() }.buttonStyle(.bordered)
+                Button("重试解析") { startParsing() }.buttonStyle(AccessibleButtonStyle(bordered: true))
             } else { ProgressView().accessibilityLabel("解析中，尚未完成") }
             VStack(alignment: .leading, spacing: 20) {
                 Label("识别本次图片中的文字", systemImage: "text.viewfinder")
