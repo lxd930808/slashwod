@@ -1,0 +1,256 @@
+import Foundation
+import SlashWODCore
+import SlashWODUI
+import SlashWODWorkout
+import SlashWODWorkoutTestSupport
+import SlashWODPersistenceTestSupport
+import SwiftUI
+import Testing
+
+@MainActor private final class WatchUIRig {
+    let disk = FaultInjectingDocumentStore.Disk()
+    let device = FakeWorkoutDevice()
+    let plan: ConfirmedPlan
+    let id = SessionID(UUID())
+    var controller: WorkoutController
+    static func date(_ seconds: Double) -> Date { Date(timeIntervalSince1970: 1_790_000_000 + seconds) }
+    init(sync: PlanSyncStatus? = nil, emptyFirst: Bool = false, emptyAll: Bool = false) throws {
+        let version = PlanVersionID(UUID())
+        let section = TrainingSection(text: "虚构课表 5 × 5", unitStatus: .unspecified)
+        let empty = TrainingSection(text: " \n ", unitStatus: .notApplicable)
+        plan = try ConfirmedPlan(id: PlanID(UUID()), version: version,
+            enteredOn: CalendarDay(year: 2026, month: 9, day: 21),
+            content: TrainingContent(strengthAndSkill: emptyFirst || emptyAll ? empty : section,
+                wod: emptyAll ? empty : section, conditioning: emptyAll ? empty : section),
+            watchSync: sync ?? .acknowledged(version: version),
+            recommendations: RecommendationSet(items: [], insufficient: [], freshness: .current, generation: .notRequested))
+        controller = try WorkoutController(plan: plan, device: device,
+            store: WorkoutJournalStore(store: FaultInjectingDocumentStore(disk: disk)))
+    }
+    var view: WatchWorkoutPresentation { WatchWorkoutPresentation(controller: controller, hasPreparedIdentity: true) }
+    func start() async throws { try await controller.start(id: id, at: Self.date(0)) }
+    func proof(_ seconds: Double) -> WorkoutEvidence {
+        WorkoutEvidence(identity: WorkoutIdentity(id: id, version: plan.version, startedAt: Self.date(0)),
+            timing: controller.state.timing, through: Self.date(seconds))
+    }
+    func command(_ command: WatchWorkoutCommand, _ seconds: Double) async throws {
+        device.proof = proof(seconds)
+        try await command.perform(on: controller, at: Self.date(seconds))
+    }
+    func checkpoint(_ seconds: Double) throws {
+        device.proof = proof(seconds); try controller.checkpoint(at: Self.date(seconds))
+    }
+    func restart() throws {
+        controller = try WorkoutController(plan: plan, device: device,
+            store: WorkoutJournalStore(store: FaultInjectingDocumentStore(disk: disk)))
+    }
+}
+
+@MainActor struct WatchWorkoutViewTests {
+    @Test("未同步的所有状态均无开始入口", arguments: [PlanSyncStatus.notRequested,
+        .awaitingAcknowledgement(MessageID(UUID())), .failed(.explained("虚构失败"))])
+    func unsyncedNeverOffersStart(sync: PlanSyncStatus) async throws {
+        let r = try WatchUIRig(sync: sync)
+        #expect(r.view.screen == .blocked)
+        #expect(!r.view.canStart)
+        await #expect(throws: SessionRejection.planNotSynced(sync)) { try await r.start() }
+        #expect(r.device.effects.isEmpty)
+    }
+    @Test("没有课表、旧就绪标签但未核实身份、全空课表均不能开始")
+    func missingIdentityCannotUseOldPlan() throws {
+        #expect(WatchWorkoutPresentation(controller: nil, hasPreparedIdentity: false).screen == .blocked)
+        let r = try WatchUIRig()
+        let old = WatchWorkoutPresentation(controller: r.controller, hasPreparedIdentity: false)
+        #expect(!old.canStart)
+        #expect(old.screen == .blocked)
+        #expect(try WatchUIRig(emptyAll: true).view.screen == .blocked)
+    }
+    @Test("默认首个有内容部分；选择不开始、不产生分段")
+    func startSelectionUsesController() async throws {
+        let r = try WatchUIRig(emptyFirst: true)
+        #expect(r.view.screen == .start)
+        #expect(r.view.state.availableParts == [.wod, .conditioning])
+        #expect(r.view.state.selectedStart == .wod)
+        try await r.command(.selectStart(.conditioning), 0)
+        #expect(r.view.state.selectedStart == .conditioning)
+        #expect(r.device.effects.isEmpty)
+        await #expect(throws: SessionRejection.emptyPart(.strengthAndSkill)) {
+            try await r.command(.selectStart(.strengthAndSkill), 0)
+        }
+        try await r.start()
+        #expect(r.view.screen == .live)
+        #expect(r.view.state.currentPart == .conditioning)
+        #expect(r.view.nextPart == nil)
+    }
+    @Test("映射直接读取控制器，浏览和重复读取不改变时间线")
+    func projectionNeverMaintainsTrainingState() async throws {
+        let r = try WatchUIRig(); let presentation = r.view
+        try await r.start(); try r.checkpoint(30)
+        let before = r.controller.state
+        #expect(presentation.screen == .live)
+        #expect(presentation.totalDuration == 30)
+        #expect(presentation.stageDuration == 30)
+        _ = presentation.state.availableParts.map { presentation.state.plan?.content[$0] }
+        _ = presentation.heartRate; _ = presentation.activeEnergy
+        #expect(r.controller.state == before)
+    }
+    @Test("唯一切换命令调用 T07，一次切换一个边界；撤销后不连续撤销")
+    func oneSwitchCommandAndSingleUndo() async throws {
+        let r = try WatchUIRig(); try await r.start()
+        #expect(r.view.nextPart == .wod)
+        try await r.command(.switchPart, 10)
+        #expect(r.view.screen == .switched)
+        #expect(r.view.state.currentPart == .wod)
+        #expect(r.view.canUndo)
+        #expect(r.device.effects == [.begin(WorkoutIdentity(id: r.id, version: r.plan.version, startedAt: WatchUIRig.date(0)), .strengthAndSkill), .advance(.wod)])
+        #expect(r.controller.journal.entries.filter { if case .advance = $0.input { true } else { false } }.count == 1)
+        try r.checkpoint(1000) // 不限秒数，不自行隐藏撤销。
+        #expect(r.view.canUndo)
+        try await r.command(.undo, 1010)
+        #expect(r.view.screen == .live)
+        #expect(!r.view.canUndo)
+        #expect(r.view.state.closedSegments.isEmpty)
+        #expect(r.view.totalDuration == 1010)
+        await #expect(throws: SessionRejection.noSwitchToUndo) { try await r.command(.undo, 1020) }
+    }
+    @Test("暂停、继续与暂停后取消结束均来自 T03", arguments: [false, true])
+    func twoStepEndPreservesTiming(paused: Bool) async throws {
+        let r = try WatchUIRig(); try await r.start()
+        if paused {
+            try await r.command(.pause, 10)
+            #expect(r.view.screen == .paused)
+            #expect(r.view.nextPart == nil)
+        }
+        try await r.command(.requestEnd, 20)
+        #expect(r.view.screen == .end)
+        #expect(r.view.state.phase == .active)
+        #expect(!r.device.effects.contains(.end))
+        #expect(r.view.nextPart == nil && !r.view.canUndo)
+        #expect(r.view.endExplanation.contains(paused ? "仍保持暂停" : "计时仍在继续"))
+        try r.checkpoint(30)
+        #expect(r.view.totalDuration == (paused ? 10 : 30))
+        try await r.command(.cancelEnd, 40)
+        #expect(r.view.screen == (paused ? .paused : .live))
+        #expect(r.view.state.timing == (paused ? .paused : .running))
+        if paused {
+            try await r.command(.resume, 50)
+            #expect(r.view.screen == .live)
+            #expect(r.view.state.currentPart == .strengthAndSkill)
+        }
+        try await r.command(.requestEnd, 60)
+        try await r.command(.confirmEnd, 70)
+        #expect(r.view.screen == .finished)
+        #expect(r.view.state.completion?.conclusion.recordedThrough == WatchUIRig.date(70))
+        #expect(r.device.effects.filter { $0 == .end }.count == 1)
+    }
+    @Test("心率缺失为暂无数据而非零；读数保持真实值及时间")
+    func missingHeartRateUsesT01() async throws {
+        let r = try WatchUIRig(); try await r.start(); try r.checkpoint(30)
+        #expect(r.view.heartRate == nil)
+        #expect(NoDataLabel().text == "暂无数据")
+        #expect(!NoDataLabel().text.contains("0"))
+        #expect(r.view.totalDuration == 30)
+        #expect(r.view.activeEnergy?.kilocalories == nil)
+        #expect(EstimatedTitleLabel("活动热量").text == "活动热量（估算）")
+        let sample = try HeartRateSample(timestamp: WatchUIRig.date(31), beatsPerMinute: 123)
+        r.device.emit(.heartRate(sample))
+        #expect(r.view.heartRate == sample)
+        r.device.emit(.heartRate(try HeartRateSample(timestamp: WatchUIRig.date(10), beatsPerMinute: 100)))
+        #expect(r.view.heartRate == sample) // 不用到达顺序冒充采样顺序。
+        try await r.command(.switchPart, 40)
+        #expect(r.view.state.currentPart == .wod)
+    }
+    @Test("成功恢复保留原训练和暂停状态；普通启动不冒报恢复", arguments: [false, true])
+    func recoveryIsNotANewSession(paused: Bool) async throws {
+        let r = try WatchUIRig(); try await r.start(); try await r.command(.switchPart, 10)
+        if paused { try await r.command(.pause, 20) }
+        try r.checkpoint(30); try r.restart()
+        #expect(r.view.screen == .recovering)
+        #expect(!r.view.didRecover)
+        r.device.recoveredProof = r.proof(60)
+        try await r.controller.handleActiveWorkoutRecovery(at: WatchUIRig.date(60))
+        #expect(r.view.didRecover)
+        #expect(r.view.state.id == r.id)
+        #expect(r.view.state.currentPart == .wod)
+        #expect(r.view.state.timing == (paused ? .paused : .running))
+        #expect(r.view.screen == (paused ? .paused : .switched))
+        #expect(r.device.effects.filter { if case .begin = $0 { true } else { false } }.count == 1)
+    }
+    @Test("中断续练只沿用课表；无当前接收事实仍阻止开始", arguments: [false, true])
+    func continuationIsIndependent(verified: Bool) async throws {
+        let r = try WatchUIRig(); try await r.start(); try r.checkpoint(30); try r.restart()
+        try await r.controller.handleActiveWorkoutRecovery(at: WatchUIRig.date(60))
+        #expect(r.view.screen == .interrupted)
+        #expect(!r.view.didRecover)
+        let old = r.controller.state
+        let plan = try WorkoutContinuation.plan(from: r.controller, acceptedPlan: verified ? r.plan : nil, at: WatchUIRig.date(70))
+        let next = try WorkoutController(plan: plan, device: FakeWorkoutDevice(),
+            store: WorkoutJournalStore(store: FaultInjectingDocumentStore(disk: .init())))
+        let view = WatchWorkoutPresentation(controller: next, hasPreparedIdentity: verified)
+        #expect(view.screen == (verified ? .start : .blocked))
+        #expect(view.state.closedSegments.isEmpty && view.state.pauses.isEmpty)
+        #expect(next.journal.heartRate.isEmpty && next.journal.energy.isEmpty)
+        #expect(view.state.id == nil)
+        #expect(r.controller.state == old)
+        #expect(old.completion?.conclusion == .interrupted(recordedThrough: WatchUIRig.date(30)))
+        if verified {
+            let id = SessionID(UUID())
+            try await next.start(id: id, at: WatchUIRig.date(80))
+            #expect(next.state.id != old.id)
+            #expect(next.state.startedAt == WatchUIRig.date(80))
+            #expect(try next.state.recordedDuration() == 0)
+        }
+    }
+    @Test("不同版本的接收课表不能为中断续练授予同步资格")
+    func continuationRejectsUnrelatedSync() async throws {
+        let r = try WatchUIRig(); try await r.start(); try r.checkpoint(30); try r.restart()
+        try await r.controller.handleActiveWorkoutRecovery(at: WatchUIRig.date(60))
+        let unrelated = try WatchUIRig().plan
+        let plan = try WorkoutContinuation.plan(from: r.controller, acceptedPlan: unrelated, at: WatchUIRig.date(70))
+        #expect(plan.watchSync == .notRequested)
+        #expect(plan.version == r.plan.version)
+    }
+    @Test("真实 App 与 Action intent 汇入同一屏幕命令入口；界面无另一份训练状态")
+    func productionWiringUsesSingleSwitchEntry() throws {
+        let code = URL(fileURLWithPath: #filePath).deletingLastPathComponent().deletingLastPathComponent()
+            .deletingLastPathComponent().deletingLastPathComponent()
+        let app = try String(contentsOf: code.appending(path: "SlashWODWatch/SlashWODWatchApp.swift"), encoding: .utf8)
+        let intent = try String(contentsOf: code.appending(path: "SlashWODWatch/WorkoutIntents.swift"), encoding: .utf8)
+        let runtime = try String(contentsOf: code.appending(path: "SlashWODWatch/WatchWorkoutRuntime.swift"), encoding: .utf8)
+        let view = try String(contentsOf: code.appending(path: "SlashWODCore/Sources/SlashWODUI/Watch/WatchWorkoutView.swift"), encoding: .utf8)
+        #expect(app.contains("try await workout.switchPart()"))
+        #expect(intent.contains("try await WatchWorkoutRuntime.shared.switchPart()"))
+        #expect(runtime.contains("func switchPart() async throws {\n        try await perform(.switchPart)"))
+        #expect(view.components(separatedBy: "command(.switchPart)").count - 1 == 1)
+        #expect(!view.contains("@State") && !view.contains("TrainingSessionStateMachine"))
+        #expect(!app.contains(".id(workout.revision)"))
+        #expect(view.contains("minWidth: 52, maxWidth: .infinity, minHeight: 52"))
+        #expect(view.contains(".preferredColorScheme(.dark)"))
+        #expect(view.contains("NoDataLabel()") && view.contains("EstimatedTitleLabel(\"活动热量\")"))
+        for source in [app, intent, runtime, view] { #expect(!source.contains(".advance(to:")) }
+    }
+    @Test("设备尚未确认暂停时仍显示原状态；重复操作不提前生成界面状态")
+    func pendingDeviceEffectDoesNotOptimisticallyChangeUI() async throws {
+        let r = try WatchUIRig(); try await r.start()
+        r.device.proof = r.proof(10); r.device.holdNextEffect = true
+        let pending = Task { try await WatchWorkoutCommand.pause.perform(on: r.controller, at: WatchUIRig.date(10)) }
+        await r.device.waitForHeldEffect()
+        #expect(r.view.screen == .live)
+        await #expect(throws: WorkoutDeviceError.busy) { try await r.command(.switchPart, 10) }
+        #expect(r.view.state.currentPart == .strengthAndSkill)
+        r.device.completeHeldEffect()
+        try await pending.value
+        #expect(r.view.screen == .paused)
+        #expect(r.device.effects.filter { $0 == .pause }.count == 1)
+    }
+    @Test("Watch 按钮标签在普通和辅助字号下的渲染尺寸至少 52 pt", arguments: [DynamicTypeSize.large, .accessibility3])
+    func watchButtonMinimumLayout(size: DynamicTypeSize) throws {
+        let view = Button("暂停") {}.buttonStyle(WatchTrainingButtonStyle())
+            .environment(\.dynamicTypeSize, size)
+        let renderer = ImageRenderer(content: view)
+        renderer.scale = 1
+        let image = try #require(renderer.cgImage)
+        #expect(image.width >= 52 && image.height >= 52)
+        // 仅 macOS 静态渲染尺寸；不证明 watchOS 真实触控或 VoiceOver 手势。
+    }
+}

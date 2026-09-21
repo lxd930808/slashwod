@@ -10,38 +10,31 @@ struct SlashWODWatchApp: App {
     @State private var workout = WatchWorkoutRuntime.shared
     var body: some Scene {
         WindowGroup {
-            ZStack {
-                SlashWODColor.background.color(for: .dark)
-                    .ignoresSafeArea()
+            NavigationStack {
                 ScrollView {
-                    VStack(alignment: .leading, spacing: 12) {
-                        Text("SlashWOD")
-                            .font(.headline)
-                        Text("功能准备中")
-                        // T14 提供完整训练界面；保留与 Action 按钮并列的屏幕入口。
-                        if let controller = workout.controller, controller.state.phase == .active {
-                            Button("切换下一阶段") {
-                                Task {
-                                    do { try await workout.switchPart() }
-                                    catch { workout.report(error) }
+                    VStack(alignment: .leading, spacing: 16) {
+                        WatchWorkoutView(presentation: workout.presentation,
+                            command: { command in
+                                run {
+                                    if command == .switchPart { try await workout.switchPart() }
+                                    else { try await workout.perform(command) }
                                 }
-                            }
-                            .id(workout.revision)
-                        }
-                        if workout.controller?.state.phase == .finished {
-                            Button("重试本地保存") { workout.retryLocalSave() }
-                        }
-                        if let delivery = workout.recordDelivery {
+                            },
+                            start: { run { try await workout.start() } },
+                            checkSync: workout.checkSync,
+                            continueInterrupted: { run { try workout.continueInterrupted() } },
+                            retrySave: workout.retryLocalSave,
+                            requestAuthorization: { run { try await workout.authorize() } })
+                        if let issue = workout.issue ?? workout.controller?.lastIssue { ReviewNotice(issue) }
+                        if workout.controller == nil || workout.controller?.state.phase == .finished,
+                           let delivery = workout.recordDelivery {
                             RecordDeliveryList(delivery: delivery, retry: workout.retryRecordDelivery)
                         }
-                        if let issue = workout.issue ?? workout.controller?.lastIssue { ReviewNotice(issue) }
-                        EstimatedTitleLabel("活动热量")
-                        NoDataLabel()
-                        StatusBadge(state: .unconfirmed)
                     }
                     .frame(maxWidth: .infinity, alignment: .leading)
-                    .padding()
+                    .padding(.horizontal, 8).padding(.vertical, 12)
                 }
+                .background(SlashWODColor.background.color(for: .dark).ignoresSafeArea())
             }
             .buttonStyle(AccessibleButtonStyle(minimum: 52))
             .monospacedDigit()
@@ -50,6 +43,12 @@ struct SlashWODWatchApp: App {
             .onChange(of: scenePhase) { _, phase in
                 if phase == .active { Task { await workout.retryHealthWrites() } }
             }
+        }
+    }
+    private func run(_ action: @escaping @MainActor () async throws -> Void) {
+        Task { @MainActor in
+            do { try await action() }
+            catch { workout.report(error) }
         }
     }
 }

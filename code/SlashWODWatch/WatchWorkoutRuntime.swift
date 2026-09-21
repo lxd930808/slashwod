@@ -6,6 +6,7 @@ import SlashWODConnectivity
 import SlashWODHealthKit
 import SlashWODWorkout
 import SlashWODPersistence
+import SlashWODUI
 import WatchKit
 
 @MainActor @Observable
@@ -22,6 +23,7 @@ final class WatchWorkoutRuntime {
     private var mirror: WorkoutMirrorBinding?
     private var coordinator: SyncCoordinator?
     private var receiver: SyncReceiver?
+    private var preparationReceiver: SyncReceiver?
     private var startID: SessionID?
     private var heartbeat: Task<Void, Never>?
     private let directory = URL.applicationSupportDirectory.appending(path: "WorkoutDevice", directoryHint: .isDirectory)
@@ -29,11 +31,15 @@ final class WatchWorkoutRuntime {
     private init() {
         do {
             try openHealthRepository()
-            let store = try journalStore()
+            let slot = try loadSlot()
+            startID = slot?.id
+            let store = try journalStore(id: slot?.id)
             if let journal = try store.load() {
+                let restored = try journal.replay()
+                if let slot, let actualID = restored.id, actualID != slot.id { throw WorkoutDeviceError.identityMismatch }
                 try install(plan: journal.plan, store: store)
-                startID = controller?.state.id
-            }
+                startID = slot?.id ?? controller?.state.id
+            } else if slot != nil { throw WorkoutDeviceError.invalidJournal }
         } catch { issue = "无法读取训练恢复资料：\(error)" }
         preparation.receiveHealthDeletion = { [weak self] id, expected in
             guard let self, let health = self.health, let repository = self.repository else {
@@ -42,6 +48,7 @@ final class WatchWorkoutRuntime {
             try await health.deleteTraining(id, expected: expected)
             return repository.snapshot().contents.deletedTrainings.first { $0.id == id }?.healthDeletion ?? .awaitingConfirmation(workout: expected)
         }
+        preparation.reportIssue = { [weak self] _ in self?.issue = "消息接收或持久化失败，未确认同步。" }
         preparation.activate()
         device.onMirrorChannel = { [weak self] channel in self?.bindMirror(channel) }
     }
@@ -63,18 +70,68 @@ final class WatchWorkoutRuntime {
             journalStore: WorkoutFileStore(url: directory.appending(path: "health-journal.json")))
         self.health = health
     }
-    private func journalStore() throws -> WorkoutJournalStore {
-        try WorkoutJournalStore(store: WorkoutFileStore(url: directory.appending(path: "active.json")))
+    private struct Slot: Codable {
+        let version: Int
+        let id: SessionID
+        init(id: SessionID) { version = 1; self.id = id }
+    }
+    private func loadSlot() throws -> Slot? {
+        let store = try WorkoutFileStore(url: directory.appending(path: "current-session.json"))
+        guard let raw = try store.read() else { return nil }
+        let slot = try JSONDecoder().decode(Slot.self, from: raw)
+        guard slot.version == 1 else { throw WorkoutDeviceError.invalidJournal }
+        return slot
+    }
+    private func saveSlot(_ id: SessionID) throws {
+        let store = try WorkoutFileStore(url: directory.appending(path: "current-session.json"))
+        try store.replace(with: JSONEncoder().encode(Slot(id: id)), expecting: store.read())
+    }
+    private func journalStore(id: SessionID? = nil) throws -> WorkoutJournalStore {
+        let name = id.map { "session-\($0.rawValue).json" } ?? "active.json"
+        return try WorkoutJournalStore(store: WorkoutFileStore(url: directory.appending(path: name)))
+    }
+    var presentation: WatchWorkoutPresentation {
+        _ = revision // T07 onChange 驱动 Observation；不以 .id 每秒重建导航和焦点。
+        return WatchWorkoutPresentation(controller: controller, hasPreparedIdentity: startID != nil
+            && preparationReceiver?.acceptedPlan == controller?.state.plan)
+    }
+    /// 调用方必须先从业务确认当前 session/version；此处不从来包推断当前身份。
+    func configurePreparation(from receiver: SyncReceiver) throws {
+        guard receiver.channel == .preparation else { throw SyncError.wrongChannel }
+        guard controller == nil || controller?.state.phase == .ready || controller?.state.phase == .finished else {
+            throw WorkoutDeviceError.busy
+        }
+        preparationReceiver = receiver
+        preparation.receivePlan = { [weak self] packet in
+            guard let self else { return nil }
+            guard self.controller == nil || self.controller?.state.phase == .ready || self.controller?.state.phase == .finished else {
+                throw WorkoutDeviceError.busy
+            }
+            let receipt = try await receiver.receive(packet) { _ in .rejected(.explained("准备通道不执行训练控制")) }
+            if receiver.acceptedPlan != nil { try self.prepare(from: receiver) }
+            return receipt
+        }
+        if receiver.acceptedPlan != nil { try prepare(from: receiver) }
+        preparation.activate()
     }
     /// T11 仅在课表回执持久化后，使用当前准备接收器调用。
     func prepare(from receiver: SyncReceiver) throws {
         guard receiver.channel == .preparation, let plan = receiver.acceptedPlan else { throw SessionRejection.planNotConfirmed }
         if let controller {
-            guard controller.state.phase == .ready, !controller.requiresRecovery else { throw WorkoutDeviceError.busy }
-            guard controller.state.plan == plan else { throw WorkoutDeviceError.identityMismatch }
+            guard (controller.state.phase == .ready || controller.state.phase == .finished), !controller.requiresRecovery else { throw WorkoutDeviceError.busy }
+            if controller.state.phase == .finished {
+                try controller.preserveCompletion()
+                guard try controller.completedRecord()?.localSave == .saved else { throw PersistenceError.storageUnavailable }
+            }
         }
+        let store = try journalStore(id: receiver.context.sessionID)
+        if let existing = try store.load(), existing.plan != plan { throw WorkoutDeviceError.identityMismatch }
+        preparationReceiver = nil // 换槽失败时阻止旧控制器冒充新准备身份。
+        try store.save(try store.load() ?? WorkoutJournal(plan: plan))
+        try saveSlot(receiver.context.sessionID)
         startID = receiver.context.sessionID
-        try install(plan: plan, store: journalStore())
+        try install(plan: plan, store: store)
+        preparationReceiver = receiver
     }
     private func install(plan: ConfirmedPlan, store: WorkoutJournalStore) throws {
         if repository == nil { try openHealthRepository() }
@@ -124,6 +181,7 @@ final class WatchWorkoutRuntime {
     func retryLocalSave() {
         do { try controller?.preserveCompletion(); retainCompletedRecords() }
         catch { issue = "本地保存尚未完成，训练恢复资料仍保留：\(error)" }
+        revision += 1
     }
     private func bindMirror(_ channel: HealthKitMirrorChannel) {
         guard let controller, let coordinator, let receiver else { return }
@@ -131,16 +189,53 @@ final class WatchWorkoutRuntime {
         mirror = WorkoutMirrorBinding(wire: channel, coordinator: coordinator, receiver: receiver, watchController: controller)
     }
     func start() async throws {
-        guard let controller, let startID else { throw SessionRejection.planNotConfirmed }
+        guard let controller, let startID, presentation.canStart else { throw SessionRejection.planNotConfirmed }
         try await controller.start(id: startID, at: Date())
         startHeartbeat()
         do { try await NextTrainingPartIntent().donate() }
         catch { issue = "Action 按钮暂不可用，请使用屏幕切换。" }
     }
     func switchPart() async throws {
+        try await perform(.switchPart)
+    }
+    func perform(_ command: WatchWorkoutCommand) async throws {
         guard let controller else { throw SessionRejection.notStarted }
-        try await controller.switchToNextPart(at: Date())
+        try await command.perform(on: controller, at: Date())
+        revision += 1
         mirror?.publishWatchSnapshot()
+    }
+    func authorize() async throws {
+        guard let controller else { throw SessionRejection.planNotConfirmed }
+        let result = try await controller.requestAuthorization()
+        issue = result.guidance; revision += 1
+    }
+    func checkSync() {
+        preparation.activate()
+        do {
+            if let preparationReceiver, preparationReceiver.acceptedPlan != nil {
+                try prepare(from: preparationReceiver)
+                issue = nil
+            } else { issue = "训练内容未同步，请在 iPhone 核对当前课表并重新同步。" }
+        } catch { report(error) }
+    }
+    func continueInterrupted() throws {
+        guard let previous = controller else { throw SessionRejection.noInterruptedSession }
+        let verifiedReceiver = preparationReceiver
+        let plan = try WorkoutContinuation.plan(from: previous, acceptedPlan: verifiedReceiver?.acceptedPlan, at: Date())
+        try previous.preserveCompletion()
+        guard try previous.completedRecord()?.localSave == .saved else { throw PersistenceError.storageUnavailable }
+        retainCompletedRecords()
+        let id = SessionID(UUID())
+        let store = try journalStore(id: id)
+        guard try store.load() == nil else { throw SessionRejection.reusedSessionID }
+        preparationReceiver = nil
+        try store.save(WorkoutJournal(plan: plan))
+        try saveSlot(id) // 指针最后提交；旧日志和旧完成记录都保留，不覆盖 active.json。
+        heartbeat?.cancel(); mirror?.disconnect(); mirror = nil
+        startID = id
+        try install(plan: plan, store: store)
+        preparationReceiver = verifiedReceiver
+        issue = plan.watchSync == .notRequested ? "沿用课表尚未核实同步，不能开始。" : "将开始新的独立记录，原中断记录已保留。"
     }
     func recoverFromSystemCallback() async {
         do {
