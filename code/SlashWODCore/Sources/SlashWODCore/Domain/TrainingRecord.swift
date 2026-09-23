@@ -114,6 +114,10 @@ public struct EstimatedActiveEnergy: Codable, Equatable, Sendable {
                       completeness: c.decode(EnergyCompleteness.self, forKey: .completeness))
     }
     public var isEstimated: Bool { true }
+    /// 暂停边界无法拆分属于正常排除，不再作为采集缺失；保留原编码以兼容历史。
+    public var isDataIncomplete: Bool {
+        completeness == .missingSamples || (kilocalories == nil && completeness != .cannotSeparateActivePauses)
+    }
 }
 
 public enum LocalSaveStatus: Codable, Equatable, Sendable {
@@ -257,7 +261,7 @@ public struct TrainingRecord: Codable, Equatable, Sendable {
     public var healthWrite: HealthWriteStatus { conclusion.healthWrite }
     public var isDataIncomplete: Bool {
         conclusion.isInterrupted || !heartRate.gaps.isEmpty || heartRate.samples.isEmpty ||
-        activeEnergy.kilocalories == nil || activeEnergy.completeness != .complete
+        activeEnergy.isDataIncomplete
     }
     /// 记录归属只取开始时间；日历与时区由调用方提供。
     /// 跨时区产品规则不在本契约中决定（P-04）。

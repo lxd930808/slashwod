@@ -44,14 +44,14 @@ extension TrainingStatistics {
             if case .available(let estimate) = summary, let value = estimate.kilocalories {
                 energy = try add(energy, value)
             }
-            if summary.completeness == .cannotSeparateActivePauses {
-                energyCompleteness = .cannotSeparateActivePauses
-            } else if summary.completeness != .complete && energyCompleteness == .complete {
+            if summary.isDataIncomplete {
                 energyCompleteness = .missingSamples
+            } else if summary.completeness == .cannotSeparateActivePauses && energyCompleteness == .complete {
+                energyCompleteness = .cannotSeparateActivePauses
             }
             let heart = try heartRate(for: record)
             incomplete = incomplete || record.conclusion.isInterrupted || heart.completeness == .incomplete
-                || summary.completeness != .complete
+                || summary.isDataIncomplete
         }
         let totals = MonthlyTotals(trainingDays: confirmedDays.count, trainingCount: confirmed.count,
             duration: confirmed.isEmpty ? .noData : .available(seconds: seconds,

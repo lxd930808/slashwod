@@ -15,12 +15,12 @@ import Testing
 }
 @Suite("T09 百炼离线协议与单次传输") @MainActor
 struct BailianGatewayTests {
-    private func gateway(_ http: RecordingAIHTTP, consent: AIConsent = aiConsent) throws -> any AIGateway {
+    private func gateway(_ http: RecordingAIHTTP, consent: AIConsent = aiConsent, model: String = "qwen3.8-flash") throws -> any AIGateway {
         let backend = BailianBackend(prompts: .init(directory: aiCodeURL.appendingPathComponent("Prompts")),
-            configuration: try .init(apiKey: "fictional-test-only"), transport: http)
-        return ConsentAIGateway(backend: backend, enabled: true, grant: gatewayGrant(consent))
+            configuration: try .init(apiKey: "fictional-test-only", model: model), transport: http)
+        return ConsentAIGateway(backend: backend, enabled: true, grant: .init(service: .bailian(model: model), consent: consent))
     }
-    @Test func wireWhitelistAndNoTrainingConsentStillWorks() async throws {
+    @Test(arguments: ["qwen3.8-flash", "qwen3.8-max"]) func wireWhitelistAndNoTrainingConsentStillWorks(_ model: String) async throws {
         let (f, _, _) = try normalAdvice()
         var (_, output, item) = try normalAdvice()
         item["basisIDs"] = ["course:strengthAndSkill", "ability:00000000-0000-0000-0000-000000000004"]
@@ -28,7 +28,7 @@ struct BailianGatewayTests {
         let http = RecordingAIHTTP()
         http.response = try aiJSON(["choices": [["finish_reason": "stop", "message": ["content": String(decoding: try aiJSON(output), as: UTF8.self)]]]])
         let consent = AIConsent(courseParsing: false, abilityRecommendations: true, bodyInformation: false, providerModelTraining: false)
-        let gateway = try gateway(http, consent: consent)
+        let gateway = try gateway(http, consent: consent, model: model)
         var delivered = false
         gateway.recommend(try gatewayInput(f)) { result in
             if case .success(let advice) = result { #expect(advice.recommendations.items.count == 1) }
@@ -43,7 +43,7 @@ struct BailianGatewayTests {
         let requestData = try #require(request.httpBody)
         let body = try #require(JSONSerialization.jsonObject(with: requestData) as? [String: Any])
         #expect(Set(body.keys) == ["model", "messages", "stream", "enable_thinking", "response_format"])
-        #expect(body["model"] as? String == "qwen3.8-flash")
+        #expect(body["model"] as? String == model)
         #expect(body["stream"] as? Bool == false && body["enable_thinking"] as? Bool == false)
         let messages = try #require(body["messages"] as? [[String: String]])
         #expect(messages.map { $0["role"] } == ["system", "user"])
@@ -53,6 +53,26 @@ struct BailianGatewayTests {
         #expect((fields["body"] as? [String: Any])?.isEmpty == true)
         for forbidden in ["birthMonth", "sex", "height", "bodyWeight", "nickname", "heartRate", "activeEnergy", "history", "image_url"] {
             #expect(!user.contains(forbidden))
+        }
+    }
+
+    @Test func changingModelRequiresMatchingServiceGrant() async throws {
+        let http = RecordingAIHTTP()
+        let backend = BailianBackend(prompts: .init(directory: aiCodeURL.appendingPathComponent("Prompts")),
+            configuration: try .init(apiKey: "fictional-test-only", model: "qwen3.8-max"), transport: http)
+        let gateway = ConsentAIGateway(backend: backend, enabled: true, grant: gatewayGrant())
+        var failure: AIGatewayFailure?
+        gateway.parse(sources: [.init(id: "s", occurrence: "s", text: "前蹲60kg", unitStatus: .explicitInText)]) {
+            if case .failure(let value) = $0 { failure = value }
+        }
+        await gatewayEventually { failure != nil }
+        #expect(failure == .serviceConsentRequired && http.requests.isEmpty)
+        let receipt = AIConsentReceipt(grant: gatewayGrant(), enabled: true)
+        #expect(!receipt.matches(.bailian(model: "qwen3.8-max"), consent: aiConsent))
+    }
+    @Test func invalidModelConfigurationNeverFallsBackSilently() throws {
+        for model in ["", "$(SLASHWOD_BAILIAN_MODEL)", "qwen\nother", "https://other", "qwen max"] {
+            #expect(throws: AIGatewayFailure.missingConfiguration) { try BailianLocalConfiguration(apiKey: "fictional", model: model) }
         }
     }
 

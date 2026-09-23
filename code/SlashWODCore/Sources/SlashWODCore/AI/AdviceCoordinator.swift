@@ -54,6 +54,11 @@ import Foundation
         pendingPlan = plan
         self.subjects = subjects
         failure = nil
+        if case .failed(.explained(let message)) = plan.recommendations.generation {
+            let retryable: [AIGatewayFailure] = [.offline, .timeout, .authentication, .rateLimited,
+                .serviceUnavailable, .invalidResponse, .cancelled, .generationFailed]
+            failure = retryable.first { $0.message == message }
+        }
         unavailableBodyFields = []
     }
 
@@ -69,7 +74,7 @@ import Foundation
             throw ContractError.invalidValue("sync belongs to another pending plan")
         }
         pendingPlan = try ConfirmedPlan(id: plan.id, version: plan.version, enteredOn: plan.enteredOn,
-            content: plan.content, watchSync: status, recommendations: plan.recommendations)
+            content: plan.content, watchSync: status, recommendations: plan.recommendations, subjects: plan.subjects)
     }
 
     /// 确认当前能力发生相关变化才刷新；无关动作、仅历史改变、重排和重复事件不触发请求。
@@ -104,7 +109,7 @@ import Foundation
         gateway.setEnabled(enabled)
         if !enabled {
             stopAttempt(reason: .disabled)
-        } else if !wasEnabled, let plan = pendingPlan, plan.recommendations.items.isEmpty {
+        } else if !wasEnabled, let plan = pendingPlan, !plan.recommendations.hasAdvice {
             generate() // 新事件、新身份，只补当前缺少建议的正式待练课表。
         }
     }
@@ -143,7 +148,7 @@ import Foundation
     private func basisChanged() {
         guard let old = pendingPlan?.recommendations else { return }
         setRecommendations(RecommendationSet(items: old.items, insufficient: old.insufficient,
-            freshness: .outdated, generation: old.generation))
+            freshness: .outdated, generation: old.generation, introduction: old.introduction))
         generate()
     }
 
@@ -160,7 +165,6 @@ import Foundation
         do { request = try input.authorizedRequest(consent: grant.consent) }
         catch { finishFailure(.invalidInput); return }
         unavailableBodyFields = request.unavailableBodyFields
-        guard !request.abilities.isEmpty else { finishFailure(.insufficientInformation); return }
         let token = UUID()
         attempt = token
         setGeneration(.generating)
@@ -190,7 +194,7 @@ import Foundation
             setRecommendations(RecommendationSet(items: old.items,
                 insufficient: subjects.map { InsufficientRecommendation(part: $0.part, subject: $0.original,
                     reason: "相关能力资料不足，保留场馆原要求") },
-                freshness: old.freshness, generation: .insufficientInformation))
+                freshness: old.freshness, generation: .insufficientInformation, introduction: old.introduction))
         } else {
             setGeneration(.failed(.explained(reason.message)))
         }
@@ -211,13 +215,13 @@ import Foundation
     private func setGeneration(_ generation: RecommendationGeneration) {
         guard let old = pendingPlan?.recommendations else { return }
         setRecommendations(RecommendationSet(items: old.items, insufficient: old.insufficient,
-            freshness: old.freshness, generation: generation))
+            freshness: old.freshness, generation: generation, introduction: old.introduction))
     }
 
     private func setRecommendations(_ value: RecommendationSet) {
         guard let plan = pendingPlan else { return }
         // 唯一可抛错约束是同步回执版本；这里完整保留已验证 plan 的身份与同步值。
         pendingPlan = try! ConfirmedPlan(id: plan.id, version: plan.version, enteredOn: plan.enteredOn,
-            content: plan.content, watchSync: plan.watchSync, recommendations: value)
+            content: plan.content, watchSync: plan.watchSync, recommendations: value, subjects: plan.subjects)
     }
 }

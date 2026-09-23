@@ -12,11 +12,11 @@ public final class HealthKitWorkoutDevice: NSObject, WorkoutSessionDevice {
     /// T16 可接收已结束的 builder；T07 不调用 finishWorkout，也不删除样本。
     public private(set) var builder: HKLiveWorkoutBuilder?
     public private(set) var collectionIssue: WorkoutDeviceError?
+    public private(set) var timingEvidenceIssue: String?
     private let healthStore = HKHealthStore()
     private var session: HKWorkoutSession?
     private enum WaitFor { case state(HKWorkoutSessionState), activityBegin(Date), activityEnd(Date) }
     private var waiting: (WaitFor, CheckedContinuation<Date, any Error>)?
-    private var energyQuery: HKAnchoredObjectQuery?
     private static let identityKey = "com.slashwod.sessionIdentity"
     private static let partKey = "com.slashwod.part"
 
@@ -79,7 +79,10 @@ public final class HealthKitWorkoutDevice: NSObject, WorkoutSessionDevice {
             bind(native)
             guard let builder else { throw WorkoutDeviceError.startFailed }
             do {
-                let started = try await wait(.state(.running)) { native.startActivity(with: date) }
+                _ = try await wait(.state(.running)) { native.startActivity(with: date) }
+                // 状态变化回调时间不等于会话开始时间。身份、采集和本地时间线
+                // 必须使用同一份系统 startDate，后续 evidence 才能准确核对。
+                guard let started = native.startDate else { throw WorkoutDeviceError.startFailed }
                 try await builder.beginCollection(at: started)
                 let identityData = try JSONEncoder().encode(WorkoutIdentity(id: identity.id, version: identity.version, startedAt: started))
                 try await builder.addMetadata([Self.identityKey: identityData.base64EncodedString()])
@@ -87,7 +90,6 @@ public final class HealthKitWorkoutDevice: NSObject, WorkoutSessionDevice {
                 _ = try await wait(.activityBegin(started)) {
                     native.beginNewActivity(configuration: configuration(), date: started, metadata: [Self.partKey: part.rawValue])
                 }
-                beginEnergyQuery(from: started)
                 return started
             } catch { abandon(); throw error }
         case .advance(let part):
@@ -115,7 +117,10 @@ public final class HealthKitWorkoutDevice: NSObject, WorkoutSessionDevice {
             _ = try await wait(.activityEnd(date)) { session.endCurrentActivity(on: date) }
             _ = try await wait(.state(.stopped)) { session.stopActivity(with: date) }
             // 无论回调延迟多久，T03 结束时间始终为确认时刻。
-            do { try await builder.endCollection(at: date) }
+            do {
+                try await builder.endCollection(at: date)
+                collectEnergy(from: builder)
+            }
             catch {
                 // 记录已在确认时刻停止；采集／写入失败不得
                 // 将正常结束改为中断，也不得重新计时。
@@ -125,29 +130,37 @@ public final class HealthKitWorkoutDevice: NSObject, WorkoutSessionDevice {
             }
             // 已停止会话的镜像保留至 T06 提交结束回执。
             // completeEnd() 在最终快照之后关闭会话模式。
-            if let energyQuery { healthStore.stop(energyQuery); self.energyQuery = nil }
             return date
         }
     }
 
     public func evidence(for state: TrainingSessionState, at date: Date) -> WorkoutEvidence? {
-        guard let session, let builder, let id = state.id, let version = state.snapshot?.planVersion,
-              let start = state.startedAt, let cutoff = state.reliableThrough,
-              let encoded = builder.metadata[Self.identityKey] as? String,
+        timingEvidenceIssue = nil
+        func reject(_ reason: String) -> WorkoutEvidence? {
+            timingEvidenceIssue = reason
+            return nil
+        }
+        guard let session, let builder else { return reject("系统训练会话未就绪") }
+        guard let id = state.id, let version = state.snapshot?.planVersion,
+              let start = state.startedAt, let cutoff = state.reliableThrough else { return reject("本地训练状态不完整") }
+        guard let encoded = builder.metadata[Self.identityKey] as? String,
               let data = Data(base64Encoded: encoded),
-              let identity = try? JSONDecoder().decode(WorkoutIdentity.self, from: data),
-              identity == WorkoutIdentity(id: id, version: version, startedAt: start), session.startDate == start,
-              date >= cutoff, date <= Date(),
-              (state.timing == .running ? session.state == .running : session.state == .paused),
-              (builder.workoutActivities.first(where: { $0.uuid == session.currentActivity.uuid })?.metadata?[Self.partKey]
-                ?? session.currentActivity.metadata?[Self.partKey]) as? String == state.currentPart?.rawValue else { return nil }
-        // 依据会话身份、系统活跃状态及会话自身转换历史，不使用回调
-        // 时间、应用启动时间、缓存的界面状态或最新心率时间戳。
+              let identity = try? JSONDecoder().decode(WorkoutIdentity.self, from: data) else { return reject("系统训练身份尚未写入") }
+        guard identity == WorkoutIdentity(id: id, version: version, startedAt: start) else { return reject("系统与本地训练身份不匹配") }
+        guard session.startDate == start else { return reject("系统与本地开始时间不一致") }
+        guard date >= cutoff, date <= Date() else { return reject("计时检查点时间不一致") }
+        guard state.timing == .running ? session.state == .running : session.state == .paused else {
+            return reject("系统与本地暂停状态不一致")
+        }
+        guard (builder.workoutActivities.first(where: { $0.uuid == session.currentActivity.uuid })?.metadata?[Self.partKey]
+            ?? session.currentActivity.metadata?[Self.partKey]) as? String == state.currentPart?.rawValue else {
+            return reject("系统当前训练阶段未匹配")
+        }
         let unaccounted = builder.workoutEvents.contains { event in
             [.pause, .resume, .motionPaused, .motionResumed].contains(event.type)
                 && event.dateInterval.start > cutoff && event.dateInterval.start <= date
         }
-        guard !unaccounted else { return nil }
+        guard !unaccounted else { return reject("系统暂停或继续事件尚未对齐") }
         return WorkoutEvidence(identity: identity, timing: state.timing, through: date)
     }
     public func recover(matching state: TrainingSessionState, at date: Date) async throws -> WorkoutEvidence? {
@@ -161,7 +174,6 @@ public final class HealthKitWorkoutDevice: NSObject, WorkoutSessionDevice {
         guard let recovered else { return nil }
         bind(recovered) // 校验前重新取得 builder，并替换数据源及两个代理。
         guard let proof = evidence(for: state, at: date) else { return nil }
-        if let start = state.startedAt { beginEnergyQuery(from: start) }
         return proof
     }
     public func startMirroring() async throws {
@@ -179,39 +191,17 @@ public final class HealthKitWorkoutDevice: NSObject, WorkoutSessionDevice {
         if let waiting { self.waiting = nil; waiting.1.resume(throwing: WorkoutDeviceError.operationUnconfirmed) }
         session?.delegate = nil
         session?.end()
-        if let energyQuery { healthStore.stop(energyQuery) }
-        energyQuery = nil
         mirrorChannel?.disconnect(); mirrorChannel = nil
         session = nil; builder = nil
     }
 
-    private func beginEnergyQuery(from start: Date) {
-        if let energyQuery { healthStore.stop(energyQuery) }
-        let predicate = NSCompoundPredicate(andPredicateWithSubpredicates: [
-            HKQuery.predicateForSamples(withStart: start, end: nil, options: .strictStartDate),
-            HKQuery.predicateForObjects(from: HKSource.default())
-        ])
-        let query = HKAnchoredObjectQuery(type: HKQuantityType(.activeEnergyBurned), predicate: predicate,
-            anchor: nil, limit: HKObjectQueryNoLimit) { [weak self] _, samples, _, _, error in
-                self?.receiveEnergy(samples, error: error)
-            }
-        query.updateHandler = { [weak self] _, samples, _, _, error in self?.receiveEnergy(samples, error: error) }
-        energyQuery = query
-        healthStore.execute(query)
-    }
-    nonisolated private func receiveEnergy(_ samples: [HKSample]?, error: (any Error)?) {
-        let values = (samples ?? []).compactMap { sample -> WorkoutEnergySample? in
-            guard let sample = sample as? HKQuantitySample else { return nil }
-            let quantity = sample.quantity.doubleValue(for: .kilocalorie())
-            guard quantity.isFinite, quantity > 0 else { return nil }
-            return try? WorkoutEnergySample(id: sample.uuid, interval: RecordedInterval(start: sample.startDate, end: sample.endDate),
-                                           kilocalories: Decimal(quantity))
-        }
-        let issue = error.map(Self.mapError)
-        Task { @MainActor in
-            if let issue { self.eventHandler?(.queryFailed(issue)) }
-            for value in values { self.eventHandler?(.energy(value)) }
-        }
+    private func collectEnergy(from builder: HKLiveWorkoutBuilder) {
+        guard self.builder === builder, let start = session?.startDate,
+              let statistics = builder.statistics(for: HKQuantityType(.activeEnergyBurned)),
+              let quantity = statistics.sumQuantity()?.doubleValue(for: .kilocalorie()),
+              quantity.isFinite, quantity >= 0 else { return }
+        eventHandler?(.energyTotal(WorkoutEnergyTotal(startedAt: start,
+            through: statistics.endDate, kilocalories: Decimal(quantity))))
     }
     nonisolated private static func mapError(_ error: any Error) -> WorkoutDeviceError {
         let ns = error as NSError
@@ -248,7 +238,6 @@ extension HealthKitWorkoutDevice: HKWorkoutSessionDelegate {
         if let waiting { self.waiting = nil; waiting.1.resume(throwing: issue) }
         session?.delegate = nil
         session = nil
-        if let energyQuery { healthStore.stop(energyQuery); self.energyQuery = nil }
         mirrorChannel?.disconnect()
         eventHandler?(.failed(issue))
     }
@@ -286,7 +275,11 @@ extension HealthKitWorkoutDevice: HKLiveWorkoutBuilderDelegate {
     nonisolated public func workoutBuilderDidCollectEvent(_ workoutBuilder: HKLiveWorkoutBuilder) {}
     nonisolated public func workoutBuilder(_ workoutBuilder: HKLiveWorkoutBuilder, didCollectDataOf collectedTypes: Set<HKSampleType>) {
         Task { @MainActor in
-            guard self.builder === workoutBuilder, collectedTypes.contains(HKQuantityType(.heartRate)),
+            guard self.builder === workoutBuilder else { return }
+            if collectedTypes.contains(HKQuantityType(.activeEnergyBurned)) {
+                self.collectEnergy(from: workoutBuilder)
+            }
+            guard collectedTypes.contains(HKQuantityType(.heartRate)),
                   let stats = workoutBuilder.statistics(for: HKQuantityType(.heartRate)),
                   let value = stats.mostRecentQuantity()?.doubleValue(for: HKUnit.count().unitDivided(by: .minute())),
                   let interval = stats.mostRecentQuantityDateInterval(),

@@ -1,11 +1,18 @@
-# T10 提示词 v1
+# AI 提示词
 
-- [parse-workout.zh.txt](parse-workout.zh.txt)：课表来源归类、明确重复去重、缺单位及冲突核对。
-- [advice.zh.txt](advice.zh.txt)：逐项目建议、依据精确匹配、资料不足和授权边界。
-- [Schemas/](Schemas/)：独立 JSON Schema 2020-12 输出契约，版本 1；Swift 校验还会执行跨字段及请求上下文检查。schema 不是客户端校验的替代品。
+- [parse-workout.zh.txt](parse-workout.zh.txt)：课表来源归类、双语合并与截图杂字过滤、多行段落整理、缺单位及冲突核对、内置动作自动预填与歧义候选（v1.2.0）。
+- [parse-ability.zh.txt](parse-ability.zh.txt)：能力描述／选中补记提取、动作歧义、缺单位、历史日期与器械指标（v1.0.3），只返回待确认候选；035 补充技巧 preset 到契约字段的映射，兼容 max 模型。
+- [advice.zh.txt](advice.zh.txt)：一段自然语言建议（v2.0.0）；资料不足时给一般说明，保留授权边界。
+- [Schemas/](Schemas/)：独立 JSON Schema 2020-12 输出契约，课表／能力解析版本 1、建议版本 2；解析仍检查来源与上下文，文字建议只检查格式、非空及长度。schema 不是客户端校验的替代品。
 
-负责人：T10 实现由 Codex；任务中安排的 Claude review 尚待执行。规则来源是需求文档，不能靠改提示词放宽产品边界。仅使用虚构样例，没有凭证或真实训练／个人资料。本轮不新增能力描述解析用途，因此没有 `parse-ability` 提示词，也没有 AI 自动写能力档案的入口。
+负责人：T10 实现由 Codex；任务中安排的 Claude review 尚待执行。规则来源是需求文档，不能靠改提示词放宽产品边界。仅使用虚构样例，没有凭证或真实训练／个人资料。034 新增独立能力文字解析用途及 `parse-ability` 提示词；原课表／推荐授权不自动覆盖新用途。AI 不直接写入能力档案，必须经过用户核对确认。
 
 加载、变量和接线说明见 [code/README.md](../README.md#t10-提示词与输出校验)。每次请求重新读取 UTF-8 文件，`{{OUTPUT_SCHEMA}}` 为唯一占位符，用户数据单独作为 JSON 消息。两端 App 的文件夹资源来自此目录，无第二份提示词副本；修改文字后重新构建即可生效，不支持远程热更新。
 
 修改任一提示词、schema 或校验后运行 `./code/scripts/evaluate-prompts.sh`，留存报告和 SHA-256；最新交付评估见 [t10-v1-final](../Fixtures/Evaluations/t10-v1-final/report.md)。这只是离线约束回归，**未执行真实模型调用，提示词效果未验证**。
+
+2026-09-21：用户确认解析先宽松后严格，允许来源子集与多行 keep；真实模型虚构样例和旧失败响应回放见 [025 评估](../Fixtures/Evaluations/ai-parse-025/README.md)。此前未调用模型的说明仅适用于原 T10 交付。
+
+2026-09-21：按用户决定简化为一段文字，真实模型虚构输入评估见 [029 评估](../Fixtures/Evaluations/ai-advice-029/README.md)。旧 v1 建议仍可读取，不再要求新建议返回依据编号。
+
+2026-09-22：能力解析采用同样的文件加载、Schema 注入和用户数据隔离规范；真实百炼虚构样例、首轮失败结果及修订版回归见 [034 评估](../Fixtures/Evaluations/ai-ability-034/README.md)。只改 `.txt` 文案后重新构建即可改变请求，不需要改 Swift 中的提示词副本。

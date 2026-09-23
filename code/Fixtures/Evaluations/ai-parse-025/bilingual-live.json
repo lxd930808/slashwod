@@ -1,0 +1,123 @@
+{
+  "fictional": true,
+  "sources": [
+    {
+      "id": "269F26AD-7D94-4916-B466-E74058440C96",
+      "occurrence": "fictional:0",
+      "text": "09:41 5G",
+      "unitStatus": "unspecified"
+    },
+    {
+      "id": "867DEAD5-42FC-4BB5-AAA2-F027CFEB0D9C",
+      "occurrence": "fictional:1",
+      "text": "训练列表",
+      "unitStatus": "unspecified"
+    },
+    {
+      "id": "487755E2-DD21-428A-BFA2-0DC06D1BBB0C",
+      "occurrence": "fictional:2",
+      "text": "Part A",
+      "unitStatus": "unspecified"
+    },
+    {
+      "id": "984CFEFE-8169-4548-9172-6428B25BE3FB",
+      "occurrence": "fictional:3",
+      "text": "Front Squat",
+      "unitStatus": "unspecified"
+    },
+    {
+      "id": "A74EE65B-C585-4EAF-8248-9424061CEEC0",
+      "occurrence": "fictional:4",
+      "text": "4 sets of 4 at 50 kg",
+      "unitStatus": "unspecified"
+    },
+    {
+      "id": "C69E99E2-F25E-41CE-BC60-9C64B24D85CD",
+      "occurrence": "fictional:5",
+      "text": "Rest 90 seconds",
+      "unitStatus": "unspecified"
+    },
+    {
+      "id": "F9B7B005-2A8D-40C7-B8DA-3CBED4EE156F",
+      "occurrence": "fictional:6",
+      "text": "前蹲",
+      "unitStatus": "unspecified"
+    },
+    {
+      "id": "A47B3B14-E724-47A3-A271-F79E3F5094BA",
+      "occurrence": "fictional:7",
+      "text": "4组，每组4次，50 kg",
+      "unitStatus": "unspecified"
+    },
+    {
+      "id": "12064857-FBAC-473B-A219-0350EE3893AE",
+      "occurrence": "fictional:8",
+      "text": "Part B",
+      "unitStatus": "unspecified"
+    },
+    {
+      "id": "E4F65132-88A2-452F-9AB7-C63EBECD8336",
+      "occurrence": "fictional:9",
+      "text": "AMRAP 10 min",
+      "unitStatus": "unspecified"
+    },
+    {
+      "id": "AD0ACEB7-67BE-4E10-9531-68E0E12A4B90",
+      "occurrence": "fictional:10",
+      "text": "8 Burpees",
+      "unitStatus": "unspecified"
+    },
+    {
+      "id": "E0F1DA0E-BA55-418A-A35B-36A6C2A9C0FE",
+      "occurrence": "fictional:11",
+      "text": "12 Air Squats",
+      "unitStatus": "unspecified"
+    },
+    {
+      "id": "2641EE24-34BB-4350-942A-BDF6042231EE",
+      "occurrence": "fictional:12",
+      "text": "10分钟尽可能多轮",
+      "unitStatus": "unspecified"
+    },
+    {
+      "id": "58BCF2BF-9352-443D-B8F8-D2A9466D231C",
+      "occurrence": "fictional:13",
+      "text": "8次波比跳",
+      "unitStatus": "unspecified"
+    },
+    {
+      "id": "80392AC6-EE76-40AC-BA12-AEB85B98E4C5",
+      "occurrence": "fictional:14",
+      "text": "12次徒手深蹲",
+      "unitStatus": "unspecified"
+    }
+  ],
+  "output": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "$id": "urn:slashwod:parse-workout:1",
+    "version": 1,
+    "groups": [
+      {
+        "part": "strengthAndSkill",
+        "sourceIDs": [
+          "487755E2-DD21-428A-BFA2-0DC06D1BBB0C",
+          "F9B7B005-2A8D-40C7-B8DA-3CBED4EE156F",
+          "A47B3B14-E724-47A3-A271-F79E3F5094BA",
+          "C69E99E2-F25E-41CE-BC60-9C64B24D85CD"
+        ],
+        "decision": "keep"
+      },
+      {
+        "part": "wod",
+        "sourceIDs": [
+          "12064857-FBAC-473B-A219-0350EE3893AE",
+          "2641EE24-34BB-4350-942A-BDF6042231EE",
+          "58BCF2BF-9352-443D-B8F8-D2A9466D231C",
+          "80392AC6-EE76-40AC-BA12-AEB85B98E4C5"
+        ],
+        "decision": "keep"
+      }
+    ]
+  },
+  "finish_reason": "stop"
+}

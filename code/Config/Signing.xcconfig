@@ -1,0 +1,3 @@
+// 两端共用自动签名；个人 Team 只保存在被 Git 忽略的本机配置中。
+CODE_SIGN_STYLE = Automatic
+#include? "Signing.local.xcconfig"

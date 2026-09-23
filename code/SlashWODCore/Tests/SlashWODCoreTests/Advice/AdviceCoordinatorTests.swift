@@ -353,10 +353,13 @@ struct AdviceTimingBoundaryTests {
             selections: [.init(key: r.input.abilities.records[0].key, current: .cleared)], deletedRecordIDs: [])
         r.coordinator.abilitiesConfirmed(empty)
         try r.confirm(); r.coordinator.setEnabled(true)
-        #expect(r.coordinator.pendingPlan?.recommendations.generation == .insufficientInformation)
-        #expect(r.coordinator.pendingPlan?.recommendations.items.isEmpty == true)
-        #expect(r.coordinator.pendingPlan?.recommendations.insufficient.first?.subject == "前蹲 5×5，60 kg")
-        #expect(r.fake.sentCount == 0)
+        #expect(r.coordinator.pendingPlan?.recommendations.generation == .generating)
+        let request = try await r.request(0)
+        #expect(request.abilities.isEmpty)
+        r.fake.complete(0, with: .success(Data(#"{"version":2,"text":"本次以力量练习为主，目前没有可用个人能力记录，请按教练指导选择重量。"}"#.utf8)))
+        await gatewayEventually { r.coordinator.pendingPlan?.recommendations.generation == .completed }
+        #expect(r.coordinator.pendingPlan?.recommendations.introduction != nil)
+        #expect(r.fake.sentCount == 1)
         var driver = try r.start(); #expect(try r.finish(&driver).startSnapshot.content == r.input.content)
     }
 
@@ -503,5 +506,51 @@ struct AdviceTimingBoundaryTests {
             try r.coordinator.confirm(r.plan(content: changed), subjects: r.input.subjects)
         }
         #expect(r.coordinator.pendingPlan == old && r.fake.sentCount == 1)
+    }
+}
+
+
+extension AdviceCoordinatorTests {
+    @Test func restoredInvalidResponseCanBeRetriedWithoutAutomaticUpload() async throws {
+        let r = try AdviceRig(); try r.confirm(); _ = try await r.request(0)
+        r.fake.complete(0, with: .success(Data("{}".utf8)))
+        await gatewayEventually { r.coordinator.failure == .invalidResponse }
+        let saved = try #require(r.coordinator.pendingPlan)
+        r.coordinator.restore(saved, subjects: r.input.subjects)
+        #expect(r.coordinator.offersManualRetry)
+        #expect(r.fake.sentCount == 1)
+        r.coordinator.retry()
+        _ = try await r.request(1)
+    }
+}
+
+
+extension AdviceCoordinatorTests {
+    @Test func paragraphSurvivesFailurePersistenceAndStartFreeze() async throws {
+        let r = try AdviceRig(); try r.confirm(); _ = try await r.request(0)
+        let paragraph = "今天关注动作质量，按课表安排组间休息。"
+        r.fake.complete(0, with: .success(try aiJSON(["version":2,"text":paragraph])))
+        await gatewayEventually { r.coordinator.pendingPlan?.recommendations.generation == .completed }
+        let saved = try #require(r.coordinator.pendingPlan)
+        let decoded = try JSONDecoder().decode(ConfirmedPlan.self, from: JSONEncoder().encode(saved))
+        #expect(decoded.recommendations.introduction == paragraph)
+        r.coordinator.setEnabled(false); r.coordinator.setEnabled(true)
+        #expect(r.fake.sentCount == 1) // 已有文字不能当作空建议重复生成。
+        r.coordinator.abilitiesConfirmed(try r.changedAbility()); _ = try await r.request(1)
+        r.fake.complete(1, with: .failure(.offline))
+        await gatewayEventually { r.coordinator.failure == .offline }
+        #expect(r.coordinator.pendingPlan?.recommendations.introduction == paragraph)
+        #expect(r.coordinator.pendingPlan?.recommendations.freshness == .outdated)
+        var driver = try r.start()
+        #expect(try r.finish(&driver).startSnapshot.recommendations.introduction == paragraph)
+    }
+    @Test func noMovementLinksStillAllowsGeneralParagraphWithoutUnrelatedAbilities() async throws {
+        let r = try AdviceRig()
+        try r.coordinator.confirm(r.plan(), subjects: [])
+        let request = try await r.request(0)
+        #expect(request.abilities.isEmpty && request.subjects.isEmpty)
+        r.fake.complete(0, with: .success(Data(#"{"version":2,"text":"先阅读课表并核对动作，缺少相关能力记录时以教练指导为准。"}"#.utf8)))
+        await gatewayEventually { r.coordinator.pendingPlan?.recommendations.generation == .completed }
+        #expect(r.coordinator.pendingPlan?.recommendations.hasAdvice == true)
     }
 }

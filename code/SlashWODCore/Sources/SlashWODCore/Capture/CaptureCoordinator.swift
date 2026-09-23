@@ -16,6 +16,7 @@ public enum CaptureError: Error, Equatable {
     @Published public private(set) var cleanupWarning: String?
     @Published public private(set) var confirmedPlan: ConfirmedPlan?
     @Published public private(set) var sync: SyncCoordinator?
+    @Published public private(set) var isAssociatingMovements = false
     public let advice: AdviceCoordinator
     private let repository: any TrainingRepository
     private let files: any DraftFiles
@@ -45,20 +46,21 @@ public enum CaptureError: Error, Equatable {
         let next = try SyncCoordinator(plan: plan, sessionID: sessionID ?? SessionID(UUID()), preparation: transport)
         try repository.savePreparation(TrainingPreparation(draft: repository.snapshot().contents.preparation.draft,
             pendingPlan: next.plan), retiredPlans: repository.snapshot().contents.retiredPlans)
-        advice.restore(next.plan, subjects: [])
+        advice.restore(next.plan, subjects: next.plan.subjects)
         sync = next; confirmedPlan = next.plan
     }
 
     public var pendingPlan: ConfirmedPlan? { repository.snapshot().contents.preparation.pendingPlan }
     public var canConfirm: Bool {
-        guard let draft, let review, unsavedEdits.isEmpty else { return false }
+        guard let draft, let review, unsavedEdits.isEmpty, !isAssociatingMovements else { return false }
         return !review.candidates.contains { !$0.resolved }
             && TrainingPart.allCases.contains { !draft.content[$0].text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty }
     }
     public func begin(on day: CalendarDay, editing: Bool = false) throws {
         guard draft == nil else { throw CaptureError.existingDraft }
         let pending = pendingPlan
-        let state = CaptureReviewState(basePlan: pending, editing: editing)
+        var state = CaptureReviewState(basePlan: pending, editing: editing)
+        if editing { state.subjects = pending?.subjects ?? [] }
         let value = TrainingDraft(id: PlanID(UUID()), version: PlanVersionID(UUID()), enteredOn: editing ? pending?.enteredOn ?? day : day,
             content: editing ? pending?.content ?? .emptyCapture : .emptyCapture,
             images: try SelectedImages(references: []))
@@ -112,7 +114,11 @@ public enum CaptureError: Error, Equatable {
         // 自由文本发生变化后单位需重新核对；未知保持未知，绝不默认 kg/lb。
         let status = text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty ? .notApplicable
             : unitStatus ?? (text == draft.content[part].text ? draft.content[part].unitStatus : .unspecified)
-        review.subjects.removeAll { $0.part == part }; review.reviewed = true
+        if text != draft.content[part].text {
+            review.subjects.removeAll { $0.part == part }
+            review.movementSuggestions?.removeAll { $0.part == part }
+        }
+        review.reviewed = true
         do {
             try commit(copy(draft, content: draft.content.replacing(part, with: TrainingSection(text: text, unitStatus: status))), review: review)
             unsavedEdits[part] = nil
@@ -122,6 +128,8 @@ public enum CaptureError: Error, Equatable {
     public func linkMovement(_ movement: MovementID, part: TrainingPart, original: String) throws {
         guard let draft, var review, !original.isEmpty, draft.content[part].text.contains(original),
               try MovementCatalog().movement(id: movement) != nil else { throw CaptureError.noDraft }
+        cancelParsing()
+        review.movementSuggestions?.removeAll { $0.part == part && $0.original == original }
         review.subjects.removeAll { $0.part == part && $0.original == original && $0.movement == movement }
         review.subjects.append(AdviceSubject(id: UUID().uuidString, part: part, movement: movement, original: original))
         try commit(copy(draft), review: review)
@@ -153,7 +161,7 @@ public enum CaptureError: Error, Equatable {
             case .success(let result):
                 guard var state = self.review else { return }
                 state.candidates = result.candidates.map { CaptureCandidate(part: $0.part, sources: $0.sources) }
-                state.subjects = []; state.reviewed = true
+                state.subjects = result.subjects; state.movementSuggestions = result.movementSuggestions; state.reviewed = true
                 do {
                     try self.commit(self.copy(draft, content: result.content), review: state)
                     self.screen = .review
@@ -162,6 +170,57 @@ public enum CaptureError: Error, Equatable {
         }
         if attempt == token { requestID = id }
     }
+    /// 只发送当前草稿文字和公开动作目录；保留原分类、正文、单位与手动关联。
+    public func associateMovements() throws {
+        guard let draft, review != nil, unsavedEdits.isEmpty else { throw CaptureError.noDraft }
+        var sources: [WorkoutSource] = []
+        for part in TrainingPart.allCases {
+            for line in draft.content[part].text.components(separatedBy: "\n") where !line.trimmingCharacters(in: .whitespaces).isEmpty {
+                let id = UUID().uuidString
+                sources.append(WorkoutSource(id: id, occurrence: id, text: line, unitStatus: draft.content[part].unitStatus))
+            }
+        }
+        guard !sources.isEmpty else { throw CaptureError.emptyContent }
+        cancelParsing(); failure = nil; isAssociatingMovements = true
+        let token = UUID(); attempt = token
+        let id = gateway.parse(sources: sources) { [weak self] result in
+            guard let self, self.attempt == token, self.draft?.version == draft.version else { return }
+            self.attempt = nil; self.requestID = nil; self.isAssociatingMovements = false
+            switch result {
+            case .failure(let error): self.failure = error.message
+            case .success(let result):
+                guard var state = self.review else { return }
+                // 关联专用请求不采用模型重新整理的正文，只取当前原文能对应的关联。
+                for subject in result.subjects {
+                    for part in TrainingPart.allCases where draft.content[part].text.components(separatedBy: "\n").contains(subject.original) {
+                        guard !state.subjects.contains(where: { $0.part == part && $0.original == subject.original }) else { continue }
+                        state.subjects.append(AdviceSubject(id: UUID().uuidString, part: part, movement: subject.movement, original: subject.original))
+                    }
+                }
+                state.movementSuggestions = result.movementSuggestions.flatMap { suggestion in
+                    TrainingPart.allCases.compactMap { part -> MovementSuggestion? in
+                        guard draft.content[part].text.components(separatedBy: "\n").contains(suggestion.original),
+                              !state.subjects.contains(where: { $0.part == part && $0.original == suggestion.original }) else { return nil }
+                        return MovementSuggestion(part: part, original: suggestion.original, movementIDs: suggestion.movementIDs)
+                    }
+                }
+                do {
+                    try self.commit(self.copy(draft), review: state)
+                    if state.subjects.isEmpty && (state.movementSuggestions ?? []).isEmpty {
+                        self.failure = "未找到明确的内置动作，请手动关联；课表原文已保留。"
+                    }
+                } catch { self.failure = "动作关联未能保存，请重试。" }
+            }
+        }
+        if attempt == token { requestID = id }
+    }
+    public func unlinkMovement(_ id: String) throws {
+        guard let draft, var review else { throw CaptureError.noDraft }
+        cancelParsing()
+        review.subjects.removeAll { $0.id == id }
+        try commit(copy(draft), review: review)
+    }
+
     public func reportRecognitionFailure() {
         cancelParsing(); screen = .parsing; failure = "未能识别图片文字，可重试或手动填写。"
     }
@@ -175,7 +234,7 @@ public enum CaptureError: Error, Equatable {
         guard old?.id == review.basePlan?.id, old?.version == review.basePlan?.version else { throw CaptureError.pendingPlanChanged }
         let plan = try ConfirmedPlan(id: review.editing ? old?.id ?? draft.id : draft.id,
             version: PlanVersionID(UUID()), enteredOn: draft.enteredOn, content: draft.content,
-            watchSync: .notRequested, recommendations: RecommendationSet(items: [], insufficient: [], freshness: .current, generation: .notRequested))
+            watchSync: .notRequested, recommendations: RecommendationSet(items: [], insufficient: [], freshness: .current, generation: .notRequested), subjects: review.subjects)
         let nextSync = try SyncCoordinator(plan: plan, sessionID: SessionID(UUID()), preparation: transport)
         var retired = repository.snapshot().contents.retiredPlans
         if let old, old.id != plan.id { retired.append(RetiredPlan(id: old.id, version: old.version, reason: .replaced)) }
@@ -239,6 +298,7 @@ public enum CaptureError: Error, Equatable {
         catch { cleanupWarning = "课表操作已保存，图片副本清理失败，请重试清理。" }
     }
     private func cancelParsing() {
+        isAssociatingMovements = false
         attempt = nil
         if let requestID { gateway.cancel(requestID) }
         requestID = nil

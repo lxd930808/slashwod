@@ -380,7 +380,7 @@ final class WatchWorkoutRuntime {
                 do { try await Task.sleep(for: .seconds(1)) } catch { return }
                 guard let self, let controller, controller.state.phase == .active else { return }
                 do { try controller.checkpoint(at: Date()) }
-                catch { self.issue = "训练计时证据尚未确认：\(error)" }
+                catch { self.issue = "训练计时证据尚未确认：\(self.device.timingEvidenceIssue ?? String(describing: error))" }
                 self.mirror?.publishWatchSnapshot()
             }
         }

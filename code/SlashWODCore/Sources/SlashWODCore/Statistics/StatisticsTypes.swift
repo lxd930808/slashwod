@@ -50,6 +50,12 @@ public enum ActiveEnergySummary: Equatable, Sendable {
         }
     }
     public var isEstimated: Bool { true }
+    public var isDataIncomplete: Bool {
+        switch self {
+        case .noData(let completeness): completeness != .cannotSeparateActivePauses
+        case .available(let energy): energy.isDataIncomplete
+        }
+    }
 
     /// T05 可把同一口径的值存入既有契约；不会补零。
     public func recordValue() throws -> EstimatedActiveEnergy {

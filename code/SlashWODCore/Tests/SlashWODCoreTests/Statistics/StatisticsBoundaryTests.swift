@@ -24,7 +24,7 @@ func inseparablePauseEnergyIsNeverProrated() throws {
         let record = try StatsFixture.record(pauses: [(600, 900)], energy: value.kilocalories,
             energyCompleteness: value.completeness)
         let month = try StatsFixture.totals([record, StatsFixture.record(id: 2, energy: nil)])
-        try StatsFixture.energy(month.activeEnergy, reliable ? 50 : nil, .cannotSeparateActivePauses)
+        try StatsFixture.energy(month.activeEnergy, reliable ? 50 : nil, .missingSamples)
         #expect(month.completeness == .incomplete)
     }
 }
@@ -173,4 +173,23 @@ func energyOverflowIsExplicit() throws {
     let huge = Decimal.greatestFiniteMagnitude
     let records = try (1...10).map { try StatsFixture.record(id: $0, energy: huge) }
     #expect(throws: StatisticsError.numericOverflow) { try StatsFixture.totals(records) }
+}
+
+@Test("暂停热量排除不归类缺失，旧记录无需迁移；真正缺失和中断仍标记")
+func pauseExclusionIsNotIncomplete() throws {
+    for energy: Decimal? in [Decimal(string: "413.0499999999711232"), nil] {
+        let record = try StatsFixture.record(pauses: [(600, 900)], energy: energy, energyCompleteness: .cannotSeparateActivePauses)
+        let restored = try JSONDecoder().decode(TrainingRecord.self, from: JSONEncoder().encode(record))
+        #expect(!restored.isDataIncomplete)
+        #expect(restored.activeEnergy.kilocalories == energy)
+        #expect(restored.activeEnergy.completeness == .cannotSeparateActivePauses)
+        #expect(try StatsFixture.totals([restored]).completeness == .complete)
+        let missing = try StatsFixture.record(id: 2, energy: nil, energyCompleteness: .missingSamples)
+        for records in [[record, missing], [missing, record]] {
+            let totals = try StatsFixture.totals(records)
+            #expect(totals.completeness == .incomplete && totals.activeEnergy.completeness == .missingSamples)
+        }
+    }
+    #expect(try StatsFixture.record(interrupted: true, energyCompleteness: .cannotSeparateActivePauses).isDataIncomplete)
+    #expect(try StatsFixture.record(gaps: [(100, 200)], energyCompleteness: .cannotSeparateActivePauses).isDataIncomplete)
 }

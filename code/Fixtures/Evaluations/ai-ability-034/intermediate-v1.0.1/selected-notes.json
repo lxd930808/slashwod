@@ -1,0 +1,56 @@
+{
+  "fixture": "fictional-only",
+  "date": "2026-09-22T09:02:15.324583+00:00",
+  "model": "qwen3.8-flash",
+  "finishReason": "stop",
+  "sources": [
+    {
+      "id": "strengthAndSkill",
+      "text": "前蹲60公斤，每组5次，完成3组。"
+    },
+    {
+      "id": "conditioning",
+      "text": "跑步2公里，用时10分钟。"
+    }
+  ],
+  "output": {
+    "version": 1,
+    "candidates": [
+      {
+        "sourceID": "strengthAndSkill",
+        "quote": "前蹲60公斤，每组5次，完成3组",
+        "movementIDs": [
+          "795f6b61-c8a0-5e83-9720-96b3788cc52c"
+        ],
+        "fields": {
+          "amount": 60,
+          "weightUnit": "kg",
+          "repetitions": 5
+        }
+      },
+      {
+        "sourceID": "conditioning",
+        "quote": "跑步2公里，用时10分钟",
+        "movementIDs": [
+          "4ee156aa-96e6-5ded-a965-7c52b66a47b3"
+        ],
+        "fields": {
+          "amount": 2,
+          "distanceUnit": "km",
+          "seconds": 600
+        }
+      }
+    ]
+  },
+  "usage": {
+    "completion_tokens": 252,
+    "prompt_tokens": 11768,
+    "prompt_tokens_details": {
+      "cached_tokens": 11264,
+      "text_tokens": 11768
+    },
+    "total_tokens": 12020
+  },
+  "promptSHA256": "bd7c87730b1d36f842a3c0a7fc31e378db492ff36b8369c3ea4a7edea93b8a99",
+  "schemaSHA256": "8ff9cb5a62aafbd6da9f09601e86ce5b2ae0b4b352e1d62eaf8f57c97dbbe71f"
+}

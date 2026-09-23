@@ -25,13 +25,13 @@ struct ProfileInfoView: View {
                     }
                     Text("只填写到月份，不需要具体日期。").font(.caption)
                     Divider()
-                    VStack(alignment: .leading, spacing: 4) {
+                    AdaptiveRow {
                         Text("性别").font(.callout)
                         Picker("性别", selection: Binding(get: { draft?.sex }, set: { draft?.sex = $0 })) {
                             Text("不填（未填写）").tag(Optional<KnownSex>.none)
                             Text("男").tag(Optional(KnownSex.male))
                             Text("女").tag(Optional(KnownSex.female))
-                        }.labelsHidden()
+                        }.labelsHidden().pickerStyle(.segmented)
                     }
                     Divider()
                     field("身高（cm）", text: binding(\.height), numeric: true)
@@ -48,6 +48,7 @@ struct ProfileInfoView: View {
                 ConsentChoiceLink(purpose: .bodyInformation, model: services.settings)
                 Text("在独立说明页完成选择才保存授权。关闭仍可使用另已授权的课表解析与基于动作能力的建议；不会发送心率、热量或完整历史。").font(.footnote)
                 NavigationLink("查看完整服务与发送范围") { ReviewPage { ServiceDisclosureView() }.navigationTitle("AI 数据说明") }
+        .toolbar(.hidden, for: .tabBar)
             }
             Text("资料保存在本机，随手动备份导出；无需注册登录，不做自动云备份。身体资料只有在单独同意后才会随建议请求发送给外部 AI。").font(.footnote)
             if let failure { ReviewNotice(failure) }
@@ -85,11 +86,12 @@ struct ProfileInfoView: View {
         Binding(get: { draft?[keyPath: key] ?? "" }, set: { draft?[keyPath: key] = $0 })
     }
     private func field(_ title: String, text: Binding<String>, numeric: Bool = false) -> some View {
-        VStack(alignment: .leading, spacing: 4) {
-            Text(title).font(.callout)
+        AdaptiveRow {
+            Text(title).font(.callout).frame(minWidth: 80, alignment: .leading)
+            Spacer(minLength: 0)
             TextField("未填写", text: text)
                 .keyboardType(numeric ? .decimalPad : .default)
-                .textFieldStyle(.roundedBorder).accessibilityLabel(title)
+                .multilineTextAlignment(.trailing).fontWeight(.semibold).frame(minHeight: 44).accessibilityLabel(title)
         }
     }
 }

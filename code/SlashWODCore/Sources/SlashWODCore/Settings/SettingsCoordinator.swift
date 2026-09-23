@@ -2,11 +2,12 @@ import Foundation
 import Combine
 
 public enum AIConsentPurpose: String, Codable, CaseIterable, Identifiable, Sendable {
-    case courseParsing, abilityRecommendations, bodyInformation, providerModelTraining
+    case courseParsing, abilityParsing, abilityRecommendations, bodyInformation, providerModelTraining
     public var id: String { rawValue }
     public func value(in consent: AIConsent) -> Bool {
         switch self {
         case .courseParsing: consent.courseParsing
+        case .abilityParsing: consent.abilityParsing
         case .abilityRecommendations: consent.abilityRecommendations
         case .bodyInformation: consent.bodyInformation
         case .providerModelTraining: consent.providerModelTraining
@@ -16,7 +17,8 @@ public enum AIConsentPurpose: String, Codable, CaseIterable, Identifiable, Senda
         AIConsent(courseParsing: self == .courseParsing ? value : c.courseParsing,
             abilityRecommendations: self == .abilityRecommendations ? value : c.abilityRecommendations,
             bodyInformation: self == .bodyInformation ? value : c.bodyInformation,
-            providerModelTraining: self == .providerModelTraining ? value : c.providerModelTraining)
+            providerModelTraining: self == .providerModelTraining ? value : c.providerModelTraining,
+            abilityParsing: self == .abilityParsing ? value : c.abilityParsing)
     }
 }
 
@@ -102,7 +104,7 @@ public struct AIConsentReceipt: Codable, Equatable, Sendable {
         didChangeAdvice()
     }
 
-    /// 独立的暂停动作不更改四项授权，也不作为它们的父开关。
+    /// 独立的暂停动作不更改各项授权，也不作为它们的父开关。
     public func setEnabled(_ enabled: Bool) throws {
         try saveReceipt(consent: consent, enabled: enabled)
         isEnabled = enabled

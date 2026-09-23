@@ -11,6 +11,7 @@ public struct TrainingStatisticsView: View {
     private let onNotes: (TrainingRecord) -> Void
     private let currentRecord: ((SessionID) -> TrainingRecord?)?
     @State private var displayedMonth: Date
+    @State private var selectedDay: CalendarDay?
 
     public init(records: [TrainingRecord], calendar: Calendar, initialDate: Date,
                 catalog: MovementCatalog?, currentRecord: ((SessionID) -> TrainingRecord?)? = nil, onDelete: ((TrainingRecord) async throws -> Void)? = nil, onNotes: @escaping (TrainingRecord) -> Void) {
@@ -18,16 +19,8 @@ public struct TrainingStatisticsView: View {
         _displayedMonth = State(initialValue: initialDate)
     }
     public var body: some View {
-        ReviewPage {
-            AdaptiveRow {
-                Button { moveMonth(-1) } label: { Image(systemName: "chevron.left").frame(width: 44, height: 44) }
-                    .accessibilityLabel("上个月")
-                Spacer()
-                Text(displayedMonth, format: .dateTime.year().month()).font(.title2.bold())
-                Spacer()
-                Button { moveMonth(1) } label: { Image(systemName: "chevron.right").frame(width: 44, height: 44) }
-                    .accessibilityLabel("下个月")
-            }
+        ReviewPage(topPadding: 4) {
+            DesignPageTitle("统计")
             switch statistics {
             case .success(let value):
                 calendarCard(value)
@@ -38,6 +31,9 @@ public struct TrainingStatisticsView: View {
             }
         }
         .navigationTitle("统计")
+        #if os(iOS)
+        .toolbar(.hidden, for: .navigationBar)
+        #endif
     }
     private var statistics: Result<MonthlyStatistics, any Error> {
         Result {
@@ -54,6 +50,15 @@ public struct TrainingStatisticsView: View {
            let range = calendar.range(of: .day, in: .month, for: displayedMonth) {
             let leading = (calendar.component(.weekday, from: interval.start) - calendar.firstWeekday + 7) % 7
             ReviewCard {
+            AdaptiveRow {
+                Button { moveMonth(-1) } label: { Image(systemName: "chevron.left").frame(width: 44, height: 44) }
+                    .accessibilityLabel("上个月")
+                Spacer()
+                Text(displayedMonth, format: .dateTime.year().month()).font(.headline)
+                Spacer()
+                Button { moveMonth(1) } label: { Image(systemName: "chevron.right").frame(width: 44, height: 44) }
+                    .accessibilityLabel("下个月")
+            }
                 if size.isAccessibilitySize {
                     ForEach(Array(range), id: \.self) { number in
                         if let day = try? CalendarDay(year: calendar.component(.year, from: interval.start),
@@ -86,10 +91,15 @@ public struct TrainingStatisticsView: View {
                             } label: {
                                 VStack(spacing: 3) {
                                     Text("\(number)").monospacedDigit()
+                                        .foregroundStyle(selectedDay == day ? .white : SlashWODColor.textPrimary.color(for: scheme))
+                                        .frame(width: 32, height: 32)
+                                        .background(selectedDay == day ? SlashWODColor.accent.color(for: scheme) : Color.clear, in: RoundedRectangle(cornerRadius: 12))
                                     Image(systemName: entries.contains { $0.conclusion.isInterrupted } ? "exclamationmark.circle.fill" : "circle.fill")
-                                        .font(.system(size: 8)).opacity(entries.isEmpty ? 0 : 1)
+                                        .font(.system(size: 5)).opacity(entries.isEmpty ? 0 : 1)
+                                        .foregroundStyle((entries.contains { $0.conclusion.isInterrupted } ? SlashWODColor.attention : .accent).color(for: scheme))
                                 }.frame(maxWidth: .infinity, minHeight: 44)
                             }
+                            .simultaneousGesture(TapGesture().onEnded { selectedDay = day })
                             .accessibilityLabel("\(ReviewText.day(day))，\(entries.isEmpty ? "无训练记录" : "有训练记录，查看列表")\(entries.contains { $0.conclusion.isInterrupted } ? "，含中断记录" : "")")
                         }
                     }
@@ -110,25 +120,24 @@ public struct MonthSummaryCard: View {
     public let presentation: MonthlyPresentation
     public init(_ presentation: MonthlyPresentation) { self.presentation = presentation }
     public var body: some View {
-        ReviewCard {
-            Text(presentation.heading).font(.headline)
+        VStack(alignment: .leading, spacing: 10) {
             if let policy = presentation.policyNotice { Text(policy).font(.footnote) }
-            LazyVGrid(columns: size.isAccessibilitySize ? [GridItem(.flexible(), alignment: .leading)] : [GridItem(.adaptive(minimum: 140), alignment: .leading)], alignment: .leading, spacing: 18) {
-                VStack(alignment: .leading) { Text("训练天数").font(.caption); Text("\(presentation.totals.trainingDays) 天").font(.title3.bold()).monospacedDigit() }
-                VStack(alignment: .leading) { Text("训练次数").font(.caption); Text("\(presentation.totals.trainingCount) 次").font(.title3.bold()).monospacedDigit() }
-                VStack(alignment: .leading) { Text("累计时长").font(.caption); DurationSummaryView(presentation.totals.duration, showCompleteness: false) }
-                EnergySummaryView(presentation.totals.activeEnergy, showCompleteness: false)
+            LazyVGrid(columns: size.isAccessibilitySize ? [GridItem(.flexible())] : [GridItem(.flexible()), GridItem(.flexible())], alignment: .leading, spacing: 10) {
+                ReviewCard { Text("训练天数").font(.caption).foregroundStyle(.secondary); Text("\(presentation.totals.trainingDays) 天").font(.title2.bold()) }
+                ReviewCard { Text("训练次数").font(.caption).foregroundStyle(.secondary); Text("\(presentation.totals.trainingCount) 次").font(.title2.bold()) }
+                ReviewCard { Text("累计时长").font(.caption).foregroundStyle(.secondary); DurationSummaryView(presentation.totals.duration, showCompleteness: false).font(.title2.bold()) }
+                ReviewCard { EnergySummaryView(presentation.totals.activeEnergy, showCompleteness: false) }
             }
-            // 设计裁决 5：单个轻量脚注，不使用警告卡片；辅助字号可自然换行以免丢信息。
             if let footnote = presentation.footnote {
-                Text(footnote).font(.caption).foregroundStyle(SlashWODColor.textSecondary.color(for: scheme))
+                Label(footnote, systemImage: "info.circle").font(.caption).foregroundStyle(SlashWODColor.textSecondary.color(for: scheme))
                     .fixedSize(horizontal: false, vertical: true)
             }
-        }
+        }.accessibilityLabel(presentation.heading)
     }
 }
 
 public struct TrainingDayListView: View {
+    @Environment(\.colorScheme) private var scheme
     @State private var removed: Set<SessionID> = []
     private var visibleRecords: [TrainingRecord] { records.filter { !removed.contains($0.id) } }
     private let day: CalendarDay
@@ -142,6 +151,10 @@ public struct TrainingDayListView: View {
                 catalog: MovementCatalog?, currentRecord: ((SessionID) -> TrainingRecord?)? = nil, onDelete: ((TrainingRecord) async throws -> Void)? = nil, onNotes: @escaping (TrainingRecord) -> Void) {
         self.day = day; self.records = records; self.calendar = calendar; self.catalog = catalog; self.onNotes = onNotes; self.onDelete = onDelete; self.currentRecord = currentRecord
     }
+    private var dayTitle: String {
+        guard let date = calendar.date(from: DateComponents(year: day.year, month: day.month, day: day.day)) else { return ReviewText.day(day) }
+        return "\(day.month)月\(day.day)日 " + calendar.weekdaySymbols[calendar.component(.weekday, from: date) - 1]
+    }
     public var body: some View {
         ReviewPage {
             if visibleRecords.isEmpty { Text("当天没有训练记录") }
@@ -151,12 +164,14 @@ public struct TrainingDayListView: View {
                 }) {
                 case .success(let source):
                     let presentation = MonthlyPresentation(source)
-                    ReviewCard {
+                    VStack(alignment: .leading, spacing: 6) {
                         if let notice = presentation.policyNotice {
                             Text("\(notice) · 以下为已明确规则记录小计，非当日总量").font(.footnote)
                         }
-                        Text("\(presentation.totals.trainingCount) 次训练 · 合计时长")
-                        DurationSummaryView(presentation.totals.duration)
+                        AdaptiveRow(spacing: 4) {
+                            Text("\(presentation.totals.trainingCount) 次训练 · 合计")
+                            DurationSummaryView(presentation.totals.duration, showCompleteness: false)
+                        }.font(.subheadline).foregroundStyle(.secondary)
                         if let footnote = presentation.footnote { Text(footnote).font(.caption) }
                     }
                 case .failure: ReviewNotice("当日汇总暂不可用")
@@ -171,27 +186,46 @@ public struct TrainingDayListView: View {
                         } }, onNotes: onNotes)
                 } label: {
                     ReviewCard {
-                        Text(record.startedAt, format: .dateTime.hour().minute()).font(.headline)
-                        Text("\(record.conclusion.isInterrupted ? "记录截至" : "结束于") \(record.conclusion.recordedThrough.formatted(date: .omitted, time: .shortened))").font(.caption)
-                        if record.conclusion.isInterrupted { ReviewNotice("中断记录 · 数据不完整") }
+                        AdaptiveRow(spacing: 8) {
+                            Text("\(record.startedAt.formatted(date: .omitted, time: .shortened)) – \(record.conclusion.isInterrupted ? "记录截至 " : "")\(record.conclusion.recordedThrough.formatted(date: .omitted, time: .shortened))")
+                                .font(.caption.bold()).foregroundStyle(.secondary)
+                            Spacer(minLength: 0)
+                            Image(systemName: "chevron.right").font(.caption).foregroundStyle(.secondary)
+                        }
+                        if record.conclusion.isInterrupted { ReviewNotice("训练中断 · 数据不完整") }
                         if let review = try? TrainingStatistics.review(for: record, calendar: calendar) {
-                            DurationSummaryView(review.duration)
-                            EnergySummaryView(review.activeEnergy)
-                            switch review.heartRate.summary {
-                            case .noData: Text("平均／最高心率").font(.caption); NoDataLabel()
-                            case .available(let average, let maximum, let completeness):
-                                Text("平均／最高心率：\(average.value, format: .number.precision(.fractionLength(0))) / \(maximum.value, format: .number.precision(.fractionLength(0))) bpm").font(.footnote)
-                                if completeness == .incomplete, review.heartRate.completeness != .incomplete { ReviewNotice("心率数据不完整") }
+                            AdaptiveRow(spacing: 8) {
+                                DurationSummaryView(review.duration, showCompleteness: false).font(.title.bold())
+                                Text(record.segments.map { ReviewText.part($0.part) }.reduce(into: [String]()) { if !$0.contains($1) { $0.append($1) } }.joined(separator: " · "))
+                                    .font(.caption).foregroundStyle(.secondary)
+                            }
+                            AdaptiveRow(spacing: 8) {
+                                VStack(alignment: .leading, spacing: 4) {
+                                    Text("平均／最高心率").font(.caption).foregroundStyle(.secondary)
+                                    switch review.heartRate.summary {
+                                    case .noData: NoDataLabel()
+                                    case .available(let average, let maximum, _):
+                                        Text("\(average.value, format: .number.precision(.fractionLength(0))) / \(maximum.value, format: .number.precision(.fractionLength(0))) bpm").font(.subheadline.bold())
+                                    }
+                                }.frame(maxWidth: .infinity, alignment: .leading).padding(10)
+                                    .background(SlashWODColor.background.color(for: scheme), in: RoundedRectangle(cornerRadius: 11))
+                                EnergySummaryView(review.activeEnergy, showCompleteness: false)
+                                    .frame(maxWidth: .infinity, alignment: .leading).padding(10)
+                                    .background(SlashWODColor.background.color(for: scheme), in: RoundedRectangle(cornerRadius: 11))
                             }
                             if review.heartRate.completeness == .incomplete { ReviewNotice("心率数据不完整") }
+                            if let message = ReviewText.energyCompleteness(review.activeEnergy.completeness) { ReviewNotice(message) }
                             if review.countingPolicyRequired { Text("计数规则待确认").font(.footnote) }
                         } else { ReviewNotice("统计暂不可用") }
-                        TrainingHealthStatusView(record.conclusion)
-                        Text(TrainingPart.allCases.contains { !(ReviewText.notes(record.notes, part: $0) ?? "").isEmpty } ? "已补记实际完成" : "未补记").font(.caption)
-                        Text("查看本次训练详情").font(.footnote)
+                        TrainingHealthStatusView(record.conclusion).font(.caption)
+                        Label(TrainingPart.allCases.contains { !(ReviewText.notes(record.notes, part: $0) ?? "").isEmpty } ? "已补记实际完成" : "未补记", systemImage: "square.and.pencil")
+                            .font(.caption).foregroundStyle(.secondary)
                     }
                 }.buttonStyle(.plain)
             }
-        }.navigationTitle(ReviewText.day(day))
+        }.navigationTitle(dayTitle)
+        #if os(iOS)
+        .toolbar(.hidden, for: .tabBar)
+        #endif
     }
 }

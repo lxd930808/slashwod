@@ -6,6 +6,8 @@ struct AbilityMaintenanceView: View {
     let services: CaptureServices
     let catalog: MovementCatalog
     let enteredOn: CalendarDay
+    var movementID: MovementID? = nil
+    @Environment(\.colorScheme) private var scheme
     @State private var editing: EditRoute?
     @State private var correctionMovement: CatalogMovement?
     @State private var choosingCorrectionMovement = false
@@ -19,40 +21,77 @@ struct AbilityMaintenanceView: View {
     private var keys: [AbilityKey] {
         var result = profile.selections.map(\.key)
         for record in profile.records where !result.contains(record.key) { result.append(record.key) }
-        return result
+        return result.filter { movementID == nil || $0.movement == movementID }
     }
     var body: some View {
         ReviewPage {
-            NavigationLink("填写新的能力变化") {
-                ManualAbilityView(services: services, catalog: catalog, enteredOn: enteredOn)
+            if let movementID, let movement = catalog.movement(id: movementID) {
+                Text("\(movement.englishName) · 内置动作库").font(.footnote).foregroundStyle(.secondary)
             }
-            Text("真实能力变化请填写新记录；误录请纠错，不会新增一条能力下降历史。").font(.footnote)
+            HStack {
+                Text("当前能力").font(.subheadline.bold()).foregroundStyle(.secondary)
+                Spacer()
+                Picker("重量显示单位", selection: Binding(get: {
+                    services.repository.snapshot().contents.displayPreferences.weightUnit
+                }, set: { unit in
+                    do { try services.settings.setWeightUnit(unit); failure = nil }
+                    catch { failure = "显示单位未能保存，请重试。" }
+                })) { Text("kg").tag(WeightUnit.kg); Text("lb").tag(WeightUnit.lb) }
+                    .pickerStyle(.segmented).frame(width: 116)
+            }
             if keys.isEmpty { Text("尚未设置能力") }
             ForEach(keys, id: \.self) { key in
                 ReviewCard {
-                    Text(catalog.movement(id: key.movement)?.chineseName ?? key.movement.rawValue).font(.title2.bold())
-                    Text(target(key.target)).font(.headline)
-                    let current = profile.selections.first { $0.key == key }?.current ?? .neverSet
-                    if case .selected = current {} else { Text("当前能力：未设置").accessibilityIdentifier("AbilityDetail.unset") }
-                    ForEach(profile.records.filter { $0.key == key }, id: \.id) { record in
-                        VStack(alignment: .leading, spacing: 8) {
-                            Text(current == .selected(record.id) ? "当前能力" : "历史记录").font(.headline)
-                            performance(record)
-                            Text("录入于 \(ReviewText.day(record.enteredOn))").font(.caption)
-                            Text(record.performedOn.map { "完成于 \(ReviewText.day($0))" } ?? "完成日期不详").font(.caption)
-                            Button("纠正误录") {
-                                correctionMovement = catalog.movement(id: record.movement.id)
-                                choosingCorrectionMovement = false
-                                editing = EditRoute(record: record, original: profile)
-                            }
-                            if current != .selected(record.id) {
-                                Button("设为当前") { actionOriginal = profile; selecting = record }
-                            }
-                            Button("删除记录", role: .destructive) { actionOriginal = profile; deleting = record }
-                        }.padding(.vertical, 8)
+                    if movementID == nil { Text(catalog.movement(id: key.movement)?.chineseName ?? key.movement.rawValue).font(.headline) }
+                    let current = currentRecord(for: key)
+                    AdaptiveRow {
+                        Text(target(key.target)).font(.subheadline).foregroundStyle(.secondary)
+                        Spacer()
+                        if let current { Button("纠正误录") { edit(current) }.font(.footnote) }
                     }
+                    if let current {
+                        Text(display(current)).font(.largeTitle.bold())
+                        Text(recordDates(current)).font(.caption).foregroundStyle(.secondary)
+                        if case .strength = current.performance {
+                            Text("原始录入：\(ReviewText.performance(current.performance))").font(.caption).foregroundStyle(.secondary)
+                        }
+                    } else { Text("当前能力：未设置").accessibilityIdentifier("AbilityDetail.unset") }
                 }
             }
+            Text("不同指标互不覆盖。连续完成记录不代表该次数的极限；误录请纠错，真实能力变化请新增记录。")
+                .font(.caption).foregroundStyle(.secondary)
+            ForEach(keys, id: \.self) { key in
+                Text("能力历史 · \(target(key.target))").font(.subheadline.bold()).foregroundStyle(.secondary)
+                ReviewCard {
+                    ForEach(profile.records.filter { $0.key == key }.sorted { ($0.enteredOn.year, $0.enteredOn.month, $0.enteredOn.day) > ($1.enteredOn.year, $1.enteredOn.month, $1.enteredOn.day) }, id: \.id) { record in
+                        let isCurrent = currentRecord(for: key)?.id == record.id
+                        AdaptiveRow(spacing: 8) {
+                            Circle().fill((isCurrent ? SlashWODColor.accent : .unknown).color(for: scheme)).frame(width: 8, height: 8)
+                            VStack(alignment: .leading, spacing: 4) {
+                                Text(display(record)).font(.body.weight(isCurrent ? .semibold : .regular))
+                                Text(recordDates(record)).font(.caption2).foregroundStyle(.secondary)
+                            }
+                            Spacer(minLength: 0)
+                            if isCurrent { Text("当前").font(.caption.bold()).foregroundStyle(SlashWODColor.accent.color(for: scheme)) }
+                            else { Button("设为当前") { actionOriginal = profile; selecting = record }.font(.caption) }
+                            Menu {
+                                Button("纠正误录") { edit(record) }
+                                Button("删除记录", role: .destructive) { actionOriginal = profile; deleting = record }
+                            } label: { Image(systemName: "ellipsis").frame(minWidth: 44, minHeight: 44) }
+                                .accessibilityLabel("\(display(record))，记录操作")
+                        }
+                        Divider()
+                    }
+                }
+                if let current = currentRecord(for: key) {
+                    Button("删除当前记录 · \(target(key.target))", role: .destructive) { actionOriginal = profile; deleting = current }
+                        .buttonStyle(DesignButtonStyle(primary: false))
+                }
+            }
+            Text("删除后该项显示「未设置」，不会自动改用历史成绩。").font(.caption).foregroundStyle(.secondary)
+            NavigationLink("填写新的能力变化") {
+                ManualAbilityView(services: services, catalog: catalog, enteredOn: enteredOn)
+            }.buttonStyle(DesignButtonStyle())
             if let pending {
                 ReviewCard {
                     Text("核对纠错：\(ReviewText.performance(pending.review.record.performance))")
@@ -68,7 +107,8 @@ struct AbilityMaintenanceView: View {
                 }
             }
             if let failure { ReviewNotice(failure) }
-        }.navigationTitle("能力档案").accessibilityIdentifier("AbilityDetail")
+        }.navigationTitle(movementID.flatMap { catalog.movement(id: $0)?.chineseName } ?? "能力档案").accessibilityIdentifier("AbilityDetail")
+        .toolbar(.hidden, for: .tabBar)
         .sheet(item: $editing) { route in
             if choosingCorrectionMovement {
                 NavigationStack {
@@ -111,14 +151,33 @@ struct AbilityMaintenanceView: View {
             pending = nil; failure = nil
         } catch { failure = "能力未能保存，或档案已变化。请重新打开核对；原记录仍保留。" }
     }
-    @ViewBuilder private func performance(_ record: AbilityRecord) -> some View {
-        if case .strength(let value) = record.performance {
-            let weight = switch value { case .oneRepMax(let weight), .repetitions(let weight, _): weight }
-            if let display = try? WeightDisplay.display(weight, preferences: services.repository.snapshot().contents.displayPreferences) {
-                Text("\(ReviewText.decimal(display.value)) \(display.unit.rawValue)")
-            }
-            Text("原始记录：\(ReviewText.performance(record.performance))")
-        } else { Text(ReviewText.performance(record.performance)) }
+    private func currentRecord(for key: AbilityKey) -> AbilityRecord? {
+        guard let selection = profile.selections.first(where: { $0.key == key }),
+              case .selected(let id) = selection.current else { return nil }
+        return profile.records.first { $0.id == id }
+    }
+    private func edit(_ record: AbilityRecord) {
+        correctionMovement = catalog.movement(id: record.movement.id)
+        choosingCorrectionMovement = false
+        editing = EditRoute(record: record, original: profile)
+    }
+    private func recordDates(_ record: AbilityRecord) -> String {
+        let performed = record.performedOn.map { "完成 \(shortDate($0))" } ?? "完成日期不详"
+        return "\(performed) · 录入 \(shortDate(record.enteredOn))"
+    }
+    private func shortDate(_ day: CalendarDay) -> String {
+        day.year == enteredOn.year ? "\(day.month)月\(day.day)日" : ReviewText.day(day)
+    }
+    private func display(_ record: AbilityRecord) -> String {
+        guard case .strength(let value) = record.performance else { return ReviewText.performance(record.performance) }
+        let weight: Weight
+        let suffix: String
+        switch value {
+        case .oneRepMax(let v): weight = v; suffix = ""
+        case .repetitions(let v, let count): weight = v; suffix = " × \(count.value) 次"
+        }
+        guard let shown = try? WeightDisplay.display(weight, preferences: services.repository.snapshot().contents.displayPreferences) else { return "暂无数据" }
+        return "\(ReviewText.decimal(shown.value)) \(shown.unit.rawValue)\(suffix)"
     }
     private func target(_ target: AbilityTarget) -> String {
         switch target {

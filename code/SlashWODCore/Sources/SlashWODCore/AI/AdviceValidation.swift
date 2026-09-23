@@ -22,7 +22,7 @@ public struct AdviceRequest: Encodable, Sendable {
     public init(version: PlanVersionID, content: TrainingContent, subjects: [AdviceSubject],
                 currentAbilities: [AbilityRecord], profile: PersonalProfile, aiEnabled: Bool, consent: AIConsent) throws {
         guard aiEnabled, consent.abilityRecommendations else { throw AIOutputError.notAuthorized }
-        guard !subjects.isEmpty, Set(subjects.map(\.id)).count == subjects.count,
+        guard Set(subjects.map(\.id)).count == subjects.count,
               subjects.allSatisfy({ !$0.id.isEmpty && !$0.original.isEmpty && content[$0.part].text.contains($0.original) }) else {
             throw AIOutputError.invalid("subjects must reference confirmed course")
         }
@@ -109,6 +109,17 @@ public struct ValidatedAdvice: Sendable {
 public enum AdviceValidator {
     /// 只有验证通过才返回可展示领域值。任何非法字段抛错，调用方进入生成失败，不能降级显示原始 JSON。
     public static func validate(_ data: Data, request: AdviceRequest) throws -> ValidatedAdvice {
+        // v2 只接收一段说明，不再要求模型逐项回传处方和依据编号。
+        // 旧 v1 输出保留兼容校验，历史数据仍可阅读。
+        struct TextOutput: Decodable { let version: Int; let text: String }
+        if let output = try? decodeAI(TextOutput.self, data: data), output.version == 2 {
+            let text = output.text.trimmingCharacters(in: .whitespacesAndNewlines)
+            guard !text.isEmpty, text.count <= 4000 else { throw AIOutputError.invalid("empty or oversized advice text") }
+            let paragraph = text.components(separatedBy: .newlines).filter { !$0.trimmingCharacters(in: .whitespaces).isEmpty }.joined(separator: " ")
+            return ValidatedAdvice(recommendations: RecommendationSet(items: [], insufficient: [], freshness: .current,
+                generation: .completed, introduction: paragraph), unavailableBodyFields: request.unavailableBodyFields,
+                originalContent: request.content)
+        }
         let output = try decodeAI(AdviceOutput.self, data: data)
         guard output.version == 1 else { throw AIOutputError.invalid("advice version") }
         let ids = output.items.map(\.subjectID)

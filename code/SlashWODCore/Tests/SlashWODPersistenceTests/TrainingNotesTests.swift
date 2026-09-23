@@ -20,6 +20,26 @@ struct TrainingNotesTests {
             performance: .strength(.repetitions(weight: Weight(value: weight, unit: .kg), count: RepetitionCount(5))),
             performedOn: nil, enteredOn: PFixture.day)
     }
+    @Test("文字候选整批保存失败或并发档案变化均不部分更新，补记保持已保存")
+    func textBatchFailureAndConflict() throws {
+        let (repository, store, editor, catalog) = try setup()
+        let notes = TrainingNotes(strengthAndSkill: "前蹲 60 kg × 5 次，硬拉 90 kg × 5 次", wod: nil, conditioning: nil)
+        try editor.saveNotes(notes)
+        let original = repository.snapshot().contents.abilities
+        let candidates = LocalAbilityTextParser(catalog: catalog).parse([AbilityTextSource(id: "notes", text: notes.strengthAndSkill!)])
+        let drafts = candidates.map { candidate in
+            var draft = AbilityTextDraft(candidate: candidate, selected: true); draft.makeCurrent = true; return draft
+        }
+        let batch = try AbilityTextReview.confirmedProfile(drafts: drafts, original: original, catalog: catalog, enteredOn: PFixture.day)
+        store.writes = [.fail]
+        #expect(throws: PersistenceError.self) { try repository.saveConfirmedAbilities(batch, expecting: original) }
+        #expect(repository.snapshot().contents.abilities == original)
+        #expect(repository.snapshot().contents.trainings.first?.notes == notes)
+        try repository.saveConfirmedAbilities(batch, expecting: original)
+        #expect(repository.snapshot().contents.abilities.records.count == 2)
+        #expect(throws: PersistenceError.self) { try repository.saveConfirmedAbilities(batch, expecting: original) }
+        #expect(repository.snapshot().contents.abilities == batch)
+    }
     @Test("只保存补记不改变能力档案，也不改变原课表建议过程和统计")
     func notesOnlyNeverChangesAbilitiesOrTraining() throws {
         let (repository, store, editor, _) = try setup()

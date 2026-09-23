@@ -44,8 +44,9 @@ struct AIGatewayTests {
             switch request {
             case .parse(let request):
                 let payload = try #require(JSONSerialization.jsonObject(with: JSONEncoder().encode(request)) as? [String: Any])
-                #expect(Set(payload.keys) == ["sources"])
+                #expect(Set(payload.keys) == ["sources", "movements"])
                 fake.complete(index, with: .success(try aiJSON(try #require(raw["parseOutput"]))))
+            case .abilities: Issue.record("Unexpected ability request")
             case .advice(let request):
                 #expect(consent.abilityRecommendations)
                 #expect(request.body.isEmpty == !consent.bodyInformation)
@@ -115,6 +116,7 @@ struct AIGatewayTests {
         #expect(fake.sentCount == 2) // 重开只改变开关，不恢复旧任务、不上传草稿。
         for (i, request) in fake.requests.enumerated() {
             switch request {
+            case .abilities: Issue.record("Unexpected ability request")
             case .advice: fake.complete(i, with: .success(try aiJSON(output)))
             case .parse: fake.complete(i, with: .success(try aiJSON(try #require(raw["parseOutput"]))))
             }
@@ -167,16 +169,20 @@ struct AIGatewayTests {
         let empty = AIAdviceInput(version: f.version, content: f.expectedContent, subjects: a.subjects,
             abilities: try .init(records: a.abilities, selections: [.init(key: a.abilities[0].key, current: .cleared)], deletedRecordIDs: []), profile: a.profile)
         fake.gateway.retryRecommendation(empty) { error = $0.failure }
-        await gatewayEventually { error == .insufficientInformation }
-        #expect(fake.sentCount == 1)
+        await gatewayEventually { fake.sentCount == 2 }
+        guard case .advice(let general) = fake.requests[1] else { Issue.record("expected advice"); return }
+        #expect(general.abilities.isEmpty)
+        fake.complete(1, with: .success(Data(#"{"version":2,"text":"缺少个人能力记录，先按课表与教练指导训练。"}"#.utf8)))
+        await gatewayEventually { error == nil }
+        #expect(fake.sentCount == 2)
         fake.gateway.updateConsent(.init(service: .init(service: "new-proxy", scopeVersion: 1), consent: aiConsent), recommendationRevocation: .discardInFlight)
         fake.gateway.retryParsing(sources: f.sources) { error = $0.failure }
         await gatewayEventually { error == .serviceConsentRequired }
-        #expect(fake.sentCount == 1)
+        #expect(fake.sentCount == 2)
         fake.gateway.updateConsent(gatewayGrant(), recommendationRevocation: .discardInFlight)
         fake.gateway.retryParsing(sources: f.sources) { error = $0.failure }
-        await gatewayEventually { fake.sentCount == 2 }
-        fake.complete(1, with: .failure(.timeout))
+        await gatewayEventually { fake.sentCount == 3 }
+        fake.complete(2, with: .failure(.timeout))
         await gatewayEventually { error == .timeout }
     }
 

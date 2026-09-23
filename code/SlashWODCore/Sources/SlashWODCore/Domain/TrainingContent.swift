@@ -84,8 +84,9 @@ public struct ConfirmedPlan: Codable, Equatable, Sendable {
     public let content: TrainingContent
     public let watchSync: PlanSyncStatus
     public let recommendations: RecommendationSet
+    public let subjects: [AdviceSubject]
 
-    public init(id: PlanID, version: PlanVersionID, enteredOn: CalendarDay, content: TrainingContent, watchSync: PlanSyncStatus, recommendations: RecommendationSet) throws {
+    public init(id: PlanID, version: PlanVersionID, enteredOn: CalendarDay, content: TrainingContent, watchSync: PlanSyncStatus, recommendations: RecommendationSet, subjects: [AdviceSubject] = []) throws {
         if case .acknowledged(let acknowledgedVersion) = watchSync, acknowledgedVersion != version {
             throw ContractError.invalidValue("acknowledgement belongs to another plan version")
         }
@@ -95,9 +96,20 @@ public struct ConfirmedPlan: Codable, Equatable, Sendable {
         self.content = content
         self.watchSync = watchSync
         self.recommendations = recommendations
+        guard Set(subjects.map(\.id)).count == subjects.count,
+              subjects.allSatisfy({ !$0.id.isEmpty && !$0.original.isEmpty && content[$0.part].text.contains($0.original) }) else {
+            throw ContractError.invalidValue("invalid confirmed movement links")
+        }
+        if !subjects.isEmpty {
+            let catalog = try MovementCatalog()
+            guard subjects.allSatisfy({ catalog.movement(id: $0.movement) != nil }) else {
+                throw ContractError.invalidValue("unknown confirmed movement")
+            }
+        }
+        self.subjects = subjects
     }
     private enum CodingKeys: String, CodingKey {
-        case id, version, enteredOn, content, watchSync, recommendations
+        case id, version, enteredOn, content, watchSync, recommendations, subjects
     }
     public init(from decoder: any Decoder) throws {
         let c = try decoder.container(keyedBy: CodingKeys.self)
@@ -106,7 +118,8 @@ public struct ConfirmedPlan: Codable, Equatable, Sendable {
                       enteredOn: c.decode(CalendarDay.self, forKey: .enteredOn),
                       content: c.decode(TrainingContent.self, forKey: .content),
                       watchSync: c.decode(PlanSyncStatus.self, forKey: .watchSync),
-                      recommendations: c.decode(RecommendationSet.self, forKey: .recommendations))
+                      recommendations: c.decode(RecommendationSet.self, forKey: .recommendations),
+                      subjects: c.decodeIfPresent([AdviceSubject].self, forKey: .subjects) ?? [])
     }
     public var confirmation: ConfirmationStatus { .confirmed }
 }

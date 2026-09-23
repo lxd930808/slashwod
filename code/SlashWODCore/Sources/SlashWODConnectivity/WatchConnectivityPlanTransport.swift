@@ -69,10 +69,10 @@ public final class WatchConnectivityPlanTransport: NSObject, DeviceSyncTransport
     public func sendHealthUpdate(_ update: ConfirmedHealthUpdate) async -> Bool {
         guard isReachable, let bytes = try? JSONEncoder().encode(update) else { return false }
         return await withCheckedContinuation { continuation in
-            session.sendMessageData(bytes, replyHandler: { data in
+            session.sendMessageData(bytes, replyHandler: { @Sendable data in
                 // 回执必须回显完整身份及 workout，不能把别条记录的确认当成本条成功。
                 continuation.resume(returning: (try? JSONDecoder().decode(ConfirmedHealthUpdate.self, from: data)) == update)
-            }, errorHandler: { _ in continuation.resume(returning: false) })
+            }, errorHandler: { @Sendable _ in continuation.resume(returning: false) })
         }
     }
     nonisolated public func sessionReachabilityDidChange(_ session: WCSession) {
@@ -95,10 +95,10 @@ public final class WatchConnectivityPlanTransport: NSObject, DeviceSyncTransport
             return .awaitingConfirmation(workout: expected)
         }
         return await withCheckedContinuation { continuation in
-            session.sendMessageData(data, replyHandler: { data in
+            session.sendMessageData(data, replyHandler: { @Sendable data in
                 let status = (try? JSONDecoder().decode(HealthDeletionStatus.self, from: data)) ?? .awaitingConfirmation(workout: expected)
                 continuation.resume(returning: status)
-            }, errorHandler: { _ in continuation.resume(returning: .awaitingConfirmation(workout: expected)) })
+            }, errorHandler: { @Sendable _ in continuation.resume(returning: .awaitingConfirmation(workout: expected)) })
         }
     }
 

@@ -20,5 +20,7 @@
 	<string>$(CURRENT_PROJECT_VERSION)</string>
 	<key>SlashWODBailianAPIKey</key>
 	<string>$(SLASHWOD_BAILIAN_API_KEY)</string>
+	<key>SlashWODBailianModel</key>
+	<string>$(SLASHWOD_BAILIAN_MODEL)</string>
 </dict>
 </plist>

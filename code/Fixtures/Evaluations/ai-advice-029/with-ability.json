@@ -1,0 +1,67 @@
+{
+  "fictional": true,
+  "input": {
+    "version": "00000000-0000-0000-0000-000000000002",
+    "content": {
+      "strengthAndSkill": {
+        "text": "前蹲 5×5，60 kg",
+        "unitStatus": "explicitInText"
+      },
+      "wod": {
+        "text": "",
+        "unitStatus": "notApplicable"
+      },
+      "conditioning": {
+        "text": "",
+        "unitStatus": "notApplicable"
+      }
+    },
+    "subjects": [
+      {
+        "id": "squat",
+        "part": "strengthAndSkill",
+        "movement": {
+          "rawValue": "795f6b61-c8a0-5e83-9720-96b3788cc52c"
+        },
+        "original": "前蹲 5×5，60 kg"
+      }
+    ],
+    "abilities": [
+      {
+        "id": "00000000-0000-0000-0000-000000000004",
+        "movement": {
+          "id": {
+            "rawValue": "795f6b61-c8a0-5e83-9720-96b3788cc52c"
+          },
+          "capability": {
+            "strength": {}
+          }
+        },
+        "performance": {
+          "strength": {
+            "_0": {
+              "repetitions": {
+                "weight": {
+                  "value": 80,
+                  "unit": "kg"
+                },
+                "count": 5
+              }
+            }
+          }
+        },
+        "enteredOn": {
+          "year": 2026,
+          "month": 9,
+          "day": 20
+        }
+      }
+    ],
+    "body": {}
+  },
+  "output": {
+    "version": 2,
+    "text": "今天的核心任务是前蹲5组，每组5次，目标重量60公斤。这是一次典型的强度耐力训练，重点在于保持动作质量的一致性而非追求极限重量。参考你近期在80公斤完成5次的记录，本次60公斤的负荷相对较轻，但这并不意味着可以放松警惕。由于单次记录无法完全代表多组重复下的稳定性，请务必结合当天的身体状态灵活调整。建议将注意力集中在前架支撑的稳固性、躯干直立以及下蹲深度的控制上。如果某组感到疲劳或动作变形，应果断降低重量或减少次数，确保每一组都在可控范围内高质量完成，避免因轻视负荷而导致技术动作走样或受伤。"
+  },
+  "finish_reason": "stop"
+}

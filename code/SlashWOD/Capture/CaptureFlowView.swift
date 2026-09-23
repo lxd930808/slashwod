@@ -13,6 +13,7 @@ struct CaptureFlowView: View {
     @State private var cameraExplanation = false
     @State private var cameraReady = false
     private enum ConsentContinuation { case parse, confirm }
+    @Environment(\.dynamicTypeSize) private var typeSize
     @Environment(\.colorScheme) private var scheme
     @Environment(\.dismiss) private var dismiss
     @Environment(\.scenePhase) private var scenePhase
@@ -64,7 +65,12 @@ struct CaptureFlowView: View {
         }
         .tint(color(.accent))
         .interactiveDismissDisabled(importing)
-        .onAppear { existing = hasExistingDraft }
+        .onAppear {
+            existing = hasExistingDraft
+            #if DEBUG && targetEnvironment(simulator)
+            if CaptureServices.visualAuditScenario == "parsing" { existing = false; model.showRecognitionProgress() }
+            #endif
+        }
         .onDisappear { stopRecognition(); model.cancel() }
         .onChange(of: scenePhase) { _, phase in
             if phase != .active { stopRecognition(); model.cancel() }
@@ -149,15 +155,20 @@ struct CaptureFlowView: View {
                 Spacer()
                 Text("\(model.draft?.images.references.count ?? 0) / 5").monospacedDigit()
             }
-            LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 10), count: 3), spacing: 10) {
+            LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 10), count: typeSize.isAccessibilitySize ? 2 : 3), spacing: 10) {
                 ForEach(model.draft?.images.references ?? [], id: \.self) { id in
                     imageTile(id)
                 }
-                VStack(spacing: 6) {
-                    Image(systemName: "plus")
-                    Text(full ? "已达上限" : "添加图片").font(.caption)
-                }.frame(maxWidth: .infinity).aspectRatio(3 / 4, contentMode: .fit)
-                    .background(color(.card), in: RoundedRectangle(cornerRadius: 14))
+                RoundedRectangle(cornerRadius: 14)
+                    .fill(color(.unknown).opacity(0.08))
+                    .aspectRatio(3.0 / 4.0, contentMode: .fit)
+                    .overlay {
+                        VStack(spacing: 6) {
+                            Image(systemName: "plus").font(.title3)
+                            Text(full ? "已达上限" : "添加图片").font(.caption).multilineTextAlignment(.center)
+                        }.padding(6).foregroundStyle(color(.textSecondary))
+                    }
+                    .overlay { RoundedRectangle(cornerRadius: 14).strokeBorder(color(.unknown).opacity(0.4), style: StrokeStyle(lineWidth: 1.5, dash: [4])) }
             }
             Text("单次最多 5 张，拍照与相册合并计算。移除一张后可再添加，不会静默丢弃。")
                 .font(.footnote).foregroundStyle(color(.textSecondary))

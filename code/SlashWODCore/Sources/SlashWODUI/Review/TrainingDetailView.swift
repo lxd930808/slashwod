@@ -22,18 +22,23 @@ public struct TrainingDetailView: View {
             TrainingRecordStatusView(record)
             switch Result(catching: { try TrainingStatistics.review(for: record, calendar: calendar) }) {
             case .success(let review):
-                ReviewCard {
-                    Text("训练时长").font(.caption)
-                    DurationSummaryView(review.duration)
-                    EnergySummaryView(review.activeEnergy)
-                    if review.countingPolicyRequired { ReviewNotice("计数规则待确认") }
+                AdaptiveRow(spacing: 10) {
+                    ReviewCard {
+                        Text("训练时长").font(.caption).foregroundStyle(.secondary)
+                        DurationSummaryView(review.duration).font(.title.bold())
+                    }
+                    ReviewCard { EnergySummaryView(review.activeEnergy) }
                 }
+                if review.countingPolicyRequired { ReviewNotice("计数规则待确认") }
                 HeartRateReviewView(review.heartRate)
                 ReviewCard {
                     Text("实际阶段").font(.headline)
                     ForEach(Array(review.segments.enumerated()), id: \.offset) { _, segment in
-                        Text(ReviewText.part(segment.segment.part)).font(.headline)
-                        DurationSummaryView(segment.duration)
+                        AdaptiveRow {
+                            DesignSectionTitle(ReviewText.part(segment.segment.part))
+                            Spacer()
+                            DurationSummaryView(segment.duration).font(.headline)
+                        }
                         Text("含正常休息与准备，已扣除主动暂停").font(.caption)
                     }
                     ForEach(TrainingPart.allCases, id: \.self) { part in
@@ -68,6 +73,10 @@ public struct TrainingDetailView: View {
                 if let deletionIssue { ReviewNotice(deletionIssue) }
             }
         }.navigationTitle("训练详情")
+        #if os(iOS)
+        .navigationBarTitleDisplayMode(.inline)
+        .toolbar(.hidden, for: .tabBar)
+        #endif
         .confirmationDialog("删除这次训练？", isPresented: $confirmingDelete, titleVisibility: .visible) {
             Button("删除训练", role: .destructive) {
                 deleting = true

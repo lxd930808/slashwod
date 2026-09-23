@@ -1,0 +1,24 @@
+{
+  "fictional": true,
+  "sources": [
+    {
+      "id": "image1-line1",
+      "occurrence": "location1",
+      "text": "前蹲 5×5，60",
+      "unitStatus": "unspecified"
+    }
+  ],
+  "output": {
+    "version": 1,
+    "groups": [
+      {
+        "part": "strengthAndSkill",
+        "sourceIDs": [
+          "image1-line1"
+        ],
+        "decision": "keep"
+      }
+    ]
+  },
+  "finish_reason": "stop"
+}

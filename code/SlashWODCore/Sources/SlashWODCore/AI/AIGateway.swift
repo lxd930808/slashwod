@@ -7,7 +7,10 @@ public struct AIServiceIdentity: Equatable, Sendable {
     public init(service: String, scopeVersion: Int) {
         self.service = service; self.scopeVersion = scopeVersion
     }
-    public static let bailian = AIServiceIdentity(service: "bailian-beijing-qwen3.8-flash-api", scopeVersion: 1)
+    public static let bailian = bailian(model: "qwen3.8-flash")
+    public static func bailian(model: String) -> AIServiceIdentity {
+        AIServiceIdentity(service: "bailian-beijing-\(model)-api", scopeVersion: 1)
+    }
 }
 public struct AIConsentGrant: Sendable {
     public let service: AIServiceIdentity
@@ -95,6 +98,7 @@ public enum AIGatewayFailure: Error, Equatable, Sendable {
     func updateConsent(_ grant: AIConsentGrant, recommendationRevocation: AIRecommendationRevocationHandling)
     @discardableResult func parse(sources: [WorkoutSource], receive: @escaping @MainActor (Result<WorkoutParseReview, AIGatewayFailure>) -> Void) -> AIRequestID
     @discardableResult func recommend(_ input: AIAdviceInput, receive: @escaping @MainActor (Result<ValidatedAdvice, AIGatewayFailure>) -> Void) -> AIRequestID
+    @discardableResult func parseAbilities(sources: [AbilityTextSource], receive: @escaping @MainActor (Result<[AbilityTextCandidate], AIGatewayFailure>) -> Void) -> AIRequestID
     func cancel(_ id: AIRequestID)
 }
 
@@ -114,6 +118,7 @@ enum AIProviderTrainingUse: Sendable { case notUsed, requiresSeparateConsent, un
     var trainingUse: AIProviderTrainingUse { get }
     func parse(_ request: WorkoutParseRequest) async throws -> Data
     func recommend(_ request: AdviceRequest) async throws -> Data
+    func parseAbilities(_ request: AbilityParseRequest) async throws -> Data
 }
 
 @MainActor final class ConsentAIGateway: AIGateway {
@@ -121,7 +126,7 @@ enum AIProviderTrainingUse: Sendable { case notUsed, requiresSeparateConsent, un
     private var grant: AIConsentGrant
     private(set) var isEnabled: Bool
     private struct Pending {
-        let isAdvice: Bool
+        let purpose: PromptPurpose
         let task: Task<Void, Never>
     }
     private var pending: [AIRequestID: Pending] = [:]
@@ -135,9 +140,13 @@ enum AIProviderTrainingUse: Sendable { case notUsed, requiresSeparateConsent, un
     }
     func updateConsent(_ grant: AIConsentGrant, recommendationRevocation: AIRecommendationRevocationHandling) {
         let revoked = self.grant.consent.abilityRecommendations && !grant.consent.abilityRecommendations
+        if self.grant.service != grant.service { invalidate(Array(pending.keys)) }
+        if self.grant.consent.abilityParsing && !grant.consent.abilityParsing {
+            invalidate(pending.filter { $0.value.purpose == .parseAbility }.map(\.key))
+        }
         self.grant = grant
         if revoked && recommendationRevocation == .discardInFlight {
-            invalidate(pending.filter { $0.value.isAdvice }.map(\.key))
+            invalidate(pending.filter { $0.value.purpose == .advice }.map(\.key))
         }
         // 不自动生成、不排队，也不更改已有建议或 freshness。
     }
@@ -157,7 +166,7 @@ enum AIProviderTrainingUse: Sendable { case notUsed, requiresSeparateConsent, un
         return grant.consent
     }
     @discardableResult func parse(sources: [WorkoutSource], receive: @escaping @MainActor (Result<WorkoutParseReview, AIGatewayFailure>) -> Void) -> AIRequestID {
-        start(isAdvice: false, receive: receive) { [self] in
+        start(purpose: .parseWorkout, receive: receive) { [self] in
             let request = try WorkoutParseRequest(sources: sources, aiEnabled: true, consent: consentForSending())
             return { [backend] in
                 let data = try await backend.parse(request)
@@ -167,9 +176,8 @@ enum AIProviderTrainingUse: Sendable { case notUsed, requiresSeparateConsent, un
         }
     }
     @discardableResult func recommend(_ input: AIAdviceInput, receive: @escaping @MainActor (Result<ValidatedAdvice, AIGatewayFailure>) -> Void) -> AIRequestID {
-        start(isAdvice: true, receive: receive) { [self] in
+        start(purpose: .advice, receive: receive) { [self] in
             let request = try input.authorizedRequest(consent: consentForSending())
-            guard !request.abilities.isEmpty else { throw AIGatewayFailure.insufficientInformation }
             return { [backend] in
                 let data = try await backend.recommend(request)
                 do { return try AdviceValidator.validate(data, request: request) }
@@ -177,7 +185,17 @@ enum AIProviderTrainingUse: Sendable { case notUsed, requiresSeparateConsent, un
             }
         }
     }
-    private func start<Value: Sendable>(isAdvice: Bool,
+    @discardableResult func parseAbilities(sources: [AbilityTextSource], receive: @escaping @MainActor (Result<[AbilityTextCandidate], AIGatewayFailure>) -> Void) -> AIRequestID {
+        start(purpose: .parseAbility, receive: receive) { [self] in
+            let request = try AbilityParseRequest(sources: sources, aiEnabled: true, consent: consentForSending())
+            return { [backend] in
+                let data = try await backend.parseAbilities(request)
+                do { return try AbilityParseValidator.validate(data, request: request) }
+                catch { throw AIGatewayFailure.invalidResponse }
+            }
+        }
+    }
+    private func start<Value: Sendable>(purpose: PromptPurpose,
         receive: @escaping @MainActor (Result<Value, AIGatewayFailure>) -> Void,
         prepare: @escaping @MainActor () throws -> (@MainActor () async throws -> Value)) -> AIRequestID {
         let id = AIRequestID()
@@ -192,7 +210,7 @@ enum AIProviderTrainingUse: Sendable { case notUsed, requiresSeparateConsent, un
             guard self.pending.removeValue(forKey: id) != nil, self.isEnabled else { return }
             receive(result) // 检查到交付之间无 suspension；不暴露原始响应或可缓存的交付凭证。
         }
-        pending[id] = Pending(isAdvice: isAdvice, task: task)
+        pending[id] = Pending(purpose: purpose, task: task)
         return id
     }
     static func classify(_ error: any Error) -> AIGatewayFailure {

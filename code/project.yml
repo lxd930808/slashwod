@@ -25,6 +25,7 @@ targets:
         CFBundleShortVersionString: $(MARKETING_VERSION)
         CFBundleVersion: $(CURRENT_PROJECT_VERSION)
         SlashWODBailianAPIKey: $(SLASHWOD_BAILIAN_API_KEY)
+        SlashWODBailianModel: $(SLASHWOD_BAILIAN_MODEL)
     type: application
     platform: iOS
     sources:
@@ -39,6 +40,7 @@ targets:
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: com.slashwod.SlashWOD
+        ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
         TARGETED_DEVICE_FAMILY: "1"
         GENERATE_INFOPLIST_FILE: YES
         INFOPLIST_KEY_CFBundleDisplayName: SlashWOD
@@ -63,6 +65,9 @@ targets:
         embed: true
     scheme: {}
   SlashWODWatch:
+    configFiles:
+      Debug: Config/Signing.xcconfig
+      Release: Config/Signing.xcconfig
     type: application
     platform: watchOS
     sources:
@@ -85,6 +90,7 @@ targets:
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: com.slashwod.SlashWOD.watchkitapp
+        ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
         GENERATE_INFOPLIST_FILE: YES
         INFOPLIST_KEY_CFBundleDisplayName: SlashWOD
         INFOPLIST_KEY_NSHealthShareUsageDescription: 读取训练中的心率与活动热量，用于本次训练展示和复盘。

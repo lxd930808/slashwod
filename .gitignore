@@ -30,6 +30,7 @@ xcuserdata/
 *.mobileprovision
 *.provisionprofile
 **/Secrets.xcconfig
+**/Signing.local.xcconfig
 
 # Local scratch files; shared agent instructions and plans stay tracked
 .venv/

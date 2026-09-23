@@ -68,12 +68,15 @@ public enum RecommendationGeneration: Codable, Equatable, Sendable {
     case failed(OperationFailure)
 }
 public struct RecommendationSet: Codable, Equatable, Sendable {
+    public let introduction: String?
+    public var hasAdvice: Bool { introduction != nil || !items.isEmpty }
     public let items: [PersonalRecommendation]
     public let insufficient: [InsufficientRecommendation]
     public let freshness: BasisFreshness
     public let generation: RecommendationGeneration
 
-    public init(items: [PersonalRecommendation], insufficient: [InsufficientRecommendation], freshness: BasisFreshness, generation: RecommendationGeneration) {
+    public init(items: [PersonalRecommendation], insufficient: [InsufficientRecommendation], freshness: BasisFreshness, generation: RecommendationGeneration, introduction: String? = nil) {
+        self.introduction = introduction
         self.items = items
         self.insufficient = insufficient
         self.freshness = freshness

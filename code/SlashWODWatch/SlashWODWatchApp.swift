@@ -8,11 +8,21 @@ struct SlashWODWatchApp: App {
     @Environment(\.scenePhase) private var scenePhase
     @WKApplicationDelegateAdaptor(WorkoutApplicationDelegate.self) private var delegate
     @State private var workout = WatchWorkoutRuntime.shared
+    @State private var dismissedCompletion: SessionID?
     var body: some Scene {
         WindowGroup {
             NavigationStack {
                 ScrollView {
                     VStack(alignment: .leading, spacing: 16) {
+                        if workout.controller?.state.phase == .finished,
+                           let id = workout.controller?.state.id, dismissedCompletion == id {
+                            VStack(alignment: .leading, spacing: 12) {
+                                Label("本次训练已完成", systemImage: "checkmark.circle").foregroundStyle(SlashWODColor.confirmed.color(for: .dark))
+                                Text("请在 iPhone 查看复盘或准备下一次训练。")
+                                Button("检查新训练内容", action: workout.checkSync)
+                                Button("查看本次完成摘要") { dismissedCompletion = nil }
+                            }
+                        } else {
                         WatchWorkoutView(presentation: workout.presentation,
                             command: { command in
                                 run {
@@ -25,7 +35,9 @@ struct SlashWODWatchApp: App {
                             continueInterrupted: { run { try workout.continueInterrupted() } },
                             retrySave: workout.retryLocalSave,
                             requestAuthorization: { run { try await workout.authorize() } },
-                            deferSave: workout.deferLocalSave)
+                            deferSave: workout.deferLocalSave,
+                            done: { dismissedCompletion = workout.controller?.state.id })
+                        }
                         ForEach(workout.pendingSaves, id: \.id) { record in
                             NavigationLink("待处理保存 · \(record.startedAt.formatted(date: .abbreviated, time: .shortened))") {
                                 ScrollView {
@@ -50,11 +62,11 @@ struct SlashWODWatchApp: App {
                     .frame(maxWidth: .infinity, alignment: .leading)
                     .padding(.horizontal, 8).padding(.vertical, 12)
                 }
-                .background(SlashWODColor.background.color(for: .dark).ignoresSafeArea())
+                .background(SlashWODColor.watchBackground.color(for: .dark).ignoresSafeArea())
             }
             .buttonStyle(AccessibleButtonStyle(minimum: 52))
             .monospacedDigit()
-            .foregroundStyle(SlashWODColor.textPrimary.color(for: .dark))
+            .foregroundStyle(SlashWODColor.watchText.color(for: .dark))
             .preferredColorScheme(.dark)
             .onChange(of: scenePhase) { _, phase in
                 if phase == .active { Task { await workout.ordinaryLaunch(); await workout.retryHealthWrites() } }

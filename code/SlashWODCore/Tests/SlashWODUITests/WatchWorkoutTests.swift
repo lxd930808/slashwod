@@ -6,6 +6,9 @@ import SlashWODWorkoutTestSupport
 import SlashWODPersistenceTestSupport
 import SwiftUI
 import Testing
+#if os(macOS)
+import AppKit
+#endif
 
 @MainActor private final class WatchUIRig {
     let disk = FaultInjectingDocumentStore.Disk()
@@ -222,8 +225,9 @@ import Testing
         #expect(intent.contains("try await WatchWorkoutRuntime.shared.switchPart()"))
         #expect(runtime.contains("func switchPart() async throws {\n        try await perform(.switchPart)"))
         #expect(view.components(separatedBy: "command(.switchPart)").count - 1 == 1)
-        // T19 新增的只是权限说明面板导航；训练状态仍只能来自控制器。
+        // 本地状态仅用于权限说明和切换确认页的显示；训练状态仍只能来自控制器。
         let withoutPermissionPresentation = view.replacingOccurrences(of: "@State private var showingHealthExplanation = false", with: "")
+            .replacingOccurrences(of: "@State private var dismissedSwitchAt: Date?", with: "")
         #expect(!withoutPermissionPresentation.contains("@State") && !view.contains("TrainingSessionStateMachine"))
         #expect(!app.contains(".id(workout.revision)"))
         #expect(view.contains("minWidth: 52, maxWidth: .infinity, minHeight: 52"))
@@ -274,6 +278,46 @@ import Testing
         try await dispatch.systemCallback(r.controller, at: WatchUIRig.date(70))
         #expect(r.device.recoveryCalls == 1)
     }
+    #if os(macOS)
+    @Test("29 状态核对：Watch 页面在真实逻辑宽度与辅助字号下不越界", arguments: [DynamicTypeSize.large, .accessibility3])
+    func designWidthRendering(size: DynamicTypeSize) async throws {
+        let r = try WatchUIRig()
+        func render(_ name: String, _ presentation: WatchWorkoutPresentation) throws {
+            let content = WatchWorkoutView(presentation: presentation, command: { _ in }, start: {}, checkSync: {},
+                continueInterrupted: {}, retrySave: {}, requestAuthorization: {})
+                .padding(10).frame(width: 205).background(SlashWODColor.background.color(for: .dark))
+                .environment(\.dynamicTypeSize, size).environment(\.colorScheme, .dark)
+            let renderer = ImageRenderer(content: content); renderer.scale = 2
+            let image = try #require(renderer.cgImage)
+            #expect(image.width == 410)
+            #expect(image.height > 0)
+            if let directory = ProcessInfo.processInfo.environment["SLASHWOD_DESIGN_SNAPSHOTS"] {
+                let root = URL(fileURLWithPath: directory)
+                try FileManager.default.createDirectory(at: root, withIntermediateDirectories: true)
+                let bitmap = NSBitmapImageRep(cgImage: image)
+                let png = try #require(bitmap.representation(using: .png, properties: [:]))
+                try png.write(to: root.appendingPathComponent("\(name)-\(size == .large ? "default" : "accessibility").png"))
+            }
+        }
+        try render("WBlocked", WatchWorkoutPresentation(controller: nil, hasPreparedIdentity: false))
+        try render("WStart", r.view)
+        try await r.start(); try r.checkpoint(18)
+        try render("WLive", r.view)
+        try await r.command(.switchPart, 20); try r.checkpoint(25)
+        try render("WSwitch", r.view)
+        try await r.command(.pause, 30); try r.checkpoint(35)
+        try render("WPaused", r.view)
+        try await r.command(.requestEnd, 40)
+        try render("WEnd", r.view)
+        try await r.command(.confirmEnd, 45)
+        try render("WFinished", r.view)
+        let interrupted = try WatchUIRig(); try await interrupted.start(); try interrupted.checkpoint(20); try interrupted.restart()
+        try render("WRecovering", interrupted.view)
+        try await interrupted.controller.handleActiveWorkoutRecovery(at: WatchUIRig.date(60))
+        try render("WInterrupted", interrupted.view)
+    }
+    #endif
+
     @Test("Watch 按钮标签在普通和辅助字号下的渲染尺寸至少 52 pt", arguments: [DynamicTypeSize.large, .accessibility3])
     func watchButtonMinimumLayout(size: DynamicTypeSize) throws {
         let view = Button("暂停") {}.buttonStyle(WatchTrainingButtonStyle())

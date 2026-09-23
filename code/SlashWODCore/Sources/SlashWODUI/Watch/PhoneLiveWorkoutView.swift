@@ -2,67 +2,157 @@ import SwiftUI
 import SlashWODCore
 import SlashWODWorkout
 
-/// Live / LivePaused / EndConfirm；阶段只读，所有手机控制由有限的 controls 列表生成。
+/// 浏览选项只影响展示；训练控制继续由 Watch 的镜像状态决定。
 public struct PhoneLiveWorkoutView: View {
     @ObservedObject private var model: PhoneLiveWorkout
+    @State private var browsingPart: TrainingPart?
+    @ScaledMetric(relativeTo: .largeTitle) private var timerSize: CGFloat = 44
     public init(model: PhoneLiveWorkout) { self.model = model }
     public var body: some View {
         ReviewPage {
             if let state = model.state {
-                Text(state.phase == .finished ? "训练已结束" : state.timing == .paused ? "已暂停 · 不计入时长" : "训练中")
-                    .font(.headline)
-                if let part = state.currentPart { Text(WatchWorkoutPresentation.title(part)).font(.largeTitle.bold()) }
-                Text(WatchWorkoutPresentation.duration((try? state.recordedDuration()) ?? 0)).font(.largeTitle.bold())
+                Label(state.phase == .finished ? "训练已结束" : state.timing == .paused ? "已暂停 · Apple Watch" : "记录中 · Apple Watch", systemImage: "circle.fill")
+                    .font(.footnote.bold()).foregroundStyle((state.timing == .paused ? SlashWODColor.attention : .accent).color(for: .dark))
+                AdaptiveRow {
+                    VStack(alignment: .leading, spacing: 4) {
+                        Text("当前阶段").font(.caption).foregroundStyle(.secondary)
+                        if let part = state.currentPart { Text(WatchWorkoutPresentation.title(part)).font(.title.bold()) }
+                    }
+                    Spacer()
+                    Text(stageDuration(state)).font(.system(size: timerSize, weight: .bold)).minimumScaleFactor(0.65).lineLimit(1)
+                        .foregroundStyle((state.timing == .paused ? SlashWODColor.textSecondary : .textPrimary).color(for: .dark))
+                }
                 if model.disconnected { ReviewNotice("手机暂时联系不上 Watch。阶段与计时停留在最近核实状态，请在手表操作暂停、继续或结束。恢复连接后不会自动执行失败操作。") }
-                ReviewCard {
-                    Text("心率").font(.headline)
-                    Text(model.heartRateNotice)
-                    if let sample = model.heartRate {
-                        Text("最近读数 \(sample.beatsPerMinute, format: .number.precision(.fractionLength(0))) bpm")
-                        TimelineView(.periodic(from: .now, by: 1)) { context in
-                            Text("采样于 \(sample.timestamp.formatted(date: .omitted, time: .standard)) · 距今 \(max(0, Int(context.date.timeIntervalSince(sample.timestamp)))) 秒")
-                                .font(.caption)
-                        }
-                    }
-                    EstimatedTitleLabel("活动热量")
-                    if let energy = model.energy, let value = energy.kilocalories {
-                        Text("\(ReviewText.decimal(value)) kcal")
-                        if let message = ReviewText.energyCompleteness(energy.completeness) { Text(message).font(.caption) }
-                    } else { NoDataLabel() }
+                if state.timing == .paused {
+                    ReviewCard { ReviewNotice("已暂停，不计入时长、心率汇总和活动热量。") }
                 }
-                if let snapshot = state.snapshot {
-                    ForEach(state.availableParts, id: \.self) { part in
-                        ReviewCard {
-                            Text(WatchWorkoutPresentation.title(part)).font(.headline)
-                            Text(snapshot.content[part].text)
-                            ForEach(Array(snapshot.recommendations.items.filter { $0.part == part }.enumerated()), id: \.offset) { _, item in
-                                Text("开练时建议：\(item.text)")
+                AdaptiveRow(spacing: 10) {
+                    ReviewCard {
+                        Label("心率", systemImage: "heart.fill").font(.caption).foregroundStyle(.secondary)
+                        if let sample = model.heartRate, model.heartRateChanged, !model.disconnected {
+                            HStack(alignment: .firstTextBaseline, spacing: 4) {
+                                Text("\(sample.beatsPerMinute, format: .number.precision(.fractionLength(0)))").font(.largeTitle.bold())
+                                Text("bpm").font(.caption)
                             }
+                        } else { NoDataLabel().font(.headline) }
+                        Text(model.heartRateNotice).font(.caption2).foregroundStyle(.secondary)
+                    }
+                    ReviewCard {
+                        Label("活动热量", systemImage: "flame.fill").font(.caption).foregroundStyle(.secondary)
+                        if let energy = model.energy, let value = energy.kilocalories {
+                            Text(ReviewText.kilocalories(value)).font(.largeTitle.bold())
+                            Text("kcal（估算）").font(.caption)
+                            if let message = ReviewText.energyCompleteness(energy.completeness) { Text(message).font(.caption2) }
+                        } else { NoDataLabel().font(.headline); Text("估算值").font(.caption) }
+                    }
+                }
+                if let sample = model.heartRate {
+                    Text("最近读数 \(sample.beatsPerMinute, format: .number.precision(.fractionLength(0))) bpm · \(sample.timestamp.formatted(date: .omitted, time: .standard))")
+                        .font(.caption).foregroundStyle(.secondary)
+                }
+                if let snapshot = state.snapshot, let part = browsingPart ?? state.currentPart ?? state.availableParts.first {
+                    ReviewCard {
+                        HStack {
+                            DesignSectionTitle(WatchWorkoutPresentation.title(part))
+                            Spacer()
+                            if part == state.currentPart { Text(state.timing == .paused ? "已暂停" : "进行中").font(.caption).foregroundStyle(SlashWODColor.accent.color(for: .dark)) }
+                        }
+                        Text(snapshot.content[part].text).lineSpacing(5)
+                        if snapshot.content[part].unitStatus == .unspecified { ReviewNotice("单位未明确") }
+                        if let text = snapshot.recommendations.introduction {
+                            Divider()
+                            Text("个人建议（开练时版本）").font(.caption.bold()).foregroundStyle(SlashWODColor.accent.color(for: .dark))
+                            Text(text).font(.subheadline).lineSpacing(4)
+                        }
+                        ForEach(Array(snapshot.recommendations.items.filter { $0.part == part }.enumerated()), id: \.offset) { _, item in
+                            Divider(); Text("开练时建议：\(item.text)")
                         }
                     }
-                    if snapshot.recommendations.freshness == .outdated { Text("建议依据未更新") }
-                    if snapshot.recommendations.items.isEmpty { Text("开练时暂无个人建议，按原课表训练。") }
-                    Text("建议仅供参考，保持开练时状态。阶段切换请在 Watch 操作。").font(.caption)
-                }
-                ForEach(model.controls, id: \.self) { control in
-                    Button(title(control)) { model.perform(control) }
-                        .accessibilityIdentifier("PhoneLive.\(control.rawValue)")
+                    AdaptiveRow(spacing: 8) {
+                        ForEach(state.availableParts, id: \.self) { option in
+                            Button(WatchWorkoutPresentation.title(option)) { browsingPart = option }
+                                .buttonStyle(DesignButtonStyle(primary: false))
+                                .overlay(RoundedRectangle(cornerRadius: 17).strokeBorder(option == part ? SlashWODColor.accent.color(for: .dark) : .clear))
+                        }
+                    }
+                    Text("浏览其他部分不会切换阶段，也不生成分段。").font(.caption).foregroundStyle(.secondary)
+                    if snapshot.recommendations.freshness == .outdated { ReviewNotice("建议依据未更新") }
+                    if !snapshot.recommendations.hasAdvice { Text("开练时暂无个人建议，按原课表训练。").font(.caption) }
+                    Text("个人建议仅供参考，保持开练时状态。").font(.caption).foregroundStyle(.secondary)
                 }
                 if let notice = model.notice { ReviewNotice(notice) }
                 if model.connection == .awaitingAlignment { Button("重新核对连接") { model.retryAlignment() } }
             } else { Text("等待 Watch 镜像训练状态"); Button("重新核对连接") { model.retryAlignment() } }
         }
+        .safeAreaInset(edge: .bottom) {
+            if !model.controls.isEmpty {
+                VStack(spacing: 10) {
+                    AdaptiveRow(spacing: 10) {
+                        ForEach(model.controls, id: \.self) { control in
+                            Button { model.perform(control) } label: { Label(title(control), systemImage: icon(control)) }
+                                .buttonStyle(DesignButtonStyle(primary: control == .resume || (control == .requestEnd && model.state?.timing != .paused), accent: control == .resume ? .attention : .accent))
+                                .accessibilityIdentifier("PhoneLive.\(control.rawValue)")
+                        }
+                    }
+                    Text("正式切换阶段请使用 Watch").font(.caption).foregroundStyle(.secondary)
+                }.padding(20).background(SlashWODColor.background.color(for: .dark))
+            }
+        }
         .navigationTitle("训练中")
+        #if os(iOS)
+        .navigationBarTitleDisplayMode(.inline)
+        .toolbar(.hidden, for: .tabBar)
+        #endif
         .accessibilityIdentifier(model.state?.timing == .paused ? "LivePaused" : "Live")
         .preferredColorScheme(.dark)
-        .confirmationDialog("确认结束这次训练？", isPresented: Binding(get: { model.endConfirmation }, set: { if !$0 { model.cancelEnd() } }), titleVisibility: .visible) {
-            Button("确认结束", role: .destructive) { model.confirmEnd() }
-            Button("取消", role: .cancel) { model.cancelEnd() }
-        } message: {
-            Text(model.state?.timing == .paused ? "保持暂停；确认后才结束，取消后仍暂停。" : "计时仍在继续，点击确认结束才结束。")
+        .sheet(isPresented: Binding(get: { model.endConfirmation }, set: { if !$0 { model.cancelEnd() } })) {
+            ReviewPage {
+                Text("确认结束训练？").font(.title2.bold())
+                Text(model.state?.timing == .paused ? "保持暂停；确认后才结束，取消后仍暂停。" : "计时仍在继续，点击确认结束才结束。").foregroundStyle(.secondary)
+                ReviewCard {
+                    Text("本次训练").font(.caption)
+                    if let state = model.state, let total = try? state.recordedDuration() {
+                        Text(WatchWorkoutPresentation.duration(total)).font(.largeTitle.bold())
+                        if let segments = try? state.recordedSegments(), let pauses = try? state.recordedPauses() {
+                            ForEach(Array(segments.enumerated()), id: \.offset) { _, segment in
+                                AdaptiveRow {
+                                    Text(ReviewText.part(segment.part))
+                                    Spacer()
+                                    Text(WatchWorkoutPresentation.duration(segment.totalDuration(excluding: pauses)))
+                                }.font(.subheadline)
+                            }
+                            let skipped = state.availableParts.filter { part in !segments.contains { $0.part == part } }
+                            if !skipped.isEmpty {
+                                Text("未记录：" + skipped.map(ReviewText.part).joined(separator: " · "))
+                                    .font(.caption).foregroundStyle(.secondary)
+                            }
+                            Text("已扣除主动暂停 " + WatchWorkoutPresentation.duration(pauses.reduce(0) { $0 + $1.interval.end.timeIntervalSince($1.interval.start) }))
+                                .font(.caption).foregroundStyle(.secondary)
+                        }
+                    } else { NoDataLabel() }
+                    Text("文字补记可稍后在 iPhone 完成。").font(.footnote)
+                }
+            }
+            .safeAreaInset(edge: .bottom) {
+                VStack(spacing: 8) {
+                    Button("确认结束") { model.confirmEnd() }.buttonStyle(DesignButtonStyle())
+                    Button(model.state?.timing == .paused ? "返回暂停" : "继续训练") { model.cancelEnd() }
+                        .buttonStyle(DesignButtonStyle(primary: false))
+                }.padding(.horizontal, 20).padding(.vertical, 10)
+                    .background(SlashWODColor.background.color(for: .dark))
+            }.presentationDetents([.medium, .large]).presentationDragIndicator(.visible).preferredColorScheme(.dark)
         }
     }
+    private func stageDuration(_ state: TrainingSessionState) -> String {
+        guard let open = state.openSegment, let cutoff = state.reliableThrough else { return "暂无数据" }
+        if cutoff == open.startedAt { return "00:00" }
+        guard let interval = try? RecordedInterval(start: open.startedAt, end: cutoff), let pauses = try? state.recordedPauses() else { return "暂无数据" }
+        return WatchWorkoutPresentation.duration(TimedSegment(part: open.part, interval: interval).totalDuration(excluding: pauses))
+    }
     private func title(_ control: PhoneLiveWorkout.Control) -> String {
-        switch control { case .pause: "暂停训练"; case .resume: "继续训练"; case .requestEnd: "结束训练" }
+        switch control { case .pause: "暂停"; case .resume: "继续训练"; case .requestEnd: "结束训练" }
+    }
+    private func icon(_ control: PhoneLiveWorkout.Control) -> String {
+        switch control { case .pause: "pause.fill"; case .resume: "play.fill"; case .requestEnd: "stop.fill" }
     }
 }

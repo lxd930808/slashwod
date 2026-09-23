@@ -161,6 +161,26 @@ private func source(_ id: String, _ text: String, occurrence: String? = nil,
         #expect(try r.flow.confirm().content.wod.text == "手动填写 10 次波比")
         #expect(r.transport.submitted.count == 1)
     }
+    @Test("宽松解析先入草稿：双语合并与省略杂字可编辑，确认前不替换或同步，空内容不能确认")
+    func relaxedBilingualDraftStillRequiresExplicitValidConfirmation() async throws {
+        let r = try CaptureRig(old: PFixture.plan); defer { r.cleanup() }; try r.begin()
+        try await r.parse([source("chrome", "09:41 5G"), source("en", "Front squat 4 x 4 at 50kg"),
+                           source("zh", "前蹲 4组×4次 50kg"), source("rest", "Rest 90 seconds")],
+            #"{"version":1,"groups":[{"part":"strengthAndSkill","sourceIDs":["zh","rest"],"decision":"keep"}]}"#)
+        #expect(r.flow.screen == .review && r.flow.failure == nil)
+        #expect(r.flow.draft?.content.strengthAndSkill.text == "前蹲 4组×4次 50kg\nRest 90 seconds")
+        #expect(r.flow.pendingPlan == PFixture.plan && r.transport.submitted.isEmpty)
+        let reopened = try r.reopen(); try reopened.resume()
+        #expect(reopened.draft?.content == r.flow.draft?.content)
+        try r.flow.edit(.strengthAndSkill, text: " ")
+        #expect(!r.flow.canConfirm)
+        #expect(throws: CaptureError.emptyContent) { try r.flow.confirm() }
+        try r.flow.edit(.strengthAndSkill, text: "前蹲 4组×4次 45kg\n组间休息90秒")
+        let plan = try r.flow.confirm()
+        #expect(plan.content.strengthAndSkill.text == "前蹲 4组×4次 45kg\n组间休息90秒")
+        #expect(r.transport.submitted.count == 1)
+    }
+
     @Test("确认才同步：解析为 80 后修改为 50，只有确认的 50 发给 Watch")
     func onlyCorrectedConfirmationSynchronizes() async throws {
         let r = try CaptureRig(); defer { r.cleanup() }; try r.begin()
@@ -339,4 +359,64 @@ private func source(_ id: String, _ text: String, occurrence: String? = nil,
     func loadReview(draft: TrainingDraft) throws -> CaptureReviewState { try base.loadReview(draft: draft) }
     func removeDraft(_ id: PlanID) throws { throw PersistenceError.storageUnavailable }
     func cleanCompletedDrafts(keeping id: PlanID?) throws { try base.cleanCompletedDrafts(keeping: id) }
+}
+
+
+extension CaptureTests {
+    @Test("AI 关联草稿可恢复、整份确认后持久化；单位核对保留、改文清除")
+    func autoMovementLinksSurviveConfirmationAndRestore() async throws {
+        let r = try CaptureRig(); defer { r.cleanup() }; try r.begin()
+        try await r.parse([source("a", "前蹲 4×4 50kg")],
+            #"{"version":1,"groups":[{"part":"strengthAndSkill","sourceIDs":["a"],"decision":"keep"}],"movements":[{"sourceID":"a","movementIDs":["795f6b61-c8a0-5e83-9720-96b3788cc52c"]}]}"#)
+        #expect(r.flow.review?.subjects.count == 1)
+        #expect(r.flow.pendingPlan == nil)
+        let reopened = try r.reopen()
+        #expect(reopened.review?.subjects.count == 1)
+        try r.flow.edit(.strengthAndSkill, text: "前蹲 4×4 50kg", unitStatus: .explicitInText)
+        #expect(r.flow.review?.subjects.count == 1)
+        let confirmed = try r.flow.confirm()
+        #expect(confirmed.subjects.count == 1)
+        let restored = try JSONDecoder().decode(ConfirmedPlan.self, from: JSONEncoder().encode(confirmed))
+        #expect(restored.subjects == confirmed.subjects)
+        let grant = AIConsentGrant(service: .bailian, consent: AIConsent(courseParsing: true, abilityRecommendations: true, bodyInformation: false, providerModelTraining: false))
+        let freshAdvice = AdviceCoordinator(gateway: r.ai.gateway, grant: grant, recommendationRevocation: .discardInFlight,
+            abilities: PFixture.initial.abilities, profile: PFixture.initial.personalProfile)
+        let freshFlow = CaptureCoordinator(repository: r.repository, files: r.files, gateway: r.ai.gateway,
+            transport: r.transport, advice: freshAdvice)
+        try freshFlow.restorePendingConnection()
+        #expect(!freshAdvice.needsSubjectReview)
+        #expect(freshFlow.pendingPlan?.subjects == confirmed.subjects)
+        try r.begin(editing: true)
+        #expect(r.flow.review?.subjects == confirmed.subjects)
+        try r.flow.edit(.strengthAndSkill, text: "后蹲 5×5 40kg")
+        #expect(r.flow.review?.subjects.isEmpty == true)
+        // 旧备份没有新字段，仍可恢复。
+        var old = try #require(JSONSerialization.jsonObject(with: JSONEncoder().encode(restored)) as? [String: Any])
+        old.removeValue(forKey: "subjects")
+        let legacy = try JSONDecoder().decode(ConfirmedPlan.self, from: JSONSerialization.data(withJSONObject: old))
+        #expect(legacy.subjects.isEmpty)
+    }
+    @Test("已有课表单独关联不改变原文分类；手动编辑使晚到结果失效")
+    func associateExistingTextAndIgnoreLateResult() async throws {
+        let r = try CaptureRig(); defer { r.cleanup() }; try r.begin()
+        try r.flow.edit(.strengthAndSkill, text: "Front Squat 50kg", unitStatus: .explicitInText)
+        let original = try #require(r.flow.draft?.content)
+        try r.flow.associateMovements()
+        #expect(!r.flow.canConfirm)
+        await until { r.ai.sentCount == 1 }
+        guard case .parse(let request) = try #require(r.ai.requests.first) else { Issue.record("expected parse"); return }
+        let response: [String: Any] = ["version": 1, "groups": [["part":"wod", "sourceIDs":[request.sources[0].id], "decision":"keep"]],
+            "movements": [["sourceID": request.sources[0].id, "movementIDs":["795f6b61-c8a0-5e83-9720-96b3788cc52c"]]]]
+        r.ai.complete(0, with: .success(try JSONSerialization.data(withJSONObject: response)))
+        await until { !r.flow.isAssociatingMovements }
+        #expect(r.flow.draft?.content == original)
+        #expect(r.flow.review?.subjects.first?.part == .strengthAndSkill)
+        try r.flow.associateMovements()
+        await until { r.ai.sentCount == 2 }
+        try r.flow.edit(.strengthAndSkill, text: "后蹲 40kg")
+        r.ai.complete(1, with: .success(try JSONSerialization.data(withJSONObject: response)))
+        await Task.yield()
+        #expect(r.flow.review?.subjects.isEmpty == true)
+        #expect(r.flow.draft?.content.strengthAndSkill.text == "后蹲 40kg")
+    }
 }

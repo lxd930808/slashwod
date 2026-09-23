@@ -12,7 +12,15 @@ func paletteMatchesHandoff() {
         (.accent, 0xC2431C, 0xFF6A3D),
         (.attention, 0x7A5410, 0xF5B93F),
         (.confirmed, 0x2C7A46, 0x8FD7AE),
-        (.unknown, 0x8C887E, 0x7D7A74)
+        (.unknown, 0x8C887E, 0x7D7A74),
+        (.disabledBackground, 0xE6E2DA, 0x29292D),
+        (.disabledText, 0x938F86, 0x7D7A74),
+        (.fieldBackground, 0xFBFAF8, 0x1C1C1F),
+        (.border, 0xE3DFD8, 0x39393D),
+        (.watchBackground, 0x000000, 0x000000),
+        (.watchCard, 0x1C1C1F, 0x1C1C1F),
+        (.watchText, 0xFFFFFF, 0xFFFFFF),
+        (.watchSecondary, 0x8A8780, 0x8A8780)
     ]
     #expect(expected.count == SlashWODColor.allCases.count)
     for (token, light, dark) in expected {

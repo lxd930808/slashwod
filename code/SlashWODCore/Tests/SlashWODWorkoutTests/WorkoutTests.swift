@@ -272,3 +272,40 @@ enum WFixture {
         #expect(try reopened.load()?.replay().phase == .ready)
     }
 }
+
+@MainActor struct LiveEnergyRegressionTests {
+    @Test func liveTotalsPersistWithoutDoubleCountingOrUnrelatedSessions() async throws {
+        let r = try WorkoutRig(); try await r.start()
+        func emit(_ seconds: Double, _ value: Decimal, start: Date = WFixture.at(0)) {
+            r.device.emit(.energyTotal(WorkoutEnergyTotal(startedAt: start, through: WFixture.at(seconds), kilocalories: value)))
+        }
+        r.prove(10); try r.controller.checkpoint(at: WFixture.at(10))
+        emit(10, 2); emit(10, 2)
+        #expect(try r.controller.recordedActiveEnergy().kilocalories == 2)
+        emit(9, 1); emit(11, 0); emit(11, 200, start: WFixture.at(-10))
+        #expect(r.controller.journal.energy.count == 1)
+        r.prove(20); try r.controller.checkpoint(at: WFixture.at(20)); emit(20, 5)
+        #expect(try r.controller.recordedActiveEnergy().kilocalories == 5)
+        try r.restart()
+        r.device.recoveredProof = r.proof(20)
+        try await r.controller.handleActiveWorkoutRecovery(at: WFixture.at(20))
+        emit(20, 5)
+        r.prove(30); try r.controller.checkpoint(at: WFixture.at(30)); emit(30, 7)
+        #expect(try r.controller.recordedActiveEnergy().kilocalories == 7)
+    }
+    @Test func missingAndPauseCrossingTotalsAreNotFabricated() async throws {
+        let r = try WorkoutRig(); try await r.start()
+        r.prove(10); try r.controller.checkpoint(at: WFixture.at(10))
+        #expect(try r.controller.recordedActiveEnergy().kilocalories == nil)
+        r.device.emit(.energyTotal(.init(startedAt: WFixture.at(0), through: WFixture.at(10), kilocalories: 2)))
+        try await r.controller.pause(at: WFixture.at(10))
+        r.prove(20); try await r.controller.resume(at: WFixture.at(20))
+        r.prove(30); try r.controller.checkpoint(at: WFixture.at(30))
+        r.device.emit(.energyTotal(.init(startedAt: WFixture.at(0), through: WFixture.at(30), kilocalories: 5)))
+        #expect(try r.controller.recordedActiveEnergy().kilocalories == 2)
+        #expect(try r.controller.recordedActiveEnergy().completeness == .cannotSeparateActivePauses)
+        r.prove(40); try r.controller.checkpoint(at: WFixture.at(40))
+        r.device.emit(.energyTotal(.init(startedAt: WFixture.at(0), through: WFixture.at(40), kilocalories: 6)))
+        #expect(try r.controller.recordedActiveEnergy().kilocalories == 3)
+    }
+}

@@ -177,15 +177,28 @@ public struct PersonalProfile: Codable, Equatable, Sendable {
 
 public struct AIConsent: Codable, Equatable, Sendable {
     public let courseParsing: Bool
+    public let abilityParsing: Bool
     public let abilityRecommendations: Bool
     public let bodyInformation: Bool
     public let providerModelTraining: Bool
 
-    public init(courseParsing: Bool, abilityRecommendations: Bool, bodyInformation: Bool, providerModelTraining: Bool) {
+    public init(courseParsing: Bool, abilityRecommendations: Bool, bodyInformation: Bool, providerModelTraining: Bool, abilityParsing: Bool = false) {
+        self.abilityParsing = abilityParsing
         self.courseParsing = courseParsing
         self.abilityRecommendations = abilityRecommendations
         self.bodyInformation = bodyInformation
         self.providerModelTraining = providerModelTraining
+    }
+    private enum CodingKeys: String, CodingKey {
+        case courseParsing, abilityParsing, abilityRecommendations, bodyInformation, providerModelTraining
+    }
+    public init(from decoder: any Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        courseParsing = try c.decode(Bool.self, forKey: .courseParsing)
+        abilityParsing = try c.decodeIfPresent(Bool.self, forKey: .abilityParsing) ?? false
+        abilityRecommendations = try c.decode(Bool.self, forKey: .abilityRecommendations)
+        bodyInformation = try c.decode(Bool.self, forKey: .bodyInformation)
+        providerModelTraining = try c.decode(Bool.self, forKey: .providerModelTraining)
     }
 }
 

@@ -51,6 +51,6 @@ public enum MirrorDataStatus: Equatable, Sendable {
 extension ConfirmedPlan {
     func withSyncStatus(_ status: PlanSyncStatus) throws -> ConfirmedPlan {
         try ConfirmedPlan(id: id, version: version, enteredOn: enteredOn, content: content,
-                          watchSync: status, recommendations: recommendations)
+                          watchSync: status, recommendations: recommendations, subjects: subjects)
     }
 }

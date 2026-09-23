@@ -24,16 +24,18 @@ struct SettingsView: View {
 
     var body: some View {
         ReviewPage {
-            ReviewCard {
+            DisclosureGroup("健康权限与待处理") {
                 NavigationLink("健康删除待处理（\(services.health.pendingDeletions.count) 项）") {
                     HealthDeletionQueueView(services: services)
                 }
                 NavigationLink("健康权限与系统设置") { HealthPermissionHelpView() }
             }
             Text("AI 数据处理").font(.headline)
-            Text("四项授权分别生效；每次请求仍需满足对应用途的条件。").font(.footnote)
+            Text("各项授权分别生效；每次请求仍需满足对应用途的条件。").font(.footnote)
             ReviewCard {
                 ConsentChoiceLink(purpose: .courseParsing, model: model)
+                Divider()
+                ConsentChoiceLink(purpose: .abilityParsing, model: model)
                 Divider()
                 ConsentChoiceLink(purpose: .abilityRecommendations, model: model)
                 Divider()
@@ -44,13 +46,13 @@ struct SettingsView: View {
             if model.needsServiceConfirmation {
                 ReviewNotice("尚未取得当前服务与发送范围的同意。请阅读下面的说明，再分别选择授权；旧服务的同意不会沿用。")
             }
-            ServiceDisclosureView()
+            DisclosureGroup("服务与完整发送范围") { ServiceDisclosureView() }
             ReviewCard {
                 Text(model.isEnabled ? "AI 按各项授权使用" : "AI 新调用已暂停").font(.headline)
-                Text("暂停不改变四项授权。旧建议与已有的「依据未更新」标识保留；暂停后的晚到结果不展示、不写回。").font(.footnote)
-                Button(model.isEnabled ? "暂停 AI 新调用" : "恢复 AI 调用") {
-                    perform { try model.setEnabled(!model.isEnabled) }
-                }
+                Text("暂停不改变各项授权。旧建议与已有的「依据未更新」标识保留；暂停后的晚到结果不展示、不写回。").font(.footnote)
+                Toggle("启用 AI 解析与建议", isOn: Binding(get: { model.isEnabled }, set: { enabled in
+                    perform { try model.setEnabled(enabled) }
+                }))
                 Text("恢复后仅在条件具备时为当前缺少建议的已确认待练课表补生成，不补历史、不上传草稿。").font(.footnote)
             }
             DisclosureGroup("试用设置 · P-05 待产品裁决") {
@@ -74,13 +76,16 @@ struct SettingsView: View {
             ReviewCard {
                 Text("手动备份 · 无需密码").font(.headline)
                 Text("包含已保存训练、曲线、能力、个人资料及已确认待练内容与建议；不含未确认草稿、临时图片或 AI 授权。文件无密码保护，请自行保管。不做自动云备份。").font(.footnote)
-                Button("导出备份") { beginExport() }.disabled(exporting || importingMerge)
-                Button("导入备份并合并") { failure = nil; importing = true }.disabled(importingMerge || exporting)
+                AdaptiveRow {
+                    Button("导出备份") { beginExport() }.buttonStyle(DesignButtonStyle(primary: false)).disabled(exporting || importingMerge)
+                    Button("导入备份并合并") { failure = nil; importing = true }.buttonStyle(DesignButtonStyle(primary: false)).disabled(importingMerge || exporting)
+                }
             }
             if let notice = services.configurationNotice { ReviewNotice(notice) }
             if let failure { ReviewNotice(failure) }
         }
-        .navigationTitle("设置")
+        .navigationTitle("设置").navigationBarTitleDisplayMode(.inline)
+        .toolbar(.hidden, for: .tabBar)
         .fileExporter(isPresented: $exporting, document: backup, contentTypes: [.json], defaultFilename: "SlashWOD-backup", onCompletion: { result in
             exportProgress.completed(result)
             switch exportProgress.state {
@@ -149,8 +154,9 @@ struct ServiceDisclosureView: View {
     var body: some View {
         ReviewCard {
             Text("服务与发送范围").font(.headline)
-            Text("已选服务：阿里云百炼，模型 qwen3.8-flash。当前接入采用北京 API 地址，不自动切换境外服务。")
+            Text("已选服务：阿里云百炼，模型 \(BailianLocalConfiguration.modelName())。当前接入采用北京 API 地址，不自动切换境外服务。")
             Text("解析仅发送所选课程内容；当前实现先在设备识别图片文字，再发送识别文字与候选，不上传图片文件。推荐发送已确认的本次课表与相关当前动作能力；身体资料仅在单独同意后附带，留空字段不发送。")
+            Text(AbilityParseRequest.disclosure)
             Text("不会发送昵称、心率曲线、活动热量、完整训练历史，以及未选中的相册内容。模型训练同意不扩大上述发送范围；当前 API 接入按不用于训练的服务方式调用，打开此项不代表已启动供应商训练。")
             ReviewNotice("产品要求输入与结果仅在中国大陆处理和存储，但实际处理链路、供应商用途控制与配置尚待完整核查，不能仅凭北京地址认定已满足。")
             ReviewNotice("供应商对正文、图片、缓存及备份的留存范围、具体期限和删除方式尚未查明。首轮内部试用暂缓这项核查，扩大分发前必须核实并更新说明。当前不承诺任何保存天数或处理后即删除。")

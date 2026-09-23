@@ -22,6 +22,13 @@ struct CaptureReviewView: View {
                     run { for (part, text) in model.unsavedEdits { try model.edit(part, text: text) } }
                 }
             }
+            Button(model.isAssociatingMovements ? "正在关联动作…" : "AI 关联动作") {
+                run { try model.associateMovements() }
+            }.disabled(model.isAssociatingMovements || !model.unsavedEdits.isEmpty)
+                .frame(minHeight: 44)
+            Text("AI 匹配仅作预填，请核对下面的动作名称；确认课表时一起确认。未匹配动作可手动关联，个人能力不会由 AI 猜测。")
+                .font(.caption).foregroundStyle(color(.textSecondary))
+            if let failure = model.failure { Text(failure).foregroundStyle(color(.attention)) }
             ForEach(model.review?.candidates.filter { !$0.resolved } ?? []) { group in
                 VStack(alignment: .leading, spacing: 9) {
                     Label("需要你选择 · \(group.part.captureTitle)", systemImage: "exclamationmark.circle")
@@ -86,7 +93,21 @@ struct CaptureReviewView: View {
                 Button("关联已核对动作（用于个人建议）") { movementPart = MovementSelection(part: part) }
                     .font(.caption).frame(minHeight: 44).disabled(model.unsavedEdits[part] != nil)
                 ForEach(model.review?.subjects.filter { $0.part == part } ?? [], id: \.id) { subject in
-                    Text("已关联：\(subject.original)").font(.caption).foregroundStyle(color(.textSecondary))
+                    VStack(alignment: .leading) {
+                        Text("\(subject.original) → \(movementName(subject.movement))").font(.caption)
+                        Button("移除此关联") { run { try model.unlinkMovement(subject.id) } }.font(.caption)
+                    }
+                }
+                ForEach(Array((model.review?.movementSuggestions ?? []).filter { $0.part == part }.enumerated()), id: \.offset) { _, suggestion in
+                    VStack(alignment: .leading) {
+                        Text("动作待核对：\(suggestion.original)").font(.caption)
+                        ForEach(suggestion.movementIDs, id: \.rawValue) { id in
+                            Button(movementName(id)) { run { try model.linkMovement(id, part: part, original: suggestion.original) } }
+                                .font(.caption).frame(minHeight: 44)
+                        }
+                        Text("不选候选也可确认课表；此行暂不作为个人建议依据。")
+                            .font(.caption).foregroundStyle(color(.textSecondary))
+                    }
                 }
             }
             if part == .conditioning {
@@ -117,6 +138,9 @@ struct CaptureReviewView: View {
     private func run(_ action: () throws -> Void) {
         do { try action() } catch { report("草稿修改未能保存，请重试；确认前需保存成功。") }
     }
+    private func movementName(_ id: MovementID) -> String {
+        (try? MovementCatalog().movement(id: id)?.chineseName) ?? id.rawValue
+    }
     private func color(_ token: SlashWODColor) -> Color { token.color(for: scheme) }
 }
 private struct MovementSelection: Identifiable {
@@ -141,7 +165,7 @@ private struct MovementLinkSheet: View {
                         }
                     }
                 }
-                Section("由你选择内置动作，不自动匹配") {
+                Section("手动选择或修正内置动作") {
                     if let catalog = try? MovementCatalog() {
                         NavigationLink("选择内置动作") {
                             MovementSelectionView(catalog: catalog, forAbility: false) { movement in
@@ -157,6 +181,7 @@ private struct MovementLinkSheet: View {
                 if let failure { Text(failure) }
             }
             .navigationTitle("核对动作关联")
+        .toolbar(.hidden, for: .tabBar)
             .toolbar { Button("取消") { dismiss() } }
             .tint(SlashWODColor.accent.color(for: scheme))
         }

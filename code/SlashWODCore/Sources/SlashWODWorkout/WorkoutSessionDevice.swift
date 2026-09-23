@@ -51,7 +51,18 @@ public enum WorkoutDeviceEvent: Sendable {
     case timingChanged(SessionTiming, Date)
     case heartRate(HeartRateSample)
     case energy(WorkoutEnergySample)
+    case energyTotal(WorkoutEnergyTotal)
     case queryFailed(WorkoutDeviceError)
+}
+
+/// 当前系统会话的累计活动热量观察值，不是跨训练的健康库总量。
+public struct WorkoutEnergyTotal: Codable, Equatable, Sendable {
+    public let startedAt: Date
+    public let through: Date
+    public let kilocalories: Decimal
+    public init(startedAt: Date, through: Date, kilocalories: Decimal) {
+        self.startedAt = startedAt; self.through = through; self.kilocalories = kilocalories
+    }
 }
 
 public struct WorkoutEnergySample: Codable, Equatable, Sendable {

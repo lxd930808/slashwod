@@ -4,22 +4,29 @@ import SwiftUI
 public struct ReviewCard<Content: View>: View {
     @Environment(\.colorScheme) private var scheme
     private let content: Content
-    public init(@ViewBuilder content: () -> Content) { self.content = content() }
+    private let background: SlashWODColor
+    public init(background: SlashWODColor = .card, @ViewBuilder content: () -> Content) {
+        self.background = background; self.content = content()
+    }
     public var body: some View {
         VStack(alignment: .leading, spacing: 12) { content }
             .fixedSize(horizontal: false, vertical: true)
             .frame(maxWidth: .infinity, alignment: .leading).padding(16)
-            .background(SlashWODColor.card.color(for: scheme), in: RoundedRectangle(cornerRadius: 20))
+            .background(background.color(for: scheme), in: RoundedRectangle(cornerRadius: 20))
     }
 }
 
 public struct ReviewPage<Content: View>: View {
     @Environment(\.colorScheme) private var scheme
     private let content: Content
-    public init(@ViewBuilder content: () -> Content) { self.content = content() }
+    private let topPadding: CGFloat
+    public init(topPadding: CGFloat = 20, @ViewBuilder content: () -> Content) {
+        self.topPadding = topPadding; self.content = content()
+    }
     public var body: some View {
         ScrollView {
-            VStack(alignment: .leading, spacing: 16) { content }.padding(20)
+            VStack(alignment: .leading, spacing: 16) { content }
+                .padding(.horizontal, 20).padding(.top, topPadding).padding(.bottom, 20)
         }
         .background(SlashWODColor.background.color(for: scheme))
         .foregroundStyle(SlashWODColor.textPrimary.color(for: scheme))
@@ -55,7 +62,7 @@ public struct EnergySummaryView: View {
             switch summary {
             case .noData: NoDataLabel()
             case .available(let energy):
-                if let value = energy.kilocalories { Text("\(ReviewText.decimal(value)) kcal").monospacedDigit().font(.title3.bold()) }
+                if let value = energy.kilocalories { Text("\(ReviewText.kilocalories(value)) kcal").monospacedDigit().font(.title3.bold()) }
                 else { NoDataLabel() }
             }
             if showCompleteness, let message = ReviewText.energyCompleteness(summary.completeness) { ReviewNotice(message) }
@@ -134,16 +141,20 @@ public struct CourseAdviceView: View {
             case .insufficientInformation: ReviewNotice("资料不足，暂未提供完整个人建议")
             case .completed: EmptyView()
             }
+            if let text = recommendations.introduction {
+                ReviewCard {
+                    Label("个人建议", systemImage: "bolt").font(.headline)
+                    Text(text).lineSpacing(5)
+                    Text("AI 建议，仅供参考").font(.caption)
+                }
+            }
             ForEach(TrainingPart.allCases, id: \.self) { part in
                 if !content[part].text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
                     ReviewCard {
-                        Text(ReviewText.part(part)).font(.headline)
+                        DesignSectionTitle(ReviewText.part(part))
                         Text("场馆原要求").font(.caption)
-                        Text(content[part].text)
+                        Text(content[part].text).font(.system(size: 16)).lineSpacing(5)
                         if content[part].unitStatus == .unspecified { ReviewNotice("单位未明确") }
-                        if !recommendations.items.contains(where: { $0.part == part }) && !recommendations.insufficient.contains(where: { $0.part == part }) {
-                            Text("暂未提供该部分的个人建议").font(.footnote)
-                        }
                         ForEach(Array(recommendations.items.filter { $0.part == part }.enumerated()), id: \.offset) { _, item in
                             Divider()
                             Text("个人建议 · 仅供参考").font(.caption.bold())

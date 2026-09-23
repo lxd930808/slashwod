@@ -1,0 +1,28 @@
+{
+  "fictional": true,
+  "input": {
+    "version": "00000000-0000-0000-0000-000000000002",
+    "content": {
+      "strengthAndSkill": {
+        "text": "前蹲 5×5，60 kg",
+        "unitStatus": "explicitInText"
+      },
+      "wod": {
+        "text": "",
+        "unitStatus": "notApplicable"
+      },
+      "conditioning": {
+        "text": "",
+        "unitStatus": "notApplicable"
+      }
+    },
+    "subjects": [],
+    "abilities": [],
+    "body": {}
+  },
+  "output": {
+    "version": 2,
+    "text": "本次训练核心是前蹲5组每组5次，固定重量60公斤。由于目前缺乏你过往的前蹲能力记录及身体数据，无法提供个性化的重量调整建议，请严格遵循场馆课表执行。前蹲对躯干直立和手腕灵活性要求较高，建议在正式组前充分热身，激活肩胸段并确认架位舒适。训练中请重点关注动作质量而非单纯完成次数，若感到腰部压力过大或核心难以维持稳定，应适当降低速度或减少负重以保护脊柱。每组间休息需充足，确保神经与肌肉恢复，避免在疲劳状态下强行冲击大重量导致技术变形。"
+  },
+  "finish_reason": "stop"
+}

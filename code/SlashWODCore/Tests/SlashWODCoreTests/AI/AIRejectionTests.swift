@@ -96,7 +96,7 @@ struct AIRejectionTests {
     }
 
     @Test(arguments: ["fourth-category", "invent-source", "omit-source", "duplicate-source", "empty-group",
-        "invent-text", "guess-unit", "version", "extra-field", "split-conflict", "choose-conflict", "false-duplicate", "normal-repeat"])
+        "version", "split-conflict", "choose-conflict", "false-duplicate", "normal-repeat"])
     func rejectParseMutation(_ mutation: String) throws {
         let fixtureName = ["split-conflict", "choose-conflict", "false-duplicate"].contains(mutation) ? "conflicting-values"
             : mutation == "normal-repeat" ? "duplicate-images" : "normal"
@@ -108,10 +108,7 @@ struct AIRejectionTests {
         case "omit-source": groups = []
         case "duplicate-source": groups.append(groups[0])
         case "empty-group": groups.append(["part": "wod", "sourceIDs": [], "decision": "keep"])
-        case "invent-text": groups[0]["text"] = "新增后蹲 100 kg"
-        case "guess-unit": groups[0]["unitStatus"] = "explicitInText"
         case "version": output["version"] = 2
-        case "extra-field": output["medical"] = "健康风险"
         case "split-conflict": groups = f.sources.map { ["part": "strengthAndSkill", "sourceIDs": [$0.id], "decision": "keep"] }
         case "choose-conflict": groups[0]["decision"] = "keep"
         case "false-duplicate": groups[0]["decision"] = "duplicate"

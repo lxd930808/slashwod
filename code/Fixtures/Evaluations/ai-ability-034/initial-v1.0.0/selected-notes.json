@@ -1,0 +1,44 @@
+{
+  "fixture": "fictional-only",
+  "date": "2026-09-22T09:00:26.841081+00:00",
+  "model": "qwen3.8-flash",
+  "finishReason": "stop",
+  "sources": [
+    {
+      "id": "strengthAndSkill",
+      "text": "前蹲60公斤，每组5次，完成3组。"
+    },
+    {
+      "id": "conditioning",
+      "text": "跑步2公里，用时10分钟。"
+    }
+  ],
+  "output": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "version": 1,
+    "candidates": [
+      {
+        "sourceID": "strengthAndSkill",
+        "quote": "前蹲60公斤",
+        "movementIDs": [
+          "795f6b61-c8a0-5e83-9720-96b3788cc52c"
+        ],
+        "fields": {
+          "amount": 60,
+          "weightUnit": "kg"
+        }
+      }
+    ]
+  },
+  "usage": {
+    "completion_tokens": 147,
+    "prompt_tokens": 11302,
+    "prompt_tokens_details": {
+      "cached_tokens": 10752,
+      "text_tokens": 11302
+    },
+    "total_tokens": 11449
+  },
+  "promptSHA256": "2a48b09b99b59748c9e88d55538906e7a6e38fda326ddb406ee424b849387da7",
+  "schemaSHA256": "8ff9cb5a62aafbd6da9f09601e86ce5b2ae0b4b352e1d62eaf8f57c97dbbe71f"
+}

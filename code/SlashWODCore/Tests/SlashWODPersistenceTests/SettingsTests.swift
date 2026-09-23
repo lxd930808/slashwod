@@ -65,10 +65,10 @@ import SlashWODSyncTestSupport
 }
 
 @MainActor @Suite("T18 设置、独立同意与个人资料") struct SettingsTests {
-    @Test("关闭任一授权保留其他三项状态和各自请求行为", arguments: AIConsentPurpose.allCases, Array(0..<16))
+    @Test("关闭任一授权保留其他用途状态和各自请求行为", arguments: AIConsentPurpose.allCases, Array(0..<32))
     func independentSwitches(_ purpose: AIConsentPurpose, _ bits: Int) async throws {
         let original = AIConsent(courseParsing: bits & 1 != 0, abilityRecommendations: bits & 2 != 0,
-            bodyInformation: bits & 4 != 0, providerModelTraining: bits & 8 != 0)
+            bodyInformation: bits & 4 != 0, providerModelTraining: bits & 8 != 0, abilityParsing: bits & 16 != 0)
         let r = try SettingsRig(consent: original)
         try r.settings.setConsent(purpose, to: false)
         let current = r.settings.consent
@@ -80,12 +80,17 @@ import SlashWODSyncTestSupport
         #expect(r.fake.gateway.isEnabled) // 撤回用途不是全局关闭。
         var parseFailure: AIGatewayFailure?
         var adviceFailure: AIGatewayFailure?
+        var abilityFailure: AIGatewayFailure?
         r.fake.gateway.parse(sources: [WorkoutSource(id: "one", occurrence: "one", text: "前蹲 60 kg", unitStatus: .explicitInText)]) {
             if case .failure(let error) = $0 { parseFailure = error }
         }
         r.fake.gateway.recommend(r.input) { if case .failure(let error) = $0 { adviceFailure = error } }
-        let expected = (current.courseParsing ? 1 : 0) + (current.abilityRecommendations ? 1 : 0)
-        await eventually { r.fake.sentCount == expected && (current.courseParsing || parseFailure != nil) && (current.abilityRecommendations || adviceFailure != nil) }
+        r.fake.gateway.parseAbilities(sources: [.init(id: "selected-note", text: "前蹲 60 kg 做5次")]) {
+            if case .failure(let error) = $0 { abilityFailure = error }
+        }
+        let expected = (current.abilityParsing ? 1 : 0) + (current.courseParsing ? 1 : 0) + (current.abilityRecommendations ? 1 : 0)
+        await eventually { r.fake.sentCount == expected && (current.courseParsing || parseFailure != nil) && (current.abilityRecommendations || adviceFailure != nil) && (current.abilityParsing || abilityFailure != nil) }
+        if !current.abilityParsing { #expect(abilityFailure == .consentRequired) }
         if !current.courseParsing { #expect(parseFailure == .consentRequired) }
         if !current.abilityRecommendations { #expect(adviceFailure == .consentRequired) }
         for (index, request) in r.fake.requests.enumerated() {
@@ -95,7 +100,7 @@ import SlashWODSyncTestSupport
             }
             if case .parse(let request) = request {
                 let object = try #require(JSONSerialization.jsonObject(with: JSONEncoder().encode(request)) as? [String: Any])
-                #expect(Set(object.keys) == ["sources"])
+                #expect(Set(object.keys) == ["sources", "movements"])
             }
             r.fake.complete(index, with: .failure(.offline))
         }
@@ -308,12 +313,12 @@ struct T19ConsentPersistenceTests {
             #expect(changed.reviewedPurposes.isEmpty)
         }
     }
-    @Test("D01 同意落盘失败不跳过首次说明，也不开放发送")
-    func failedChoiceRemainsUnreviewed() throws {
+    @Test("D01 同意落盘失败不跳过首次说明，也不开放发送", arguments: [AIConsentPurpose.abilityRecommendations, .abilityParsing])
+    func failedChoiceRemainsUnreviewed(_ purpose: AIConsentPurpose) throws {
         let r = try SettingsRig(consent: SettingsCoordinator.noConsent)
         r.receipt.writes = [.fail]
-        #expect(throws: (any Error).self) { try r.settings.setConsent(.abilityRecommendations, to: true) }
-        #expect(r.settings.needsExplanation(.abilityRecommendations))
+        #expect(throws: (any Error).self) { try r.settings.setConsent(purpose, to: true) }
+        #expect(r.settings.needsExplanation(purpose))
         #expect(r.settings.consent == SettingsCoordinator.noConsent)
     }
     @Test("D10 出生年月面板清空不保存，外层完成保存且不改变四项同意")

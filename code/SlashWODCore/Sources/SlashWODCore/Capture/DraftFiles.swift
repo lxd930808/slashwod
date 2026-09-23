@@ -4,6 +4,7 @@ import Foundation
 public struct CaptureReviewState: Codable, Equatable, Sendable {
     public var candidates: [CaptureCandidate] = []
     public var subjects: [AdviceSubject] = []
+    public var movementSuggestions: [MovementSuggestion]? = nil
     public var basePlan: ConfirmedPlan?
     public var editing = false
     public var reviewed = false

@@ -21,6 +21,7 @@ import Foundation
 public enum FakeAIRequest: Sendable {
     case parse(WorkoutParseRequest)
     case advice(AdviceRequest)
+    case abilities(AbilityParseRequest)
 }
 @MainActor final class FakeAIBackend: AIBackend {
     let service: AIServiceIdentity
@@ -31,6 +32,7 @@ public enum FakeAIRequest: Sendable {
     init(service: AIServiceIdentity) { self.service = service }
     func parse(_ request: WorkoutParseRequest) async throws -> Data { try await suspend(.parse(request)) }
     func recommend(_ request: AdviceRequest) async throws -> Data { try await suspend(.advice(request)) }
+    func parseAbilities(_ request: AbilityParseRequest) async throws -> Data { try await suspend(.abilities(request)) }
     private func suspend(_ request: FakeAIRequest) async throws -> Data {
         defer { settledCount += 1 }
         let index = requests.count

@@ -1,3 +1,6 @@
-// 共享配置仅含占位符。Secrets.xcconfig 已被 Git 忽略，不要添加实际密钥到此文件。
+// 共享配置保存模型名与密钥占位符。Secrets.xcconfig 已被 Git 忽略，不要添加实际密钥到此文件。
+#include "Signing.xcconfig"
+// 模型名称可在这里修改；重新 Build 后生效，三个 AI 用途共用。
+SLASHWOD_BAILIAN_MODEL = qwen3.8-max
 SLASHWOD_BAILIAN_API_KEY = LOCAL_ONLY_REPLACE_ME
 #include? "Secrets.xcconfig"

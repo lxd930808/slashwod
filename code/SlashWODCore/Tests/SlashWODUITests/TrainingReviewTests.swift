@@ -59,11 +59,11 @@ struct TrainingReviewTests {
         let energy = try TrainingStatistics.activeEnergy(for: record)
         if case .noData(let state) = energy { #expect(state != .complete) }
         else { Issue.record("缺失必须为 noData") }
-        #expect(ReviewText.energyCompleteness(energy.completeness) != nil)
+        #expect((ReviewText.energyCompleteness(energy.completeness) != nil) == (status != .cannotSeparateActivePauses))
         #expect(EstimatedTitleLabel("活动热量").text == "活动热量（估算）")
         #expect(NoDataLabel().text == "暂无数据")
         let partial = try TrainingStatistics.activeEnergy(for: ReviewFixture.record(energy: 70, completeness: status))
-        #expect((ReviewText.energyCompleteness(partial.completeness) == nil) == (status == .complete))
+        #expect((ReviewText.energyCompleteness(partial.completeness) == nil) == (status != .missingSamples))
     }
     @Test("全缺心率仍传递 noData 与 incomplete，不伪造汇总")
     func missingHeartRateRetainsCompleteness() throws {

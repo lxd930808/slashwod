@@ -1,0 +1,193 @@
+Building for debugging...
+[Computing dependencies]
+[1 / 1]
+[3 / 19] SlashWODCoreTests-product
+[7 / 23] SlashWODUI
+[10 / 28] SlashWODCoreTests-product
+[13 / 31] SlashWODCoreTests-product
+[15 / 32] SlashWODUI
+[22 / 24] SlashWODCoreTests-product
+[22 / 24] SlashWODWorkoutTests-product
+Build complete! (2.34秒)
+􀟈  Test run started.
+􀄵  Testing Library Version: 2084
+􀄵  Target Platform: arm64e-apple-macos14.0
+􀟈  Suite "AI 能力解析协议、提示词与核对边界" started.
+􀟈  Suite "AI 离线样例：验证校验与覆盖，不验证模型质量" started.
+􀟈  Suite "AI 能力真实模型虚构样例回放" started.
+􀟈  Suite "AI 能力解析取消与百炼传输" started.
+􀟈  Suite "AI 输入边界和有效建议类型" started.
+􀟈  Suite "AI 提示词加载及数据边界" started.
+􀟈  Suite "T12 AI 关闭重开、编辑与时机边界" started.
+􀟈  Test oldConsentDefaultsOffAndNewConsentRoundTrips() started.
+􀟈  Test fictionalCoverage(_:) started.
+􀟈  Suite "T09 网关授权与失效隔离" started.
+􀟈  Test originalMalformedModelResponseStillRejected() started.
+􀟈  Test actualResponsesPassProductionValidatorAndExpectedCoverage(_:) started.
+􀟈  Test basisSummaryUsesExactSnapshots() started.
+􀟈  Test productionBailianBackendUsesNewPromptAndOnlySelectedText() started.
+􀟈  Test lateResultsDiscarded(_:) started.
+􀟈  Suite "AI 每条输出约束的反例" started.
+􀟈  Test onlyIndependentConsentAllowsMinimalRequest() started.
+􀟈  Test templateReadsFileAndDoesNotExpandUserText() started.
+􀟈  Test uncertainDuplicateStaysCandidatesAndUnitConflictCannotCollapse() started.
+􀟈  Test rejectInventedSourceIDsQuotesMovementsUnknownFieldsAndDuplicates() started.
+􀟈  Test queuedRevocationCannotSendAndNoAutomaticRetry() started.
+􀟈  Test explicitHistoricalOneRepMaxAndUnitsPreserved() started.
+􀟈  Test rejectInventedUnitMaxDateAndWrongMetrics() started.
+􀟈  Test validatedResultIsOnlyDraftAndConfirmationIsRequired() started.
+􀟈  Test case passing 1 argument name → "insufficient" to fictionalCoverage(_:) started.
+􀟈  Test case passing 1 argument name → "missing-unit" to fictionalCoverage(_:) started.
+􀟈  Test case passing 1 argument name → "conflicting-values" to fictionalCoverage(_:) started.
+􀟈  Test requestRejectsInvalidSourcesAndSubjects() started.
+􀟈  Test case passing 1 argument name → "duplicate-images" to fictionalCoverage(_:) started.
+􀟈  Test case passing 1 argument name → "normal" to fictionalCoverage(_:) started.
+􀟈  Test case passing 1 argument name → "missing-ambiguous" to actualResponsesPassProductionValidatorAndExpectedCoverage(_:) started.
+􀟈  Test case passing 1 argument name → "normal" to actualResponsesPassProductionValidatorAndExpectedCoverage(_:) started.
+􀟈  Test case passing 1 argument action → "cancel" to lateResultsDiscarded(_:) started.
+􀟈  Test typedAbilityActions(_:) started.
+􀟈  Test knownAvailableButUnusedBasisIsRejected() started.
+􀟈  Test incompleteCandidateAndAmbiguousMovementRemainUnsaveable() started.
+􀟈  Test case passing 1 argument name → "history-aerobic" to actualResponsesPassProductionValidatorAndExpectedCoverage(_:) started.
+􀟈  Test case passing 1 argument action → "disable" to lateResultsDiscarded(_:) started.
+􀟈  Test consentAndInputWhitelist() started.
+􀟈  Test onlyRelevantCurrentAbilityCanReachWire() started.
+􀟈  Test case passing 1 argument action → "revoke" to lateResultsDiscarded(_:) started.
+􀟈  Test case passing 1 argument name → "selected-notes" to actualResponsesPassProductionValidatorAndExpectedCoverage(_:) started.
+􀟈  Test case passing 1 argument name → "goals-injection" to actualResponsesPassProductionValidatorAndExpectedCoverage(_:) started.
+􀟈  Test trainingServicePolicyNeverBorrowsOtherGrants() started.
+􀟈  Test retryRechecksCurrentConsentDataAndService() started.
+􀟈  Test "未获将相关个人能力发送给 AI 用于推荐的同意时，不发起个人推荐请求" started.
+􀟈  Test disableDiscardsBothKindsEvenAfterReenableAndPreservesOldState(_:) started.
+􀟈  Test case passing 1 argument action → "service" to lateResultsDiscarded(_:) started.
+􀟈  Test textEditChangesNextLoadAndMissingTemplateFails() started.
+􀟈  Test fourIndependentConsents(_:) started.
+􀟈  Test filesAndSinglePassInjection() started.
+􀟈  Test invalidModelOutputNeverBecomesDisplayable() started.
+􀟈  Test consentIsCheckedAtActualSendNotEnqueueTime() started.
+􀟈  Test queuedBodyConsentUsesLatestGrantAndCancelIsPermanent() started.
+􀟈  Test disableBeforeTaskStartsNeverSendsAndOffParsingIsRejected() started.
+􀟈  Test unknownUnitCannotBecomeKnown() started.
+􀟈  Test missingBodyAndUnrelatedAbilitiesAreNotSent() started.
+􀟈  Test otherMovementCannotBorrowAbility() started.
+􀟈  Test malformedJSONFailsWithoutDisplayableResult() started.
+􀟈  Test rejectAdviceMutation(_:) started.
+􀟈  Test rejectEnvelope(_:) started.
+􀟈  Test rejectParseMutation(_:) started.
+􀟈  Test strengthCannotSupplyOtherKinds(_:) started.
+􀟈  Test insufficientHasNoPrescription(_:) started.
+􀟈  Test case passing 1 argument kind → "distance" to typedAbilityActions(_:) started.
+􀟈  Test case passing 1 argument kind → "machineCal" to typedAbilityActions(_:) started.
+􀟈  Test case passing 1 argument kind → "can" to typedAbilityActions(_:) started.
+􀟈  Test case passing 1 argument kind → "cannot" to typedAbilityActions(_:) started.
+􀟈  Test case passing 1 argument kind → "unknownSkill" to typedAbilityActions(_:) started.
+􀟈  Test case passing 1 argument reopenBeforeReturn → false to disableDiscardsBothKindsEvenAfterReenableAndPreservesOldState(_:) started.
+􀟈  Test case passing 1 argument reopenBeforeReturn → true to disableDiscardsBothKindsEvenAfterReenableAndPreservesOldState(_:) started.
+􀟈  Test case passing 1 argument bits → 0 to fourIndependentConsents(_:) started.
+􁁛  Test oldConsentDefaultsOffAndNewConsentRoundTrips() passed after 0.008 seconds.
+􀟈  Test case passing 1 argument bits → 1 to fourIndependentConsents(_:) started.
+􀟈  Test case passing 1 argument bits → 2 to fourIndependentConsents(_:) started.
+􀟈  Test case passing 1 argument bits → 3 to fourIndependentConsents(_:) started.
+􀟈  Test case passing 1 argument bits → 4 to fourIndependentConsents(_:) started.
+􀟈  Test case passing 1 argument bits → 5 to fourIndependentConsents(_:) started.
+􀟈  Test case passing 1 argument bits → 7 to fourIndependentConsents(_:) started.
+􀟈  Test case passing 1 argument bits → 8 to fourIndependentConsents(_:) started.
+􀟈  Test case passing 1 argument bits → 6 to fourIndependentConsents(_:) started.
+􀟈  Test case passing 1 argument bits → 9 to fourIndependentConsents(_:) started.
+􀟈  Test case passing 1 argument bits → 10 to fourIndependentConsents(_:) started.
+􀟈  Test case passing 1 argument bits → 11 to fourIndependentConsents(_:) started.
+􀟈  Test case passing 1 argument bits → 12 to fourIndependentConsents(_:) started.
+􀟈  Test case passing 1 argument bits → 13 to fourIndependentConsents(_:) started.
+􀟈  Test case passing 1 argument bits → 14 to fourIndependentConsents(_:) started.
+􀟈  Test case passing 1 argument bits → 15 to fourIndependentConsents(_:) started.
+􁁛  Test originalMalformedModelResponseStillRejected() passed after 0.008 seconds.
+􁁛  Test fictionalCoverage(_:) with 5 test cases passed after 0.008 seconds.
+􁁛  Test basisSummaryUsesExactSnapshots() passed after 0.008 seconds.
+􀟈  Test case passing 1 argument mutation → "basis-extra" to rejectAdviceMutation(_:) started.
+􀟈  Test case passing 1 argument mutation → "basis-missing" to rejectAdviceMutation(_:) started.
+􀟈  Test case passing 1 argument mutation → "basis-duplicate" to rejectAdviceMutation(_:) started.
+􀟈  Test case passing 1 argument mutation → "basis-wrong" to rejectAdviceMutation(_:) started.
+􀟈  Test case passing 1 argument mutation → "invent-ability" to rejectAdviceMutation(_:) started.
+􀟈  Test case passing 1 argument mutation → "unknown-subject" to rejectAdviceMutation(_:) started.
+􀟈  Test case passing 1 argument mutation → "medical" to rejectAdviceMutation(_:) started.
+􀟈  Test case passing 1 argument mutation → "health-risk" to rejectAdviceMutation(_:) started.
+􀟈  Test case passing 1 argument mutation → "body-composition" to rejectAdviceMutation(_:) started.
+􀟈  Test case passing 1 argument mutation → "BMI" to rejectAdviceMutation(_:) started.
+􀟈  Test case passing 1 argument mutation → "missing-item" to rejectEnvelope(_:) started.
+􀟈  Test case passing 1 argument mutation → "unknown-field" to rejectAdviceMutation(_:) started.
+􀟈  Test case passing 1 argument mutation → "duplicate-item" to rejectEnvelope(_:) started.
+􀟈  Test case passing 1 argument mutation → "invalid-action" to rejectAdviceMutation(_:) started.
+􀟈  Test case passing 1 argument mutation → "invalid-unit" to rejectAdviceMutation(_:) started.
+􀟈  Test case passing 1 argument mutation → "version" to rejectEnvelope(_:) started.
+􀟈  Test case passing 1 argument mutation → "zero" to rejectAdviceMutation(_:) started.
+􀟈  Test case passing 1 argument mutation → "extra-field" to rejectEnvelope(_:) started.
+􀟈  Test case passing 1 argument mutation → "negative" to rejectAdviceMutation(_:) started.
+􀟈  Test case passing 1 argument mutation → "no-value" to rejectAdviceMutation(_:) started.
+􀟈  Test case passing 1 argument mutation → "missing-field" to rejectEnvelope(_:) started.
+􀟈  Test case passing 1 argument mutation → "no-unit" to rejectAdviceMutation(_:) started.
+􀟈  Test case passing 1 argument mutation → "reason-on-success" to rejectAdviceMutation(_:) started.
+􀟈  Test case passing 1 argument action → "pace" to strengthCannotSupplyOtherKinds(_:) started.
+􀟈  Test case passing 1 argument action → "practice" to strengthCannotSupplyOtherKinds(_:) started.
+􀟈  Test case passing 1 argument mutation → "fourth-category" to rejectParseMutation(_:) started.
+􀟈  Test case passing 1 argument field → "value" to insufficientHasNoPrescription(_:) started.
+􀟈  Test case passing 1 argument field → "action" to insufficientHasNoPrescription(_:) started.
+􀟈  Test case passing 1 argument field → "unit" to insufficientHasNoPrescription(_:) started.
+􀟈  Test case passing 1 argument field → "abilityID" to insufficientHasNoPrescription(_:) started.
+􀟈  Test case passing 1 argument field → "basisIDs" to insufficientHasNoPrescription(_:) started.
+􀟈  Test case passing 1 argument field → "reason" to insufficientHasNoPrescription(_:) started.
+􁁛  Test requestRejectsInvalidSourcesAndSubjects() passed after 0.012 seconds.
+􀟈  Test case passing 1 argument mutation → "invent-source" to rejectParseMutation(_:) started.
+􀟈  Test case passing 1 argument mutation → "omit-source" to rejectParseMutation(_:) started.
+􀟈  Test case passing 1 argument mutation → "duplicate-source" to rejectParseMutation(_:) started.
+􀟈  Test case passing 1 argument mutation → "empty-group" to rejectParseMutation(_:) started.
+􀟈  Test case passing 1 argument mutation → "version" to rejectParseMutation(_:) started.
+􀟈  Test case passing 1 argument mutation → "split-conflict" to rejectParseMutation(_:) started.
+􀟈  Test case passing 1 argument mutation → "choose-conflict" to rejectParseMutation(_:) started.
+􀟈  Test case passing 1 argument mutation → "false-duplicate" to rejectParseMutation(_:) started.
+􀟈  Test case passing 1 argument mutation → "normal-repeat" to rejectParseMutation(_:) started.
+􁁛  Test typedAbilityActions(_:) with 5 test cases passed after 0.014 seconds.
+􁁛  Test knownAvailableButUnusedBasisIsRejected() passed after 0.014 seconds.
+􁁛  Test actualResponsesPassProductionValidatorAndExpectedCoverage(_:) with 5 test cases passed after 0.015 seconds.
+􁁛  Test missingBodyAndUnrelatedAbilitiesAreNotSent() passed after 0.007 seconds.
+􁁛  Test otherMovementCannotBorrowAbility() passed after 0.007 seconds.
+􁁛  Test unknownUnitCannotBecomeKnown() passed after 0.007 seconds.
+􁁛  Test consentAndInputWhitelist() passed after 0.014 seconds.
+􁁛  Test rejectAdviceMutation(_:) with 18 test cases passed after 0.007 seconds.
+􁁛  Test rejectEnvelope(_:) with 5 test cases passed after 0.007 seconds.
+􁁛  Test onlyIndependentConsentAllowsMinimalRequest() passed after 0.015 seconds.
+􁁛  Test strengthCannotSupplyOtherKinds(_:) with 2 test cases passed after 0.007 seconds.
+􁁛  Test insufficientHasNoPrescription(_:) with 6 test cases passed after 0.007 seconds.
+􁁛  Test rejectInventedUnitMaxDateAndWrongMetrics() passed after 0.015 seconds.
+􁁛  Test malformedJSONFailsWithoutDisplayableResult() passed after 0.007 seconds.
+􁁛  Test explicitHistoricalOneRepMaxAndUnitsPreserved() passed after 0.015 seconds.
+􁁛  Test textEditChangesNextLoadAndMissingTemplateFails() passed after 0.014 seconds.
+􁁛  Test uncertainDuplicateStaysCandidatesAndUnitConflictCannotCollapse() passed after 0.015 seconds.
+􁁛  Suite "AI 离线样例：验证校验与覆盖，不验证模型质量" passed after 0.015 seconds.
+􁁛  Test incompleteCandidateAndAmbiguousMovementRemainUnsaveable() passed after 0.015 seconds.
+􁁛  Suite "AI 能力真实模型虚构样例回放" passed after 0.015 seconds.
+􁁛  Suite "AI 输入边界和有效建议类型" passed after 0.015 seconds.
+􁁛  Test templateReadsFileAndDoesNotExpandUserText() passed after 0.015 seconds.
+􁁛  Test validatedResultIsOnlyDraftAndConfirmationIsRequired() passed after 0.016 seconds.
+􁁛  Test filesAndSinglePassInjection() passed after 0.016 seconds.
+􁁛  Suite "AI 提示词加载及数据边界" passed after 0.017 seconds.
+􁁛  Test rejectParseMutation(_:) with 10 test cases passed after 0.009 seconds.
+􁁛  Suite "AI 每条输出约束的反例" passed after 0.017 seconds.
+􁁛  Test productionBailianBackendUsesNewPromptAndOnlySelectedText() passed after 0.021 seconds.
+􁁛  Test rejectInventedSourceIDsQuotesMovementsUnknownFieldsAndDuplicates() passed after 0.021 seconds.
+􁁛  Suite "AI 能力解析协议、提示词与核对边界" passed after 0.022 seconds.
+􁁛  Test consentIsCheckedAtActualSendNotEnqueueTime() passed after 0.026 seconds.
+􁁛  Test onlyRelevantCurrentAbilityCanReachWire() passed after 0.033 seconds.
+􁁛  Test lateResultsDiscarded(_:) with 4 test cases passed after 0.033 seconds.
+􁁛  Test trainingServicePolicyNeverBorrowsOtherGrants() passed after 0.033 seconds.
+􁁛  Test "未获将相关个人能力发送给 AI 用于推荐的同意时，不发起个人推荐请求" passed after 0.033 seconds.
+􁁛  Suite "T12 AI 关闭重开、编辑与时机边界" passed after 0.034 seconds.
+􁁛  Test fourIndependentConsents(_:) with 16 test cases passed after 0.034 seconds.
+􁁛  Test invalidModelOutputNeverBecomesDisplayable() passed after 0.034 seconds.
+􁁛  Test queuedBodyConsentUsesLatestGrantAndCancelIsPermanent() passed after 0.027 seconds.
+􁁛  Test disableDiscardsBothKindsEvenAfterReenableAndPreservesOldState(_:) with 2 test cases passed after 0.034 seconds.
+􁁛  Test queuedRevocationCannotSendAndNoAutomaticRetry() passed after 0.036 seconds.
+􁁛  Suite "AI 能力解析取消与百炼传输" passed after 0.036 seconds.
+􁁛  Test disableBeforeTaskStartsNeverSendsAndOffParsingIsRejected() passed after 0.029 seconds.
+􁁛  Test retryRechecksCurrentConsentDataAndService() passed after 0.037 seconds.
+􁁛  Suite "T09 网关授权与失效隔离" passed after 0.037 seconds.
+􁁛  Test run with 41 tests in 9 suites passed after 0.037 seconds.

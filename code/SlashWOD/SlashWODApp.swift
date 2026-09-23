@@ -24,6 +24,7 @@ private struct RootView: View {
         var value = Calendar(identifier: .gregorian)
         value.timeZone = .current
         value.locale = Locale(identifier: "zh_CN")
+        value.firstWeekday = 2
         return value
     }()
 
@@ -36,10 +37,13 @@ private struct RootView: View {
         Group {
             if let services, let catalog {
                 TabView(selection: $selectedTab) {
-                    Tab("今日", systemImage: "sun.max", value: AppTab.today) {
-                        NavigationStack { CaptureEntryView(services: services, catalog: catalog, calendar: calendar) }
+                    Tab("今日", systemImage: "bolt", value: AppTab.today) {
+                        NavigationStack {
+                            CaptureEntryView(services: services, catalog: catalog, calendar: calendar)
+                                .safeAreaInset(edge: .bottom) { designTabs }
+                        }.toolbar(.hidden, for: .tabBar)
                     }
-                    Tab("统计", systemImage: "chart.bar", value: AppTab.statistics) {
+                    Tab("统计", systemImage: "calendar", value: AppTab.statistics) {
                         NavigationStack {
                             TrainingStatisticsView(records: services.repository.snapshot().contents.trainings.filter { $0.localSave == .saved },
                                 calendar: calendar, initialDate: Date(), catalog: catalog,
@@ -54,24 +58,14 @@ private struct RootView: View {
                                 }) { record in
                                     notesRoute = NotesRoute(record: record, services: services, catalog: catalog, enteredOn: today)
                                 }
-                        }
+                                .safeAreaInset(edge: .bottom) { designTabs }
+                        }.toolbar(.hidden, for: .tabBar)
                     }
                     Tab("我的", systemImage: "person", value: AppTab.profile) {
                         NavigationStack {
-                            ReviewPage {
-                                ReviewCard {
-                                    Text(services.repository.snapshot().contents.personalProfile.nickname ?? "未填写").font(.title2.bold())
-                                    NavigationLink("个人资料") { ProfileInfoView(services: services) }
-                                    NavigationLink("设置 · AI 与备份") { SettingsView(services: services) }
-                                }
-                                NavigationLink("填写能力") {
-                                    ManualAbilityView(services: services, catalog: catalog, enteredOn: today)
-                                }
-                                NavigationLink("我的记录 · 能力档案") {
-                                    AbilityMaintenanceView(services: services, catalog: catalog, enteredOn: today)
-                                }
-                            }.navigationTitle("我的")
-                        }
+                            AbilityProfileView(services: services, catalog: catalog, enteredOn: today)
+                                .safeAreaInset(edge: .bottom) { designTabs }
+                        }.toolbar(.hidden, for: .tabBar)
                     }
                 }
             } else {
@@ -81,7 +75,7 @@ private struct RootView: View {
                 }
             }
         }
-        .fullScreenCover(isPresented: Binding(get: { !welcomeCompleted }, set: { _ in })) {
+        .fullScreenCover(isPresented: Binding(get: { !welcomeCompleted && CaptureServices.visualAuditScenario == nil }, set: { _ in })) {
             WelcomeView { welcomeCompleted = true }
         }
         .tint(SlashWODColor.accent.color(for: colorScheme))
@@ -89,19 +83,43 @@ private struct RootView: View {
         .monospacedDigit()
         .task { if catalog == nil { load() } }
         .onChange(of: scenePhase) { _, phase in
-            if phase == .active { Task { try? await services?.health.retryRecoverableWrites() } }
+            if phase == .active && CaptureServices.visualAuditScenario == nil { Task { try? await services?.health.retryRecoverableWrites() } }
         }
         .sheet(item: $deletionResult) { result in
             if let services { DeletionResultView(services: services, id: result.id) }
         }
         .sheet(item: $notesRoute) { route in
             TrainingNotesView(record: route.record, repository: route.services.repository, catalog: route.catalog,
-                enteredOn: route.enteredOn) {
+                enteredOn: route.enteredOn, gateway: route.services.abilityGateway, settings: route.services.settings) {
                     route.services.coordinator.advice.abilitiesConfirmed(route.services.repository.snapshot().contents.abilities)
                     route.services.coordinator.refreshConfirmedEffects()
                     selectedTab = .profile
                 }
         }
+    }
+    private var designTabs: some View {
+        HStack(spacing: 0) {
+            tab("今日", icon: "bolt", value: .today)
+            tab("统计", icon: "calendar", value: .statistics)
+            tab("我的", icon: "person", value: .profile)
+        }
+        .padding(.vertical, 6)
+        .background(SlashWODColor.card.color(for: colorScheme).opacity(0.8), in: RoundedRectangle(cornerRadius: 26))
+        .background(.ultraThinMaterial, in: RoundedRectangle(cornerRadius: 26))
+        .overlay { RoundedRectangle(cornerRadius: 26).strokeBorder(SlashWODColor.textPrimary.color(for: colorScheme).opacity(0.07)) }
+        .shadow(color: SlashWODColor.textPrimary.color(for: colorScheme).opacity(0.12), radius: 15, y: 10)
+        .padding(.horizontal, 16).padding(.bottom, 8)
+    }
+    private func tab(_ title: String, icon: String, value: AppTab) -> some View {
+        Button { selectedTab = value } label: {
+            VStack(spacing: 3) {
+                Image(systemName: icon).font(.system(size: 22, weight: .regular))
+                Text(title).font(.system(.caption2, weight: .semibold))
+            }.frame(maxWidth: .infinity, minHeight: 48)
+                .foregroundStyle((selectedTab == value ? SlashWODColor.accent : .textSecondary).color(for: colorScheme))
+                .contentShape(Rectangle())
+        }.buttonStyle(.plain).accessibilityLabel(title)
+            .accessibilityAddTraits(selectedTab == value ? .isSelected : [])
     }
     private var today: CalendarDay {
         let components = calendar.dateComponents([.year, .month, .day], from: Date())

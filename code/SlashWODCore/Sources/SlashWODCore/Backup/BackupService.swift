@@ -94,7 +94,7 @@ public enum BackupService {
                 notices.append("待练课表 \(plan.id.rawValue)：\(old.reason == .used ? "已使用" : "已替换")，跳过")
             } else {
                 pending = try ConfirmedPlan(id: plan.id, version: plan.version, enteredOn: plan.enteredOn,
-                    content: plan.content, watchSync: .notRequested, recommendations: plan.recommendations)
+                    content: plan.content, watchSync: .notRequested, recommendations: plan.recommendations, subjects: plan.subjects)
                 notices.append("已恢复待练课表，须重新同步 Watch；不会自动开始训练")
             }
         }

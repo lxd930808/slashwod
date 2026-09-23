@@ -8,15 +8,21 @@ public enum ReviewText {
     }
     public static func day(_ day: CalendarDay) -> String { "\(day.year)年\(day.month)月\(day.day)日" }
     public static func decimal(_ value: Decimal) -> String { NSDecimalNumber(decimal: value).stringValue }
+    /// 活动热量仅在展示边界向下取整；不把底层样本或月度累加提前截断。
+    public static func kilocalories(_ value: Decimal) -> String {
+        var source = value, rounded = Decimal()
+        NSDecimalRound(&rounded, &source, 0, .down)
+        return NSDecimalNumber(decimal: rounded).stringValue
+    }
     public static func duration(_ seconds: TimeInterval) -> String {
         // 仅格式化 T04 已计算秒数，不从时间戳推导训练时长。
-        Duration.seconds(seconds).formatted(.time(pattern: .hourMinuteSecond))
+        Duration.seconds(seconds).formatted(.time(pattern: seconds < 3600 ? .minuteSecond : .hourMinuteSecond))
     }
     public static func energyCompleteness(_ status: EnergyCompleteness) -> String? {
         switch status {
         case .complete: nil
         case .missingSamples: "数据不完整 · 部分活动热量缺失"
-        case .cannotSeparateActivePauses: "数据不完整 · 无法可靠分离暂停热量，仅含可靠部分"
+        case .cannotSeparateActivePauses: nil
         }
     }
     public static func failure(_ failure: OperationFailure) -> String {
@@ -81,13 +87,13 @@ public struct MonthlyPresentation {
         var messages: [String] = []
         var incomplete = totals.completeness == .incomplete
         if case .available(_, .incomplete) = totals.duration { incomplete = true }
-        if totals.activeEnergy.completeness != .complete { incomplete = true }
+        if totals.activeEnergy.isDataIncomplete { incomplete = true }
         if incomplete { messages.append("数据不完整") }
         if totals.includesInterruptions { messages.append("含中断记录") }
         switch totals.activeEnergy.completeness {
         case .complete: break
         case .missingSamples: messages.append("热量缺失")
-        case .cannotSeparateActivePauses: messages.append("暂停热量未分离")
+        case .cannotSeparateActivePauses: break
         }
         return messages.isEmpty ? nil : messages.joined(separator: " · ")
     }

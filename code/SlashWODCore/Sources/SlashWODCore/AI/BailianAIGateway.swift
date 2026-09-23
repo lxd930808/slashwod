@@ -12,13 +12,23 @@ import Foundation
 /// 密钥来自本机 xcconfig 展开后的 bundle；不提供 Codable、公开读取或正文日志。
 public struct BailianLocalConfiguration: Sendable, CustomStringConvertible, CustomDebugStringConvertible {
     fileprivate let apiKey: String
+    public let model: String
+    /// 非敏感配置，界面与授权身份复用同一来源；旧安装缺少该键时兼容 flash。
+    public static func modelName(in bundle: Bundle = .main) -> String {
+        (bundle.object(forInfoDictionaryKey: "SlashWODBailianModel") as? String ?? "qwen3.8-flash")
+            .trimmingCharacters(in: .whitespacesAndNewlines)
+    }
     public var description: String { "BailianLocalConfiguration(<redacted>)" }
     public var debugDescription: String { description }
     public static func bundled(in bundle: Bundle = .main) throws -> Self {
-        try Self(apiKey: bundle.object(forInfoDictionaryKey: "SlashWODBailianAPIKey") as? String ?? "")
+        try Self(apiKey: bundle.object(forInfoDictionaryKey: "SlashWODBailianAPIKey") as? String ?? "", model: modelName(in: bundle))
     }
     // internal：测试只传虚构占位值；业务构建统一从 bundle 加载。
-    init(apiKey: String) throws {
+    init(apiKey: String, model: String = "qwen3.8-flash") throws {
+        guard model.range(of: #"^[A-Za-z0-9][A-Za-z0-9._-]{0,99}$"#, options: .regularExpression) != nil else {
+            throw AIGatewayFailure.missingConfiguration
+        }
+        self.model = model
         let value = apiKey.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !value.isEmpty, !value.contains("$("), value != "LOCAL_ONLY_REPLACE_ME",
               !value.contains("\n"), !value.contains("\r") else { throw AIGatewayFailure.missingConfiguration }
@@ -64,7 +74,7 @@ final class AIHTTPRedirectBlocker: NSObject, URLSessionTaskDelegate, Sendable {
 }
 
 @MainActor final class BailianBackend: AIBackend {
-    let service = AIServiceIdentity.bailian
+    var service: AIServiceIdentity { .bailian(model: configuration.model) }
     // 限按量 API 服务；不将同意开关当作供应商已执行用途控制的证据（P-01 未闭合）。
     let trainingUse = AIProviderTrainingUse.notUsed
     private let prompts: PromptTemplate
@@ -87,10 +97,16 @@ final class AIHTTPRedirectBlocker: NSObject, URLSessionTaskDelegate, Sendable {
         catch { throw AIGatewayFailure.missingConfiguration }
         return try await complete(messages)
     }
+    func parseAbilities(_ request: AbilityParseRequest) async throws -> Data {
+        let messages: PromptMessages
+        do { messages = try prompts.messages(for: request) }
+        catch { throw AIGatewayFailure.missingConfiguration }
+        return try await complete(messages)
+    }
     private struct Body: Encodable {
         struct Message: Encodable { let role: String; let content: String }
         struct Format: Encodable { let type = "json_object" }
-        let model = "qwen3.8-flash"
+        let model: String
         let messages: [Message]
         let stream = false
         let enable_thinking = false
@@ -109,7 +125,7 @@ final class AIHTTPRedirectBlocker: NSObject, URLSessionTaskDelegate, Sendable {
         request.httpMethod = "POST"
         request.setValue("Bearer \(configuration.apiKey)", forHTTPHeaderField: "Authorization")
         request.setValue("application/json", forHTTPHeaderField: "Content-Type")
-        request.httpBody = try JSONEncoder().encode(Body(messages: [
+        request.httpBody = try JSONEncoder().encode(Body(model: configuration.model, messages: [
             .init(role: "system", content: messages.system), .init(role: "user", content: messages.user)
         ]))
         let (data, response) = try await transport.sendOnce(request) // 唯一调用，无循环／重发／网络恢复监听。

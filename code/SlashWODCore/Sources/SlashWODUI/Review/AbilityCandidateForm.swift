@@ -8,6 +8,7 @@ public struct AbilityCandidateForm: View {
     let movement: CatalogMovement
     let enteredOn: CalendarDay
     let initial: AbilityRecord?
+    let prefill: AbilityFormPrefill?
     let chooseMovement: (() -> Void)?
     let add: (AbilityPerformance, CalendarDay?) throws -> Void
     @State private var amount = ""
@@ -24,9 +25,9 @@ public struct AbilityCandidateForm: View {
     @State private var performedDate = Date()
     @State private var failure: String?
     @State private var loadedInitial = false
-    public init(movement: CatalogMovement, enteredOn: CalendarDay, initial: AbilityRecord? = nil, chooseMovement: (() -> Void)? = nil,
+    public init(movement: CatalogMovement, enteredOn: CalendarDay, initial: AbilityRecord? = nil, prefill: AbilityFormPrefill? = nil, chooseMovement: (() -> Void)? = nil,
                 add: @escaping (AbilityPerformance, CalendarDay?) throws -> Void) {
-        self.movement = movement; self.enteredOn = enteredOn; self.initial = initial; self.chooseMovement = chooseMovement; self.add = add
+        self.movement = movement; self.enteredOn = enteredOn; self.initial = initial; self.prefill = prefill; self.chooseMovement = chooseMovement; self.add = add
     }
     public var body: some View {
         NavigationStack {
@@ -71,7 +72,22 @@ public struct AbilityCandidateForm: View {
         .onAppear { if !loadedInitial { loadInitial(); loadedInitial = true } }
     }
     private func loadInitial() {
-        guard let initial else { return }
+        guard let initial else {
+            if let prefill {
+                amount = prefill.amount.map(ReviewText.decimal) ?? ""
+                repetitions = prefill.repetitions.map(String.init) ?? (prefill.oneRepMax == true ? "1" : "")
+                weightUnit = prefill.weightUnit; distanceUnit = prefill.distanceUnit
+                seconds = prefill.seconds.map { String($0) } ?? ""
+                mastery = prefill.mastery ?? .unknown; oneRepMax = prefill.oneRepMax == true
+                machineCalories = prefill.machineCalories == true; machineModel = prefill.machineModel ?? ""
+                includeLevel = prefill.amount != nil || prefill.repetitions != nil || prefill.seconds != nil
+                if let day = prefill.performedOn,
+                   let date = Calendar(identifier: .gregorian).date(from: DateComponents(year: day.year, month: day.month, day: day.day)) {
+                    includeDate = true; performedDate = date
+                }
+            }
+            return
+        }
         if let day = initial.performedOn,
            let date = Calendar(identifier: .gregorian).date(from: DateComponents(year: day.year, month: day.month, day: day.day)) {
             includeDate = true; performedDate = date

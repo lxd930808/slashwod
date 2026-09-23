@@ -308,6 +308,24 @@ public final class WorkoutController {
                 guard state.phase == .active, !requiresRecovery else { return }
                 if !journal.energy.contains(where: { $0.id == sample.id }) { journal.energy.append(sample) }
                 try store.save(journal); onChange?()
+            case .energyTotal(let total):
+                guard state.phase == .active, !requiresRecovery,
+                      let start = state.startedAt, total.startedAt == start,
+                      total.through > start, !total.kilocalories.isNaN, total.kilocalories >= 0 else { return }
+                let previous = journal.energyTotal
+                if let previous {
+                    guard total.through > previous.through, total.kilocalories >= previous.kilocalories else { return }
+                }
+                // 旧版本原始样本不能与整个会话累计量叠加；首个累计值只建立基线。
+                if previous != nil || journal.energy.isEmpty {
+                    let delta = total.kilocalories - (previous?.kilocalories ?? 0)
+                    if delta > 0 {
+                        let interval = try RecordedInterval(start: previous?.through ?? start, end: total.through)
+                        journal.energy.append(try WorkoutEnergySample(id: UUID(), interval: interval, kilocalories: delta))
+                    }
+                }
+                journal.energyTotal = total
+                try store.save(journal); onChange?()
             case .queryFailed(let error):
                 // 数据库锁定不结束训练，也不阻止后续保存。
                 lastIssue = String(describing: error); onChange?()

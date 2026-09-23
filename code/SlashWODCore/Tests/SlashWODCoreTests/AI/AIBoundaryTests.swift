@@ -51,7 +51,7 @@ struct AIBoundaryTests {
             [WorkoutSource(id: "a", occurrence: "a", text: " \n", unitStatus: .notApplicable)]] {
             #expect(throws: (any Error).self) { try WorkoutParseRequest(sources: sources, aiEnabled: true, consent: aiConsent) }
         }
-        for subjects in [[], a.subjects + a.subjects,
+        for subjects in [a.subjects + a.subjects,
             [AdviceSubject(id: "", part: .strengthAndSkill, movement: a.subjects[0].movement, original: a.subjects[0].original)],
             [AdviceSubject(id: "a", part: .strengthAndSkill, movement: a.subjects[0].movement, original: "")],
             [AdviceSubject(id: "a", part: .strengthAndSkill, movement: a.subjects[0].movement, original: "不在课表")]] {

@@ -43,6 +43,7 @@ public struct WorkoutJournal: Codable, Equatable, Sendable {
     public internal(set) var heartRate: [HeartRateSample] = []
     public internal(set) var gaps: [HeartRateGap] = []
     public internal(set) var energy: [WorkoutEnergySample] = []
+    public internal(set) var energyTotal: WorkoutEnergyTotal?
 
     public init(plan: ConfirmedPlan) { version = 1; self.plan = plan }
 

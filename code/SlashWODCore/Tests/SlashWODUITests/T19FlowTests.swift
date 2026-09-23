@@ -55,7 +55,7 @@ struct T19FlowTests {
         for forbidden in ["TextField(", "新建动作", "创建动作", "添加动作", "candidates.first!", "selected = candidates.first"] {
             #expect(!selector.contains(forbidden))
         }
-        for file in ["SlashWOD/Flows/ManualAbilityView.swift", "SlashWOD/Capture/CaptureReviewView.swift", "SlashWODCore/Sources/SlashWODUI/Review/TrainingNotesView.swift"] {
+        for file in ["SlashWOD/Flows/ManualAbilityView.swift", "SlashWOD/Capture/CaptureReviewView.swift", "SlashWODCore/Sources/SlashWODUI/Review/AbilityTextReviewView.swift"] {
             #expect(try source(file).contains("MovementSelectionView(catalog:"))
         }
         #expect(try source("SlashWODCore/Sources/SlashWODUI/Review/AbilityCandidateForm.swift").contains("MovementIdentityView(movement)"))
@@ -187,7 +187,8 @@ struct T19FlowTests {
     }
     @Test("G03/G04/G07 维护、持久待处理与健康增量均接实际 App 入口")
     func maintenanceDeferredAndHealthEntrypointsAreWired() throws {
-        #expect(try source("SlashWOD/SlashWODApp.swift").contains("AbilityMaintenanceView(services:"))
+        #expect(try source("SlashWOD/SlashWODApp.swift").contains("AbilityProfileView(services:"))
+        #expect(try source("SlashWOD/Settings/AbilityProfileView.swift").contains("AbilityMaintenanceView(services:"))
         let ability = try source("SlashWOD/Flows/AbilityMaintenanceView.swift")
         for operation in [".correct(recordID:", ".delete(recordID:", ".confirmCurrent(recordID:"] { #expect(ability.contains(operation)) }
         let watch = try source("SlashWODWatch/SlashWODWatchApp.swift")

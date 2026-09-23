@@ -16,13 +16,28 @@ import SlashWODWorkout
     let coordinator: CaptureCoordinator
     let repository: LocalTrainingRepository
     let settings: SettingsCoordinator
+    let abilityGateway: any AIGateway
     let health: HealthCoordinator
     let transport: WatchConnectivityPlanTransport
     let configurationNotice: String?
 
+    static var visualAuditScenario: String? {
+        #if DEBUG && targetEnvironment(simulator)
+        let value = ProcessInfo.processInfo.environment["SLASHWOD_VISUAL_AUDIT"]
+        return ["empty", "populated", "pending", "capture", "abilities", "abilities-ai", "energy", "live", "live-paused", "advice-failed", "parsing"].contains(value ?? "") ? value : nil
+        #else
+        return nil
+        #endif
+    }
+
     init() throws {
-        let root = try FileManager.default.url(for: .applicationSupportDirectory, in: .userDomainMask,
+        var root = try FileManager.default.url(for: .applicationSupportDirectory, in: .userDomainMask,
             appropriateFor: nil, create: true).appendingPathComponent("SlashWOD", isDirectory: true)
+        #if DEBUG && targetEnvironment(simulator)
+        if Self.visualAuditScenario != nil {
+            root = FileManager.default.temporaryDirectory.appendingPathComponent("SlashWOD-VisualAudit/\(UUID().uuidString)", isDirectory: true)
+        }
+        #endif
         try FileManager.default.createDirectory(at: root, withIntermediateDirectories: true)
         let initial = LocalData(trainings: [], deletedTrainings: [],
             abilities: try AbilityProfile(records: [], selections: [], deletedRecordIDs: []),
@@ -31,7 +46,13 @@ import SlashWODWorkout
             aiConsent: AIConsent(courseParsing: false, abilityRecommendations: false, bodyInformation: false, providerModelTraining: false),
             displayPreferences: DisplayPreferences(weightUnit: .kg))
         association = try PhoneSessionAssociation(store: WorkoutFileStore(url: root.appendingPathComponent("phone-mirror-context.json")))
-        repository = try LocalTrainingRepository(store: SwiftDataDocumentStore(url: root.appendingPathComponent("training.store")), initialData: initial)
+        let documentStore = try SwiftDataDocumentStore(url: root.appendingPathComponent("training.store"))
+        #if DEBUG && targetEnvironment(simulator)
+        if let scenario = Self.visualAuditScenario {
+            try documentStore.replace(with: DocumentCodec.encode(PersistenceDocument(contents: VisualAuditFixture.data(scenario: scenario))), expecting: nil)
+        }
+        #endif
+        repository = try LocalTrainingRepository(store: documentStore, initialData: initial)
         transport = WatchConnectivityPlanTransport()
         let confirmationOrder = try PhonePlanConfirmationOrder(
             store: WorkoutFileStore(url: root.appendingPathComponent("plan-confirmation-order.json")))
@@ -40,9 +61,10 @@ import SlashWODWorkout
             journalStore: WorkoutFileStore(url: root.appendingPathComponent("health-journal.json")))
         let local = repository.snapshot().contents
         // 先关闭所有用途，随后由 T18 比对持久收据的服务/范围与本机授权。
-        let grant = AIConsentGrant(service: .bailian, consent: initial.aiConsent)
+        let service = AIServiceIdentity.bailian(model: BailianLocalConfiguration.modelName())
+        let grant = AIConsentGrant(service: service, consent: initial.aiConsent)
         let base: any AIGateway
-        if let configuration = try? BailianLocalConfiguration.bundled(), let prompts = try? PromptTemplate.bundled() {
+        if Self.visualAuditScenario == nil || Self.visualAuditScenario == "abilities-ai", let configuration = try? BailianLocalConfiguration.bundled(), let prompts = try? PromptTemplate.bundled() {
             base = BailianAIGateway.make(enabled: false, grant: grant, prompts: prompts, configuration: configuration)
             configurationNotice = nil
         } else {
@@ -50,6 +72,7 @@ import SlashWODWorkout
             configurationNotice = "AI 服务尚未配置，可先手动填写。"
         }
         let gateway = CaptureGatewayEvents(base)
+        abilityGateway = gateway
         // P-05 未决：本次试用显式占位为丢弃在途，设置页可对比两种选项；不是产品默认。
         let trialRevocation: AIRecommendationRevocationHandling = .discardInFlight
         let advice = AdviceCoordinator(gateway: gateway, grant: grant, recommendationRevocation: trialRevocation,
@@ -71,9 +94,16 @@ import SlashWODWorkout
         }
         settings = try SettingsCoordinator(repository: repository,
             receiptStore: AIConsentReceiptFileStore(url: root.appendingPathComponent("ai-consent-receipt.json")),
-            service: .bailian, advice: advice, recommendationRevocation: trialRevocation,
+            service: service, advice: advice, recommendationRevocation: trialRevocation,
             didChangeAdvice: { [weak coordinator] in coordinator?.refreshConfirmedEffects() },
             didImport: restoreConnection)
+        #if DEBUG && targetEnvironment(simulator)
+        if let scenario = Self.visualAuditScenario {
+            if scenario == "capture" || scenario == "parsing" { try VisualAuditFixture.prepareImages(coordinator) }
+            if scenario == "live" || scenario == "live-paused" { try VisualAuditFixture.prepareLive(liveWorkout, scenario: scenario, root: root) }
+            return
+        }
+        #endif
         try restoreConnection()
         // 历史完整记录与当前待练课表独立；不得拿旧训练覆盖当前控制会话身份。
         var recordReceivers: [SessionID: SyncReceiver] = [:]
@@ -184,6 +214,9 @@ import SlashWODWorkout
     func parse(sources: [WorkoutSource], receive: @escaping @MainActor (Result<WorkoutParseReview, AIGatewayFailure>) -> Void) -> AIRequestID {
         base.parse(sources: sources) { [weak self] value in receive(value); self?.didDeliver?() }
     }
+    func parseAbilities(sources: [AbilityTextSource], receive: @escaping @MainActor (Result<[AbilityTextCandidate], AIGatewayFailure>) -> Void) -> AIRequestID {
+        base.parseAbilities(sources: sources) { [weak self] value in receive(value); self?.didDeliver?() }
+    }
     func recommend(_ input: AIAdviceInput, receive: @escaping @MainActor (Result<ValidatedAdvice, AIGatewayFailure>) -> Void) -> AIRequestID {
         base.recommend(input) { [weak self] value in receive(value); self?.didDeliver?() }
     }
@@ -230,6 +263,11 @@ actor CaptureTextRecognition {
     func parse(sources: [WorkoutSource], receive: @escaping @MainActor (Result<WorkoutParseReview, AIGatewayFailure>) -> Void) -> AIRequestID {
         // 利用协议生成请求身份，立即取消；不提交到假后端。
         let id = fake.gateway.parse(sources: sources) { _ in }
+        fake.gateway.cancel(id)
+        receive(.failure(.missingConfiguration)); return id
+    }
+    func parseAbilities(sources: [AbilityTextSource], receive: @escaping @MainActor (Result<[AbilityTextCandidate], AIGatewayFailure>) -> Void) -> AIRequestID {
+        let id = fake.gateway.parseAbilities(sources: sources) { _ in }
         fake.gateway.cancel(id)
         receive(.failure(.missingConfiguration)); return id
     }

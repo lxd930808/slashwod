@@ -13,6 +13,13 @@ public struct WorkoutSource: Codable, Equatable, Sendable {
 }
 public struct WorkoutParseRequest: Encodable, Sendable {
     public let sources: [WorkoutSource]
+    public let movements: [MovementOption]
+    public struct MovementOption: Encodable, Sendable {
+        public let id: String
+        public let chineseName: String
+        public let englishName: String
+        public let aliases: [String]
+    }
     public init(sources: [WorkoutSource], aiEnabled: Bool, consent: AIConsent) throws {
         guard aiEnabled, consent.courseParsing else { throw AIOutputError.notAuthorized }
         guard !sources.isEmpty, Set(sources.map(\.id)).count == sources.count,
@@ -20,20 +27,36 @@ public struct WorkoutParseRequest: Encodable, Sendable {
             throw AIOutputError.invalid("invalid sources")
         }
         self.sources = sources
+        movements = try MovementCatalog().movements.filter { $0.recordingRestriction == nil }.map {
+            MovementOption(id: $0.id.rawValue, chineseName: $0.chineseName, englishName: $0.englishName, aliases: $0.aliases)
+        }
     }
 }
 
 private struct ParseOutput: Decodable {
     let version: Int
     let groups: [ParseGroup]
-    enum CodingKeys: String, CodingKey { case version, groups }
+    let movements: [ParseMovement]
+    enum CodingKeys: String, CodingKey { case version, groups, movements }
     init(from decoder: any Decoder) throws {
-        try requireKeys(decoder, ["version", "groups"])
+        // 解析草稿允许多余元数据；只解码固定字段，不展示模型自由文字。
         let c = try decoder.container(keyedBy: CodingKeys.self)
         version = try c.decode(Int.self, forKey: .version)
         groups = try c.decode([ParseGroup].self, forKey: .groups)
+        movements = (try? c.decode([ParseMovement].self, forKey: .movements)) ?? []
     }
 }
+private struct ParseMovement: Decodable {
+    let sourceID: String
+    let movementIDs: [String]
+}
+
+public struct MovementSuggestion: Codable, Equatable, Sendable {
+    public let part: TrainingPart
+    public let original: String
+    public let movementIDs: [MovementID]
+}
+
 private struct ParseGroup: Decodable {
     enum Decision: String, Decodable { case keep, duplicate, candidates }
     let part: TrainingPart
@@ -41,7 +64,7 @@ private struct ParseGroup: Decodable {
     let decision: Decision
     enum CodingKeys: String, CodingKey { case part, sourceIDs, decision }
     init(from decoder: any Decoder) throws {
-        try requireKeys(decoder, ["part", "sourceIDs", "decision"])
+        // 忽略额外字段，训练原文与单位只从输入来源重建。
         let c = try decoder.container(keyedBy: CodingKeys.self)
         part = try c.decode(TrainingPart.self, forKey: .part)
         sourceIDs = try c.decode([String].self, forKey: .sourceIDs)
@@ -53,6 +76,8 @@ public struct WorkoutParseReview: Sendable {
     /// 仅可用于核对草稿，不构造 ConfirmedPlan，不自动保存。
     public let content: TrainingContent
     public let candidates: [CandidateGroup]
+    public var subjects: [AdviceSubject] = []
+    public var movementSuggestions: [MovementSuggestion] = []
     public struct CandidateGroup: Sendable {
         public let part: TrainingPart
         public let sources: [WorkoutSource]
@@ -63,8 +88,11 @@ public enum WorkoutParseValidator {
         let output = try decodeAI(ParseOutput.self, data: data)
         guard output.version == 1 else { throw AIOutputError.invalid("parse version") }
         let ids = output.groups.flatMap(\.sourceIDs)
-        guard ids.count == request.sources.count, Set(ids) == Set(request.sources.map(\.id)), Set(ids).count == ids.count else {
-            throw AIOutputError.invalid("sources omitted, invented or repeated")
+        // 解析只生成待核对草稿：允许省略噪声、标题及双语重复来源。
+        // 仍不允许编造引用或把同一来源当作两次训练。
+        guard !output.groups.isEmpty else { throw AIOutputError.invalid("empty parse result") }
+        guard Set(ids).isSubset(of: Set(request.sources.map(\.id))), Set(ids).count == ids.count else {
+            throw AIOutputError.invalid("sources invented or repeated")
         }
         var lines: [TrainingPart: [WorkoutSource]] = [:]
         var candidates: [WorkoutParseReview.CandidateGroup] = []
@@ -78,8 +106,9 @@ public enum WorkoutParseValidator {
             guard Set(required.map(\.id)) == Set(group.sourceIDs) else { throw AIOutputError.invalid("split occurrence") }
             switch group.decision {
             case .keep:
-                guard sources.count == 1 else { throw AIOutputError.invalid("keep must have one source") }
-                lines[group.part, default: []].append(first)
+                // 多行段落可一起保留，但同一 OCR 位置的不同候选不能混作正文。
+                guard occurrences.count == sources.count else { throw AIOutputError.invalid("unresolved occurrence") }
+                lines[group.part, default: []].append(contentsOf: sources)
             case .duplicate:
                 guard sources.count > 1, occurrences.count == 1,
                       sources.allSatisfy({ $0.text == first.text && $0.unitStatus == first.unitStatus }) else {
@@ -98,6 +127,23 @@ public enum WorkoutParseValidator {
                 : sources.contains { $0.unitStatus == .explicitInText } ? .explicitInText : .notApplicable
             return TrainingSection(text: sources.map(\.text).joined(separator: "\n"), unitStatus: status)
         }
-        return WorkoutParseReview(content: TrainingContent(strengthAndSkill: section(.strengthAndSkill), wod: section(.wod), conditioning: section(.conditioning)), candidates: candidates)
+        let allowed = Set(request.movements.map(\.id))
+        var subjects: [AdviceSubject] = []
+        var suggestions: [MovementSuggestion] = []
+        // 关联失败不能毁掉可用课表；未知 ID、噪声、未解决 OCR 候选均不进入建议依据。
+        for part in TrainingPart.allCases {
+            for source in lines[part, default: []] {
+                let ids = Array(Set(output.movements.filter { $0.sourceID == source.id }
+                    .flatMap(\.movementIDs)))
+                guard !ids.isEmpty, ids.allSatisfy({ allowed.contains($0) }) else { continue }
+                let movementIDs = ids.sorted().map { MovementID(rawValue: $0) }
+                if movementIDs.count == 1 {
+                    subjects.append(AdviceSubject(id: UUID().uuidString, part: part, movement: movementIDs[0], original: source.text))
+                } else {
+                    suggestions.append(MovementSuggestion(part: part, original: source.text, movementIDs: movementIDs))
+                }
+            }
+        }
+        return WorkoutParseReview(content: TrainingContent(strengthAndSkill: section(.strengthAndSkill), wod: section(.wod), conditioning: section(.conditioning)), candidates: candidates, subjects: subjects, movementSuggestions: suggestions)
     }
 }

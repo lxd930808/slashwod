@@ -18,6 +18,9 @@ import SlashWODSyncTestSupport
     var didDeliver: (() -> Void)?
     func setEnabled(_ value: Bool) { isEnabled = value }
     func updateConsent(_ grant: AIConsentGrant, recommendationRevocation: AIRecommendationRevocationHandling) {}
+    func parseAbilities(sources: [AbilityTextSource], receive: @escaping @MainActor (Result<[AbilityTextCandidate], AIGatewayFailure>) -> Void) -> AIRequestID {
+        receive(.failure(.missingConfiguration)); return AIRequestID()
+    }
     func cancel(_ id: AIRequestID) { cancelled.append(id) }
     func parse(sources: [WorkoutSource], receive: @escaping @MainActor (Result<WorkoutParseReview, AIGatewayFailure>) -> Void) -> AIRequestID { AIRequestID() }
     func recommend(_ input: AIAdviceInput, receive: @escaping @MainActor (Result<ValidatedAdvice, AIGatewayFailure>) -> Void) -> AIRequestID {
