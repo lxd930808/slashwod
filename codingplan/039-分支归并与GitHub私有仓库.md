@@ -1,6 +1,6 @@
 # 039：分支归并与 GitHub 私有仓库
 
-- 状态：进行中
+- 状态：已完成（仓库整理与推送；不代表产品验收）
 - 负责人：Codex
 - 分支：feat/design-fidelity-033 → main
 - 日期：2026-09-23
@@ -31,4 +31,9 @@
 - 当前待提交文件及全部分支的 798 个历史 blob 凭证特征扫描无候选；初步宽匹配的 sk- 字符串为英文文本片段，经 token 边界核查排除。
 - `Secrets.xcconfig`、`Signing.local.xcconfig` 均被 Git 忽略，共享配置仅有占位符。
 - 本次不执行真机训练、传感器及完整产品验收，既有待验收事项继续见各任务。
-- 待完成：提交、快进 main、创建私有仓库、推送及远端核对。
+- 现有成果提交：`f5c3ee2`，231 个文件；同时清理两处新增文本的尾空白，`git diff --cached --check` 通过。
+- main 已从 `2d9928b` 快进至 `f5c3ee2`，`git branch --no-merged main` 为空；所有原分支保留。
+- 已创建并核实私有仓库：[lxd930808/slashwod](https://github.com/lxd930808/slashwod)，`isPrivate=true`、`visibility=PRIVATE`。
+- `main` 已推送并跟踪 `origin/main`，远端默认分支为 main；首次推送后已核对两端 `f5c3ee2` 哈希一致。
+- 首次 HTTPS 推送因 HTTP 400 中断、远端未写入；单次指定 HTTP/1.1 与 50 MiB postBuffer 后成功，无强推、无全局 Git 设置变更。
+- 本记录作为后续文档提交继续推送到 main；完成后再次核对远端哈希与干净工作区。后续开发从 main 创建新分支即可。
