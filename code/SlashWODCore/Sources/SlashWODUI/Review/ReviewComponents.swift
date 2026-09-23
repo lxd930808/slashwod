@@ -51,6 +51,7 @@ public struct ReviewNotice: View {
 }
 
 public struct EnergySummaryView: View {
+    @State private var showingExplanation = false
     public let summary: ActiveEnergySummary
     private let showCompleteness: Bool
     public init(_ summary: ActiveEnergySummary, showCompleteness: Bool = true) {
@@ -58,14 +59,29 @@ public struct EnergySummaryView: View {
     }
     public var body: some View {
         VStack(alignment: .leading, spacing: 6) {
-            EstimatedTitleLabel("活动热量").font(.caption)
+            HStack(spacing: 4) {
+                Text("活动热量").font(.caption).foregroundStyle(.secondary)
+                    .lineLimit(1).minimumScaleFactor(0.75)
+                Button { showingExplanation = true } label: {
+                    Image(systemName: "info.circle").font(.caption)
+                        .frame(width: 20, height: 24)
+                }
+                .buttonStyle(.plain)
+                .contentShape(.interaction, Rectangle().inset(by: -10))
+                .accessibilityLabel("活动热量估算与忽略说明")
+            }
             switch summary {
             case .noData: NoDataLabel()
             case .available(let energy):
-                if let value = energy.kilocalories { Text("\(ReviewText.kilocalories(value)) kcal").monospacedDigit().font(.title3.bold()) }
+                if let value = energy.kilocalories { Text(ReviewText.kilocalories(value)).monospacedDigit().font(.title3.bold()) }
                 else { NoDataLabel() }
             }
             if showCompleteness, let message = ReviewText.energyCompleteness(summary.completeness) { ReviewNotice(message) }
+        }
+        .alert("活动热量说明", isPresented: $showingExplanation) {
+            Button("知道了", role: .cancel) {}
+        } message: {
+            Text("单位：kcal（千卡）。活动热量是估算值。主动暂停期间，以及无法可靠区分训练与暂停的热量会被忽略；缺失数据不会补算。")
         }
     }
 }
@@ -128,11 +144,26 @@ public struct CourseAdviceView: View {
     public let recommendations: RecommendationSet
     private let catalog: MovementCatalog?
     private let frozen: Bool
-    public init(content: TrainingContent, recommendations: RecommendationSet, catalog: MovementCatalog?, frozen: Bool) {
-        self.content = content; self.recommendations = recommendations; self.catalog = catalog; self.frozen = frozen
+    private let grouped: Bool
+    public init(content: TrainingContent, recommendations: RecommendationSet, catalog: MovementCatalog?, frozen: Bool, grouped: Bool = false) {
+        self.content = content; self.recommendations = recommendations; self.catalog = catalog
+        self.frozen = frozen; self.grouped = grouped
     }
     public var body: some View {
-        VStack(alignment: .leading, spacing: 16) {
+        Group {
+            if grouped {
+                ReviewCard {
+                    Text("开练时的原课表与建议").font(.headline)
+                    Text("保留开练时版本。之后修改能力或补记不会改写这里。")
+                        .font(.footnote).foregroundStyle(.secondary)
+                    adviceContent
+                }
+            } else {
+                VStack(alignment: .leading, spacing: 16) { adviceContent }
+            }
+        }
+    }
+    @ViewBuilder private var adviceContent: some View {
             if recommendations.freshness == .outdated { ReviewNotice("依据未更新") }
             switch recommendations.generation {
             case .failed(let failure): ReviewNotice("建议生成失败：\(ReviewText.failure(failure))")
@@ -142,31 +173,42 @@ public struct CourseAdviceView: View {
             case .completed: EmptyView()
             }
             if let text = recommendations.introduction {
-                ReviewCard {
+                if grouped {
                     Label("个人建议", systemImage: "bolt").font(.headline)
                     Text(text).lineSpacing(5)
                     Text("AI 建议，仅供参考").font(.caption)
+                } else {
+                    ReviewCard {
+                        Label("个人建议", systemImage: "bolt").font(.headline)
+                        Text(text).lineSpacing(5)
+                        Text("AI 建议，仅供参考").font(.caption)
+                    }
                 }
             }
             ForEach(TrainingPart.allCases, id: \.self) { part in
                 if !content[part].text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
-                    ReviewCard {
-                        DesignSectionTitle(ReviewText.part(part))
-                        Text("场馆原要求").font(.caption)
-                        Text(content[part].text).font(.system(size: 16)).lineSpacing(5)
-                        if content[part].unitStatus == .unspecified { ReviewNotice("单位未明确") }
-                        ForEach(Array(recommendations.items.filter { $0.part == part }.enumerated()), id: \.offset) { _, item in
-                            Divider()
-                            Text("个人建议 · 仅供参考").font(.caption.bold())
-                            Text(item.text)
-                            Text("依据：\(ReviewText.basis(item.basis, catalog: catalog))").font(.footnote)
-                        }
-                        ForEach(Array(recommendations.insufficient.filter { $0.part == part }.enumerated()), id: \.offset) { _, item in
-                            ReviewNotice("\(item.subject)：资料不足\(item.reason.map { " · \($0)" } ?? "")")
-                        }
+                    if grouped {
+                        Divider()
+                        section(part)
+                    } else {
+                        ReviewCard { section(part) }
                     }
                 }
             }
+    }
+    @ViewBuilder private func section(_ part: TrainingPart) -> some View {
+        DesignSectionTitle(ReviewText.part(part))
+        Text("场馆原要求").font(.caption)
+        Text(content[part].text).font(.system(size: 16)).lineSpacing(5)
+        if content[part].unitStatus == .unspecified { ReviewNotice("单位未明确") }
+        ForEach(Array(recommendations.items.filter { $0.part == part }.enumerated()), id: \.offset) { _, item in
+            Divider()
+            Text("个人建议 · 仅供参考").font(.caption.bold())
+            Text(item.text)
+            Text("依据：\(ReviewText.basis(item.basis, catalog: catalog))").font(.footnote)
+        }
+        ForEach(Array(recommendations.insufficient.filter { $0.part == part }.enumerated()), id: \.offset) { _, item in
+            ReviewNotice("\(item.subject)：资料不足\(item.reason.map { " · \($0)" } ?? "")")
         }
     }
 }

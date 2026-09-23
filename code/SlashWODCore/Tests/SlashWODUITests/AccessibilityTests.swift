@@ -57,8 +57,9 @@ struct AccessibilityTests {
             #expect(image.width == Int(width * 2))
             // 对渲染像素做字形匹配，不依赖 OCR 服务或只断言图片非空。
             // 文本模板使用独立的预期字词，能检测删除状态、截断和前景被遮盖。
+            // 热量估算说明现由信息图标打开，不再占据指标卡的文字空间。
             for (word, font, color) in [("暂无数据", Font.body, SlashWODColor.unknown),
-                ("估算", .caption, .textPrimary), ("数据不完整", .footnote, .attention),
+                ("数据不完整", .footnote, .attention),
                 ("训练中断", .footnote, .attention), ("未同步", .footnote, .attention),
                 ("待确认", .footnote, .attention)] {
                 let template = ImageRenderer(content: Text(verbatim: word).font(font)

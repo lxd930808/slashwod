@@ -1,6 +1,6 @@
 import Foundation
 import SlashWODCore
-import SlashWODUI
+@testable import SlashWODUI
 import SwiftUI
 import Testing
 
@@ -70,6 +70,24 @@ struct TrainingReviewTests {
         let result = try TrainingStatistics.review(for: ReviewFixture.record(noHeart: true), calendar: ReviewFixture.calendar)
         #expect(result.heartRate.summary == .noData && result.heartRate.runs.isEmpty)
         #expect(result.heartRate.completeness == .incomplete)
+        #expect(HeartRateVerticalScale(runs: result.heartRate.runs) == nil)
+    }
+    @Test("纵轴按有效读数两端留白并四等分，排除暂停异常读数")
+    func heartRateAxisUsesActualReadings() throws {
+        let review = try TrainingStatistics.heartRate(for: ReviewFixture.record())
+        let scale = try #require(HeartRateVerticalScale(runs: review.runs))
+        #expect(scale.minimum == 97.5)
+        #expect(scale.maximum == 162.5)
+        #expect(scale.ticks == [97.5, 113.75, 130, 146.25, 162.5])
+        let timeTicks = HeartRateReviewView(review).timeTicks
+        #expect(timeTicks.first == ReviewFixture.start)
+        #expect(timeTicks.last == ReviewFixture.start.addingTimeInterval(240))
+        let recordedTicks = HeartRateReviewView(
+            review, recordedInterval: ReviewFixture.start.addingTimeInterval(-60)...ReviewFixture.start.addingTimeInterval(300)
+        ).timeTicks
+        #expect(recordedTicks.first == ReviewFixture.start.addingTimeInterval(-60))
+        #expect(recordedTicks.last == ReviewFixture.start.addingTimeInterval(300))
+        #expect(HeartRateReviewView(try TrainingStatistics.heartRate(for: ReviewFixture.record(empty: true))).timeTicks.isEmpty)
     }
     @Test("同日多次分别进入列表，月度一天两次并保留部分热量状态")
     func sameDayMultipleRecordsAndPartialMonth() throws {
@@ -160,6 +178,25 @@ struct TrainingReviewTests {
         let bitmap = NSBitmapImageRep(cgImage: image)
         let data = try #require(bitmap.representation(using: .png, properties: [:]))
         try data.write(to: URL(fileURLWithPath: "/private/tmp/slashwod-review-\(scheme == .light ? "light" : "dark").png"))
+        #endif
+    }
+    @Test("分享图使用完整详情内容，高度由底部卡片决定")
+    func detailSnapshotIsNotViewportClipped() throws {
+        let record = try ReviewFixture.record()
+        let detail = TrainingDetailView(record: record, calendar: ReviewFixture.calendar, catalog: nil, onNotes: { _ in })
+        let content = detail.detailContent(for: record, exporting: true)
+            .padding(20).frame(width: 393)
+            .background(SlashWODColor.background.color(for: .light))
+            .environment(\.colorScheme, .light)
+        let renderer = ImageRenderer(content: content)
+        renderer.proposedSize = ProposedViewSize(width: 393, height: nil)
+        renderer.scale = 2
+        let image = try #require(renderer.cgImage)
+        #expect(image.width == 786 && image.height > 2000)
+        #if os(macOS)
+        let bitmap = NSBitmapImageRep(cgImage: image)
+        try #require(bitmap.representation(using: .png, properties: [:]))
+            .write(to: URL(fileURLWithPath: "/private/tmp/slashwod-detail-share.png"))
         #endif
     }
 }
