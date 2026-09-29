@@ -64,10 +64,21 @@ public final class WatchWorkoutFeedback {
         self[.start] = nil
     }
 
-    public func start(_ operation: @MainActor () async throws -> Void) async throws {
+    public func perform(_ operation: @MainActor () async throws -> Void) async throws {
         try await operation()
+        self[.operation] = nil
+    }
+
+    public func clearResolvedAuthorization(_ authorization: WorkoutAuthorization) {
+        if authorization == .available { self[.authorization] = nil }
+    }
+
+    public func start(_ operation: @MainActor () async throws -> Void) async throws {
+        try await perform(operation)
         self[.preparation] = nil
         self[.start] = nil
+        // 控制器成功开始已确认必要授权可用。
+        clearResolvedAuthorization(.available)
     }
 }
 
@@ -87,14 +98,13 @@ public enum WatchWorkoutError {
         }
     }
 
-    /// 控制器的历史字符串可能混有内部错误描述，只透传已知的用户文案。
+    /// 中文提示保留关键事实；冒号后可能是直接拼接的内部错误，不能透传。
     public static func controllerNotice(_ issue: String?) -> String? {
         guard let issue else { return nil }
-        switch issue {
-        case "手机镜像尚未连接；请在手表上操作。", "训练已恢复，手机镜像尚未连接。",
-             "训练检查点保存失败，需核对状态。": return issue
-        default: return "训练数据保存或状态核对尚未完成，请检查当前训练状态。"
+        guard let first = issue.unicodeScalars.first, (19968...40959).contains(first.value) else {
+            return "训练数据保存或状态核对尚未完成，请检查当前训练状态。"
         }
+        return String(issue.prefix { $0 != "：" && $0 != ":" })
     }
 
     private static func session(_ error: SessionRejection) -> String {

@@ -67,10 +67,76 @@ import AppKit
         r.device.permission = .available
         try await feedback.start { try await r.start() }
         #expect(feedback[.start] == nil)
+        #expect(feedback[.operation] == nil && feedback[.authorization] == nil)
         #expect(r.view.screen == .live)
-        for category in WatchWorkoutFeedback.Category.allCases where category != .preparation && category != .start {
+        for category in [WatchWorkoutFeedback.Category.storage, .health, .recovery, .continuation, .delivery] {
             #expect(feedback[category] == "仍需处理")
         }
+    }
+
+    @Test("无已核实的续练准备身份时回到 blocked，不假装正在同步")
+    func unverifiedContinuationDoesNotPretendToSync() throws {
+        let r = try WatchUIRig()
+        let view = WatchWorkoutPresentation(controller: r.controller, hasPreparedIdentity: false,
+            hasNewerPreparation: WatchWorkoutPresentation.hasNewerPreparation(
+                currentSession: r.id, preparedSession: nil))
+        #expect(view.screen == .blocked)
+        #expect(!view.canStart)
+    }
+
+    @Test("操作拒绝与等待时保留提示，切换暂停继续结束成功后清除操作类")
+    func successfulCommandsClearOnlyOperationNotice() async throws {
+        let r = try WatchUIRig(); try await r.start()
+        let feedback = WatchWorkoutFeedback()
+        for category in [WatchWorkoutFeedback.Category.storage, .health, .recovery, .continuation] {
+            feedback[category] = "仍需处理"
+        }
+        feedback[.operation] = "旧操作提示"
+        await #expect(throws: SessionRejection.samePart) {
+            try await feedback.perform { try await r.command(.advanceTo(.strengthAndSkill), 1) }
+        }
+        #expect(feedback[.operation] == "旧操作提示")
+        feedback.report(SessionRejection.samePart)
+        try await feedback.perform { try await r.command(.switchPart, 2) }
+        #expect(feedback[.operation] == nil)
+
+        feedback.report(SessionRejection.zeroLengthStage)
+        r.device.holdNextEffect = true
+        let pause = Task { try await feedback.perform { try await r.command(.pause, 3) } }
+        await r.device.waitForHeldEffect()
+        #expect(feedback[.operation] != nil)
+        r.device.completeHeldEffect()
+        try await pause.value
+        #expect(feedback[.operation] == nil)
+        for (index, command) in [WatchWorkoutCommand.resume, .requestEnd, .cancelEnd, .requestEnd, .confirmEnd].enumerated() {
+            feedback[.operation] = "旧操作提示"
+            try await feedback.perform { try await r.command(command, Double(index + 4)) }
+            #expect(feedback[.operation] == nil)
+        }
+        for category in [WatchWorkoutFeedback.Category.storage, .health, .recovery, .continuation] {
+            #expect(feedback[category] == "仍需处理")
+        }
+    }
+
+    @Test("只有明确不同的新准备会话才进入待安装同步状态")
+    func newerPreparationRequiresTwoKnownDifferentSessions() throws {
+        let r = try WatchUIRig()
+        let current = SessionID(UUID()), prepared = SessionID(UUID())
+        let cases: [(SessionID?, SessionID?, Bool)] = [
+            (nil, nil, false), (current, nil, false), (nil, prepared, false),
+            (current, current, false), (current, prepared, true)
+        ]
+        for (current, prepared, expected) in cases {
+            let newer = WatchWorkoutPresentation.hasNewerPreparation(currentSession: current, preparedSession: prepared)
+            #expect(newer == expected)
+            let view = WatchWorkoutPresentation(controller: r.controller, hasPreparedIdentity: false,
+                hasNewerPreparation: newer)
+            #expect(view.screen == (expected ? .syncing : .blocked))
+            #expect(!view.canStart)
+        }
+        let failed = WatchWorkoutPresentation(controller: r.controller, hasPreparedIdentity: false,
+            hasNewerPreparation: true, preparationFailed: true)
+        #expect(failed.screen == .blocked)
     }
 
     @Test("同步展示不会覆盖活动训练、恢复核对或保存失败页")
@@ -78,7 +144,7 @@ import AppKit
         let r = try WatchUIRig()
         func view() -> WatchWorkoutPresentation {
             WatchWorkoutPresentation(controller: r.controller, hasPreparedIdentity: false,
-                isSynchronizing: true, hasPendingPreparation: true)
+                isSynchronizing: true, hasNewerPreparation: true)
         }
         try await r.start()
         #expect(view().screen == .live)
@@ -92,7 +158,7 @@ import AppKit
         try await completed.command(.requestEnd, 20)
         try await completed.command(.confirmEnd, 21)
         let finished = WatchWorkoutPresentation(controller: completed.controller, hasPreparedIdentity: false,
-            isSynchronizing: true, hasPendingPreparation: true)
+            isSynchronizing: true, hasNewerPreparation: true)
         #expect(finished.screen == .finished)
         #expect(!finished.showsUnsyncedHome(completionToShow: nil, disposition: .unresolved))
     }
@@ -283,7 +349,10 @@ import AppKit
         let plan = try WorkoutContinuation.plan(from: r.controller, acceptedPlan: verified ? r.plan : nil, at: WatchUIRig.date(70))
         let next = try WorkoutController(plan: plan, device: FakeWorkoutDevice(),
             store: WorkoutJournalStore(store: FaultInjectingDocumentStore(disk: .init())))
-        let view = WatchWorkoutPresentation(controller: next, hasPreparedIdentity: verified)
+        let currentPreparation = SessionID(UUID())
+        let view = WatchWorkoutPresentation(controller: next, hasPreparedIdentity: verified,
+            hasNewerPreparation: WatchWorkoutPresentation.hasNewerPreparation(
+                currentSession: currentPreparation, preparedSession: verified ? currentPreparation : nil))
         #expect(view.screen == (verified ? .start : .blocked))
         #expect(view.state.closedSegments.isEmpty && view.state.pauses.isEmpty)
         #expect(next.journal.heartRate.isEmpty && next.journal.energy.isEmpty)

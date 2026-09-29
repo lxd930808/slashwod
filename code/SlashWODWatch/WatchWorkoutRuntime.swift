@@ -157,7 +157,9 @@ final class WatchWorkoutRuntime {
             && pendingPreparation?.confirmsCourse(controller?.state.plan) == true
             && preparationReceiver?.context.sessionID == preparedFromSessionID,
             isSynchronizing: feedback.isSynchronizing,
-            hasPendingPreparation: storageReady && pendingPreparation?.current != nil,
+            hasNewerPreparation: storageReady && WatchWorkoutPresentation.hasNewerPreparation(
+                currentSession: pendingPreparation?.current?.packet.message.sessionID,
+                preparedSession: preparedFromSessionID),
             preparationFailed: feedback.preparationFailed)
     }
     var completionDisposition: WatchCompletionDisposition {
@@ -315,7 +317,8 @@ final class WatchWorkoutRuntime {
     }
     func perform(_ command: WatchWorkoutCommand) async throws {
         guard let controller else { throw SessionRejection.notStarted }
-        try await command.perform(on: controller, at: Date())
+        try await feedback.perform { try await command.perform(on: controller, at: Date()) }
+        feedback.clearResolvedAuthorization(controller.authorization)
         revision += 1
         mirror?.publishWatchSnapshot()
     }
@@ -350,6 +353,7 @@ final class WatchWorkoutRuntime {
     }
     func ordinaryLaunch() async {
         revision += 1 // 从系统设置返回时重读权限；不自动开始。
+        feedback.clearResolvedAuthorization(device.authorization())
         if recoveryDispatch.ordinaryLaunch(controller) == .awaitingSystemEvidence {
             feedback[.recovery] = "训练状态待核对：尚未收到系统恢复结果，不能判定训练已中断。"
         } else { await restorePreparation() }

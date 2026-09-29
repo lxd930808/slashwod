@@ -12,6 +12,8 @@ import Testing
     let planID = PlanID(UUID())
     var phone: PhonePlanConfirmationOrder!
     var watch: WatchPlanPreparation!
+    private var transferredSessions: [PlanVersionID: SessionID] = [:]
+    private var installedSessions: [ObjectIdentifier: SessionID] = [:]
     init() throws { try restart() }
     func cleanup() { try? FileManager.default.removeItem(at: root) }
     func file(_ name: String) throws -> WorkoutFileStore { try WorkoutFileStore(url: root.appending(path: name)) }
@@ -35,18 +37,25 @@ import Testing
             message: try DeviceMessage(id: MessageID(UUID()), sessionID: session, planVersion: plan.version, payload: .plan(plan)))
     }
     func transfer(_ plan: ConfirmedPlan) throws -> ConfirmedPlanTransfer {
-        try phone.transfer(packet(plan), currentPlan: plan)
+        let transfer = try phone.transfer(packet(plan), currentPlan: plan)
+        transferredSessions[plan.version] = transfer.packet.message.sessionID
+        return transfer
     }
     func controller(_ plan: ConfirmedPlan) throws -> WorkoutController {
-        try WorkoutController(plan: plan, device: FakeWorkoutDevice(),
+        let controller = try WorkoutController(plan: plan, device: FakeWorkoutDevice(),
             store: WorkoutJournalStore(store: FaultInjectingDocumentStore(disk: .init())))
+        installedSessions[ObjectIdentifier(controller)] = transferredSessions[plan.version]
+        return controller
     }
     func screen(_ controller: WorkoutController?, feedback: WatchWorkoutFeedback? = nil) -> WatchWorkoutPresentation.Screen {
         presentation(controller, feedback: feedback).screen
     }
     func presentation(_ controller: WorkoutController?, feedback: WatchWorkoutFeedback? = nil) -> WatchWorkoutPresentation {
         WatchWorkoutPresentation(controller: controller, hasPreparedIdentity: watch.matches(controller?.state.plan),
-            isSynchronizing: feedback?.isSynchronizing ?? false, hasPendingPreparation: watch.current != nil,
+            isSynchronizing: feedback?.isSynchronizing ?? false,
+            hasNewerPreparation: WatchWorkoutPresentation.hasNewerPreparation(
+                currentSession: watch.current?.packet.message.sessionID,
+                preparedSession: controller.flatMap { installedSessions[ObjectIdentifier($0)] }),
             preparationFailed: feedback?.preparationFailed ?? false)
     }
 }
@@ -224,7 +233,7 @@ import Testing
         await #expect(throws: SyncError.identityMismatch) { try await r.watch.receive(first) }
     }
 
-    @Test("待准备版本不匹配显示同步中；完全没有准备身份仍为 WBlocked")
+    @Test("同一准备会话的校验不匹配保持 WBlocked，不假装正在同步")
     func mismatchedVersionRemainsBlocked() async throws {
         let r = try PreparationRig(); defer { r.cleanup() }
         let transfer = try r.transfer(r.plan())
@@ -232,7 +241,7 @@ import Testing
         let controller = try r.controller(#require(r.watch.acceptedPlan))
         try r.watch.receiver?.expectPreparation(sessionID: transfer.packet.message.sessionID, planVersion: PlanVersionID(UUID()))
         #expect(r.watch.acceptedPlan == nil)
-        #expect(r.screen(controller) == .syncing)
+        #expect(r.screen(controller) == .blocked)
         #expect(WatchWorkoutPresentation(controller: controller, hasPreparedIdentity: false).screen == .blocked)
     }
 

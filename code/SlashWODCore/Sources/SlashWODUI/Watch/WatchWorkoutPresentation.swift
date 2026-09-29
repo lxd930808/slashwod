@@ -46,16 +46,21 @@ public struct WatchWorkoutPresentation {
     public let hasPreparedIdentity: Bool
 
     public let isSynchronizing: Bool
-    public let hasPendingPreparation: Bool
+    public let hasNewerPreparation: Bool
     public let preparationFailed: Bool
 
     public init(controller: WorkoutController?, hasPreparedIdentity: Bool,
-                isSynchronizing: Bool = false, hasPendingPreparation: Bool = false,
+                isSynchronizing: Bool = false, hasNewerPreparation: Bool = false,
                 preparationFailed: Bool = false) {
         self.controller = controller; self.hasPreparedIdentity = hasPreparedIdentity
         self.isSynchronizing = isSynchronizing
-        self.hasPendingPreparation = hasPendingPreparation
+        self.hasNewerPreparation = hasNewerPreparation
         self.preparationFailed = preparationFailed
+    }
+    /// 两份明确的准备会话不同，才证明有新准备待安装；缺少续练绑定不代表正在同步。
+    public static func hasNewerPreparation(currentSession: SessionID?, preparedSession: SessionID?) -> Bool {
+        guard let currentSession, let preparedSession else { return false }
+        return currentSession != preparedSession
     }
     public var state: TrainingSessionState { controller?.state ?? TrainingSessionState() }
     public var canStart: Bool {
@@ -69,7 +74,7 @@ public struct WatchWorkoutPresentation {
         if controller?.requiresRecovery == true || state.phase == .awaitingRecovery { return .recovering }
         switch state.phase {
         case .ready:
-            if isSynchronizing || (hasPendingPreparation && !hasPreparedIdentity && !preparationFailed) { return .syncing }
+            if isSynchronizing || (hasNewerPreparation && !hasPreparedIdentity && !preparationFailed) { return .syncing }
             return canStart ? .start : .blocked
         case .awaitingRecovery: return .recovering
         case .finished: return state.completion?.conclusion.isInterrupted == true ? .interrupted : .finished

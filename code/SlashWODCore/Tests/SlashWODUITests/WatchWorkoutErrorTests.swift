@@ -50,10 +50,37 @@ struct WatchWorkoutErrorTests {
         #expect(WatchWorkoutError.message(error) == WatchWorkoutError.unknown)
         #expect(WatchWorkoutError.controllerNotice(nil) == nil)
         #expect(WatchWorkoutError.controllerNotice("手机镜像尚未连接；请在手表上操作。") == "手机镜像尚未连接；请在手表上操作。")
-        for raw in ["planNotConfirmed", "训练数据保存或状态核对失败：storageUnavailable", error.description] {
+        for raw in ["planNotConfirmed", "WorkoutDeviceError.busy", error.description] {
             let text = WatchWorkoutError.controllerNotice(raw)
             #expect(text == "训练数据保存或状态核对尚未完成，请检查当前训练状态。")
         }
+    }
+
+    @Test("中文控制器与镜像提示保留含义，只去掉冒号后的内部错误")
+    func chineseControllerNoticesKeepTheirMeaning() {
+        for message in ["训练状态尚未核实，未发送对齐。", "镜像数据编码失败",
+                        "训练已恢复，手机镜像尚未连接。"] {
+            #expect(WatchWorkoutError.controllerNotice(message) == message)
+        }
+        for prefix in ["镜像指令未确认", "镜像状态未通过校验", "训练数据保存或状态核对失败",
+                       "训练已停止，但中断记录尚未可靠保存"] {
+            #expect(WatchWorkoutError.controllerNotice(prefix + "：storageUnavailable") == prefix)
+            #expect(WatchWorkoutError.controllerNotice(prefix + "：SomeError(detail: internal)") == prefix)
+        }
+    }
+
+    @MainActor @Test("授权提示在实际授权可用后清除，不影响其他问题")
+    func availableAuthorizationClearsOnlyAuthorizationNotice() {
+        let feedback = WatchWorkoutFeedback()
+        feedback.report(WorkoutDeviceError.authorization(.workoutWriteDenied))
+        feedback[.storage] = "保存待处理"
+        for authorization in [WorkoutAuthorization.workoutWriteDenied, .workoutWriteNotDetermined, .healthDataUnavailable] {
+            feedback.clearResolvedAuthorization(authorization)
+            #expect(feedback[.authorization] != nil)
+        }
+        feedback.clearResolvedAuthorization(.available)
+        #expect(feedback[.authorization] == nil)
+        #expect(feedback[.storage] == "保存待处理")
     }
 
     @MainActor @Test("开始中的保存、权限及恢复错误不归入可清除的同步提示")
