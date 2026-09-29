@@ -12,3 +12,9 @@
 离线命令：`./code/scripts/evaluate-prompts.sh code/Fixtures/Evaluations/advice-043/offline`，结果和 SHA-256 在 `offline/`。真实调用保存的是最初评估提示词，最终版本以 `code/Prompts/advice.zh.txt` 及离线 SHA-256 为准。
 
 第 1 轮 review：`parts-dark.png` / `legacy-light.png` 更新为默认字号 `.large`；辅助字号另存 `parts-dark-accessibility.png` / `legacy-light-accessibility.png`，避免把允许折行的辅助字号样例当作默认布局。`parts-interactive.png` 展示非分享内容的补记按钮与紧凑标签行。WOD 样例专门只含资料不足提示、没有建议文本，用于核对局部提示。
+
+## v3.1.0 具体数值（2026-09-29）
+
+用户要求建议给出具体数值。提示词改为每部分至少 2 个可执行数值（重量、组次、休息秒数、拆组、用时、配速、RPE）；有能力记录且单位明确时必须给具体重量并说明换算，取整 2.5 kg／5 lb；无能力记录用可自判的数字标准（如“能连续完成 8—10 次的重量”“RPE 7”）；单位未明确部分仍不给重量、不写重量单位。
+
+同两组虚构请求各真实调用 1 次（`qwen3.8-max`，`v3.1/`）：六段均含具体数值；有能力时给出 60 kg≈75%、组间 120 秒、后三组可降至 57.5 kg；单位未明确部分只给 RPE、次数与休息，按校验器规则不会被丢弃；未再出现以录入日推断“几天前”。离线评估 48 项通过（`v3.1/offline/`）。数值合理性仍需产品体验判断。

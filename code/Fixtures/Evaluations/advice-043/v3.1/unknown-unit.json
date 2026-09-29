@@ -1,0 +1,32 @@
+{
+ "fictional": true,
+ "prompt": "advice.zh v3.1.0",
+ "request": {
+  "version": "00000000-0000-0000-0000-000000000002",
+  "content": {
+   "strengthAndSkill": {
+    "text": "前蹲 5×5，60",
+    "unitStatus": "unspecified"
+   },
+   "wod": {
+    "text": "AMRAP 8 分钟：划船 200 m，波比 6 次",
+    "unitStatus": "explicitInText"
+   },
+   "conditioning": {
+    "text": "平板支撑 3 组，每组 30 秒",
+    "unitStatus": "notApplicable"
+   }
+  },
+  "subjects": [],
+  "abilities": [],
+  "body": {}
+ },
+ "output": {
+  "version": 3,
+  "parts": {
+   "strengthAndSkill": "前蹲安排5组每组5次，因单位未指定且缺少你的能力记录，我无法给出具体重量。请选一个你能连续完成8到10次的负荷，正式组强度控制在RPE 7左右。组间休息约90秒，确保动作质量稳定后再开始下一组。",
+   "wod": "8分钟AMRAP包含200米划船加6次波比，目标完成4到5轮。若你500米划船通常约2分00秒，这200米可控制在48到50秒；波比6次尽量在20到25秒内做完。每轮衔接别停顿超过10秒，整体强度保持在RPE 8。",
+   "conditioning": "平板支撑做3组，每组保持30秒，组间休息45秒。全程收紧腹部、身体成一条直线，不要塌腰或撅臀。强度控制在RPE 6左右，若最后几秒发抖可提前2到3秒结束，确保姿势标准。"
+  }
+ }
+}

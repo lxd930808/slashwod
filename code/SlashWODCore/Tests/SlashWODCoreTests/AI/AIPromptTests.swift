@@ -9,7 +9,7 @@ struct AIPromptTests {
         let template = PromptTemplate(directory: aiCodeURL.appendingPathComponent("Prompts"))
         let advice = try template.messages(for: f.adviceRequest())
         let parse = try template.messages(for: f.parseRequest())
-        #expect(advice.system.contains("advice.zh v3.0.0"))
+        #expect(advice.system.contains("advice.zh v3.1.0"))
         #expect(parse.system.contains("parse-workout.zh v1.2.0"))
         #expect(!advice.system.contains("{{OUTPUT_SCHEMA}}"))
         #expect(advice.system.contains("additionalProperties"))

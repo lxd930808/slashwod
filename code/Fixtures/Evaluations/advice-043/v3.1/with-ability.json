@@ -1,0 +1,71 @@
+{
+ "fictional": true,
+ "prompt": "advice.zh v3.1.0",
+ "request": {
+  "version": "00000000-0000-0000-0000-000000000002",
+  "content": {
+   "strengthAndSkill": {
+    "text": "前蹲 5×5，60 kg",
+    "unitStatus": "explicitInText"
+   },
+   "wod": {
+    "text": "AMRAP 8 分钟：划船 200 m，波比 6 次",
+    "unitStatus": "explicitInText"
+   },
+   "conditioning": {
+    "text": "平板支撑 3 组，每组 30 秒",
+    "unitStatus": "notApplicable"
+   }
+  },
+  "subjects": [
+   {
+    "id": "squat",
+    "part": "strengthAndSkill",
+    "movement": {
+     "rawValue": "795f6b61-c8a0-5e83-9720-96b3788cc52c"
+    },
+    "original": "前蹲 5×5，60 kg"
+   }
+  ],
+  "abilities": [
+   {
+    "id": "00000000-0000-0000-0000-000000000004",
+    "movement": {
+     "id": {
+      "rawValue": "795f6b61-c8a0-5e83-9720-96b3788cc52c"
+     },
+     "capability": {
+      "strength": {}
+     }
+    },
+    "performance": {
+     "strength": {
+      "_0": {
+       "repetitions": {
+        "weight": {
+         "value": 80,
+         "unit": "kg"
+        },
+        "count": 5
+       }
+      }
+     }
+    },
+    "enteredOn": {
+     "year": 2026,
+     "month": 9,
+     "day": 20
+    }
+   }
+  ],
+  "body": {}
+ },
+ "output": {
+  "version": 3,
+  "parts": {
+   "strengthAndSkill": "前蹲做5组每组5次，课表要求60公斤。你记录过5次80公斤，60公斤约为其75%，强度适中。建议组间休息120秒，前两组专注下蹲深度与躯干直立，若后三组速度明显变慢可降到57.5公斤完成，单次记录不代表多组同样轻松，请结合当天状态调整。",
+   "wod": "八分钟AMRAP包含划船200米和6次波比。因缺少你的划船成绩记录，若你平时500米约两分钟，这200米目标控制在48到50秒；波比尽量在25秒内做完6次。每轮争取90秒内结束，整段强度保持在RPE 8左右，最后两分钟若掉速就把每轮划船放宽到55秒。",
+   "conditioning": "平板支撑做3组每组30秒，组间休息45秒。核心全程收紧，避免塌腰或过度撅臀，呼吸保持平稳，整体主观强度控制在RPE 6即可。"
+  }
+ }
+}
