@@ -74,3 +74,9 @@
 - `SLASHWOD_CONSTRAINED_BUILD=1 ./code/scripts/check.sh` 全部通过：语义色、496 项具名测试（52 + 82 + 22 + 121 + 219）、iOS / watchOS generic Simulator 构建；`git diff --check` 通过。日志在 `code/DerivedData/check-logs/`，不提交构建产物。
 - 待执行：Claude Code 复审、Watch 模拟器自动点击、两端真机同步、动态字体／VoiceOver 和实际触控。此次未改页面布局，未重新导出截图；自动离屏渲染随完整包测试执行，不能作为真机验收证据。
 - 原提交 `310f5b5`；本轮将在 `fix/watch-start-sync` 单独提交 `fix: 修正 Watch 提示清理与同步状态判断`，不推送、不合并 main。无新增产品待决定项。
+
+## Claude Code review 结论（2026-09-29）
+
+- 第 1 轮提出 3 项（控制器中文提示被泛化、训练中操作提示常驻、“正在同步”可能永久显示），Codex 已在 d82e3c6 修正，复核通过。
+- Claude Code 在 worktree 非受限环境独立运行 `./code/scripts/check.sh`：496 项测试通过（52 + 82 + 22 + 121 + 219），iOS / watchOS 构建成功。
+- 待用户 Watch 真机验收：同步中点击开始的提示与自动恢复、开始后旧提示消失。
