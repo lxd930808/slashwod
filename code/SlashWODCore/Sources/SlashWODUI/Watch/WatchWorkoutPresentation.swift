@@ -31,7 +31,7 @@ public struct WatchPartAdvice {
     public var hasContent: Bool { introduction != nil || !items.isEmpty }
 
     public init(_ advice: RecommendationSet?, part: TrainingPart) {
-        introduction = advice?.introduction
+        introduction = advice?.partTexts?[part] ?? advice?.introduction
         items = advice?.items.filter { $0.part == part } ?? []
         isOutdated = advice?.freshness == .outdated
     }

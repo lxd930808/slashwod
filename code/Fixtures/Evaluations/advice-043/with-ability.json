@@ -1,0 +1,73 @@
+{
+  "fictional": true,
+  "model": "qwen3.8-max",
+  "utc": "2026-09-29T08:35:42.608559+00:00",
+  "request": {
+    "version": "00000000-0000-0000-0000-000000000002",
+    "content": {
+      "strengthAndSkill": {
+        "text": "前蹲 5×5，60 kg",
+        "unitStatus": "explicitInText"
+      },
+      "wod": {
+        "text": "AMRAP 8 分钟：划船 200 m，波比 6 次",
+        "unitStatus": "explicitInText"
+      },
+      "conditioning": {
+        "text": "平板支撑 3 组，每组 30 秒",
+        "unitStatus": "notApplicable"
+      }
+    },
+    "subjects": [
+      {
+        "id": "squat",
+        "part": "strengthAndSkill",
+        "movement": {
+          "rawValue": "795f6b61-c8a0-5e83-9720-96b3788cc52c"
+        },
+        "original": "前蹲 5×5，60 kg"
+      }
+    ],
+    "abilities": [
+      {
+        "id": "00000000-0000-0000-0000-000000000004",
+        "movement": {
+          "id": {
+            "rawValue": "795f6b61-c8a0-5e83-9720-96b3788cc52c"
+          },
+          "capability": {
+            "strength": {}
+          }
+        },
+        "performance": {
+          "strength": {
+            "_0": {
+              "repetitions": {
+                "weight": {
+                  "value": 80,
+                  "unit": "kg"
+                },
+                "count": 5
+              }
+            }
+          }
+        },
+        "enteredOn": {
+          "year": 2026,
+          "month": 9,
+          "day": 20
+        }
+      }
+    ],
+    "body": {}
+  },
+  "output": {
+    "version": 3,
+    "parts": {
+      "strengthAndSkill": "今天前蹲安排5组5次，重量60公斤。你九天前曾完成过80公斤的前蹲，这次负荷明显更轻，重点放在动作质量和控制节奏上。单次记录不代表多组都能轻松应对，请结合当天状态调整，保持躯干稳定、下蹲深度到位。",
+      "wod": "8分钟AMRAP由200米划船和6次波比交替进行，节奏较快。建议划船保持稳定配速，波比注意落地缓冲与呼吸衔接，别一开始就全力冲刺。根据当天体能合理分配，确保每轮动作质量不下降。",
+      "conditioning": "平板支撑做3组，每组30秒，用来强化核心稳定性。保持身体成一条直线，收紧腹部，避免塌腰或耸肩。组间稍作休息，关注发力感而非硬撑时间。"
+    }
+  },
+  "finishReason": "stop"
+}

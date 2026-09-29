@@ -100,6 +100,16 @@ private struct AdviceItem: Decodable {
     }
 }
 
+private struct PartTextOutput: Decodable {
+    let parts: [String: String]
+    enum CodingKeys: String, CodingKey { case version, parts }
+    init(from decoder: any Decoder) throws {
+        try requireKeys(decoder, ["version", "parts"])
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        parts = try c.decode([String: String].self, forKey: .parts)
+    }
+}
+
 public struct ValidatedAdvice: Sendable {
     public let recommendations: RecommendationSet
     public let unavailableBodyFields: [String]
@@ -109,6 +119,34 @@ public struct ValidatedAdvice: Sendable {
 public enum AdviceValidator {
     /// 只有验证通过才返回可展示领域值。任何非法字段抛错，调用方进入生成失败，不能降级显示原始 JSON。
     public static func validate(_ data: Data, request: AdviceRequest) throws -> ValidatedAdvice {
+        struct Version: Decodable { let version: Int }
+        if try decodeAI(Version.self, data: data).version == 3 {
+            let output = try decodeAI(PartTextOutput.self, data: data)
+            var texts: [TrainingPart: String] = [:]
+            for (key, value) in output.parts {
+                guard let part = TrainingPart(rawValue: key),
+                      !request.content[part].text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else {
+                    throw AIOutputError.invalid("unknown or absent advice part")
+                }
+                let text = value.trimmingCharacters(in: .whitespacesAndNewlines)
+                guard !text.isEmpty, text.count <= 4000 else {
+                    throw AIOutputError.invalid("empty or oversized advice text")
+                }
+                // 自由文字不能完全机器判定；至少拒绝单位未明确部分中的显式数值重量。
+                if request.content[part].unitStatus == .unspecified,
+                   text.range(of: #"(?i)[0-9０-９零〇一二两三四五六七八九十百千万]+(?:[.．点][0-9０-９零〇一二两三四五六七八九]+)?\s*(?:kg|kgs|lb|lbs|公斤|千克|磅|斤)"#, options: .regularExpression) != nil {
+                    // 仅丢弃这一部分；其他部分仍可正常展示。全部丢弃由下方空结果检查判失败。
+                    continue
+                }
+                texts[part] = text.components(separatedBy: .newlines)
+                    .filter { !$0.trimmingCharacters(in: .whitespaces).isEmpty }.joined(separator: " ")
+            }
+            guard !texts.isEmpty else { throw AIOutputError.invalid("empty advice parts") }
+            return ValidatedAdvice(recommendations: RecommendationSet(items: [], insufficient: [], freshness: .current,
+                generation: .completed, partTexts: PartAdviceTexts(strengthAndSkill: texts[.strengthAndSkill],
+                    wod: texts[.wod], conditioning: texts[.conditioning])),
+                unavailableBodyFields: request.unavailableBodyFields, originalContent: request.content)
+        }
         // v2 只接收一段说明，不再要求模型逐项回传处方和依据编号。
         // 旧 v1 输出保留兼容校验，历史数据仍可阅读。
         struct TextOutput: Decodable { let version: Int; let text: String }

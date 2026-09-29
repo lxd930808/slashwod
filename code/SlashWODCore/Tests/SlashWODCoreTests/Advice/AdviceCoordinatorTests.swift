@@ -544,6 +544,24 @@ extension AdviceCoordinatorTests {
         var driver = try r.start()
         #expect(try r.finish(&driver).startSnapshot.recommendations.introduction == paragraph)
     }
+    @Test func partTextsSurviveFailurePersistenceAndStartFreeze() async throws {
+        let r = try AdviceRig(); try r.confirm(); _ = try await r.request(0)
+        let paragraph = "今天关注动作质量，按课表安排组间休息。"
+        r.fake.complete(0, with: .success(try aiJSON(["version":3,"parts":["strengthAndSkill":paragraph]])))
+        await gatewayEventually { r.coordinator.pendingPlan?.recommendations.generation == .completed }
+        let saved = try #require(r.coordinator.pendingPlan)
+        let decoded = try JSONDecoder().decode(ConfirmedPlan.self, from: JSONEncoder().encode(saved))
+        #expect(decoded.recommendations.partTexts?[.strengthAndSkill] == paragraph)
+        r.coordinator.setEnabled(false); r.coordinator.setEnabled(true)
+        #expect(r.fake.sentCount == 1) // 已有文字不能当作空建议重复生成。
+        r.coordinator.abilitiesConfirmed(try r.changedAbility()); _ = try await r.request(1)
+        r.fake.complete(1, with: .failure(.offline))
+        await gatewayEventually { r.coordinator.failure == .offline }
+        #expect(r.coordinator.pendingPlan?.recommendations.partTexts?[.strengthAndSkill] == paragraph)
+        #expect(r.coordinator.pendingPlan?.recommendations.freshness == .outdated)
+        var driver = try r.start()
+        #expect(try r.finish(&driver).startSnapshot.recommendations.partTexts?[.strengthAndSkill] == paragraph)
+    }
     @Test func noMovementLinksStillAllowsGeneralParagraphWithoutUnrelatedAbilities() async throws {
         let r = try AdviceRig()
         try r.coordinator.confirm(r.plan(), subjects: [])

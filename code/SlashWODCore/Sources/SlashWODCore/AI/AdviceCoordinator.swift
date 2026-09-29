@@ -148,7 +148,7 @@ import Foundation
     private func basisChanged() {
         guard let old = pendingPlan?.recommendations else { return }
         setRecommendations(RecommendationSet(items: old.items, insufficient: old.insufficient,
-            freshness: .outdated, generation: old.generation, introduction: old.introduction))
+            freshness: .outdated, generation: old.generation, introduction: old.introduction, partTexts: old.partTexts))
         generate()
     }
 
@@ -194,7 +194,7 @@ import Foundation
             setRecommendations(RecommendationSet(items: old.items,
                 insufficient: subjects.map { InsufficientRecommendation(part: $0.part, subject: $0.original,
                     reason: "相关能力资料不足，保留场馆原要求") },
-                freshness: old.freshness, generation: .insufficientInformation, introduction: old.introduction))
+                freshness: old.freshness, generation: .insufficientInformation, introduction: old.introduction, partTexts: old.partTexts))
         } else {
             setGeneration(.failed(.explained(reason.message)))
         }
@@ -215,7 +215,7 @@ import Foundation
     private func setGeneration(_ generation: RecommendationGeneration) {
         guard let old = pendingPlan?.recommendations else { return }
         setRecommendations(RecommendationSet(items: old.items, insufficient: old.insufficient,
-            freshness: old.freshness, generation: generation, introduction: old.introduction))
+            freshness: old.freshness, generation: generation, introduction: old.introduction, partTexts: old.partTexts))
     }
 
     private func setRecommendations(_ value: RecommendationSet) {

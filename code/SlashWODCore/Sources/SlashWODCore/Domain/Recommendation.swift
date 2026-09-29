@@ -67,15 +67,36 @@ public enum RecommendationGeneration: Codable, Equatable, Sendable {
     case insufficientInformation
     case failed(OperationFailure)
 }
+/// v3 自然语言文本；可选字段使旧备份、开练快照与同步载荷继续解码。
+public struct PartAdviceTexts: Codable, Equatable, Sendable {
+    public let strengthAndSkill: String?
+    public let wod: String?
+    public let conditioning: String?
+
+    public init(strengthAndSkill: String? = nil, wod: String? = nil, conditioning: String? = nil) {
+        self.strengthAndSkill = strengthAndSkill; self.wod = wod; self.conditioning = conditioning
+    }
+    public subscript(part: TrainingPart) -> String? {
+        switch part {
+        case .strengthAndSkill: strengthAndSkill
+        case .wod: wod
+        case .conditioning: conditioning
+        }
+    }
+    public var isEmpty: Bool { TrainingPart.allCases.allSatisfy { self[$0] == nil } }
+}
+
 public struct RecommendationSet: Codable, Equatable, Sendable {
     public let introduction: String?
-    public var hasAdvice: Bool { introduction != nil || !items.isEmpty }
+    public let partTexts: PartAdviceTexts?
+    public var hasAdvice: Bool { introduction != nil || !items.isEmpty || partTexts?.isEmpty == false }
     public let items: [PersonalRecommendation]
     public let insufficient: [InsufficientRecommendation]
     public let freshness: BasisFreshness
     public let generation: RecommendationGeneration
 
-    public init(items: [PersonalRecommendation], insufficient: [InsufficientRecommendation], freshness: BasisFreshness, generation: RecommendationGeneration, introduction: String? = nil) {
+    public init(items: [PersonalRecommendation], insufficient: [InsufficientRecommendation], freshness: BasisFreshness, generation: RecommendationGeneration, introduction: String? = nil, partTexts: PartAdviceTexts? = nil) {
+        self.partTexts = partTexts
         self.introduction = introduction
         self.items = items
         self.insufficient = insufficient

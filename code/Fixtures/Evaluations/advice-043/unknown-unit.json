@@ -1,0 +1,34 @@
+{
+  "fictional": true,
+  "model": "qwen3.8-max",
+  "utc": "2026-09-29T08:35:48.078236+00:00",
+  "request": {
+    "version": "00000000-0000-0000-0000-000000000002",
+    "content": {
+      "strengthAndSkill": {
+        "text": "前蹲 5×5，60",
+        "unitStatus": "unspecified"
+      },
+      "wod": {
+        "text": "AMRAP 8 分钟：划船 200 m，波比 6 次",
+        "unitStatus": "explicitInText"
+      },
+      "conditioning": {
+        "text": "平板支撑 3 组，每组 30 秒",
+        "unitStatus": "notApplicable"
+      }
+    },
+    "subjects": [],
+    "abilities": [],
+    "body": {}
+  },
+  "output": {
+    "version": 3,
+    "parts": {
+      "strengthAndSkill": "前蹲安排五组每组五次，原课表标注六十但未明确单位。由于缺少你的力量记录和具体单位，无法给出个性化重量建议。请重点保持躯干直立和动作节奏，根据当天状态选择合适的负荷，确保每次下蹲深度与动作质量。",
+      "wod": "八分钟尽可能多轮完成两百米划船加六次波比。目前没有你的相关能力记录，个性化判断有限。建议划船保持平稳桨频，波比注意落地缓冲，按自己的呼吸节奏推进，避免一开始冲太猛导致后半程掉速。",
+      "conditioning": "平板支撑三组，每组三十秒。动作中收紧核心、保持身体成一条直线，不要塌腰或撅臀。若中途发抖或姿势变形可提前结束该组，稍作休息再继续下一组，重在控制质量而非硬撑时间。"
+    }
+  },
+  "finishReason": "stop"
+}

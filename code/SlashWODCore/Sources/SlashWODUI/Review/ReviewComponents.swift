@@ -144,71 +144,100 @@ public struct CourseAdviceView: View {
     public let recommendations: RecommendationSet
     private let catalog: MovementCatalog?
     private let frozen: Bool
-    private let grouped: Bool
-    public init(content: TrainingContent, recommendations: RecommendationSet, catalog: MovementCatalog?, frozen: Bool, grouped: Bool = false) {
+    public init(content: TrainingContent, recommendations: RecommendationSet, catalog: MovementCatalog?, frozen: Bool) {
         self.content = content; self.recommendations = recommendations; self.catalog = catalog
-        self.frozen = frozen; self.grouped = grouped
+        self.frozen = frozen
     }
     public var body: some View {
-        Group {
-            if grouped {
+        VStack(alignment: .leading, spacing: 16) {
+            AdviceStatusView(recommendations: recommendations, frozen: frozen)
+            if let text = recommendations.introduction {
                 ReviewCard {
-                    Text("开练时的原课表与建议").font(.headline)
-                    Text("保留开练时版本。之后修改能力或补记不会改写这里。")
-                        .font(.footnote).foregroundStyle(.secondary)
-                    adviceContent
+                    Label("个人建议", systemImage: "bolt").font(.headline)
+                    Text(text).lineSpacing(5)
+                    Text("AI 建议，仅供参考").font(.caption)
                 }
-            } else {
-                VStack(alignment: .leading, spacing: 16) { adviceContent }
+            }
+            ForEach(TrainingPart.allCases, id: \.self) { part in
+                if !content[part].text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
+                    ReviewCard { section(part) }
+                }
             }
         }
     }
-    @ViewBuilder private var adviceContent: some View {
+    @ViewBuilder private func section(_ part: TrainingPart) -> some View {
+        DesignSectionTitle(ReviewText.part(part))
+        Text("场馆原要求").font(.caption)
+        Text(content[part].text).font(.body).lineSpacing(5)
+        if content[part].unitStatus == .unspecified { ReviewNotice("单位未明确") }
+        PartAdviceView(recommendations: recommendations, part: part, catalog: catalog)
+    }
+}
+
+/// 整份课表的状态只展示一次，供首页和详情共用。
+struct AdviceStatusView: View {
+    let recommendations: RecommendationSet
+    let frozen: Bool
+    var body: some View {
+        VStack(alignment: .leading, spacing: 8) {
             if recommendations.freshness == .outdated { ReviewNotice("依据未更新") }
             switch recommendations.generation {
             case .failed(let failure): ReviewNotice("建议生成失败：\(ReviewText.failure(failure))")
             case .generating: Text(frozen ? "开练时建议仍在生成，未补入晚到结果" : "正在生成个人建议…").font(.footnote)
             case .notRequested: Text("暂未提供个性化建议").font(.footnote)
-            case .insufficientInformation: ReviewNotice("资料不足，暂未提供完整个人建议")
+            case .insufficientInformation:
+                if recommendations.insufficient.isEmpty { ReviewNotice("资料不足，暂未提供完整个人建议") }
             case .completed: EmptyView()
             }
-            if let text = recommendations.introduction {
-                if grouped {
-                    Label("个人建议", systemImage: "bolt").font(.headline)
-                    Text(text).lineSpacing(5)
-                    Text("AI 建议，仅供参考").font(.caption)
-                } else {
-                    ReviewCard {
-                        Label("个人建议", systemImage: "bolt").font(.headline)
-                        Text(text).lineSpacing(5)
-                        Text("AI 建议，仅供参考").font(.caption)
-                    }
-                }
-            }
-            ForEach(TrainingPart.allCases, id: \.self) { part in
-                if !content[part].text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
-                    if grouped {
-                        Divider()
-                        section(part)
-                    } else {
-                        ReviewCard { section(part) }
-                    }
-                }
-            }
-    }
-    @ViewBuilder private func section(_ part: TrainingPart) -> some View {
-        DesignSectionTitle(ReviewText.part(part))
-        Text("场馆原要求").font(.caption)
-        Text(content[part].text).font(.system(size: 16)).lineSpacing(5)
-        if content[part].unitStatus == .unspecified { ReviewNotice("单位未明确") }
-        ForEach(Array(recommendations.items.filter { $0.part == part }.enumerated()), id: \.offset) { _, item in
-            Divider()
-            Text("个人建议 · 仅供参考").font(.caption.bold())
-            Text(item.text)
-            Text("依据：\(ReviewText.basis(item.basis, catalog: catalog))").font(.footnote)
         }
-        ForEach(Array(recommendations.insufficient.filter { $0.part == part }.enumerated()), id: \.offset) { _, item in
-            ReviewNotice("\(item.subject)：资料不足\(item.reason.map { " · \($0)" } ?? "")")
+    }
+}
+
+struct PartAdviceView: View {
+    @Environment(\.colorScheme) private var scheme
+    let recommendations: RecommendationSet
+    let part: TrainingPart
+    let catalog: MovementCatalog?
+    var body: some View {
+        let text = recommendations.partTexts?[part]
+        let items = recommendations.items.filter { $0.part == part }
+        let insufficient = recommendations.insufficient.filter { $0.part == part }
+        if text != nil || !items.isEmpty || !insufficient.isEmpty {
+            VStack(alignment: .leading, spacing: 8) {
+                Text("个人建议 · 仅供参考").font(.caption.bold())
+                    .foregroundStyle(SlashWODColor.accent.color(for: scheme))
+                if let text { Text(text).lineSpacing(5) }
+                ForEach(Array(items.enumerated()), id: \.offset) { _, item in
+                    Text(item.text).lineSpacing(5)
+                    Text("依据：\(ReviewText.basis(item.basis, catalog: catalog))").font(.footnote).foregroundStyle(.secondary)
+                }
+                ForEach(Array(insufficient.enumerated()), id: \.offset) { _, item in
+                    ReviewNotice("\(item.subject)：资料不足\(item.reason.map { " · \($0)" } ?? "")")
+                }
+            }
+            .fixedSize(horizontal: false, vertical: true)
+            .frame(maxWidth: .infinity, alignment: .leading).padding(12)
+            .background(SlashWODColor.accent.color(for: scheme).opacity(0.08), in: RoundedRectangle(cornerRadius: 12))
+        }
+    }
+}
+
+/// 普通字号左右对齐；辅助字号依朗读顺序折行，不把 Spacer 带进竖排。
+struct ReviewAlignedRow<Leading: View, Trailing: View>: View {
+    @Environment(\.dynamicTypeSize) private var size
+    let alignment: VerticalAlignment
+    @ViewBuilder let leading: () -> Leading
+    @ViewBuilder let trailing: () -> Trailing
+
+    var body: some View {
+        if size.isAccessibilitySize {
+            VStack(alignment: .leading, spacing: 4) { leading(); trailing() }
+        } else {
+            HStack(alignment: alignment, spacing: 8) {
+                leading()
+                Spacer(minLength: 4)
+                trailing().fixedSize(horizontal: true, vertical: false)
+            }
         }
     }
 }

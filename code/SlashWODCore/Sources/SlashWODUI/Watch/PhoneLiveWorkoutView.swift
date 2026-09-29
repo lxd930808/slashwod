@@ -59,7 +59,7 @@ public struct PhoneLiveWorkoutView: View {
                         }
                         Text(snapshot.content[part].text).lineSpacing(5)
                         if snapshot.content[part].unitStatus == .unspecified { ReviewNotice("单位未明确") }
-                        if let text = snapshot.recommendations.introduction {
+                        if let text = snapshot.recommendations.partTexts?[part] ?? snapshot.recommendations.introduction {
                             Divider()
                             Text("个人建议（开练时版本）").font(.caption.bold()).foregroundStyle(SlashWODColor.accent.color(for: .dark))
                             Text(text).font(.subheadline).lineSpacing(4)

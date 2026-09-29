@@ -92,16 +92,12 @@ public struct TrainingDetailView: View {
                     review.heartRate, showSummary: false,
                     recordedInterval: record.startedAt...record.conclusion.recordedThrough
                 )
-                segmentCard(review, record: record, exporting: exporting)
             case .failure:
                 Text(record.startedAt, format: .dateTime.year().month().day().hour().minute()).font(.headline)
                 TrainingRecordStatusView(record)
                 ReviewNotice("统计暂不可用，原始记录仍保留。未用 0 替代缺失结果。")
             }
-            notesCard(record, exporting: exporting)
-            CourseAdviceView(content: record.startSnapshot.content,
-                             recommendations: record.startSnapshot.recommendations,
-                             catalog: catalog, frozen: true, grouped: true)
+            partReviews(record, review: try? result.get(), exporting: exporting)
             ReviewCard { TrainingHealthStatusView(record.conclusion) }
             if !exporting, onDelete != nil {
                 Button("删除训练记录", role: .destructive) { confirmingDelete = true }
@@ -144,53 +140,90 @@ public struct TrainingDetailView: View {
         }
     }
 
-    private func segmentCard(_ review: TrainingReview, record: TrainingRecord, exporting: Bool) -> some View {
-        ReviewCard {
-            ForEach(Array(review.segments.enumerated()), id: \.offset) { index, segment in
-                if index > 0 { Divider() }
-                HStack(alignment: .center, spacing: 10) {
-                    RoundedRectangle(cornerRadius: 2).fill(SlashWODColor.accent.color(for: exporting ? .light : scheme))
-                        .frame(width: 4, height: 27)
-                    VStack(alignment: .leading, spacing: 3) {
-                        Text(ReviewText.part(segment.segment.part)).font(.subheadline.bold())
-                        Text("\(segment.segment.interval.start.formatted(date: .omitted, time: .shortened)) – \(segment.segment.interval.end.formatted(date: .omitted, time: .shortened)) · 含休息与准备")
-                            .font(.caption).foregroundStyle(.secondary)
-                    }
-                    Spacer(minLength: 4)
-                    DurationSummaryView(segment.duration, showCompleteness: false).font(.subheadline.bold())
-                }
+    @ViewBuilder private func partReviews(_ record: TrainingRecord, review: TrainingReview?, exporting: Bool) -> some View {
+        let snapshot = record.startSnapshot
+        ReviewAlignedRow(alignment: .firstTextBaseline) {
+            Text("分部分复盘").font(.title3.bold())
+        } trailing: {
+            Text("按开练时课表").font(.caption).foregroundStyle(.secondary)
+        }
+        AdviceStatusView(recommendations: snapshot.recommendations, frozen: true)
+        if let text = snapshot.recommendations.introduction {
+            ReviewCard {
+                Text("本次个人建议 · 仅供参考（旧版整体建议）").font(.caption.bold())
+                    .foregroundStyle(SlashWODColor.accent.color(for: exporting ? .light : scheme))
+                Text(text).lineSpacing(5)
             }
-            ForEach(TrainingPart.allCases, id: \.self) { part in
-                if !record.startSnapshot.content[part].text.isEmpty &&
-                    !review.segments.contains(where: { $0.segment.part == part }) {
-                    Divider()
-                    HStack(spacing: 10) {
-                        RoundedRectangle(cornerRadius: 2).fill(.gray.opacity(0.45)).frame(width: 4, height: 27)
-                        VStack(alignment: .leading, spacing: 3) {
-                            Text(ReviewText.part(part)).font(.subheadline.bold())
-                            Text("已跳过，未生成分段").font(.caption).foregroundStyle(.secondary)
+        }
+        ForEach(TrainingPart.allCases, id: \.self) { part in
+            if !snapshot.content[part].text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
+                let segments = review?.segments.filter { $0.segment.part == part } ?? []
+                let skipped = !record.segments.contains { $0.part == part }
+                let note = ReviewText.notes(record.notes, part: part)
+                    .flatMap { $0.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty ? nil : $0 }
+                ReviewCard {
+                    HStack(alignment: .center, spacing: 10) {
+                        RoundedRectangle(cornerRadius: 2)
+                            .fill((skipped ? SlashWODColor.unknown : .accent).color(for: exporting ? .light : scheme))
+                            .frame(width: 4, height: 34)
+                        ReviewAlignedRow(alignment: .center) {
+                            VStack(alignment: .leading, spacing: 4) {
+                                Text(ReviewText.part(part)).font(.headline)
+                                    .foregroundStyle(skipped ? .secondary : .primary)
+                                if skipped {
+                                    Text("已跳过，未生成分段").font(.caption).foregroundStyle(.secondary)
+                                } else if segments.isEmpty {
+                                    ReviewNotice("分段统计暂不可用")
+                                } else {
+                                    ForEach(Array(segments.enumerated()), id: \.offset) { _, segment in
+                                        Text("\(segment.segment.interval.start.formatted(date: .omitted, time: .shortened)) – \(segment.segment.interval.end.formatted(date: .omitted, time: .shortened)) · 含休息与准备")
+                                            .font(.caption).foregroundStyle(.secondary)
+                                    }
+                                }
+                            }
+                        } trailing: {
+                            if skipped {
+                                Text("—").font(.title3.bold()).foregroundStyle(.secondary)
+                            } else {
+                                VStack(alignment: .trailing, spacing: 4) {
+                                    ForEach(Array(segments.enumerated()), id: \.offset) { _, segment in
+                                        DurationSummaryView(segment.duration, showCompleteness: false)
+                                            .font(.title3.bold()).monospacedDigit()
+                                    }
+                                }
+                            }
                         }
                     }
+                    Divider()
+                    VStack(alignment: .leading, spacing: 4) {
+                        HStack(alignment: .center) {
+                            Text("实际完成").font(.caption.bold()).foregroundStyle(.secondary)
+                            Spacer(minLength: 4)
+                            if !exporting {
+                                Button { onNotes(record) } label: {
+                                    Text(note == nil ? "补记" : "编辑")
+                                        .frame(minWidth: 44, minHeight: 44)
+                                        .contentShape(Rectangle())
+                                }
+                                .buttonStyle(.plain)
+                                .foregroundStyle(SlashWODColor.accent.color(for: scheme))
+                                // 保留 44pt 命中区，仅压缩参与排版的上下留白。
+                                .padding(.vertical, -12)
+                            }
+                        }
+                        Text(note ?? "未补记")
+                            .foregroundStyle(note == nil ? .secondary : .primary)
+                    }
+                    Divider()
+                    Text("原始要求").font(.caption.bold()).foregroundStyle(.secondary)
+                    Text(snapshot.content[part].text).lineSpacing(5)
+                    if snapshot.content[part].unitStatus == .unspecified { ReviewNotice("单位未明确") }
+                    PartAdviceView(recommendations: snapshot.recommendations, part: part, catalog: catalog)
                 }
             }
         }
-    }
-
-    private func notesCard(_ record: TrainingRecord, exporting: Bool) -> some View {
-        ReviewCard {
-            HStack {
-                Text("实际完成补记").font(.headline)
-                Spacer()
-                if !exporting { Button("编辑") { onNotes(record) }.frame(minHeight: 44) }
-            }
-            ForEach(TrainingPart.allCases, id: \.self) { part in
-                if !record.startSnapshot.content[part].text.isEmpty ||
-                    ReviewText.notes(record.notes, part: part) != nil {
-                    Text(ReviewText.part(part)).font(.caption.bold()).foregroundStyle(.secondary)
-                    Text(ReviewText.notes(record.notes, part: part).flatMap { $0.isEmpty ? nil : $0 } ?? "未补记")
-                }
-            }
-        }
+        Text("原始要求与建议保留开练时版本；之后更新能力或修改补记都不会改写。")
+            .font(.footnote).foregroundStyle(.secondary)
     }
 
     #if os(iOS)

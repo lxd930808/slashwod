@@ -1,0 +1,1481 @@
+warning: /Users/xudongliu/Library/org.swift.swiftpm/configuration is not accessible or not writable, disabling user-level cache features.
+warning: /Users/xudongliu/Library/org.swift.swiftpm/security is not accessible or not writable, disabling user-level cache features.
+Building for debugging...
+[Computing dependencies]
+[2 / 6] SlashWODUI
+[3 / 7] SlashWODUI
+[7 / 10] SlashWODUI
+[10 / 14] SlashWODUITests-product
+[12 / 16] SlashWODUITests-product
+[17 / 19] SlashWODUITests-product
+[20 / 21] SlashWODWorkoutTests-product
+Build complete! (3.72秒)
+Test Suite 'All tests' started at 2026-09-29 16:46:28.909.
+Test Suite 'All tests' passed at 2026-09-29 16:46:28.910.
+	 Executed 0 tests, with 0 failures (0 unexpected) in 0.000 (0.001) seconds
+Test Suite 'All tests' started at 2026-09-29 16:46:29.068.
+Test Suite 'All tests' passed at 2026-09-29 16:46:29.068.
+	 Executed 0 tests, with 0 failures (0 unexpected) in 0.000 (0.001) seconds
+Test Suite 'All tests' started at 2026-09-29 16:46:29.142.
+Test Suite 'All tests' passed at 2026-09-29 16:46:29.143.
+	 Executed 0 tests, with 0 failures (0 unexpected) in 0.000 (0.001) seconds
+Test Suite 'All tests' started at 2026-09-29 16:46:29.217.
+Test Suite 'All tests' passed at 2026-09-29 16:46:29.217.
+	 Executed 0 tests, with 0 failures (0 unexpected) in 0.000 (0.001) seconds
+Test Suite 'All tests' started at 2026-09-29 16:46:29.288.
+Test Suite 'All tests' passed at 2026-09-29 16:46:29.289.
+	 Executed 0 tests, with 0 failures (0 unexpected) in 0.000 (0.001) seconds
+􀟈  Test run started.
+􀄵  Testing Library Version: 2084
+􀄵  Target Platform: arm64e-apple-macos14.0
+􀟈  Suite G04DeferredSaveTests started.
+􀟈  Suite LiveEnergyRegressionTests started.
+􀟈  Suite AdviceStartWiringTests started.
+􀟈  Suite WorkoutRequirementsTests started.
+􀟈  Suite WorkoutFileStoreTests started.
+􀟈  Suite "T16 训练完成接线" started.
+􀟈  Suite G02PhoneLiveTests started.
+􀟈  Test liveTotalsPersistWithoutDoubleCountingOrUnrelatedSessions() started.
+􀟈  Test missingAndPauseCrossingTotalsAreNotFabricated() started.
+􀟈  Test "建议晚生成／刷新经配对 T06 到 Watch；待回执仍可开练，起始选择保留" started.
+􀟈  Suite WorkoutMirrorTests started.
+􀟈  Suite ContinuationSyncTests started.
+􀟈  Test recoveryNilOrErrorIsIncomplete(error:) started.
+􀟈  Test noAuthorizationBypass(permission:) started.
+􀟈  Test writeAheadFailurePreventsSystemEffect() started.
+􀟈  Test "G04 稍后处理不是重试：持久待处理入口跨重启保留，后续重试不重计时" started.
+􀟈  Test checkpointWriteFailureStopsDeviceAndPreservesConfirmedTime() started.
+􀟈  Test lockedQueryDoesNotEndSessionOrBlockSave() started.
+􀟈  Test "删除旧训练后，新课表仍能持久接收并显示待练入口" started.
+􀟈  Test stagePauseResumeUndoAndEndFollowT03() started.
+􀟈  Test remoteEndKeepsMirrorUntilReceiptAndFinalSnapshot() started.
+􀟈  Test ordinaryLaunchCannotClaimRecovery() started.
+􀟈  Test receiptWaitsForNativeConfirmationAndConcurrentControlIsRejected() started.
+􀟈  Test nativeSystemPauseUsesEventDate() started.
+􀟈  Test wrongRecoveryIdentityCannotExtendRecord() started.
+􀟈  Test invalidCheckpointProofDoesNotAdvanceTime() started.
+􀟈  Test noEvidenceDoesNotExtendToDiscovery() started.
+􀟈  Test "已删除的上次训练不阻止 Watch 接收下一份课表" started.
+􀟈  Test "手机重启保留待练会话身份；新传输批次隔离旧包，重试后仍接受 Watch 开练快照" started.
+􀟈  Test "Watch 实际开练经 T06 镜像清待练、失效请求；晚到结果和重复快照不写回" started.
+􀟈  Test failedNativeStartNeverStartsTimer() started.
+􀟈  Test recoverOnlyFromReturnedSession(paused:) started.
+􀟈  Test latestHeartRateIsNotContinuityEvidence() started.
+􀟈  Test uncommittedEffectCannotReplayAfterCrash() started.
+􀟈  Test "未同步版本不会因建议生成而获得已同步；旧版本回执不能确认新内容" started.
+􀟈  Test phoneStartRemainsDisabled() started.
+􀟈  Test "建议到达后 Watch 日志安装失败，保留原课表可开练；主动重试后安装最新建议" started.
+􀟈  Test missingAndPauseCrossingEnergyNotZeroOrOvercounted() started.
+􀟈  Test deniedRequestDoesNotPretendToReprompt() started.
+􀟈  Test "建议同步失败／丢回执／错版本回执不冒报；已同步课表保持可开练" started.
+􀟈  Test "离线开练直到完整记录／续练通知才获知，仍清待练并冻结；建议不破坏续练身份" started.
+􀟈  Test "首包回执晚于建议更新请求：匹配内容回执即可开练，附件仍待本次回执" started.
+􀟈  Test "错误开练身份不能清槽；旧训练通知不会清除下一份待练内容" started.
+􀟈  Test case passing 1 argument error → false to recoveryNilOrErrorIsIncomplete(error:) started.
+􀟈  Test "组合根接入实际建议回调、T06 对齐、完整记录和续练；Watch 调用未开练附件更新" started.
+􀟈  Test "本机正常结束保存后写健康，重复完成不回退状态或重写" started.
+􀟈  Test case passing 1 argument error → true to recoveryNilOrErrorIsIncomplete(error:) started.
+􀟈  Test "更新待回执时仍能开始旧课表；开练后入站建议不得改冻结日志" started.
+􀟈  Test "G02 断连暂停/结束不排队，重连只握手不自动执行；心率保留时间并标未更新" started.
+􀟈  Test realFileJournalRoundTripAndOldWriterConflict() started.
+􀟈  Test case passing 1 argument watchAlreadyStarted → false to "手机重启保留待练会话身份；新传输批次隔离旧包，重试后仍接受 Watch 开练快照" started.
+􀟈  Test case passing 1 argument saveFails → false to "Watch 实际开练经 T06 镜像清待练、失效请求；晚到结果和重复快照不写回" started.
+􀟈  Test case passing 1 argument permission → .healthDataUnavailable to noAuthorizationBypass(permission:) started.
+􀟈  Test case passing 1 argument saveFails → true to "Watch 实际开练经 T06 镜像清待练、失效请求；晚到结果和重复快照不写回" started.
+􀟈  Test case passing 1 argument permission → .workoutWriteDenied to noAuthorizationBypass(permission:) started.
+􀟈  Test case passing 1 argument watchAlreadyStarted → true to "手机重启保留待练会话身份；新传输批次隔离旧包，重试后仍接受 Watch 开练快照" started.
+􀟈  Test "G02 暂停镜像允许继续，取消结束不解除暂停" started.
+􀟈  Test "旧记录或关联落盘失败不回成功，落盘后绑定失败可幂等补完" started.
+􀟈  Test "G02 iPhone 训练页无阶段切换入口；结束两步确认与取消保持原状态" started.
+􀟈  Test "回执丢失、断连及重启保留待确认，重复通知不倒退手机身份" started.
+􀟈  Test case passing 1 argument permission → .workoutWriteNotDetermined to noAuthorizationBypass(permission:) started.
+􀟈  Test "AC-12：续练身份经 T06 确认，镜像对齐并回传新记录；旧记录独立可回看" started.
+􀟈  Test mirrorHandshakeAlignsT06AndSendSuccessIsNotReceipt() started.
+􀟈  Test "错误身份回执不确认；确认落盘失败后重启仍为待同步" started.
+􀟈  Test "旧手机镜像身份文件可迁移；两端生产入口接入 T06，历史页面没有续练入口" started.
+􀟈  Test case passing 1 argument continuation → true to "离线开练直到完整记录／续练通知才获知，仍清待练并冻结；建议不破坏续练身份" started.
+􀟈  Test disconnectedTransportHasNoOfflineQueue() started.
+􀟈  Test newInstanceRetiresOldDeliveryAndRejectsOldSnapshot() started.
+􀟈  Test case passing 1 argument paused → false to recoverOnlyFromReturnedSession(paused:) started.
+􀟈  Test case passing 1 argument stage → 0 to "旧记录或关联落盘失败不回成功，落盘后绑定失败可幂等补完" started.
+􀟈  Test case passing 1 argument stage → 2 to "旧记录或关联落盘失败不回成功，落盘后绑定失败可幂等补完" started.
+􀟈  Test case passing 1 argument stage → 1 to "旧记录或关联落盘失败不回成功，落盘后绑定失败可幂等补完" started.
+􀟈  Test case passing 1 argument mirrorArrivesFirst → false to "AC-12：续练身份经 T06 确认，镜像对齐并回传新记录；旧记录独立可回看" started.
+􀟈  Test case passing 1 argument mirrorArrivesFirst → true to "AC-12：续练身份经 T06 确认，镜像对齐并回传新记录；旧记录独立可回看" started.
+􀟈  Test wrongIdentitySnapshotCannotAlign() started.
+􀟈  Test case passing 1 argument continuation → false to "离线开练直到完整记录／续练通知才获知，仍清待练并冻结；建议不破坏续练身份" started.
+􀟈  Test "连续两次中断离线续练按身份链交付，旧关联不阻塞其他课表" started.
+􀟈  Test "只允许当前中断的直接续练，拒绝历史、重复另开、未同步和正常结束" started.
+􀟈  Test case passing 1 argument paused → true to recoverOnlyFromReturnedSession(paused:) started.
+􁁛  Test missingAndPauseCrossingTotalsAreNotFabricated() passed after 0.003 seconds.
+􁁛  Test liveTotalsPersistWithoutDoubleCountingOrUnrelatedSessions() passed after 0.003 seconds.
+􁁛  Suite LiveEnergyRegressionTests passed after 0.004 seconds.
+􁁛  Test checkpointWriteFailureStopsDeviceAndPreservesConfirmedTime() passed after 0.004 seconds.
+􁁛  Test "建议晚生成／刷新经配对 T06 到 Watch；待回执仍可开练，起始选择保留" passed after 0.045 seconds.
+􁁛  Test remoteEndKeepsMirrorUntilReceiptAndFinalSnapshot() passed after 0.047 seconds.
+􁁛  Test stagePauseResumeUndoAndEndFollowT03() passed after 0.047 seconds.
+􁁛  Test "删除旧训练后，新课表仍能持久接收并显示待练入口" passed after 0.049 seconds.
+􁁛  Test recoveryNilOrErrorIsIncomplete(error:) with 2 test cases passed after 0.049 seconds.
+􁁛  Test nativeSystemPauseUsesEventDate() passed after 0.049 seconds.
+􁁛  Test wrongRecoveryIdentityCannotExtendRecord() passed after 0.049 seconds.
+􁁛  Test noEvidenceDoesNotExtendToDiscovery() passed after 0.050 seconds.
+􁁛  Test lockedQueryDoesNotEndSessionOrBlockSave() passed after 0.050 seconds.
+􁁛  Test "已删除的上次训练不阻止 Watch 接收下一份课表" passed after 0.050 seconds.
+􁁛  Test latestHeartRateIsNotContinuityEvidence() passed after 0.074 seconds.
+􁁛  Test "Watch 实际开练经 T06 镜像清待练、失效请求；晚到结果和重复快照不写回" with 2 test cases passed after 0.105 seconds.
+􁁛  Test phoneStartRemainsDisabled() passed after 0.105 seconds.
+􁁛  Test "未同步版本不会因建议生成而获得已同步；旧版本回执不能确认新内容" passed after 0.128 seconds.
+􁁛  Test ordinaryLaunchCannotClaimRecovery() passed after 0.128 seconds.
+􁁛  Test "建议同步失败／丢回执／错版本回执不冒报；已同步课表保持可开练" passed after 0.151 seconds.
+􁁛  Test missingAndPauseCrossingEnergyNotZeroOrOvercounted() passed after 0.151 seconds.
+􁁛  Test invalidCheckpointProofDoesNotAdvanceTime() passed after 0.171 seconds.
+􁁛  Test "本机正常结束保存后写健康，重复完成不回退状态或重写" passed after 0.195 seconds.
+􁁛  Suite "T16 训练完成接线" passed after 0.196 seconds.
+􁁛  Test "G02 断连暂停/结束不排队，重连只握手不自动执行；心率保留时间并标未更新" passed after 0.210 seconds.
+􁁛  Test "G02 暂停镜像允许继续，取消结束不解除暂停" passed after 0.211 seconds.
+􁁛  Test "错误开练身份不能清槽；旧训练通知不会清除下一份待练内容" passed after 0.239 seconds.
+􁁛  Test "G02 iPhone 训练页无阶段切换入口；结束两步确认与取消保持原状态" passed after 0.239 seconds.
+􁁛  Suite G02PhoneLiveTests passed after 0.240 seconds.
+􁁛  Test "回执丢失、断连及重启保留待确认，重复通知不倒退手机身份" passed after 0.242 seconds.
+􁁛  Test "错误身份回执不确认；确认落盘失败后重启仍为待同步" passed after 0.245 seconds.
+􁁛  Test newInstanceRetiresOldDeliveryAndRejectsOldSnapshot() passed after 0.246 seconds.
+􁁛  Test mirrorHandshakeAlignsT06AndSendSuccessIsNotReceipt() passed after 0.246 seconds.
+􁁛  Test "AC-12：续练身份经 T06 确认，镜像对齐并回传新记录；旧记录独立可回看" with 2 test cases passed after 0.252 seconds.
+􁁛  Test "首包回执晚于建议更新请求：匹配内容回执即可开练，附件仍待本次回执" passed after 0.267 seconds.
+􁁛  Test "离线开练直到完整记录／续练通知才获知，仍清待练并冻结；建议不破坏续练身份" with 2 test cases passed after 0.289 seconds.
+􁁛  Test wrongIdentitySnapshotCannotAlign() passed after 0.289 seconds.
+􁁛  Test recoverOnlyFromReturnedSession(paused:) with 2 test cases passed after 0.290 seconds.
+􁁛  Test "只允许当前中断的直接续练，拒绝历史、重复另开、未同步和正常结束" passed after 0.291 seconds.
+􁁛  Test "连续两次中断离线续练按身份链交付，旧关联不阻塞其他课表" passed after 0.294 seconds.
+􁁛  Test "G04 稍后处理不是重试：持久待处理入口跨重启保留，后续重试不重计时" passed after 0.295 seconds.
+􁁛  Test writeAheadFailurePreventsSystemEffect() passed after 0.295 seconds.
+􁁛  Suite G04DeferredSaveTests passed after 0.295 seconds.
+􁁛  Test failedNativeStartNeverStartsTimer() passed after 0.296 seconds.
+􁁛  Test uncommittedEffectCannotReplayAfterCrash() passed after 0.297 seconds.
+􁁛  Test "手机重启保留待练会话身份；新传输批次隔离旧包，重试后仍接受 Watch 开练快照" with 2 test cases passed after 0.298 seconds.
+􁁛  Test deniedRequestDoesNotPretendToReprompt() passed after 0.298 seconds.
+􁁛  Test "更新待回执时仍能开始旧课表；开练后入站建议不得改冻结日志" passed after 0.300 seconds.
+􁁛  Test "建议到达后 Watch 日志安装失败，保留原课表可开练；主动重试后安装最新建议" passed after 0.304 seconds.
+􁁛  Test "旧记录或关联落盘失败不回成功，落盘后绑定失败可幂等补完" with 3 test cases passed after 0.305 seconds.
+􁁛  Test "旧手机镜像身份文件可迁移；两端生产入口接入 T06，历史页面没有续练入口" passed after 0.307 seconds.
+􁁛  Test disconnectedTransportHasNoOfflineQueue() passed after 0.307 seconds.
+􁁛  Test "组合根接入实际建议回调、T06 对齐、完整记录和续练；Watch 调用未开练附件更新" passed after 0.308 seconds.
+􁁛  Test realFileJournalRoundTripAndOldWriterConflict() passed after 0.308 seconds.
+􁁛  Test noAuthorizationBypass(permission:) with 3 test cases passed after 0.308 seconds.
+􁁛  Suite WorkoutMirrorTests passed after 0.308 seconds.
+􁁛  Suite ContinuationSyncTests passed after 0.308 seconds.
+􁁛  Suite AdviceStartWiringTests passed after 0.308 seconds.
+􁁛  Suite WorkoutFileStoreTests passed after 0.308 seconds.
+􁁛  Test receiptWaitsForNativeConfirmationAndConcurrentControlIsRejected() passed after 0.308 seconds.
+􁁛  Suite WorkoutRequirementsTests passed after 0.308 seconds.
+􁁛  Test run with 52 tests in 9 suites passed after 0.308 seconds.
+􀟈  Test run started.
+􀄵  Testing Library Version: 2084
+􀄵  Target Platform: arm64e-apple-macos14.0
+􀟈  Suite GapsAppWiringTests started.
+􀟈  Suite "T19 五项已裁决流程" started.
+􀟈  Suite G04SkipTests started.
+􀟈  Test "估算标签始终带括号说明" started.
+􀟈  Suite "T20 V-07 辅助字号与可朗读状态" started.
+􀟈  Suite "043 按部分展示" started.
+􀟈  Suite "活动热量整数与暂停排除展示" started.
+􀟈  Suite "T14 展示保留统计口径和状态" started.
+􀟈  Test "未确认和失败不冒报成功，且不用颜色作为唯一区分" started.
+􀟈  Suite WatchWorkoutViewTests started.
+􀟈  Test "每种明确成功值都有对应文案" started.
+􀟈  Test "组件实际像素使用语义色" started.
+􀟈  Test "缺失固定显示暂无数据，与真实零值不同" started.
+􀟈  Test "已有估算后缀不重复" started.
+􀟈  Suite WatchPreparationTests started.
+􀟈  Test "G02 App 配置镜像且训练页无阶段切换按钮或命令" started.
+􀟈  Test "G03/G04/G07 维护、持久待处理与健康增量均接实际 App 入口" started.
+􀟈  Test "D03/D04 分类覆盖全部128条，别名搜索与含糊候选不默认首项" started.
+􀟈  Test case passing 1 argument title → "其他估算指标" to "估算标签始终带括号说明" started.
+􀟈  Test case passing 1 argument title → "" to "估算标签始终带括号说明" started.
+􀟈  Test case passing 1 argument title → "活动热量" to "估算标签始终带括号说明" started.
+􀟈  Test "D01/D02 首启不请求权限，拒绝后只指向系统设置，模型训练仅设置入口" started.
+􀟈  Test "D05 删除确认含联动说明且只有明确状态可报告健康已删除" started.
+􀟈  Test case passing 1 argument colorScheme → .light to "组件实际像素使用语义色" started.
+􀟈  Test "关键状态显式 accessibilityLabel 绑定且包含状态词" started.
+􀟈  Test case passing 1 argument success → .synced to "每种明确成功值都有对应文案" started.
+􀟈  Test case passing 1 argument colorScheme → .dark to "组件实际像素使用语义色" started.
+􀟈  Test "分享图使用完整详情内容，高度由底部卡片决定" started.
+􀟈  Test case passing 1 argument success → .savedToHealth to "每种明确成功值都有对应文案" started.
+􀟈  Test "D04 选择器无自建入口，完整身份常显，三处入口复用内置选择器" started.
+􀟈  Test case passing 1 argument success → .deleted to "每种明确成功值都有对应文案" started.
+􀟈  Test "详情直接消费 T04 输出，缺失分组暂停阶段与不完整状态不丢弃" started.
+􀟈  Test "渲染字形断言能检测缺失或被截断的状态，而非只检查图片非空" started.
+􀟈  Test "P-04 空中断保留在日期列表，显示计数规则待确认且小计不冒充全月" started.
+􀟈  Test "纵轴按有效读数两端留白并四等分，排除暂停异常读数" started.
+􀟈  Test "跨月详情与月历使用 T04 开始月归属，不拆成两次" started.
+􀟈  Test "D09/D10 年月无默认且不含日，完整才可使用，清空只改资料草稿" started.
+􀟈  Test "中断健康展示没有已保存分支；正常记录仅明确 saved 才显示成功" started.
+􀟈  Test "G04 跳过直达任意后续非空部分，不产生中间阶段分段" started.
+􀟈  Test case passing 1 argument title → "活动热量（估算）（估算）" to "已有估算后缀不重复" started.
+􀟈  Test "关键视图 accessibility3/4/5 在手机与手表宽度、浅深色渲染后状态文字仍完整存在" started.
+􀟈  Test "同日多次分别进入列表，月度一天两次并保留部分热量状态" started.
+􀟈  Test "能量各状态具名显示，缺失不变为零" started.
+􀟈  Test monthlySumIsFlooredOnlyAfterAggregationAndPauseNoticeRemoved() started.
+􀟈  Test "043 三部分合并卡与旧版整体建议：深浅色、长文字、辅助字号" started.
+􀟈  Test "源码结构保证断线与暂停斜纹标签，UI 不读取原始样本重算统计" started.
+􀟈  Test "逐部分资料不足即使没有建议文本也展示，其他部分保持空白" started.
+􀟈  Test eachPartUsesOnlyItsOwnTextAndOldParagraphRemainsVisible() started.
+􀟈  Test case passing 1 argument title → "活动热量（估算）" to "已有估算后缀不重复" started.
+􀟈  Test "D07 导出未确认写出不报成功，失败与取消不沿用上次成功" started.
+􀟈  Test "设备尚未确认暂停时仍显示原状态；重复操作不提前生成界面状态" started.
+􀟈  Test "复盘组件在浅深色和辅助字号可渲染，输出虚构视觉样例" started.
+􀟈  Test floorsWithoutChangingStoredPrecision(_:_:) started.
+􀟈  Test "映射直接读取控制器，浏览和重复读取不改变时间线" started.
+􀟈  Test "全缺心率仍传递 noData 与 incomplete，不伪造汇总" started.
+􀟈  Test "建议依据只展示实际快照，原要求与个人建议分开" started.
+􀟈  Test "完成摘要关闭后回未同步首页；活动与中断不被遮盖" started.
+􀟈  Test "触控标签实际渲染范围至少 iPhone 44 pt、Watch 52 pt" started.
+􀟈  Test "默认首个有内容部分；选择不开始、不产生分段" started.
+􀟈  Test "D08 独立导入结果页逐项呈现，成功落盘后才导航" started.
+􀟈  Test case passing 1 argument title → " 活动热量（估算） " to "已有估算后缀不重复" started.
+􀟈  Test "没有课表、旧就绪标签但未核实身份、全空课表均不能开始" started.
+􀟈  Test "普通启动之后才到恢复回调，仍恢复同一训练，重复回调不再次恢复" started.
+􀟈  Test "某部分没有建议时不出现孤立说明；过期建议保留提醒" started.
+􀟈  Test "中断续练只沿用课表；无当前接收事实仍阻止开始" started.
+􀟈  Test "成功恢复保留原训练和暂停状态；普通启动不冒报恢复" started.
+􀟈  Test "29 状态核对：Watch 页面在真实逻辑宽度与辅助字号下不越界" started.
+􀟈  Test "真实 App 与 Action intent 汇入同一屏幕命令入口；界面无另一份训练状态" started.
+􀟈  Test "唯一切换命令调用 T07，一次切换一个边界；撤销后不连续撤销" started.
+􀟈  Test "暂停、继续与暂停后取消结束均来自 T03" started.
+􀟈  Test "当前新版已落盘但收件箱失败时，旧版准备控制器不能继续显示 WStart" started.
+􀟈  Test "两端重启从实际文件恢复当前待练身份及确认顺序，不依赖原对象" started.
+􀟈  Test "当前身份落盘失败不回执；身份已写而 T06 接收写入失败时重启可安全续接" started.
+􀟈  Test "回执携带正确版本；iPhone 仅将同版本匹配回执显示已同步" started.
+􀟈  Test "Watch 按钮标签在普通和辅助字号下的渲染尺寸至少 52 pt" started.
+􀟈  Test "完成导航覆盖正常结束、恢复直接完成、冷启动与中断" started.
+􀟈  Test case passing 2 arguments size → .accessibility4, scheme → .light to "关键视图 accessibility3/4/5 在手机与手表宽度、浅深色渲染后状态文字仍完整存在" started.
+􀟈  Test case passing 2 arguments size → .accessibility3, scheme → .light to "关键视图 accessibility3/4/5 在手机与手表宽度、浅深色渲染后状态文字仍完整存在" started.
+􀟈  Test case passing 2 arguments size → .accessibility4, scheme → .dark to "关键视图 accessibility3/4/5 在手机与手表宽度、浅深色渲染后状态文字仍完整存在" started.
+􀟈  Test case passing 2 arguments size → .accessibility3, scheme → .dark to "关键视图 accessibility3/4/5 在手机与手表宽度、浅深色渲染后状态文字仍完整存在" started.
+􀟈  Test case passing 2 arguments size → .accessibility5, scheme → .light to "关键视图 accessibility3/4/5 在手机与手表宽度、浅深色渲染后状态文字仍完整存在" started.
+􀟈  Test "普通启动无回调持续待核对，明确不可恢复回调才转中断且截止不延长" started.
+􀟈  Test case passing 1 argument status → .complete to "能量各状态具名显示，缺失不变为零" started.
+􀟈  Test case passing 2 arguments scheme → .light, size → .accessibility1 to "043 三部分合并卡与旧版整体建议：深浅色、长文字、辅助字号" started.
+􀟈  Test case passing 1 argument status → .missingSamples to "能量各状态具名显示，缺失不变为零" started.
+􀟈  Test case passing 2 arguments scheme → .light, size → .large to "043 三部分合并卡与旧版整体建议：深浅色、长文字、辅助字号" started.
+􀟈  Test case passing 1 argument status → .cannotSeparateActivePauses to "能量各状态具名显示，缺失不变为零" started.
+􀟈  Test case passing 2 arguments size → .accessibility5, scheme → .dark to "关键视图 accessibility3/4/5 在手机与手表宽度、浅深色渲染后状态文字仍完整存在" started.
+􀟈  Test "心率缺失为暂无数据而非零；读数保持真实值及时间" started.
+􀟈  Test "未同步的所有状态均无开始入口" started.
+􀟈  Test "不同版本的接收课表不能为中断续练授予同步资格" started.
+􀟈  Test "手机拒绝非当前与已退役版本，不给旧备份或任意包创建更高顺序" started.
+􀟈  Test case passing 2 arguments scheme → .dark, size → .large to "043 三部分合并卡与旧版整体建议：深浅色、长文字、辅助字号" started.
+􀟈  Test "从未到达过 Watch 的旧版本晚到也不能改写当前身份，已接收旧版亦不能复活" started.
+􀟈  Test case passing 2 arguments input → "413.0499999999711232", expected → "413" to floorsWithoutChangingStoredPrecision(_:_:) started.
+􀟈  Test "首次收到配对伴侣的已确认课表，持久接收后 WBlocked 转 WStart" started.
+􀟈  Test case passing 2 arguments input → "413.999", expected → "413" to floorsWithoutChangingStoredPrecision(_:_:) started.
+􀟈  Test case passing 1 argument scheme → .dark to "复盘组件在浅深色和辅助字号可渲染，输出虚构视觉样例" started.
+􀟈  Test case passing 1 argument scheme → .light to "复盘组件在浅深色和辅助字号可渲染，输出虚构视觉样例" started.
+􀟈  Test case passing 2 arguments scheme → .dark, size → .accessibility1 to "043 三部分合并卡与旧版整体建议：深浅色、长文字、辅助字号" started.
+􀟈  Test "T06 预期版本不匹配或当前身份缺失时保持 WBlocked" started.
+􀟈  Test case passing 2 arguments input → "0.99", expected → "0" to floorsWithoutChangingStoredPrecision(_:_:) started.
+􀟈  Test case passing 2 arguments input → "12", expected → "12" to floorsWithoutChangingStoredPrecision(_:_:) started.
+􀟈  Test case passing 2 arguments input → "999999999999999999999.99", expected → "999999999999999999999" to floorsWithoutChangingStoredPrecision(_:_:) started.
+􀟈  Test "真实组合根连到持久确认入口，普通启动与系统恢复分别调度" started.
+􀟈  Test "回执丢失后同版本主动重试幂等，手机状态标签变化不制造身份冲突" started.
+􀟈  Test case passing 1 argument paused → true to "成功恢复保留原训练和暂停状态；普通启动不冒报恢复" started.
+􀟈  Test case passing 1 argument paused → false to "成功恢复保留原训练和暂停状态；普通启动不冒报恢复" started.
+􀟈  Test case passing 1 argument verified → false to "中断续练只沿用课表；无当前接收事实仍阻止开始" started.
+􀟈  Test case passing 1 argument verified → true to "中断续练只沿用课表；无当前接收事实仍阻止开始" started.
+􀟈  Test case passing 1 argument size → .large to "29 状态核对：Watch 页面在真实逻辑宽度与辅助字号下不越界" started.
+􀟈  Test case passing 1 argument size → .accessibility3 to "29 状态核对：Watch 页面在真实逻辑宽度与辅助字号下不越界" started.
+􀟈  Test case passing 1 argument paused → false to "暂停、继续与暂停后取消结束均来自 T03" started.
+􀟈  Test case passing 1 argument paused → true to "暂停、继续与暂停后取消结束均来自 T03" started.
+􀟈  Test case passing 1 argument size → .accessibility3 to "Watch 按钮标签在普通和辅助字号下的渲染尺寸至少 52 pt" started.
+􁁛  Test "未确认和失败不冒报成功，且不用颜色作为唯一区分" passed after 0.001 seconds.
+􁁛  Test "缺失固定显示暂无数据，与真实零值不同" passed after 0.001 seconds.
+􀟈  Test case passing 1 argument deliverOldFirst → false to "从未到达过 Watch 的旧版本晚到也不能改写当前身份，已接收旧版亦不能复活" started.
+􀟈  Test case passing 1 argument deliverOldFirst → true to "从未到达过 Watch 的旧版本晚到也不能改写当前身份，已接收旧版亦不能复活" started.
+􁁛  Test floorsWithoutChangingStoredPrecision(_:_:) with 5 test cases passed after 0.001 seconds.
+􀟈  Test case passing 1 argument sync → .notRequested to "未同步的所有状态均无开始入口" started.
+􀟈  Test case passing 1 argument size → .large to "Watch 按钮标签在普通和辅助字号下的渲染尺寸至少 52 pt" started.
+􁁛  Test eachPartUsesOnlyItsOwnTextAndOldParagraphRemainsVisible() passed after 0.001 seconds.
+􁁛  Suite "043 按部分展示" passed after 0.001 seconds.
+􀟈  Test case passing 1 argument sync → .awaitingAcknowledgement(SlashWODCore.EntityID<SlashWODCore.MessageTag>(rawValue: 8E190965-A3D3-4FAC-B6BC-511A0F427410)) to "未同步的所有状态均无开始入口" started.
+􀟈  Test case passing 1 argument sync → .failed(SlashWODCore.OperationFailure.explained("虚构失败")) to "未同步的所有状态均无开始入口" started.
+􁁛  Test monthlySumIsFlooredOnlyAfterAggregationAndPauseNoticeRemoved() passed after 0.001 seconds.
+􁁛  Suite "活动热量整数与暂停排除展示" passed after 0.001 seconds.
+􁁛  Test "估算标签始终带括号说明" with 3 test cases passed after 0.274 seconds.
+􁁛  Test "组件实际像素使用语义色" with 2 test cases passed after 0.525 seconds.
+􁁛  Test "每种明确成功值都有对应文案" with 3 test cases passed after 0.525 seconds.
+􁁛  Test "已有估算后缀不重复" with 3 test cases passed after 0.525 seconds.
+􁁛  Test "G04 跳过直达任意后续非空部分，不产生中间阶段分段" passed after 0.526 seconds.
+􁁛  Suite G04SkipTests passed after 0.527 seconds.
+􁁛  Test "映射直接读取控制器，浏览和重复读取不改变时间线" passed after 0.526 seconds.
+􁁛  Test "完成摘要关闭后回未同步首页；活动与中断不被遮盖" passed after 0.527 seconds.
+􁁛  Test "普通启动之后才到恢复回调，仍恢复同一训练，重复回调不再次恢复" passed after 0.528 seconds.
+􁁛  Test "中断续练只沿用课表；无当前接收事实仍阻止开始" with 2 test cases passed after 0.528 seconds.
+􁁛  Test "29 状态核对：Watch 页面在真实逻辑宽度与辅助字号下不越界" with 2 test cases passed after 0.671 seconds.
+􁁛  Test "成功恢复保留原训练和暂停状态；普通启动不冒报恢复" with 2 test cases passed after 0.677 seconds.
+􁁛  Test "暂停、继续与暂停后取消结束均来自 T03" with 2 test cases passed after 0.677 seconds.
+􁁛  Test "回执携带正确版本；iPhone 仅将同版本匹配回执显示已同步" passed after 0.680 seconds.
+􁁛  Test "普通启动无回调持续待核对，明确不可恢复回调才转中断且截止不延长" passed after 0.680 seconds.
+􁁛  Test "不同版本的接收课表不能为中断续练授予同步资格" passed after 0.684 seconds.
+􁁛  Test "首次收到配对伴侣的已确认课表，持久接收后 WBlocked 转 WStart" passed after 0.685 seconds.
+􁁛  Test "T06 预期版本不匹配或当前身份缺失时保持 WBlocked" passed after 0.686 seconds.
+􁁛  Test "心率缺失为暂无数据而非零；读数保持真实值及时间" passed after 0.691 seconds.
+􁁛  Test "回执丢失后同版本主动重试幂等，手机状态标签变化不制造身份冲突" passed after 0.693 seconds.
+Charts: Custom UnitPoint values are not supported in AxisValueLabel's anchor property. Please use leading, topLeading, center, etc.
+􁁛  Test "默认首个有内容部分；选择不开始、不产生分段" passed after 11.251 seconds.
+􁁛  Test "唯一切换命令调用 T07，一次切换一个边界；撤销后不连续撤销" passed after 11.255 seconds.
+􁁛  Test "当前新版已落盘但收件箱失败时，旧版准备控制器不能继续显示 WStart" passed after 11.255 seconds.
+􁁛  Test "两端重启从实际文件恢复当前待练身份及确认顺序，不依赖原对象" passed after 11.256 seconds.
+􁁛  Test "从未到达过 Watch 的旧版本晚到也不能改写当前身份，已接收旧版亦不能复活" with 2 test cases passed after 11.259 seconds.
+􁁛  Test "未同步的所有状态均无开始入口" with 3 test cases passed after 11.259 seconds.
+􁁛  Test "G02 App 配置镜像且训练页无阶段切换按钮或命令" passed after 11.260 seconds.
+􁁛  Test "D03/D04 分类覆盖全部128条，别名搜索与含糊候选不默认首项" passed after 11.260 seconds.
+􁁛  Test "D04 选择器无自建入口，完整身份常显，三处入口复用内置选择器" passed after 11.260 seconds.
+􁁛  Test "P-04 空中断保留在日期列表，显示计数规则待确认且小计不冒充全月" passed after 11.260 seconds.
+􁁛  Test "分享图使用完整详情内容，高度由底部卡片决定" passed after 11.260 seconds.
+􁁛  Test "D09/D10 年月无默认且不含日，完整才可使用，清空只改资料草稿" passed after 11.260 seconds.
+􁁛  Test "中断健康展示没有已保存分支；正常记录仅明确 saved 才显示成功" passed after 11.260 seconds.
+􁁛  Test "跨月详情与月历使用 T04 开始月归属，不拆成两次" passed after 11.260 seconds.
+􁁛  Test "D01/D02 首启不请求权限，拒绝后只指向系统设置，模型训练仅设置入口" passed after 11.260 seconds.
+􁁛  Test "关键视图 accessibility3/4/5 在手机与手表宽度、浅深色渲染后状态文字仍完整存在" with 6 test cases passed after 11.260 seconds.
+􁁛  Test "源码结构保证断线与暂停斜纹标签，UI 不读取原始样本重算统计" passed after 11.260 seconds.
+􁁛  Test "能量各状态具名显示，缺失不变为零" with 3 test cases passed after 11.260 seconds.
+􁁛  Test "逐部分资料不足即使没有建议文本也展示，其他部分保持空白" passed after 11.260 seconds.
+􁁛  Test "纵轴按有效读数两端留白并四等分，排除暂停异常读数" passed after 11.260 seconds.
+􁁛  Test "同日多次分别进入列表，月度一天两次并保留部分热量状态" passed after 11.260 seconds.
+􁁛  Test "G03/G04/G07 维护、持久待处理与健康增量均接实际 App 入口" passed after 11.260 seconds.
+􁁛  Test "D05 删除确认含联动说明且只有明确状态可报告健康已删除" passed after 11.260 seconds.
+􁁛  Test "详情直接消费 T04 输出，缺失分组暂停阶段与不完整状态不丢弃" passed after 11.260 seconds.
+􁁛  Test "建议依据只展示实际快照，原要求与个人建议分开" passed after 11.260 seconds.
+􁁛  Test "渲染字形断言能检测缺失或被截断的状态，而非只检查图片非空" passed after 11.260 seconds.
+􁁛  Test "真实 App 与 Action intent 汇入同一屏幕命令入口；界面无另一份训练状态" passed after 11.260 seconds.
+􁁛  Test "复盘组件在浅深色和辅助字号可渲染，输出虚构视觉样例" with 2 test cases passed after 11.260 seconds.
+􁁛  Test "043 三部分合并卡与旧版整体建议：深浅色、长文字、辅助字号" with 4 test cases passed after 11.260 seconds.
+􁁛  Test "D07 导出未确认写出不报成功，失败与取消不沿用上次成功" passed after 11.260 seconds.
+􁁛  Test "某部分没有建议时不出现孤立说明；过期建议保留提醒" passed after 11.260 seconds.
+􁁛  Test "真实组合根连到持久确认入口，普通启动与系统恢复分别调度" passed after 11.259 seconds.
+􁁛  Test "触控标签实际渲染范围至少 iPhone 44 pt、Watch 52 pt" passed after 11.260 seconds.
+􁁛  Test "没有课表、旧就绪标签但未核实身份、全空课表均不能开始" passed after 11.260 seconds.
+􁁛  Test "全缺心率仍传递 noData 与 incomplete，不伪造汇总" passed after 11.260 seconds.
+􁁛  Test "D08 独立导入结果页逐项呈现，成功落盘后才导航" passed after 11.260 seconds.
+􁁛  Test "关键状态显式 accessibilityLabel 绑定且包含状态词" passed after 11.260 seconds.
+􁁛  Test "完成导航覆盖正常结束、恢复直接完成、冷启动与中断" passed after 11.260 seconds.
+􁁛  Suite GapsAppWiringTests passed after 11.260 seconds.
+􁁛  Suite "T20 V-07 辅助字号与可朗读状态" passed after 11.260 seconds.
+􁁛  Suite "T19 五项已裁决流程" passed after 11.260 seconds.
+􁁛  Suite "T14 展示保留统计口径和状态" passed after 11.260 seconds.
+􁁛  Test "当前身份落盘失败不回执；身份已写而 T06 接收写入失败时重启可安全续接" passed after 11.260 seconds.
+􁁛  Test "手机拒绝非当前与已退役版本，不给旧备份或任意包创建更高顺序" passed after 11.260 seconds.
+􁁛  Test "Watch 按钮标签在普通和辅助字号下的渲染尺寸至少 52 pt" with 2 test cases passed after 11.260 seconds.
+􁁛  Suite WatchPreparationTests passed after 11.261 seconds.
+􁁛  Test "设备尚未确认暂停时仍显示原状态；重复操作不提前生成界面状态" passed after 11.261 seconds.
+􁁛  Suite WatchWorkoutViewTests passed after 11.261 seconds.
+􁁛  Test run with 66 tests in 9 suites passed after 11.261 seconds.
+􀟈  Test run started.
+􀄵  Testing Library Version: 2084
+􀄵  Target Platform: arm64e-apple-macos14.0
+􀟈  Suite "T06 必须保证的行为" started.
+􀟈  Suite "T06 故障与防错边界" started.
+􀟈  Suite "T06 异步接收与实例失效" started.
+􀟈  Test "未确认不等于成功：发送与可达不能证明对端已暂停" started.
+􀟈  Test "同步前置：未确认送达前手机和手表均不能开始" started.
+􀟈  Test "旧课表回执不能证明新版已同步" started.
+􀟈  Test "请求送达但回执丢失：保持待确认，既非成功也非失败" started.
+􀟈  Test "预留写失败绝不执行命令；结果写失败/重启后不得再次执行或冒报成功" started.
+􀟈  Test "确定未送达不留队列，重新连通后无自动执行" started.
+􀟈  Test "数据断连/未更新明确区分，不以旧状态或旧实例恢复实时标记" started.
+􀟈  Test "每次镜像重连重新对齐，不沿用旧实例未决操作或旧回执" started.
+􀟈  Test "传输包编码往返保留冻结消息与代次，不支持版本的账本拒绝打开" started.
+􀟈  Test "重复投递幂等：第二次到达不暂停第二次，重建接收器仍去重" started.
+􀟈  Test "手机断连暂停/继续/结束：不排队、恢复后不执行" started.
+􀟈  Test "过期指令：沿用 T02 disposition 拒绝会话/课表不符" started.
+􀟈  Test "重复结束只产生一次结束结论" started.
+􀟈  Test "处理期间换镜像实例：旧操作结果只留账本，不回到新连接" started.
+􀟈  Test "课表与回执同一事务：写入失败不得就绪，重复同步不产生第二次写入" started.
+􀟈  Test "多种错误回执不得确认请求，只有完整关联的回执有效" started.
+􀟈  Test "通道分工：WC 上的训练指令、镜像上的课表不能执行" started.
+􀟈  Test "课表接收成功但回执丢失，手机仍未同步；手表可按已持久收到的课表独立开始" started.
+􀟈  Test "乱序恢复先于暂停：不能把晚到旧暂停执行成最新状态" started.
+􀟈  Test case passing 1 argument command → .resume to "手机断连暂停/继续/结束：不排队、恢复后不执行" started.
+􀟈  Test case passing 1 argument command → .pause to "手机断连暂停/继续/结束：不排队、恢复后不执行" started.
+􀟈  Test case passing 1 argument command → .confirmEnd to "手机断连暂停/继续/结束：不排队、恢复后不执行" started.
+􀟈  Test "发出途中断连：未确认不变成失败，传输销毁在途包，恢复不执行" started.
+􀟈  Test "替换待练版本不能由旧槽冒充，传入历史 acknowledged 也必须重同步" started.
+􀟈  Test "执行等待期间重复投递不二次执行，新命令明确拒绝且不排队" started.
+􁁛  Test "同步前置：未确认送达前手机和手表均不能开始" passed after 0.006 seconds.
+􁁛  Test "旧课表回执不能证明新版已同步" passed after 0.006 seconds.
+􁁛  Test "请求送达但回执丢失：保持待确认，既非成功也非失败" passed after 0.007 seconds.
+􁁛  Test "确定未送达不留队列，重新连通后无自动执行" passed after 0.007 seconds.
+􁁛  Test "每次镜像重连重新对齐，不沿用旧实例未决操作或旧回执" passed after 0.007 seconds.
+􁁛  Test "未确认不等于成功：发送与可达不能证明对端已暂停" passed after 0.007 seconds.
+􁁛  Test "重复结束只产生一次结束结论" passed after 0.007 seconds.
+􁁛  Test "通道分工：WC 上的训练指令、镜像上的课表不能执行" passed after 0.007 seconds.
+􁁛  Test "过期指令：沿用 T02 disposition 拒绝会话/课表不符" passed after 0.008 seconds.
+􁁛  Test "乱序恢复先于暂停：不能把晚到旧暂停执行成最新状态" passed after 0.008 seconds.
+􁁛  Test "课表接收成功但回执丢失，手机仍未同步；手表可按已持久收到的课表独立开始" passed after 0.008 seconds.
+􁁛  Test "手机断连暂停/继续/结束：不排队、恢复后不执行" with 3 test cases passed after 0.008 seconds.
+􁁛  Test "重复投递幂等：第二次到达不暂停第二次，重建接收器仍去重" passed after 0.009 seconds.
+􁁛  Suite "T06 必须保证的行为" passed after 0.009 seconds.
+􁁛  Test "课表与回执同一事务：写入失败不得就绪，重复同步不产生第二次写入" passed after 0.009 seconds.
+􁁛  Test "数据断连/未更新明确区分，不以旧状态或旧实例恢复实时标记" passed after 0.009 seconds.
+􁁛  Test "多种错误回执不得确认请求，只有完整关联的回执有效" passed after 0.009 seconds.
+􁁛  Test "传输包编码往返保留冻结消息与代次，不支持版本的账本拒绝打开" passed after 0.009 seconds.
+􁁛  Test "预留写失败绝不执行命令；结果写失败/重启后不得再次执行或冒报成功" passed after 0.009 seconds.
+􁁛  Test "发出途中断连：未确认不变成失败，传输销毁在途包，恢复不执行" passed after 0.009 seconds.
+􁁛  Test "替换待练版本不能由旧槽冒充，传入历史 acknowledged 也必须重同步" passed after 0.009 seconds.
+􁁛  Suite "T06 故障与防错边界" passed after 0.009 seconds.
+􁁛  Test "处理期间换镜像实例：旧操作结果只留账本，不回到新连接" passed after 0.009 seconds.
+􁁛  Test "执行等待期间重复投递不二次执行，新命令明确拒绝且不排队" passed after 0.009 seconds.
+􁁛  Suite "T06 异步接收与实例失效" passed after 0.009 seconds.
+􁁛  Test run with 22 tests in 3 suites passed after 0.009 seconds.
+􀟈  Test run started.
+􀄵  Testing Library Version: 2084
+􀄵  Target Platform: arm64e-apple-macos14.0
+􀟈  Suite "T05 schema、待练与实际存储" started.
+􀟈  Suite G03AbilityMaintenanceTests started.
+􀟈  Suite "T18 设置、独立同意与个人资料" started.
+􀟈  Suite "T05 保存失败、检查点与重启恢复" started.
+􀟈  Suite "T19 持久健康删除事项" started.
+􀟈  Suite "T17 备份与防复活合并" started.
+􀟈  Suite "T16 健康写入与删除" started.
+􀟈  Suite "T19 独立用途说明与资料保存" started.
+􀟈  Suite G07HealthRetryIntegrationTests started.
+􀟈  Suite "T05 实际 SwiftData 存储" started.
+􀟈  Suite G07HealthUpdateTests started.
+􀟈  Suite "T15 补记与独立能力确认" started.
+􀟈  Suite "T08+T11 录入、草稿与解析核对" started.
+􀟈  Suite "T20 Watch → iPhone 完整记录交付" started.
+􀟈  Test "v1 编码与冻结 PersistenceDocument 等价；未知附加字段兼容" started.
+􀟈  Test "上层可直接注入假 TrainingRepository，确定性失败并重建仓储恢复" started.
+􀟈  Test "G03 保存失败或并发修改不冒报成功、不覆盖已有档案" started.
+􀟈  Test "重复身份、已删身份同时存活的数据拒绝打开" started.
+􀟈  Test "不同仓储写入旧快照明确冲突，不覆盖另一份训练" started.
+􀟈  Test "缺失或变化的服务收据不能复用旧授权" started.
+􀟈  Test "草稿槽、图片逻辑引用、待练槽及已使用课表状态一起持久化，不写原图" started.
+􀟈  Test "未知高版本与旧版明确报错，不降级、不覆写文件" started.
+􀟈  Test "19:00 结束后保存失败，19:05 重试仍只有一条记录且结束时刻不变" started.
+􀟈  Test "重量切换及打开资料后直接完成，不回写换算值也不重新生成建议" started.
+􀟈  Test "连失败状态也写不入时，旧 saving 检查点重启仍待处理，不默认成功" started.
+􀟈  Test "9 月 20 日确认的待练课表重启后跨日可用，保留录入日期和建议，不产生训练" started.
+􀟈  Test "P-05 两种显式选项只影响撤回后的在途建议" started.
+􀟈  Test "部分写入失败回滚，重启读到完整失败记录，重试不重复" started.
+􀟈  Test "检查点完全写不入时仅内存保留，明确重启无保障；本进程仍能重试" started.
+􀟈  Test "五项可清空，不填性别不推定；授权后请求仍不带未知身体字段" started.
+􀟈  Test "关闭任一授权保留其他用途状态和各自请求行为" started.
+􀟈  Test "稍后处理状态写入失败仍保留内存入口，并如实说明磁盘状态较旧" started.
+􀟈  Test "保存失败不冒报成功，不放行新授权或改写资料" started.
+􀟈  Test "稍后处理后离开并重启仍可查询待处理、重试，不等于保存或删除" started.
+􀟈  Test "暂停 AI 保留旧建议、依据未更新及历史；晚到结果不写回" started.
+􀟈  Test "重复完成结果与重复重试幂等；同身份不同结论不能覆盖结束时间" started.
+􀟈  Test "G03 手动新建/原位纠错/删除当前后未设置且不回退历史；重启可主动选历史" started.
+􀟈  Test "备份排除未保存记录、草稿和临时图片，不删除源草稿" started.
+􀟈  Test "服务收据真实文件往返；暂停状态重启仍保留，备份不携带同意" started.
+􀟈  Test "备份入口保留旧建议，导入结果逐项展示已有/已使用课表与冲突跳过原因" started.
+􀟈  Test "既有库全空个人资料仍保留本机；只有新库恢复整份资料" started.
+􀟈  Test "从未设置仅恢复明确有效当前选择，不从历史自动挑选" started.
+􀟈  Test "T03 确认结束结果先入检查点，保存失败及稍后重试均不让状态机重新计时" started.
+􀟈  Test "无效数字/年月保留输入供修改，不静默转成空或默认值" started.
+􀟈  Test "当前能力冲突保留本机，另一有效记录进入历史" started.
+􀟈  Test "首次检查点失败后救援检查点保留失败状态，不能直接跳过为成功" started.
+􀟈  Test "D06 App删除且健康失败后重开仓储仍可重试，不恢复训练或误报完成" started.
+􀟈  Test "正式保存前结束结论已持久化；仅检查点成功不冒报已保存" started.
+􀟈  Test "部分写入不破坏已有待练内容，重启仍保留完整旧版本" started.
+􀟈  Test "损坏内容与读取错误不能伪装新库或空记录" started.
+􀟈  Test "无密码仍拒绝损坏、不兼容与非法备份，原库不变" started.
+􀟈  Test "训练和能力同记录冲突保留本机，结果逐项说明" started.
+􀟈  Test "已有待练保留本机，跳过另一份并说明" started.
+􀟈  Test "已使用及已替换课表在空首页也不复活" started.
+􀟈  Test "D10 出生年月面板清空不保存，外层完成保存且不改变四项同意" started.
+􀟈  Test "无法恢复的中断保留可靠截止、分段、暂停及缺失，另开记录不覆盖" started.
+􀟈  Test "导入待练内容接回同步入口，保留旧建议，不自动上传或开练" started.
+􀟈  Test "已删除训练不复活，墓碑与能力清空状态随备份迁移" started.
+􀟈  Test "D08 重复导入逐项说明，能力入历史不误计跳过，落盘失败无成功结果" started.
+􀟈  Test "正常结束按授权写入，仅确认回执可显示已保存" started.
+􀟈  Test "重复导入幂等，同日不同身份保留两次" started.
+􀟈  Test "无密码备份往返等价，保留曲线阶段暂停缺失能力资料及待练建议" started.
+􀟈  Test "新设备仅知备份时状态，恢复待练必须重新同步且不自动开练" started.
+􀟈  Test "手机断连删除不冒报健康成功，所有者取消补存后才能确认" started.
+􀟈  Test "健康删除失败仍先删 App 并排除统计，保留手动重试" started.
+􀟈  Test "结果不明不冒报成功；重启核对已提交条目而不重写" started.
+􀟈  Test "D01 四项开启互不影响，拒绝也记住同服务已选择，重启不重复询问" started.
+􀟈  Test "导入不补写健康或重建任务；本机已有任务继续有效" started.
+􀟈  Test "删除仅精确关联本 App 条目，不删其他来源或同时间记录" started.
+􀟈  Test "实际存储拒绝旧快照写入，旧数据保持完整" started.
+􀟈  Test "中断记录永不触发健康写入" started.
+􀟈  Test "写权限被拒仍保留 App 记录；设置恢复权限后自动补存" started.
+􀟈  Test "实际文件库关闭后重新建容器，恢复未保存与稍后处理的原结论" started.
+􀟈  Test "实际 SwiftData 内存容器写入后从新仓储读回等价文档" started.
+􀟈  Test "本机主动删除造成的未设置保持，旧值与历史均不提升" started.
+􀟈  Test "保存等待期间删除，晚到成功被清理且不复活" started.
+􀟈  Test "删除后单独确认的能力及当前选择保留" started.
+􀟈  Test "明确写入失败自动补存，不生成重复健康条目" started.
+􀟈  Test "错误的 workout UUID 不匹配，不触碰健康条目" started.
+􀟈  Test "结果未知且查不到不证明不存在，不重写" started.
+􀟈  Test "D01 同意落盘失败不跳过首次说明，也不开放发送" started.
+􀟈  Test "健康成功后本机提交失败，重启核对/提交状态不重写" started.
+􀟈  Test "G07 健康写入结果未知先保持待确认，核对补存成功后才增量回传" started.
+􀟈  Test "删除墓碑落盘失败不调用健康，不误报 App 已删" started.
+􀟈  Test "关联无法确认不冒报健康已删除" started.
+􀟈  Test case passing 1 argument version → 99 to "未知高版本与旧版明确报错，不降级、不覆写文件" started.
+􀟈  Test case passing 1 argument version → 0 to "未知高版本与旧版明确报错，不降级、不覆写文件" started.
+􀟈  Test case passing 1 argument finish → true to "P-05 两种显式选项只影响撤回后的在途建议" started.
+􀟈  Test "写入预留落盘失败不得调用健康" started.
+􀟈  Test "删除明确未提交的补存任务，取消后不再补写" started.
+􀟈  Test case passing 1 argument finish → false to "P-05 两种显式选项只影响撤回后的在途建议" started.
+􀟈  Test "G07 增量先到、落盘失败、身份错误都不确认；删除记录不复活" started.
+􀟈  Test case passing 2 arguments purpose → .courseParsing, bits → 2 to "关闭任一授权保留其他用途状态和各自请求行为" started.
+􀟈  Test case passing 2 arguments purpose → .courseParsing, bits → 6 to "关闭任一授权保留其他用途状态和各自请求行为" started.
+􀟈  Test case passing 2 arguments purpose → .courseParsing, bits → 1 to "关闭任一授权保留其他用途状态和各自请求行为" started.
+􀟈  Test case passing 2 arguments purpose → .courseParsing, bits → 5 to "关闭任一授权保留其他用途状态和各自请求行为" started.
+􀟈  Test case passing 2 arguments purpose → .courseParsing, bits → 7 to "关闭任一授权保留其他用途状态和各自请求行为" started.
+􀟈  Test case passing 1 argument version → 2 to "未知高版本与旧版明确报错，不降级、不覆写文件" started.
+􀟈  Test case passing 2 arguments purpose → .courseParsing, bits → 8 to "关闭任一授权保留其他用途状态和各自请求行为" started.
+􀟈  Test case passing 2 arguments purpose → .courseParsing, bits → 3 to "关闭任一授权保留其他用途状态和各自请求行为" started.
+􀟈  Test case passing 2 arguments purpose → .courseParsing, bits → 4 to "关闭任一授权保留其他用途状态和各自请求行为" started.
+􀟈  Test "G07 未确认健康状态不回传成功；补存确认后增量更新手机且保留补记" started.
+􀟈  Test "文字候选整批保存失败或并发档案变化均不部分更新，补记保持已保存" started.
+􀟈  Test "编辑落盘失败不冒报已保存，阻止确认，可重试保留原输入" started.
+􀟈  Test case passing 2 arguments purpose → .courseParsing, bits → 0 to "关闭任一授权保留其他用途状态和各自请求行为" started.
+􀟈  Test case passing 2 arguments purpose → .courseParsing, bits → 9 to "关闭任一授权保留其他用途状态和各自请求行为" started.
+􀟈  Test "只保存补记不改变能力档案，也不改变原课表建议过程和统计" started.
+􀟈  Test "冲突候选：50/60 不预选，未解决不能确认；候选跨重启保留，用户选择后才入文字" started.
+􀟈  Test "保存失败：确认／放弃事务失败均保留草稿与图片，不覆盖旧课表、不发同步" started.
+􀟈  Test "补记写入失败不发布成功或触动能力，可重试" started.
+􀟈  Test "能力确认写入失败不发布部分档案，补记保持已保存，可重试" started.
+􀟈  Test "AI 关联草稿可恢复、整份确认后持久化；单位核对保留、改文清除" started.
+􀟈  Test case passing 2 arguments purpose → .courseParsing, bits → 11 to "关闭任一授权保留其他用途状态和各自请求行为" started.
+􀟈  Test "取消能力核对保留补记；未选候选不能确认" started.
+􀟈  Test "未勾选项目不写入，空补记可保存且不生成成绩统计" started.
+􀟈  Test "宽松解析先入草稿：双语合并与省略杂字可编辑，确认前不替换或同步，空内容不能确认" started.
+􀟈  Test "手动录入：解析失败后无需解析成功即可三框编辑、确认及同步" started.
+􀟈  Test "成功落盘：匹配 applied 回执后 Watch 才显示已同步，完整曲线分段与快照不丢失" started.
+􀟈  Test case passing 2 arguments purpose → .courseParsing, bits → 10 to "关闭任一授权保留其他用途状态和各自请求行为" started.
+􀟈  Test "主动选择与加入候选均不更新，只有核对确认才更新" started.
+􀟈  Test "重新录入：核对或解析失败保留甲；确认整份替换乙，不混入甲，旧版退休" started.
+􀟈  Test case passing 2 arguments purpose → .courseParsing, bits → 13 to "关闭任一授权保留其他用途状态和各自请求行为" started.
+􀟈  Test "伪造或不匹配回执不能冒报同步；确认状态落盘失败也可重试" started.
+􀟈  Test "重复幂等：重复包、回执丢失后的新消息及重启都只有一条训练，手机补记不被覆盖" started.
+􀟈  Test "明确重复同一位置只保留一次；不同阶段的正常重复保留，多图组成一份课表" started.
+􀟈  Test case passing 2 arguments purpose → .courseParsing, bits → 14 to "关闭任一授权保留其他用途状态和各自请求行为" started.
+􀟈  Test "原图不留存：确认成功清理全部副本（含移除图），原文件不受影响，无图片进入正式编码" started.
+􀟈  Test "同步回执：只有 T06 匹配回执才保存已同步，断连失败不回滚确认或恢复图片" started.
+􀟈  Test "无法确定重复可显式全部保留，不能自动删正常组" started.
+􀟈  Test case passing 2 arguments purpose → .courseParsing, bits → 15 to "关闭任一授权保留其他用途状态和各自请求行为" started.
+􀟈  Test "并发补记和能力核对拒绝覆盖较新值" started.
+􀟈  Test "修改补记不联动已确认能力；再次主动确认保留旧能力与日期" started.
+􀟈  Test "再次确认不重复同步或创建记录；全空文本不允许生成正式课表" started.
+􀟈  Test case passing 2 arguments purpose → .courseParsing, bits → 12 to "关闭任一授权保留其他用途状态和各自请求行为" started.
+􀟈  Test "待交付快照写失败不发送；历史多条记录独立保留，后续健康更新不修改重试 payload" started.
+􀟈  Test "确认才同步：解析为 80 后修改为 50，只有确认的 50 发给 Watch" started.
+􀟈  Test "三分类：只有力量／技巧、WOD、素质；空分类不生成第四部分" started.
+􀟈  Test case passing 1 argument reason → .used to "已使用及已替换课表在空首页也不复活" started.
+􀟈  Test case passing 1 argument reason → .replaced to "已使用及已替换课表在空首页也不复活" started.
+􀟈  Test "断连与回执丢失保持未同步/待确认，重连不自动重发，手动重试幂等" started.
+􀟈  Test "图片上限：3 张相册＋2 张相机；第 6 张被拒且原 5 张不变；移除后可补选" started.
+􀟈  Test "用户核对的动作关联才传 T12；文本改变后旧关联失效" started.
+􀟈  Test "草稿清理：普通离开与取消不清理，明确放弃才清理且保留待练甲" started.
+􀟈  Test case passing 2 arguments purpose → .courseParsing, bits → 16 to "关闭任一授权保留其他用途状态和各自请求行为" started.
+􀟈  Test case passing 2 arguments purpose → .courseParsing, bits → 17 to "关闭任一授权保留其他用途状态和各自请求行为" started.
+􀟈  Test "手机回执账本写失败后以持久记录恢复，不覆盖补记、不重复 stage 记录" started.
+􀟈  Test "中断记录同样交付，健康不适用且保持最后可靠截止、不补未知尾部" started.
+􀟈  Test "已有课表单独关联不改变原文分类；手动编辑使晚到结果失效" started.
+􀟈  Test "跨日恢复保留录入日与草稿文字，录入不产生当日训练" started.
+􀟈  Test case passing 2 arguments purpose → .courseParsing, bits → 18 to "关闭任一授权保留其他用途状态和各自请求行为" started.
+􀟈  Test "核对页修改目标替换旧候选，不静默确认原来的次数" started.
+􀟈  Test case passing 2 arguments purpose → .courseParsing, bits → 21 to "关闭任一授权保留其他用途状态和各自请求行为" started.
+􀟈  Test "清理失败明确提示，重启仅清理已确认／放弃的遗留目录，不清理活跃草稿" started.
+􀟈  Test case passing 2 arguments purpose → .courseParsing, bits → 19 to "关闭任一授权保留其他用途状态和各自请求行为" started.
+􀟈  Test case passing 2 arguments purpose → .courseParsing, bits → 20 to "关闭任一授权保留其他用途状态和各自请求行为" started.
+􀟈  Test "同身份不同完整记录拒绝，不覆盖首条结果；错误会话不会得到 applied" started.
+􀟈  Test case passing 2 arguments purpose → .courseParsing, bits → 22 to "关闭任一授权保留其他用途状态和各自请求行为" started.
+􀟈  Test "取消在途解析后返回不覆盖原草稿；改为手动填写也隔离晚到结果" started.
+􀟈  Test case passing 2 arguments purpose → .courseParsing, bits → 25 to "关闭任一授权保留其他用途状态和各自请求行为" started.
+􀟈  Test "单草稿：再次录入不可覆盖；取消后原草稿图片和修改仍在，重启可继续" started.
+􀟈  Test "待练直接编辑：取消保留旧版；再次确认保留身份生成新版本并重新同步，不沿用旧已同步" started.
+􀟈  Test case passing 2 arguments purpose → .courseParsing, bits → 26 to "关闭任一授权保留其他用途状态和各自请求行为" started.
+􀟈  Test "失败保留可重试：手机落盘失败不回成功，Watch 重启仍有完整记录并可主动重试" started.
+􀟈  Test "缺单位：前蹲 60 原文确认，单位未明确传到正式课表、T06 报文与训练快照" started.
+􀟈  Test "草稿不越权：录入编辑不会替换待练课表、不会同步或生成训练记录／建议" started.
+􀟈  Test case passing 2 arguments purpose → .courseParsing, bits → 27 to "关闭任一授权保留其他用途状态和各自请求行为" started.
+􀟈  Test "并发本机状态改变：原课表已使用／替换时禁止草稿覆盖，保留草稿供核对" started.
+􀟈  Test case passing 2 arguments purpose → .courseParsing, bits → 24 to "关闭任一授权保留其他用途状态和各自请求行为" started.
+􀟈  Test case passing 2 arguments purpose → .courseParsing, bits → 23 to "关闭任一授权保留其他用途状态和各自请求行为" started.
+􀟈  Test case passing 2 arguments purpose → .courseParsing, bits → 29 to "关闭任一授权保留其他用途状态和各自请求行为" started.
+􀟈  Test case passing 2 arguments purpose → .courseParsing, bits → 31 to "关闭任一授权保留其他用途状态和各自请求行为" started.
+􀟈  Test case passing 1 argument purpose → .abilityRecommendations to "D01 同意落盘失败不跳过首次说明，也不开放发送" started.
+􀟈  Test case passing 2 arguments purpose → .abilityParsing, bits → 0 to "关闭任一授权保留其他用途状态和各自请求行为" started.
+􀟈  Test case passing 1 argument journalFails → false to "健康成功后本机提交失败，重启核对/提交状态不重写" started.
+􀟈  Test case passing 2 arguments purpose → .abilityParsing, bits → 1 to "关闭任一授权保留其他用途状态和各自请求行为" started.
+􀟈  Test case passing 2 arguments purpose → .courseParsing, bits → 28 to "关闭任一授权保留其他用途状态和各自请求行为" started.
+􀟈  Test case passing 2 arguments purpose → .abilityParsing, bits → 3 to "关闭任一授权保留其他用途状态和各自请求行为" started.
+􀟈  Test case passing 2 arguments purpose → .abilityParsing, bits → 2 to "关闭任一授权保留其他用途状态和各自请求行为" started.
+􀟈  Test case passing 2 arguments purpose → .courseParsing, bits → 30 to "关闭任一授权保留其他用途状态和各自请求行为" started.
+􀟈  Test case passing 1 argument journalFails → true to "健康成功后本机提交失败，重启核对/提交状态不重写" started.
+􀟈  Test case passing 2 arguments purpose → .abilityParsing, bits → 5 to "关闭任一授权保留其他用途状态和各自请求行为" started.
+􀟈  Test case passing 2 arguments purpose → .abilityParsing, bits → 4 to "关闭任一授权保留其他用途状态和各自请求行为" started.
+􀟈  Test case passing 1 argument purpose → .abilityParsing to "D01 同意落盘失败不跳过首次说明，也不开放发送" started.
+􀟈  Test "恢复资料缺失不忽略候选，保持草稿并阻止确认" started.
+􀟈  Test case passing 2 arguments purpose → .abilityParsing, bits → 7 to "关闭任一授权保留其他用途状态和各自请求行为" started.
+􀟈  Test case passing 2 arguments purpose → .abilityParsing, bits → 10 to "关闭任一授权保留其他用途状态和各自请求行为" started.
+􀟈  Test case passing 2 arguments purpose → .abilityParsing, bits → 9 to "关闭任一授权保留其他用途状态和各自请求行为" started.
+􀟈  Test case passing 2 arguments purpose → .abilityParsing, bits → 13 to "关闭任一授权保留其他用途状态和各自请求行为" started.
+􀟈  Test case passing 2 arguments purpose → .abilityParsing, bits → 8 to "关闭任一授权保留其他用途状态和各自请求行为" started.
+􀟈  Test case passing 2 arguments purpose → .abilityParsing, bits → 11 to "关闭任一授权保留其他用途状态和各自请求行为" started.
+􀟈  Test case passing 2 arguments purpose → .abilityParsing, bits → 18 to "关闭任一授权保留其他用途状态和各自请求行为" started.
+􀟈  Test case passing 2 arguments purpose → .abilityParsing, bits → 22 to "关闭任一授权保留其他用途状态和各自请求行为" started.
+􀟈  Test case passing 2 arguments purpose → .abilityParsing, bits → 6 to "关闭任一授权保留其他用途状态和各自请求行为" started.
+􀟈  Test case passing 2 arguments purpose → .abilityParsing, bits → 19 to "关闭任一授权保留其他用途状态和各自请求行为" started.
+􀟈  Test case passing 2 arguments purpose → .abilityParsing, bits → 17 to "关闭任一授权保留其他用途状态和各自请求行为" started.
+􀟈  Test case passing 2 arguments purpose → .abilityParsing, bits → 27 to "关闭任一授权保留其他用途状态和各自请求行为" started.
+􀟈  Test case passing 2 arguments purpose → .abilityParsing, bits → 12 to "关闭任一授权保留其他用途状态和各自请求行为" started.
+􀟈  Test case passing 2 arguments purpose → .abilityParsing, bits → 29 to "关闭任一授权保留其他用途状态和各自请求行为" started.
+􀟈  Test case passing 2 arguments purpose → .abilityParsing, bits → 30 to "关闭任一授权保留其他用途状态和各自请求行为" started.
+􀟈  Test case passing 2 arguments purpose → .abilityParsing, bits → 28 to "关闭任一授权保留其他用途状态和各自请求行为" started.
+􀟈  Test case passing 2 arguments purpose → .abilityParsing, bits → 24 to "关闭任一授权保留其他用途状态和各自请求行为" started.
+􀟈  Test case passing 2 arguments purpose → .abilityRecommendations, bits → 1 to "关闭任一授权保留其他用途状态和各自请求行为" started.
+􀟈  Test case passing 2 arguments purpose → .abilityParsing, bits → 25 to "关闭任一授权保留其他用途状态和各自请求行为" started.
+􀟈  Test case passing 2 arguments purpose → .abilityRecommendations, bits → 5 to "关闭任一授权保留其他用途状态和各自请求行为" started.
+􀟈  Test case passing 2 arguments purpose → .abilityParsing, bits → 31 to "关闭任一授权保留其他用途状态和各自请求行为" started.
+􀟈  Test case passing 2 arguments purpose → .abilityRecommendations, bits → 0 to "关闭任一授权保留其他用途状态和各自请求行为" started.
+􀟈  Test case passing 2 arguments purpose → .abilityParsing, bits → 20 to "关闭任一授权保留其他用途状态和各自请求行为" started.
+􀟈  Test case passing 2 arguments purpose → .abilityRecommendations, bits → 6 to "关闭任一授权保留其他用途状态和各自请求行为" started.
+􀟈  Test case passing 2 arguments purpose → .abilityParsing, bits → 21 to "关闭任一授权保留其他用途状态和各自请求行为" started.
+􀟈  Test case passing 2 arguments purpose → .abilityParsing, bits → 14 to "关闭任一授权保留其他用途状态和各自请求行为" started.
+􀟈  Test case passing 2 arguments purpose → .abilityRecommendations, bits → 9 to "关闭任一授权保留其他用途状态和各自请求行为" started.
+􀟈  Test case passing 2 arguments purpose → .abilityParsing, bits → 15 to "关闭任一授权保留其他用途状态和各自请求行为" started.
+􀟈  Test case passing 2 arguments purpose → .abilityRecommendations, bits → 12 to "关闭任一授权保留其他用途状态和各自请求行为" started.
+􀟈  Test case passing 2 arguments purpose → .abilityParsing, bits → 16 to "关闭任一授权保留其他用途状态和各自请求行为" started.
+􀟈  Test case passing 2 arguments purpose → .abilityRecommendations, bits → 11 to "关闭任一授权保留其他用途状态和各自请求行为" started.
+􀟈  Test case passing 2 arguments purpose → .abilityRecommendations, bits → 14 to "关闭任一授权保留其他用途状态和各自请求行为" started.
+􀟈  Test case passing 2 arguments purpose → .abilityRecommendations, bits → 8 to "关闭任一授权保留其他用途状态和各自请求行为" started.
+􀟈  Test case passing 2 arguments purpose → .abilityRecommendations, bits → 7 to "关闭任一授权保留其他用途状态和各自请求行为" started.
+􀟈  Test case passing 2 arguments purpose → .abilityRecommendations, bits → 3 to "关闭任一授权保留其他用途状态和各自请求行为" started.
+􀟈  Test case passing 2 arguments purpose → .abilityRecommendations, bits → 16 to "关闭任一授权保留其他用途状态和各自请求行为" started.
+􀟈  Test case passing 2 arguments purpose → .abilityRecommendations, bits → 13 to "关闭任一授权保留其他用途状态和各自请求行为" started.
+􀟈  Test case passing 2 arguments purpose → .abilityRecommendations, bits → 4 to "关闭任一授权保留其他用途状态和各自请求行为" started.
+􀟈  Test case passing 2 arguments purpose → .abilityRecommendations, bits → 21 to "关闭任一授权保留其他用途状态和各自请求行为" started.
+􀟈  Test case passing 2 arguments purpose → .abilityRecommendations, bits → 10 to "关闭任一授权保留其他用途状态和各自请求行为" started.
+􀟈  Test case passing 2 arguments purpose → .abilityRecommendations, bits → 23 to "关闭任一授权保留其他用途状态和各自请求行为" started.
+􀟈  Test case passing 2 arguments purpose → .abilityRecommendations, bits → 18 to "关闭任一授权保留其他用途状态和各自请求行为" started.
+􀟈  Test case passing 2 arguments purpose → .abilityRecommendations, bits → 20 to "关闭任一授权保留其他用途状态和各自请求行为" started.
+􀟈  Test case passing 2 arguments purpose → .abilityRecommendations, bits → 24 to "关闭任一授权保留其他用途状态和各自请求行为" started.
+􀟈  Test case passing 2 arguments purpose → .abilityRecommendations, bits → 25 to "关闭任一授权保留其他用途状态和各自请求行为" started.
+􀟈  Test case passing 2 arguments purpose → .abilityRecommendations, bits → 17 to "关闭任一授权保留其他用途状态和各自请求行为" started.
+􀟈  Test case passing 2 arguments purpose → .abilityRecommendations, bits → 26 to "关闭任一授权保留其他用途状态和各自请求行为" started.
+􀟈  Test case passing 2 arguments purpose → .abilityRecommendations, bits → 22 to "关闭任一授权保留其他用途状态和各自请求行为" started.
+􀟈  Test case passing 2 arguments purpose → .abilityRecommendations, bits → 19 to "关闭任一授权保留其他用途状态和各自请求行为" started.
+􀟈  Test case passing 2 arguments purpose → .abilityRecommendations, bits → 28 to "关闭任一授权保留其他用途状态和各自请求行为" started.
+􀟈  Test case passing 2 arguments purpose → .abilityRecommendations, bits → 29 to "关闭任一授权保留其他用途状态和各自请求行为" started.
+􀟈  Test case passing 2 arguments purpose → .abilityRecommendations, bits → 2 to "关闭任一授权保留其他用途状态和各自请求行为" started.
+􀟈  Test case passing 1 argument outcome → .fail to "补记写入失败不发布成功或触动能力，可重试" started.
+􀟈  Test case passing 2 arguments purpose → .bodyInformation, bits → 2 to "关闭任一授权保留其他用途状态和各自请求行为" started.
+􀟈  Test case passing 2 arguments purpose → .bodyInformation, bits → 1 to "关闭任一授权保留其他用途状态和各自请求行为" started.
+􀟈  Test case passing 2 arguments purpose → .bodyInformation, bits → 3 to "关闭任一授权保留其他用途状态和各自请求行为" started.
+􀟈  Test case passing 2 arguments purpose → .abilityRecommendations, bits → 31 to "关闭任一授权保留其他用途状态和各自请求行为" started.
+􀟈  Test case passing 1 argument outcome → .partialWrite to "补记写入失败不发布成功或触动能力，可重试" started.
+􀟈  Test case passing 2 arguments purpose → .bodyInformation, bits → 8 to "关闭任一授权保留其他用途状态和各自请求行为" started.
+􀟈  Test case passing 2 arguments purpose → .bodyInformation, bits → 4 to "关闭任一授权保留其他用途状态和各自请求行为" started.
+􀟈  Test case passing 2 arguments purpose → .abilityParsing, bits → 26 to "关闭任一授权保留其他用途状态和各自请求行为" started.
+􀟈  Test case passing 2 arguments purpose → .bodyInformation, bits → 11 to "关闭任一授权保留其他用途状态和各自请求行为" started.
+􀟈  Test case passing 2 arguments purpose → .bodyInformation, bits → 6 to "关闭任一授权保留其他用途状态和各自请求行为" started.
+􀟈  Test case passing 2 arguments purpose → .bodyInformation, bits → 14 to "关闭任一授权保留其他用途状态和各自请求行为" started.
+􀟈  Test case passing 2 arguments purpose → .bodyInformation, bits → 15 to "关闭任一授权保留其他用途状态和各自请求行为" started.
+􀟈  Test case passing 2 arguments purpose → .bodyInformation, bits → 5 to "关闭任一授权保留其他用途状态和各自请求行为" started.
+􀟈  Test case passing 2 arguments purpose → .bodyInformation, bits → 10 to "关闭任一授权保留其他用途状态和各自请求行为" started.
+􀟈  Test case passing 2 arguments purpose → .bodyInformation, bits → 16 to "关闭任一授权保留其他用途状态和各自请求行为" started.
+􀟈  Test case passing 2 arguments purpose → .bodyInformation, bits → 9 to "关闭任一授权保留其他用途状态和各自请求行为" started.
+􀟈  Test case passing 2 arguments purpose → .bodyInformation, bits → 18 to "关闭任一授权保留其他用途状态和各自请求行为" started.
+􀟈  Test case passing 2 arguments purpose → .bodyInformation, bits → 17 to "关闭任一授权保留其他用途状态和各自请求行为" started.
+􀟈  Test case passing 2 arguments purpose → .abilityParsing, bits → 23 to "关闭任一授权保留其他用途状态和各自请求行为" started.
+􀟈  Test case passing 2 arguments purpose → .bodyInformation, bits → 12 to "关闭任一授权保留其他用途状态和各自请求行为" started.
+􀟈  Test case passing 2 arguments purpose → .abilityRecommendations, bits → 30 to "关闭任一授权保留其他用途状态和各自请求行为" started.
+􀟈  Test case passing 2 arguments purpose → .bodyInformation, bits → 22 to "关闭任一授权保留其他用途状态和各自请求行为" started.
+􀟈  Test case passing 2 arguments purpose → .abilityRecommendations, bits → 15 to "关闭任一授权保留其他用途状态和各自请求行为" started.
+􀟈  Test case passing 2 arguments purpose → .bodyInformation, bits → 23 to "关闭任一授权保留其他用途状态和各自请求行为" started.
+􀟈  Test case passing 2 arguments purpose → .bodyInformation, bits → 13 to "关闭任一授权保留其他用途状态和各自请求行为" started.
+􀟈  Test case passing 2 arguments purpose → .bodyInformation, bits → 26 to "关闭任一授权保留其他用途状态和各自请求行为" started.
+􀟈  Test case passing 2 arguments purpose → .bodyInformation, bits → 25 to "关闭任一授权保留其他用途状态和各自请求行为" started.
+􀟈  Test case passing 2 arguments purpose → .bodyInformation, bits → 20 to "关闭任一授权保留其他用途状态和各自请求行为" started.
+􀟈  Test case passing 2 arguments purpose → .bodyInformation, bits → 30 to "关闭任一授权保留其他用途状态和各自请求行为" started.
+􀟈  Test case passing 2 arguments purpose → .bodyInformation, bits → 31 to "关闭任一授权保留其他用途状态和各自请求行为" started.
+􀟈  Test case passing 2 arguments purpose → .bodyInformation, bits → 0 to "关闭任一授权保留其他用途状态和各自请求行为" started.
+􀟈  Test case passing 2 arguments purpose → .bodyInformation, bits → 29 to "关闭任一授权保留其他用途状态和各自请求行为" started.
+􀟈  Test case passing 2 arguments purpose → .bodyInformation, bits → 7 to "关闭任一授权保留其他用途状态和各自请求行为" started.
+􀟈  Test case passing 2 arguments purpose → .providerModelTraining, bits → 0 to "关闭任一授权保留其他用途状态和各自请求行为" started.
+􀟈  Test case passing 2 arguments purpose → .bodyInformation, bits → 21 to "关闭任一授权保留其他用途状态和各自请求行为" started.
+􀟈  Test case passing 2 arguments purpose → .providerModelTraining, bits → 2 to "关闭任一授权保留其他用途状态和各自请求行为" started.
+􀟈  Test case passing 2 arguments purpose → .providerModelTraining, bits → 5 to "关闭任一授权保留其他用途状态和各自请求行为" started.
+􀟈  Test case passing 2 arguments purpose → .providerModelTraining, bits → 6 to "关闭任一授权保留其他用途状态和各自请求行为" started.
+􀟈  Test case passing 2 arguments purpose → .providerModelTraining, bits → 7 to "关闭任一授权保留其他用途状态和各自请求行为" started.
+􀟈  Test case passing 2 arguments purpose → .providerModelTraining, bits → 9 to "关闭任一授权保留其他用途状态和各自请求行为" started.
+􀟈  Test case passing 2 arguments purpose → .providerModelTraining, bits → 11 to "关闭任一授权保留其他用途状态和各自请求行为" started.
+􀟈  Test case passing 2 arguments purpose → .providerModelTraining, bits → 3 to "关闭任一授权保留其他用途状态和各自请求行为" started.
+􀟈  Test case passing 2 arguments purpose → .providerModelTraining, bits → 1 to "关闭任一授权保留其他用途状态和各自请求行为" started.
+􀟈  Test case passing 2 arguments purpose → .providerModelTraining, bits → 12 to "关闭任一授权保留其他用途状态和各自请求行为" started.
+􀟈  Test case passing 2 arguments purpose → .bodyInformation, bits → 27 to "关闭任一授权保留其他用途状态和各自请求行为" started.
+􀟈  Test case passing 2 arguments purpose → .bodyInformation, bits → 28 to "关闭任一授权保留其他用途状态和各自请求行为" started.
+􀟈  Test case passing 2 arguments purpose → .providerModelTraining, bits → 13 to "关闭任一授权保留其他用途状态和各自请求行为" started.
+􀟈  Test case passing 2 arguments purpose → .providerModelTraining, bits → 15 to "关闭任一授权保留其他用途状态和各自请求行为" started.
+􀟈  Test case passing 2 arguments purpose → .providerModelTraining, bits → 16 to "关闭任一授权保留其他用途状态和各自请求行为" started.
+􀟈  Test case passing 2 arguments purpose → .providerModelTraining, bits → 18 to "关闭任一授权保留其他用途状态和各自请求行为" started.
+􀟈  Test case passing 2 arguments purpose → .bodyInformation, bits → 19 to "关闭任一授权保留其他用途状态和各自请求行为" started.
+􀟈  Test case passing 2 arguments purpose → .providerModelTraining, bits → 21 to "关闭任一授权保留其他用途状态和各自请求行为" started.
+􀟈  Test case passing 2 arguments purpose → .providerModelTraining, bits → 17 to "关闭任一授权保留其他用途状态和各自请求行为" started.
+􀟈  Test case passing 2 arguments purpose → .providerModelTraining, bits → 22 to "关闭任一授权保留其他用途状态和各自请求行为" started.
+􀟈  Test case passing 2 arguments purpose → .bodyInformation, bits → 24 to "关闭任一授权保留其他用途状态和各自请求行为" started.
+􀟈  Test case passing 2 arguments purpose → .providerModelTraining, bits → 23 to "关闭任一授权保留其他用途状态和各自请求行为" started.
+􀟈  Test case passing 2 arguments purpose → .providerModelTraining, bits → 10 to "关闭任一授权保留其他用途状态和各自请求行为" started.
+􀟈  Test case passing 2 arguments purpose → .providerModelTraining, bits → 25 to "关闭任一授权保留其他用途状态和各自请求行为" started.
+􀟈  Test case passing 2 arguments purpose → .providerModelTraining, bits → 8 to "关闭任一授权保留其他用途状态和各自请求行为" started.
+􀟈  Test case passing 2 arguments purpose → .providerModelTraining, bits → 29 to "关闭任一授权保留其他用途状态和各自请求行为" started.
+􀟈  Test case passing 2 arguments purpose → .providerModelTraining, bits → 30 to "关闭任一授权保留其他用途状态和各自请求行为" started.
+􀟈  Test case passing 2 arguments purpose → .providerModelTraining, bits → 4 to "关闭任一授权保留其他用途状态和各自请求行为" started.
+􀟈  Test case passing 2 arguments purpose → .providerModelTraining, bits → 28 to "关闭任一授权保留其他用途状态和各自请求行为" started.
+􀟈  Test case passing 2 arguments purpose → .providerModelTraining, bits → 27 to "关闭任一授权保留其他用途状态和各自请求行为" started.
+􀟈  Test case passing 2 arguments purpose → .providerModelTraining, bits → 14 to "关闭任一授权保留其他用途状态和各自请求行为" started.
+􀟈  Test case passing 2 arguments purpose → .providerModelTraining, bits → 20 to "关闭任一授权保留其他用途状态和各自请求行为" started.
+􀟈  Test case passing 2 arguments purpose → .providerModelTraining, bits → 24 to "关闭任一授权保留其他用途状态和各自请求行为" started.
+􀟈  Test case passing 2 arguments purpose → .providerModelTraining, bits → 26 to "关闭任一授权保留其他用途状态和各自请求行为" started.
+􀟈  Test case passing 2 arguments purpose → .providerModelTraining, bits → 19 to "关闭任一授权保留其他用途状态和各自请求行为" started.
+􀟈  Test case passing 2 arguments purpose → .providerModelTraining, bits → 31 to "关闭任一授权保留其他用途状态和各自请求行为" started.
+􀟈  Test case passing 2 arguments purpose → .abilityRecommendations, bits → 27 to "关闭任一授权保留其他用途状态和各自请求行为" started.
+􁁛  Test "D06 App删除且健康失败后重开仓储仍可重试，不恢复训练或误报完成" passed after 0.034 seconds.
+􁁛  Suite "T19 持久健康删除事项" passed after 0.034 seconds.
+􁁛  Test "健康删除失败仍先删 App 并排除统计，保留手动重试" passed after 0.039 seconds.
+􁁛  Test "正常结束按授权写入，仅确认回执可显示已保存" passed after 0.040 seconds.
+􁁛  Test "手机断连删除不冒报健康成功，所有者取消补存后才能确认" passed after 0.042 seconds.
+􁁛  Test "结果不明不冒报成功；重启核对已提交条目而不重写" passed after 0.044 seconds.
+􁁛  Test "导入不补写健康或重建任务；本机已有任务继续有效" passed after 0.053 seconds.
+􁁛  Test "中断记录永不触发健康写入" passed after 0.053 seconds.
+􁁛  Test "写权限被拒仍保留 App 记录；设置恢复权限后自动补存" passed after 0.055 seconds.
+􁁛  Test "明确写入失败自动补存，不生成重复健康条目" passed after 0.061 seconds.
+􁁛  Test "删除仅精确关联本 App 条目，不删其他来源或同时间记录" passed after 0.062 seconds.
+􁁛  Test "错误的 workout UUID 不匹配，不触碰健康条目" passed after 0.070 seconds.
+􁁛  Test "关联无法确认不冒报健康已删除" passed after 0.071 seconds.
+􁁛  Test "删除明确未提交的补存任务，取消后不再补写" passed after 0.078 seconds.
+􁁛  Test "G07 健康写入结果未知先保持待确认，核对补存成功后才增量回传" passed after 0.080 seconds.
+􁁛  Suite G07HealthRetryIntegrationTests passed after 0.081 seconds.
+􁁛  Test "删除后单独确认的能力及当前选择保留" passed after 0.087 seconds.
+􁁛  Test "G07 未确认健康状态不回传成功；补存确认后增量更新手机且保留补记" passed after 0.094 seconds.
+􁁛  Test "结果未知且查不到不证明不存在，不重写" passed after 0.102 seconds.
+􁁛  Test "成功落盘：匹配 applied 回执后 Watch 才显示已同步，完整曲线分段与快照不丢失" passed after 0.122 seconds.
+􁁛  Test "重复幂等：重复包、回执丢失后的新消息及重启都只有一条训练，手机补记不被覆盖" passed after 0.140 seconds.
+􁁛  Test "伪造或不匹配回执不能冒报同步；确认状态落盘失败也可重试" passed after 0.140 seconds.
+􁁛  Test "待交付快照写失败不发送；历史多条记录独立保留，后续健康更新不修改重试 payload" passed after 0.156 seconds.
+􁁛  Test "断连与回执丢失保持未同步/待确认，重连不自动重发，手动重试幂等" passed after 0.159 seconds.
+􁁛  Test "中断记录同样交付，健康不适用且保持最后可靠截止、不补未知尾部" passed after 0.164 seconds.
+􁁛  Test "同身份不同完整记录拒绝，不覆盖首条结果；错误会话不会得到 applied" passed after 0.171 seconds.
+CoreData: error: unable to check registration for posting store changed notification
+CoreData: error: unable to check registration for posting store changed notification
+CoreData: error: unable to check registration for posting store changed notification
+CoreData: error: unable to check registration for posting store changed notification
+CoreData: error: unable to check registration for posting store changed notification
+CoreData: error: unable to check registration for posting store changed notification
+CoreData: error: unable to check registration for posting store changed notification
+CoreData: error: unable to check registration for posting store changed notification
+CoreData: error: unable to check registration for posting store changed notification
+􁁛  Test "上层可直接注入假 TrainingRepository，确定性失败并重建仓储恢复" passed after 0.287 seconds.
+􁁛  Test "草稿槽、图片逻辑引用、待练槽及已使用课表状态一起持久化，不写原图" passed after 0.287 seconds.
+􁁛  Test "重复身份、已删身份同时存活的数据拒绝打开" passed after 0.293 seconds.
+􁁛  Test "删除墓碑落盘失败不调用健康，不误报 App 已删" passed after 0.292 seconds.
+CoreData: error: unable to check registration for posting store changed notification
+􁁛  Test "缺失或变化的服务收据不能复用旧授权" passed after 0.294 seconds.
+􁁛  Test "不同仓储写入旧快照明确冲突，不覆盖另一份训练" passed after 0.294 seconds.
+􁁛  Test "v1 编码与冻结 PersistenceDocument 等价；未知附加字段兼容" passed after 0.298 seconds.
+􁁛  Test "9 月 20 日确认的待练课表重启后跨日可用，保留录入日期和建议，不产生训练" passed after 0.298 seconds.
+􁁛  Test "健康成功后本机提交失败，重启核对/提交状态不重写" with 2 test cases passed after 0.298 seconds.
+􁁛  Test "部分写入失败回滚，重启读到完整失败记录，重试不重复" passed after 0.298 seconds.
+􁁛  Test "写入预留落盘失败不得调用健康" passed after 0.304 seconds.
+􁁛  Test "手机回执账本写失败后以持久记录恢复，不覆盖补记、不重复 stage 记录" passed after 0.433 seconds.
+􁁛  Test "失败保留可重试：手机落盘失败不回成功，Watch 重启仍有完整记录并可主动重试" passed after 0.444 seconds.
+􁁛  Suite "T20 Watch → iPhone 完整记录交付" passed after 0.445 seconds.
+􁁛  Test "稍后处理状态写入失败仍保留内存入口，并如实说明磁盘状态较旧" passed after 0.483 seconds.
+􁁛  Test "G03 保存失败或并发修改不冒报成功、不覆盖已有档案" passed after 0.483 seconds.
+􁁛  Test "重复完成结果与重复重试幂等；同身份不同结论不能覆盖结束时间" passed after 0.484 seconds.
+􁁛  Test "保存失败不冒报成功，不放行新授权或改写资料" passed after 0.484 seconds.
+􁁛  Test "P-05 两种显式选项只影响撤回后的在途建议" with 2 test cases passed after 0.484 seconds.
+􁁛  Test "稍后处理后离开并重启仍可查询待处理、重试，不等于保存或删除" passed after 0.484 seconds.
+􁁛  Test "连失败状态也写不入时，旧 saving 检查点重启仍待处理，不默认成功" passed after 0.484 seconds.
+􁁛  Test "备份排除未保存记录、草稿和临时图片，不删除源草稿" passed after 0.484 seconds.
+􁁛  Test "G03 手动新建/原位纠错/删除当前后未设置且不回退历史；重启可主动选历史" passed after 0.484 seconds.
+􁁛  Suite G03AbilityMaintenanceTests passed after 0.484 seconds.
+􁁛  Test "暂停 AI 保留旧建议、依据未更新及历史；晚到结果不写回" passed after 0.484 seconds.
+􁁛  Test "既有库全空个人资料仍保留本机；只有新库恢复整份资料" passed after 0.484 seconds.
+􁁛  Test "未知高版本与旧版明确报错，不降级、不覆写文件" with 3 test cases passed after 0.484 seconds.
+􁁛  Test "无效数字/年月保留输入供修改，不静默转成空或默认值" passed after 0.484 seconds.
+􁁛  Test "从未设置仅恢复明确有效当前选择，不从历史自动挑选" passed after 0.484 seconds.
+􁁛  Test "当前能力冲突保留本机，另一有效记录进入历史" passed after 0.484 seconds.
+􁁛  Test "备份入口保留旧建议，导入结果逐项展示已有/已使用课表与冲突跳过原因" passed after 0.484 seconds.
+􁁛  Test "T03 确认结束结果先入检查点，保存失败及稍后重试均不让状态机重新计时" passed after 0.484 seconds.
+􁁛  Test "服务收据真实文件往返；暂停状态重启仍保留，备份不携带同意" passed after 0.484 seconds.
+􁁛  Test "损坏内容与读取错误不能伪装新库或空记录" passed after 0.484 seconds.
+􁁛  Test "19:00 结束后保存失败，19:05 重试仍只有一条记录且结束时刻不变" passed after 0.484 seconds.
+􁁛  Test "训练和能力同记录冲突保留本机，结果逐项说明" passed after 0.484 seconds.
+􁁛  Test "已有待练保留本机，跳过另一份并说明" passed after 0.484 seconds.
+􁁛  Test "部分写入不破坏已有待练内容，重启仍保留完整旧版本" passed after 0.484 seconds.
+􁁛  Test "已删除训练不复活，墓碑与能力清空状态随备份迁移" passed after 0.484 seconds.
+􁁛  Test "无密码仍拒绝损坏、不兼容与非法备份，原库不变" passed after 0.484 seconds.
+􁁛  Test "已使用及已替换课表在空首页也不复活" with 2 test cases passed after 0.484 seconds.
+􁁛  Test "五项可清空，不填性别不推定；授权后请求仍不带未知身体字段" passed after 0.484 seconds.
+􁁛  Test "正式保存前结束结论已持久化；仅检查点成功不冒报已保存" passed after 0.484 seconds.
+􁁛  Test "重复导入幂等，同日不同身份保留两次" passed after 0.484 seconds.
+􁁛  Test "无法恢复的中断保留可靠截止、分段、暂停及缺失，另开记录不覆盖" passed after 0.484 seconds.
+􁁛  Test "导入待练内容接回同步入口，保留旧建议，不自动上传或开练" passed after 0.484 seconds.
+􁁛  Test "首次检查点失败后救援检查点保留失败状态，不能直接跳过为成功" passed after 0.484 seconds.
+􁁛  Test "D10 出生年月面板清空不保存，外层完成保存且不改变四项同意" passed after 0.484 seconds.
+􁁛  Test "D08 重复导入逐项说明，能力入历史不误计跳过，落盘失败无成功结果" passed after 0.484 seconds.
+􁁛  Test "检查点完全写不入时仅内存保留，明确重启无保障；本进程仍能重试" passed after 0.484 seconds.
+􁁛  Suite "T05 schema、待练与实际存储" passed after 0.485 seconds.
+􁁛  Suite "T05 保存失败、检查点与重启恢复" passed after 0.485 seconds.
+􁁛  Test "新设备仅知备份时状态，恢复待练必须重新同步且不自动开练" passed after 0.484 seconds.
+􁁛  Test "实际 SwiftData 内存容器写入后从新仓储读回等价文档" passed after 0.484 seconds.
+􁁛  Test "无密码备份往返等价，保留曲线阶段暂停缺失能力资料及待练建议" passed after 0.484 seconds.
+􁁛  Test "实际文件库关闭后重新建容器，恢复未保存与稍后处理的原结论" passed after 0.484 seconds.
+􁁛  Test "D01 四项开启互不影响，拒绝也记住同服务已选择，重启不重复询问" passed after 0.484 seconds.
+􁁛  Test "实际存储拒绝旧快照写入，旧数据保持完整" passed after 0.484 seconds.
+􁁛  Suite "T05 实际 SwiftData 存储" passed after 0.485 seconds.
+􁁛  Test "D01 同意落盘失败不跳过首次说明，也不开放发送" with 2 test cases passed after 0.484 seconds.
+􁁛  Suite "T19 独立用途说明与资料保存" passed after 0.485 seconds.
+􁁛  Test "本机主动删除造成的未设置保持，旧值与历史均不提升" passed after 0.484 seconds.
+􁁛  Suite "T17 备份与防复活合并" passed after 0.485 seconds.
+􁁛  Test "G07 增量先到、落盘失败、身份错误都不确认；删除记录不复活" passed after 0.484 seconds.
+􁁛  Suite G07HealthUpdateTests passed after 0.485 seconds.
+􁁛  Test "文字候选整批保存失败或并发档案变化均不部分更新，补记保持已保存" passed after 0.484 seconds.
+􁁛  Test "只保存补记不改变能力档案，也不改变原课表建议过程和统计" passed after 0.484 seconds.
+􁁛  Test "编辑落盘失败不冒报已保存，阻止确认，可重试保留原输入" passed after 0.484 seconds.
+􁁛  Test "能力确认写入失败不发布部分档案，补记保持已保存，可重试" passed after 0.484 seconds.
+􁁛  Test "AI 关联草稿可恢复、整份确认后持久化；单位核对保留、改文清除" passed after 0.493 seconds.
+􁁛  Test "冲突候选：50/60 不预选，未解决不能确认；候选跨重启保留，用户选择后才入文字" passed after 0.494 seconds.
+􁁛  Test "保存失败：确认／放弃事务失败均保留草稿与图片，不覆盖旧课表、不发同步" passed after 0.494 seconds.
+􁁛  Test "宽松解析先入草稿：双语合并与省略杂字可编辑，确认前不替换或同步，空内容不能确认" passed after 0.496 seconds.
+􁁛  Test "手动录入：解析失败后无需解析成功即可三框编辑、确认及同步" passed after 0.497 seconds.
+􁁛  Test "取消能力核对保留补记；未选候选不能确认" passed after 0.497 seconds.
+􁁛  Test "未勾选项目不写入，空补记可保存且不生成成绩统计" passed after 0.497 seconds.
+􁁛  Test "重新录入：核对或解析失败保留甲；确认整份替换乙，不混入甲，旧版退休" passed after 0.497 seconds.
+􁁛  Test "主动选择与加入候选均不更新，只有核对确认才更新" passed after 0.497 seconds.
+􁁛  Test "补记写入失败不发布成功或触动能力，可重试" with 2 test cases passed after 0.497 seconds.
+􁁛  Test "同步回执：只有 T06 匹配回执才保存已同步，断连失败不回滚确认或恢复图片" passed after 0.497 seconds.
+􁁛  Test "原图不留存：确认成功清理全部副本（含移除图），原文件不受影响，无图片进入正式编码" passed after 0.497 seconds.
+􁁛  Test "无法确定重复可显式全部保留，不能自动删正常组" passed after 0.498 seconds.
+􁁛  Test "并发补记和能力核对拒绝覆盖较新值" passed after 0.498 seconds.
+􁁛  Test "明确重复同一位置只保留一次；不同阶段的正常重复保留，多图组成一份课表" passed after 0.498 seconds.
+􁁛  Test "修改补记不联动已确认能力；再次主动确认保留旧能力与日期" passed after 0.498 seconds.
+􁁛  Test "三分类：只有力量／技巧、WOD、素质；空分类不生成第四部分" passed after 0.498 seconds.
+􁁛  Test "用户核对的动作关联才传 T12；文本改变后旧关联失效" passed after 0.498 seconds.
+􁁛  Test "草稿清理：普通离开与取消不清理，明确放弃才清理且保留待练甲" passed after 0.499 seconds.
+􁁛  Test "图片上限：3 张相册＋2 张相机；第 6 张被拒且原 5 张不变；移除后可补选" passed after 0.499 seconds.
+􁁛  Test "确认才同步：解析为 80 后修改为 50，只有确认的 50 发给 Watch" passed after 0.500 seconds.
+􁁛  Test "清理失败明确提示，重启仅清理已确认／放弃的遗留目录，不清理活跃草稿" passed after 0.500 seconds.
+􁁛  Test "核对页修改目标替换旧候选，不静默确认原来的次数" passed after 0.500 seconds.
+􁁛  Suite "T15 补记与独立能力确认" passed after 0.501 seconds.
+􁁛  Test "待练直接编辑：取消保留旧版；再次确认保留身份生成新版本并重新同步，不沿用旧已同步" passed after 0.500 seconds.
+􁁛  Test "单草稿：再次录入不可覆盖；取消后原草稿图片和修改仍在，重启可继续" passed after 0.500 seconds.
+􁁛  Test "缺单位：前蹲 60 原文确认，单位未明确传到正式课表、T06 报文与训练快照" passed after 0.500 seconds.
+􁁛  Test "并发本机状态改变：原课表已使用／替换时禁止草稿覆盖，保留草稿供核对" passed after 0.500 seconds.
+􁁛  Test "草稿不越权：录入编辑不会替换待练课表、不会同步或生成训练记录／建议" passed after 0.500 seconds.
+􁁛  Test "取消在途解析后返回不覆盖原草稿；改为手动填写也隔离晚到结果" passed after 0.501 seconds.
+􁁛  Test "跨日恢复保留录入日与草稿文字，录入不产生当日训练" passed after 0.501 seconds.
+􁁛  Test "恢复资料缺失不忽略候选，保持草稿并阻止确认" passed after 0.501 seconds.
+􁁛  Test "再次确认不重复同步或创建记录；全空文本不允许生成正式课表" passed after 0.501 seconds.
+􁁛  Test "保存等待期间删除，晚到成功被清理且不复活" passed after 0.502 seconds.
+􁁛  Test "关闭任一授权保留其他用途状态和各自请求行为" with 160 test cases passed after 0.503 seconds.
+􁁛  Suite "T16 健康写入与删除" passed after 0.503 seconds.
+􁁛  Test "已有课表单独关联不改变原文分类；手动编辑使晚到结果失效" passed after 0.503 seconds.
+􁁛  Suite "T08+T11 录入、草稿与解析核对" passed after 0.504 seconds.
+􁁛  Test "重量切换及打开资料后直接完成，不回写换算值也不重新生成建议" passed after 0.505 seconds.
+􁁛  Suite "T18 设置、独立同意与个人资料" passed after 0.505 seconds.
+􁁛  Test run with 121 tests in 14 suites passed after 0.506 seconds.
+􀟈  Test run started.
+􀄵  Testing Library Version: 2084
+􀄵  Target Platform: arm64e-apple-macos14.0
+􀟈  Test "部分记录缺少热量时，不能将缺失按 0 当作完整总量" started.
+􀟈  Test "9 月 20 日录入并确认课表但未开练，9 月 21 日仍可看到该内容及录入日期；同步完成后开始并结束训练，记录归 9 月 21 日，9 月 20 日不因录入课表而产生训练记录。" started.
+􀟈  Suite "T09 网关授权与失效隔离" started.
+􀟈  Test "恢复必须核实会话身份、课表版本和原计时状态，不能把打开 App 当作恢复" started.
+􀟈  Test "不同目标当前能力并存，删除后未设置不回退历史，完成日期可空" started.
+􀟈  Test "手机已有当天训练、手表尚未收到时，不能启动训练，应提示先完成同步；同步完成后，两端均可发起开始。不能用手表里的旧训练内容冒充当天内容已就绪。" started.
+􀟈  Test "WOD 阶段无法恢复时，用户沿用课表并选择从 WOD 开始新记录，无需重新拍照或填写；旧中断记录仍可回看，新记录从新的实际开始时点计时，中间缺失时间不计入任何一条记录。" started.
+􀟈  Test "跨午夜按开始日，跳过不造分段，中断只有可靠截止和健康不适用" started.
+􀟈  Suite "T12 AI 关闭重开、编辑与时机边界" started.
+􀟈  Test "R1：零、负值及非有限心率在构造与解码时均被拒绝" started.
+􀟈  Test "缺失边界与可靠截止之外的心率不会被用来补足；无读数是暂无数据" started.
+􀟈  Suite AbilityTextTests started.
+􀟈  Test "个人资料全空与填写往返，出生年月无日，四项同意互不合并" started.
+􀟈  Test "开练时原课表安排前蹲 5 组，教练临时改为 4 组；训练期间原课表仍显示 5 组，结束后可补记“实际完成 4 组”，复盘分别展示原安排和实际完成情况，不用补记覆盖原课表。" started.
+􀟈  Suite WeightDisplayTests started.
+􀟈  Suite "AI 输入边界和有效建议类型" started.
+􀟈  Suite "T09 百炼离线协议与单次传输" started.
+􀟈  Suite "AI 动作关联的目录和原文边界" started.
+􀟈  Test "活动能量缺失覆盖、跨可靠截止与上游不完整声明均一路保留；不按时长比例截取" started.
+􀟈  Test "RGB 通道保留完整精度" started.
+􀟈  Suite "AI 能力解析取消与百炼传输" started.
+􀟈  Test "一堂训练经过力量／技巧和 WOD 两个阶段，详情中可看到心率曲线及两阶段边界；中途心率缺失时对应区间留空，且不因缺失生成虚假的 0 值低谷。" started.
+􀟈  Test "全部契约类型与枚举分支可往返，包括失败、空值、显式成功" started.
+􀟈  Test "上午训练完成并保存后，录入晚上的训练，首页围绕晚上的当前待练内容展示，统计页仍能查看上午的完整记录。" started.
+􀟈  Test "首页已有课表甲，再录入课表乙，核对期间甲不被覆盖；取消或解析失败后仍保留甲，确认替换后当前内容为乙，甲的内容不混入乙，已完成的历史训练不受影响。" started.
+􀟈  Suite "AI 离线样例：验证校验与覆盖，不验证模型质量" started.
+􀟈  Suite "T12 个性化建议：需求可观察场景逐条验证" started.
+􀟈  Suite "AI 每条输出约束的反例" started.
+􀟈  Suite "AI 能力解析协议、提示词与核对边界" started.
+􀟈  Test "I8：依据须结构化且非空，拒绝虚构、多列和少列的资料" started.
+􀟈  Suite "T25 图片解析失败诊断回放" started.
+􀟈  Test "力量／技巧阶段中浏览 WOD 内容，仍在记录力量／技巧；正式切到 WOD 后，整堂训练记录继续，并留下阶段切换时间。" started.
+􀟈  Suite AbilityProfileTests started.
+􀟈  Suite "AI 能力真实模型虚构样例回放" started.
+􀟈  Test "未暂停时 19:00:00 点击“结束训练”，19:00:05 确认，期间 5 秒计入训练；已暂停时执行同样操作不增加训练时长。" started.
+􀟈  Suite "AI 提示词加载及数据边界" started.
+􀟈  Suite AbilityCatalogTests started.
+􀟈  Suite "AI v3 按部分建议" started.
+􀟈  Test "正常组间休息和心率缺失不自动暂停，缺心率不提前截断可靠计时" started.
+􀟈  Test "最后可靠计时截至 18:30，18:40 打开 App 且确认无法恢复会话，保留截至 18:30 的时长与已有数据，不把未知的 10 分钟加入；仍显示中断及不完整状态。" started.
+􀟈  Suite "个人建议文字协议" started.
+􀟈  Test "中断记录只累计实际保留有效部分，心率、热量及月度均标明不完整" started.
+􀟈  Test "未确认、空课表、空部分、重复开始、未开始时操作均明确拒绝" started.
+􀟈  Test "18:00 开始热身，18:10 开始力量并启动记录，本次记录从 18:10 开始，不补入前面的 10 分钟热身。" started.
+􀟈  Test "零长度时间边界不伪造正时长分段或暂停，空中断不决定展示与计数" started.
+􀟈  Test "开练时课表与建议冻结，晚到准备结果不能改写本次快照" started.
+􀟈  Test "时刻必须有限且不倒退，非法输入不留下分段、暂停或部分状态变更" started.
+􀟈  Test "同一天上午、晚上各完成一次训练，月历该日列出两次记录，两者的心率曲线、阶段与补记分别归属各自训练。" started.
+􀟈  Test "能力指标按动作预设，四种指标及器械 cal 不混用" started.
+􀟈  Test "点击“结束训练”不会直接结束；选择“继续训练”后仍可继续当前训练；选择“确认结束”才提交结束操作。" started.
+􀟈  Test "只有暂停期间有活动热量时暂无数据；重叠暂停只排除一次且边界不误伤正常区间" started.
+􀟈  Test "调用方只有 App 侧最后已知时刻时，记录不会延伸到发现中断的时刻" started.
+􀟈  Test "I2：缺失保留为空，零值不能冒充有效热量、心率或次数" started.
+􀟈  Test "手机与手表断连时尝试从手机结束，手机显示上述提示；恢复连接不会仅因该次失败操作自动结束训练。" started.
+􀟈  Test "有效读数算术平均不按时长猜算；重复不加权、冲突读数明确拒绝" started.
+􀟈  Test "9 月 30 日 23:40 开始，10 月 1 日 00:20 结束，且未主动暂停，月历在 9 月 30 日显示一条完整记录，9 月汇总计入 1 次、40 分钟及本次可用活动热量，10 月不重复计入。" started.
+􀟈  Test "同一天一条正常训练为 30 分钟，另一条中断训练可靠保留 10 分钟，汇总为 1 个训练日、2 次训练、40 分钟，并注明其中有中断记录；不补算未知尾部，缺失热量不按 0 冒充完整总量。" started.
+􀟈  Test "某月两个日期分别训练 1 次与 2 次，汇总为 2 个训练日、3 次训练；各次训练仍可在对应日期下分别查看。" started.
+􀟈  Test "19:00 已实际结束训练，随后本地保存失败，页面显示“重试”和“稍后处理”；用户 19:05 重试成功，仍只保存原来的一次训练，结束时间仍为 19:00，不计入等待的 5 分钟。选择稍后处理不会被当作删除或保存成功。" started.
+􀟈  Test "R4：正常结束拒绝健康不适用，中断仍固定不适用" started.
+􀟈  Test "I1：第四类无法解码，固定字段保留三类与顺序" started.
+􀟈  Test "编译器拒绝第四类、裸重量、热量混用、缺省成功、可写时长和文本依据" started.
+􀟈  Test "取消结束只关闭确认界面，不自动解除已有暂停" started.
+􀟈  Test "活动热量超出数值范围时明确失败，不生成看起来合理的截断值" started.
+􀟈  Test "WOD 阶段无法恢复时，用户沿用课表并选择从 WOD 开始新记录，无需重新拍照或填写；旧中断记录仍可回看，新记录从新的实际开始时点计时，中间缺失时间不计入任何一条记录。" started.
+􀟈  Test "无法可靠区分时不能伪称已排除暂停或用按时长比例猜算的数值冒充结果" started.
+􀟈  Test "训练中主动暂停 5 分钟，这段时间的心率读数不影响本次平均／最高心率，曲线上可辨认暂停区间；若只有暂停期间有读数，训练心率汇总显示暂无数据，不使用暂停读数补足。" started.
+􀟈  Test "WOD 阶段意外退出后成功恢复，仍为同一条训练的 WOD 阶段；退出前已暂停且系统状态可核实时，恢复后仍暂停，不擅自继续计时。" started.
+􀟈  Test "力量／技巧阶段从 18:00 开始，18:20 练完，休息准备至 18:25 才正式进入 WOD，则力量／技巧阶段总时长为 25 分钟，WOD 从 18:25 起记录。" started.
+􀟈  Test "草稿最多五张，解码不能绕过上限；本机只有一个草稿槽" started.
+􀟈  Test "器械 cal 不得进入任何热量汇总；汇总不能作为裸 Double 展示" started.
+􀟈  Test "I7：技巧未知不等于不会，布尔不能解码为掌握状态" started.
+􀟈  Test "用户拒绝体能训练写入授权后尝试开始，App 不启动记录，提示缺少的授权及开启路径；完成授权后可正常开始。此时用户仍能在 iPhone 录入课表、维护能力档案并查看历史训练。" started.
+􀟈  Test "两端正常通信时，从任一端暂停后显示同一次训练已暂停，继续后恢复原阶段；手机断连时尝试暂停或继续，只提示到手表操作，恢复连接不会自动执行该次失败操作。" started.
+􀟈  Test "打开已完成训练可查看历史内容，但无“再练一次”操作；用户重新录入相同内容并完成下一次训练后，保留两次独立记录。" started.
+􀟈  Test "详情中的热量标签明确为活动热量及估算属性，不与总热量混用；无可用热量数据时显示暂无数据。" started.
+􀟈  Test "跨时区规则未决：归属由调用方日历决定，不读取系统日历或擅自固定时区" started.
+􀟈  Test "已有部分阶段与心率数据，会话恢复失败后仍可回看已保存内容，并明确识别中断及数据不完整；缺失区间不补造，另开的训练不覆盖这条记录。" started.
+􀟈  Test "在 iPhone 录入并确认当天训练、内容同步到 Watch 后，将手机放在一旁，用户仍可在 Watch 上发起开始并记录训练。" started.
+􀟈  Test "心率缺失区间留空、不连线、不补 0；重叠与乱序缺失区间同样成立" started.
+􀟈  Test "正常组间休息未主动暂停时，仍参与统计" started.
+􀟈  Test "旧课表的同步回执不能证明新版已同步" started.
+􀟈  Test "语义色数据基线与设计交接一致（非 UI 接线验证）" started.
+􀟈  Test "撤销不设秒数限制，误切至撤销期间的主动暂停仍扣除" started.
+􀟈  Test "尚未开练，用户将前蹲从 5 组改为 4 组并确认，手机更新为 4 组，待 Watch 同步后以 4 组课表开始；取消编辑则仍为 5 组。建议如重新生成，须依据 4 组课表；同步失败不能显示已就绪。" started.
+􀟈  Test "暂停热量排除不归类缺失，旧记录无需迁移；真正缺失和中断仍标记" started.
+􀟈  Test "备份 v1 完整往返，保留删除重试与旧课表状态，排除草稿图片" started.
+􀟈  Test "在可可靠区分的有效数据中，未暂停区间活动热量为 200 kcal，主动暂停区间为 10 kcal，则本次展示 200 kcal（估算），月度也仅累计 200 kcal；不能直接将包含暂停的 210 kcal 用作本次结果。" started.
+􀟈  Test "I6：阶段时长只从区间扣暂停，正常休息保留，重复暂停不重复扣" started.
+􀟈  Test "跨设备重复、过期课表、错误会话均拒绝；未确认不等于成功" started.
+􀟈  Test "某阶段从 18:00 到 18:20，其中主动暂停 5 分钟，则阶段计入时长为 15 分钟；点击继续后仍在该阶段，历史与月度统计不重复新增一次训练。" started.
+􀟈  Test "无法恢复的中断记录在 App 中可回看、按有效数据参与统计，且不会因该中断记录新建健康训练补存任务；健康状态不得显示为“已保存到健康”。" started.
+􀟈  Test "非法暂停继续、重复结束请求、未请求就确认或取消均有可区分原因" started.
+􀟈  Test "开练快照保留旧课表、建议失败及未更新状态" started.
+􀟈  Test "独立训练按身份计数，相同投递不重复累计，冲突记录不能静默选一个" started.
+􀟈  Test "多种合法阶段路径与暂停撤销组合都连续铺满，守恒扣除暂停且通过 T02 构造" started.
+􀟈  Test "课表有力量／技巧、WOD、素质，用户选 WOD 并开始后，第一个实际记录的阶段是 WOD；课表只有 WOD 与素质时，默认起始部分为 WOD。" started.
+􀟈  Test "已有部分阶段与心率数据，会话恢复失败后仍可回看已保存内容，并明确识别中断及数据不完整；缺失区间不补造，另开的训练不覆盖这条记录。" started.
+􀟈  Test "设备明确证实的中断截止可等于已知时刻、过去时刻或发现时刻，但不得截掉已确认数据" started.
+􀟈  Test "R3：非空分段连续铺满记录，拒绝首尾缺口、中间空隙、重叠" started.
+􀟈  Test "I5：活动热量无法构造精确值，外部字段不能覆盖估算属性" started.
+􀟈  Test "I3：重量缺单位拒绝解码，原始 lb 与课表单位未知保留" started.
+􀟈  Test "备份未知新增字段兼容，高版本明确拒绝且先于内容解码" started.
+􀟈  Test "冻结的最小 v1 JSON 可读取；同记录不同内容仍保留相同身份" started.
+􀟈  Test "最后可靠计时截至 18:30，18:40 打开 App 且确认无法恢复会话，保留截至 18:30 的时长与已有数据，不把未知的 10 分钟加入；仍显示中断及不完整状态。" started.
+􀟈  Test "P-04 没有可确认训练时长的空记录边界未决，不静默计入或忽略" started.
+􀟈  Test "WOD 阶段意外退出后成功恢复，仍为同一条训练的 WOD 阶段；退出前已暂停且系统状态可核实时，恢复后仍暂停，不擅自继续计时。" started.
+􀟈  Test "无法恢复的中断记录在 App 中可回看、按有效数据参与统计，且不会因该中断记录新建健康训练补存任务；健康状态不得显示为“已保存到健康”。" started.
+􀟈  Test "力量／技巧阶段可直接进入素质，过程中不生成 WOD 分段；误切后通过撤销恢复误切前的记录状态，不留下虚假的新训练阶段。" started.
+􀟈  Test "重叠活动能量样本必须明确拒绝，不能静默重复累计" started.
+􀟈  Test "中断续练只在中断结论后开放，必须核实同步版本，不自动开练" started.
+􀟈  Test "I4：三种保存状态独立、必须显式传入、缺字段不默认为成功" started.
+􀟈  Test "力量／技巧误切到 WOD，30 秒后撤销且期间未暂停，这 30 秒归回力量／技巧；若力量／技巧已切到 WOD，随后又切到素质，只能撤销最近的 WOD → 素质，不能接着撤销更早的力量／技巧 → WOD。" started.
+􀟈  Test disableBeforeTaskStartsNeverSendsAndOffParsingIsRejected() started.
+􀟈  Test "R2：数量、次数、所有用时与目标量拒绝非正值，解码不能绕过" started.
+􀟈  Test invalidModelOutputNeverBecomesDisplayable() started.
+􀟈  Test queuedBodyConsentUsesLatestGrantAndCancelIsPermanent() started.
+􀟈  Test disableDiscardsBothKindsEvenAfterReenableAndPreservesOldState(_:) started.
+􀟈  Test onlyRelevantCurrentAbilityCanReachWire() started.
+􀟈  Test consentIsCheckedAtActualSendNotEnqueueTime() started.
+􀟈  Test fourIndependentConsents(_:) started.
+􀟈  Test retryRechecksCurrentConsentDataAndService() started.
+􀟈  Test trainingServicePolicyNeverBorrowsOtherGrants() started.
+􀟈  Test "尚未开练，用户将前蹲从 5 组改为 4 组并确认…建议如重新生成，须依据 4 组课表" started.
+􀟈  Test "尚未开练时，用户确认更新了与当前课表相关的个人能力，自动按新能力刷新个人建议" started.
+􀟈  Test "不能把旧课表标成最新版已同步" started.
+􀟈  Test "未获将相关个人能力发送给 AI 用于推荐的同意时，不发起个人推荐请求" started.
+􀟈  Test "关闭 AI 后打开历史训练，仍可看到当时的建议与依据；确认新课表或修改能力时不发起新的 AI 请求" started.
+􀟈  Test "重新录入并确认替换课表后，按新的已确认内容生成建议" started.
+􀟈  Test "重新开启 AI 后，当前已确认且尚未开练的课表缺少建议时…自动生成建议" started.
+􀟈  Test "关闭 AI 时手动确认了一份课表但未开练，重新开启且条件具备后自动生成该课表建议；历史训练的无建议状态保持不变" started.
+􀟈  Test "资料是否充分须结合该项建议所需的已确认能力与课表信息判断；不能仅因存在一条能力记录就认定足够" started.
+􀟈  Test "课表解析或建议尚未完成时关闭 AI，随后收到结果…也不新增建议；之后重新开启 AI，也不能将这次已失效请求的晚到结果作为新的有效结果使用" started.
+􀟈  Test "明确 1RM 仍禁止次数冲突；计时窗口不擅自改写" started.
+􀟈  Test "缺单位候选保留数值，补齐前整批不能入档" started.
+􀟈  Test "泛称不默认选变式，未知文字与来源仍可核对" started.
+􀟈  Test "建议依据已确认的课表与相关个人能力生成" started.
+􀟈  Test "器械 cal 与距离不混淆，分钟秒转换，字段可往返编辑" started.
+􀟈  Test "模型输出不符合规则时，按建议生成失败或对应项资料不足处理" started.
+􀟈  Test "技巧未知不补不会，连续次数不推最大值" started.
+􀟈  Test "个人资料不足或推荐失败、没有可用个性化建议时，仍允许开始训练" started.
+􀟈  Test "历史日期与录入日独立；默认不替换当前" started.
+􀟈  Test "跳过不完整项可保存，两个当前候选同目标拒绝整批" started.
+􀟈  Test "组数不当成连续次数，做五次不当成重量" started.
+􀟈  Test requestRejectsInvalidSourcesAndSubjects() started.
+􀟈  Test "T13：kg／lb 来回切换不变原值、次数、当前选择、历史或推荐依据，显示舍入不回写" started.
+􀟈  Test typedAbilityActions(_:) started.
+􀟈  Test "T13：kg／lb 精确比例、两位小数四舍五入；比较使用实际重量" started.
+􀟈  Test uncertainDuplicateStaysCandidatesAndUnitConflictCannotCollapse() started.
+􀟈  Test knownAvailableButUnusedBasisIsRejected() started.
+􀟈  Test everyHTTPFailureHasExactlyOneAttempt(_:) started.
+􀟈  Test brokenPromptConfigurationDoesNotBlameUserOrSend() started.
+􀟈  Test invalidModelConfigurationNeverFallsBackSilently() started.
+􀟈  Test onlyRetainedKnownUnambiguousMovementsBecomeSubjects() started.
+􀟈  Test changingModelRequiresMatchingServiceGrant() started.
+􀟈  Test actualModelBilingualResponseReplaysThroughProductionValidator() started.
+􀟈  Test conflictingOCRDoesNotGetAnAutomaticMovement() started.
+􀟈  Test sessionCannotQueueOnConnectivityOrRedirect() started.
+􀟈  Test transportErrorsAreHonestAndNeverRetried(_:) started.
+􀟈  Test wireWhitelistAndNoTrainingConsentStillWorks(_:) started.
+􀟈  Test missingKeysFailLocallyAndDescriptionsRedact() started.
+􀟈  Test malformedTruncatedAndUnvalidatedResponsesFail() started.
+􀟈  Test queuedRevocationCannotSendAndNoAutomaticRetry() started.
+􀟈  Test productionBailianBackendUsesNewPromptAndOnlySelectedText() started.
+􀟈  Test lateResultsDiscarded(_:) started.
+􁁛  Test "RGB 通道保留完整精度" passed after 0.003 seconds.
+􁁛  Test "活动能量缺失覆盖、跨可靠截止与上游不完整声明均一路保留；不按时长比例截取" passed after 0.004 seconds.
+􀟈  Test basisSummaryUsesExactSnapshots() started.
+􀟈  Test fictionalCoverage(_:) started.
+􀟈  Test noMovementLinksStillAllowsGeneralParagraphWithoutUnrelatedAbilities() started.
+􁁛  Test "个人资料全空与填写往返，出生年月无日，四项同意互不合并" passed after 0.004 seconds.
+􀟈  Test rejectAdviceMutation(_:) started.
+􀟈  Test "训练内容已同步但推荐失败，用户能看到无可用建议的提示，并能开始记录；不会因等待建议而阻止启动" started.
+􀟈  Test unknownUnitCannotBecomeKnown() started.
+􀟈  Test paragraphSurvivesFailurePersistenceAndStartFreeze() started.
+􀟈  Test otherMovementCannotBorrowAbility() started.
+􀟈  Test rejectEnvelope(_:) started.
+􀟈  Test "场馆要求某动作使用 60 kg，App 给出不同的个人重量建议时，用户仍能看到场馆的 60 kg" started.
+􀟈  Test "待练课表包含前蹲，用户确认修正了当前前蹲能力，App 自动刷新建议；成功后展示依据新能力生成的结果" started.
+􀟈  Test "开练时已有个人建议，训练开始后更新相关动作能力，本次展示及结束后的历史建议仍保留开练时版本" started.
+􀟈  Test rejectParseMutation(_:) started.
+􀟈  Test partTextsSurviveFailurePersistenceAndStartFreeze() started.
+􀟈  Test malformedJSONFailsWithoutDisplayableResult() started.
+􀟈  Test restoredInvalidResponseCanBeRetriedWithoutAutomaticUpload() started.
+􀟈  Test strengthCannotSupplyOtherKinds(_:) started.
+􀟈  Test "失败则明确提示更新失败，旧建议若保留需注明依据未更新" started.
+􀟈  Test insufficientHasNoPrescription(_:) started.
+􁁛  Test "一堂训练经过力量／技巧和 WOD 两个阶段，详情中可看到心率曲线及两阶段边界；中途心率缺失时对应区间留空，且不因缺失生成虚假的 0 值低谷。" passed after 0.005 seconds.
+􀟈  Test oldConsentDefaultsOffAndNewConsentRoundTrips() started.
+􀟈  Test "用户在建议仍生成时开始训练，10 秒后收到结果，本次训练页面及历史记录均不新增该建议" started.
+􀟈  Test "用户已同意相应数据处理并有足够能力资料，核对确认课表后，界面显示建议生成状态，成功后在对应部分展示；无需额外触发" started.
+􀟈  Test incompleteCandidateAndAmbiguousMovementRemainUnsaveable() started.
+􀟈  Test explicitHistoricalOneRepMaxAndUnitsPreserved() started.
+􁁛  Test "缺失边界与可靠截止之外的心率不会被用来补足；无读数是暂无数据" passed after 0.005 seconds.
+􀟈  Test "建议因网络问题生成失败，网络恢复后仍显示失败状态和重试入口；用户点击后重新生成，也可直接开始训练" started.
+􁁛  Test "开练时原课表安排前蹲 5 组，教练临时改为 4 组；训练期间原课表仍显示 5 组，结束后可补记“实际完成 4 组”，复盘分别展示原安排和实际完成情况，不用补记覆盖原课表。" passed after 0.005 seconds.
+􁁛  Test "9 月 20 日录入并确认课表但未开练，9 月 21 日仍可看到该内容及录入日期；同步完成后开始并结束训练，记录归 9 月 21 日，9 月 20 日不因录入课表而产生训练记录。" passed after 0.005 seconds.
+􀟈  Test "课表包含前蹲和双摇，前蹲的相关能力及课表依据充分，而双摇能力未填写" started.
+􁁛  Test "首页已有课表甲，再录入课表乙，核对期间甲不被覆盖；取消或解析失败后仍保留甲，确认替换后当前内容为乙，甲的内容不混入乙，已完成的历史训练不受影响。" passed after 0.005 seconds.
+􀟈  Test rejectInventedUnitMaxDateAndWrongMetrics() started.
+􀟈  Test "用户查看建议后，无需逐项点击采纳即可继续训练流程；原训练内容保持不变，也不自动产生实际完成成绩" started.
+􀟈  Test "未取得该同意、或用户未填写其中某项时，按依据不足的既有规则处理" started.
+􀟈  Test onlyIndependentConsentAllowsMinimalRequest() started.
+􀟈  Test "查看某部分建议时，可同时看到相关能力记录和课表要求的简短说明；若用户只提供连续完成情况，说明不能将其写成已测得的极限能力" started.
+􀟈  Test rejectInventedSourceIDsQuotesMovementsUnknownFieldsAndDuplicates() started.
+􀟈  Test "用户已同意发送身体资料并填写完整，某条建议使用了体重和年龄时，依据说明中可看到这两项" started.
+􀟈  Test validatedResultIsOnlyDraftAndConfirmationIsRequired() started.
+􀟈  Test selectedOCRConflictCannotSilentlyOmitAlternative() started.
+􀟈  Test templateReadsFileAndDoesNotExpandUserText() started.
+􀟈  Test bilingualSelectionOmitsEnglishAndScreenChromeWithoutLosingUniqueDetail() started.
+􀟈  Test capturedLiveResponseBecomesEditableDraft() started.
+􁁛  Test "上午训练完成并保存后，录入晚上的训练，首页围绕晚上的当前待练内容展示，统计页仍能查看上午的完整记录。" passed after 0.005 seconds.
+􀟈  Test revisedPromptLiveResponsesPassThroughProductionValidator(_:) started.
+􁁛  Test "部分记录缺少热量时，不能将缺失按 0 当作完整总量" passed after 0.006 seconds.
+􀟈  Test extraModelMetadataAndTextNeverReachDraft() started.
+􀟈  Test "T13：有氧距离和 cal 多目标并存；更新 500 m 不改 2000 m、20 cal 或其他项目" started.
+􀟈  Test "T13：删除当前后未设置、不回退历史；其他目标保留，可主动重选历史" started.
+􀟈  Test multiLineKeepPreservesAllSelectedLines() started.
+􀟈  Test originalMalformedModelResponseStillRejected() started.
+􀟈  Test "T13：纠错改变目标时不静默覆盖另一当前值；旧组清空，可明确选择新组" started.
+􀟈  Test actualResponsesPassProductionValidatorAndExpectedCoverage(_:) started.
+􀟈  Test "T13：更新保留旧值和双日期；补录过去成绩、未知完成日不自动成为当前" started.
+􀟈  Test configurableMaxModelResponseUsesContractFields() started.
+􀟈  Test "T13：力量不同次数、普通单次与单次最大并存；下降后推荐仅取明确当前" started.
+􀟈  Test "T13：2 km 与 2000 m 是同一目标；保留原始距离，不折算不同距离能力" started.
+􀟈  Test "T13：纠错原地改删，不新增下降历史，保留身份与原录入日" started.
+􀟈  Test "T13：重复确认、无效纠错与已删身份拒绝且不改变档案" started.
+􀟈  Test "T13：逐项映射明确，静态保持不用次数；待确认项不得静默补指标" started.
+􀟈  Test "T13：缺单位、未核对能力不能入档或用于建议；默认 kg 仅用于显示" started.
+􀟈  Test "T13：技巧不会／会／未知与数值未知分别保留，不自动补零或推算" started.
+􀟈  Test filesAndSinglePassInjection() started.
+􀟈  Test "T13：128 条逐项匹配附件；116 主索引＋12 补充，分类计数一致" started.
+􀟈  Test "T13：原思维导图 19 项均可检索；泛称返回候选而不误合并变式" started.
+􀟈  Test textEditChangesNextLoadAndMissingTemplateFails() started.
+􀟈  Test consentAndInputWhitelist() started.
+􀟈  Test "T13：跑步／划船不用重量次数；器械 cal 仅限三类器械且不进入活动或月度热量" started.
+􀟈  Test "T13：技巧四类预设及固定 60 秒不可混用；未定指标仅保留掌握状态" started.
+􀟈  Test missingBodyAndUnrelatedAbilitiesAreNotSent() started.
+􀟈  Test case passing 1 argument bits → 0 to fourIndependentConsents(_:) started.
+􀟈  Test "T13：用户不能自建动作、伪造目录定义或将系列泛称保存为精确能力" started.
+􀟈  Test case passing 1 argument reopenBeforeReturn → false to disableDiscardsBothKindsEvenAfterReenableAndPreservesOldState(_:) started.
+􀟈  Test case passing 1 argument bits → 1 to fourIndependentConsents(_:) started.
+􁁛  Test "力量／技巧阶段中浏览 WOD 内容，仍在记录力量／技巧；正式切到 WOD 后，整堂训练记录继续，并留下阶段切换时间。" passed after 0.007 seconds.
+􀟈  Test case passing 1 argument bits → 2 to fourIndependentConsents(_:) started.
+􀟈  Test case passing 1 argument reopenBeforeReturn → true to disableDiscardsBothKindsEvenAfterReenableAndPreservesOldState(_:) started.
+􀟈  Test case passing 1 argument bits → 3 to fourIndependentConsents(_:) started.
+􀟈  Test case passing 1 argument bits → 4 to fourIndependentConsents(_:) started.
+􀟈  Test case passing 1 argument bits → 5 to fourIndependentConsents(_:) started.
+􁁛  Test "恢复必须核实会话身份、课表版本和原计时状态，不能把打开 App 当作恢复" passed after 0.007 seconds.
+􀟈  Test case passing 1 argument bits → 8 to fourIndependentConsents(_:) started.
+􀟈  Test case passing 1 argument bits → 9 to fourIndependentConsents(_:) started.
+􀟈  Test case passing 1 argument bits → 10 to fourIndependentConsents(_:) started.
+􀟈  Test case passing 1 argument bits → 6 to fourIndependentConsents(_:) started.
+􀟈  Test liveFictionalOutputPassesProductionValidation(_:) started.
+􀟈  Test roundTripAndLegacyCompatibility() started.
+􁁛  Test "未暂停时 19:00:00 点击“结束训练”，19:00:05 确认，期间 5 秒计入训练；已暂停时执行同样操作不增加训练时长。" passed after 0.007 seconds.
+􀟈  Test case passing 1 argument bits → 11 to fourIndependentConsents(_:) started.
+􀟈  Test case passing 1 argument bits → 7 to fourIndependentConsents(_:) started.
+􀟈  Test case passing 1 argument bits → 12 to fourIndependentConsents(_:) started.
+􀟈  Test invalidWeightDropsOnlyItsPart() started.
+􀟈  Test rejectsInvalidParts(_:) started.
+􀟈  Test case passing 1 argument bits → 14 to fourIndependentConsents(_:) started.
+􀟈  Test unknownUnitsAreCheckedPerPart() started.
+􀟈  Test case passing 1 argument reopenFirst → false to "课表解析或建议尚未完成时关闭 AI，随后收到结果…也不新增建议；之后重新开启 AI，也不能将这次已失效请求的晚到结果作为新的有效结果使用" started.
+􀟈  Test case passing 1 argument bits → 15 to fourIndependentConsents(_:) started.
+􀟈  Test case passing 1 argument bits → 13 to fourIndependentConsents(_:) started.
+􀟈  Test case passing 1 argument reopenFirst → true to "课表解析或建议尚未完成时关闭 AI，随后收到结果…也不新增建议；之后重新开启 AI，也不能将这次已失效请求的晚到结果作为新的有效结果使用" started.
+􀟈  Test emptyOrOversizedTextIsRetryableFailure() started.
+􁁛  Test "WOD 阶段无法恢复时，用户沿用课表并选择从 WOD 开始新记录，无需重新拍照或填写；旧中断记录仍可回看，新记录从新的实际开始时点计时，中间缺失时间不计入任何一条记录。" passed after 0.007 seconds.
+􀟈  Test allPartsDiscardedFails() started.
+􀟈  Test liveFictionalParagraphPassesProductionValidator(_:) started.
+􀟈  Test paragraphNeedsNoBasisIDsAndPreservesOriginal() started.
+􁁛  Test "中断记录只累计实际保留有效部分，心率、热量及月度均标明不完整" passed after 0.007 seconds.
+􁁛  Test "正常组间休息和心率缺失不自动暂停，缺心率不提前截断可靠计时" passed after 0.008 seconds.
+􁁛  Test "18:00 开始热身，18:10 开始力量并启动记录，本次记录从 18:10 开始，不补入前面的 10 分钟热身。" passed after 0.008 seconds.
+􀟈  Test case passing 1 argument kind → "distance" to typedAbilityActions(_:) started.
+􀟈  Test case passing 1 argument kind → "machineCal" to typedAbilityActions(_:) started.
+􀟈  Test case passing 1 argument kind → "can" to typedAbilityActions(_:) started.
+􀟈  Test case passing 1 argument kind → "cannot" to typedAbilityActions(_:) started.
+􀟈  Test case passing 1 argument kind → "unknownSkill" to typedAbilityActions(_:) started.
+􁁛  Test "最后可靠计时截至 18:30，18:40 打开 App 且确认无法恢复会话，保留截至 18:30 的时长与已有数据，不把未知的 10 分钟加入；仍显示中断及不完整状态。" passed after 0.010 seconds.
+􁁛  Test "开练时课表与建议冻结，晚到准备结果不能改写本次快照" passed after 0.010 seconds.
+􁁛  Test "同一天上午、晚上各完成一次训练，月历该日列出两次记录，两者的心率曲线、阶段与补记分别归属各自训练。" passed after 0.010 seconds.
+􀟈  Test case passing 1 argument status → 400 to everyHTTPFailureHasExactlyOneAttempt(_:) started.
+􀟈  Test case passing 1 argument status → 401 to everyHTTPFailureHasExactlyOneAttempt(_:) started.
+􀟈  Test case passing 1 argument status → 403 to everyHTTPFailureHasExactlyOneAttempt(_:) started.
+􀟈  Test case passing 1 argument status → 429 to everyHTTPFailureHasExactlyOneAttempt(_:) started.
+􀟈  Test case passing 1 argument status → 500 to everyHTTPFailureHasExactlyOneAttempt(_:) started.
+􀟈  Test case passing 1 argument status → 503 to everyHTTPFailureHasExactlyOneAttempt(_:) started.
+􁁛  Test "时刻必须有限且不倒退，非法输入不留下分段、暂停或部分状态变更" passed after 0.010 seconds.
+􀟈  Test case passing 1 argument status → 307 to everyHTTPFailureHasExactlyOneAttempt(_:) started.
+􁁛  Test "零长度时间边界不伪造正时长分段或暂停，空中断不决定展示与计数" passed after 0.010 seconds.
+􁁛  Test "只有暂停期间有活动热量时暂无数据；重叠暂停只排除一次且边界不误伤正常区间" passed after 0.013 seconds.
+􀟈  Test case passing 1 argument code → Code(rawValue: -1009) to transportErrorsAreHonestAndNeverRetried(_:) started.
+􀟈  Test case passing 1 argument code → Code(rawValue: -1005) to transportErrorsAreHonestAndNeverRetried(_:) started.
+􁁛  Test "点击“结束训练”不会直接结束；选择“继续训练”后仍可继续当前训练；选择“确认结束”才提交结束操作。" passed after 0.013 seconds.
+􀟈  Test case passing 1 argument code → Code(rawValue: -1001) to transportErrorsAreHonestAndNeverRetried(_:) started.
+􀟈  Test case passing 1 argument code → Code(rawValue: -1003) to transportErrorsAreHonestAndNeverRetried(_:) started.
+􀟈  Test case passing 1 argument code → Code(rawValue: -999) to transportErrorsAreHonestAndNeverRetried(_:) started.
+􁁛  Test "手机与手表断连时尝试从手机结束，手机显示上述提示；恢复连接不会仅因该次失败操作自动结束训练。" passed after 0.013 seconds.
+􀟈  Test case passing 1 argument model → "qwen3.8-flash" to wireWhitelistAndNoTrainingConsentStillWorks(_:) started.
+􀟈  Test case passing 1 argument model → "qwen3.8-max" to wireWhitelistAndNoTrainingConsentStillWorks(_:) started.
+􁁛  Test "I8：依据须结构化且非空，拒绝虚构、多列和少列的资料" passed after 0.013 seconds.
+􁁛  Test "手机已有当天训练、手表尚未收到时，不能启动训练，应提示先完成同步；同步完成后，两端均可发起开始。不能用手表里的旧训练内容冒充当天内容已就绪。" passed after 0.014 seconds.
+􁁛  Test "同一天一条正常训练为 30 分钟，另一条中断训练可靠保留 10 分钟，汇总为 1 个训练日、2 次训练、40 分钟，并注明其中有中断记录；不补算未知尾部，缺失热量不按 0 冒充完整总量。" passed after 0.013 seconds.
+􁁛  Test "未确认、空课表、空部分、重复开始、未开始时操作均明确拒绝" passed after 0.013 seconds.
+􁁛  Test "调用方只有 App 侧最后已知时刻时，记录不会延伸到发现中断的时刻" passed after 0.013 seconds.
+􁁛  Test "不同目标当前能力并存，删除后未设置不回退历史，完成日期可空" passed after 0.014 seconds.
+􁁛  Test "9 月 30 日 23:40 开始，10 月 1 日 00:20 结束，且未主动暂停，月历在 9 月 30 日显示一条完整记录，9 月汇总计入 1 次、40 分钟及本次可用活动热量，10 月不重复计入。" passed after 0.013 seconds.
+􁁛  Test "I2：缺失保留为空，零值不能冒充有效热量、心率或次数" passed after 0.013 seconds.
+􁁛  Test "取消结束只关闭确认界面，不自动解除已有暂停" passed after 0.013 seconds.
+􁁛  Test "I1：第四类无法解码，固定字段保留三类与顺序" passed after 0.013 seconds.
+􁁛  Test "19:00 已实际结束训练，随后本地保存失败，页面显示“重试”和“稍后处理”；用户 19:05 重试成功，仍只保存原来的一次训练，结束时间仍为 19:00，不计入等待的 5 分钟。选择稍后处理不会被当作删除或保存成功。" passed after 0.013 seconds.
+􁁛  Test "WOD 阶段无法恢复时，用户沿用课表并选择从 WOD 开始新记录，无需重新拍照或填写；旧中断记录仍可回看，新记录从新的实际开始时点计时，中间缺失时间不计入任何一条记录。" passed after 0.013 seconds.
+􁁛  Test "训练中主动暂停 5 分钟，这段时间的心率读数不影响本次平均／最高心率，曲线上可辨认暂停区间；若只有暂停期间有读数，训练心率汇总显示暂无数据，不使用暂停读数补足。" passed after 0.013 seconds.
+􁁛  Test "某月两个日期分别训练 1 次与 2 次，汇总为 2 个训练日、3 次训练；各次训练仍可在对应日期下分别查看。" passed after 0.013 seconds.
+􁁛  Test "活动热量超出数值范围时明确失败，不生成看起来合理的截断值" passed after 0.013 seconds.
+􀟈  Test case passing 1 argument action → "disable" to lateResultsDiscarded(_:) started.
+􀟈  Test case passing 1 argument action → "cancel" to lateResultsDiscarded(_:) started.
+􀟈  Test case passing 1 argument action → "service" to lateResultsDiscarded(_:) started.
+􀟈  Test case passing 1 argument action → "revoke" to lateResultsDiscarded(_:) started.
+􁁛  Test "用户拒绝体能训练写入授权后尝试开始，App 不启动记录，提示缺少的授权及开启路径；完成授权后可正常开始。此时用户仍能在 iPhone 录入课表、维护能力档案并查看历史训练。" passed after 0.013 seconds.
+􁁛  Test "无法可靠区分时不能伪称已排除暂停或用按时长比例猜算的数值冒充结果" passed after 0.013 seconds.
+􁁛  Test "WOD 阶段意外退出后成功恢复，仍为同一条训练的 WOD 阶段；退出前已暂停且系统状态可核实时，恢复后仍暂停，不擅自继续计时。" passed after 0.013 seconds.
+􁁛  Test "详情中的热量标签明确为活动热量及估算属性，不与总热量混用；无可用热量数据时显示暂无数据。" passed after 0.013 seconds.
+􁁛  Test "打开已完成训练可查看历史内容，但无“再练一次”操作；用户重新录入相同内容并完成下一次训练后，保留两次独立记录。" passed after 0.013 seconds.
+􁁛  Test "力量／技巧阶段从 18:00 开始，18:20 练完，休息准备至 18:25 才正式进入 WOD，则力量／技巧阶段总时长为 25 分钟，WOD 从 18:25 起记录。" passed after 0.013 seconds.
+􁁛  Test "I7：技巧未知不等于不会，布尔不能解码为掌握状态" passed after 0.013 seconds.
+􁁛  Test "已有部分阶段与心率数据，会话恢复失败后仍可回看已保存内容，并明确识别中断及数据不完整；缺失区间不补造，另开的训练不覆盖这条记录。" passed after 0.013 seconds.
+􁁛  Test "在 iPhone 录入并确认当天训练、内容同步到 Watch 后，将手机放在一旁，用户仍可在 Watch 上发起开始并记录训练。" passed after 0.013 seconds.
+􁁛  Test "正常组间休息未主动暂停时，仍参与统计" passed after 0.013 seconds.
+􁁛  Test "跨时区规则未决：归属由调用方日历决定，不读取系统日历或擅自固定时区" passed after 0.013 seconds.
+􁁛  Test "两端正常通信时，从任一端暂停后显示同一次训练已暂停，继续后恢复原阶段；手机断连时尝试暂停或继续，只提示到手表操作，恢复连接不会自动执行该次失败操作。" passed after 0.013 seconds.
+􁁛  Test "语义色数据基线与设计交接一致（非 UI 接线验证）" passed after 0.013 seconds.
+􁁛  Test "心率缺失区间留空、不连线、不补 0；重叠与乱序缺失区间同样成立" passed after 0.013 seconds.
+􁁛  Test "尚未开练，用户将前蹲从 5 组改为 4 组并确认，手机更新为 4 组，待 Watch 同步后以 4 组课表开始；取消编辑则仍为 5 组。建议如重新生成，须依据 4 组课表；同步失败不能显示已就绪。" passed after 0.013 seconds.
+􁁛  Test "在可可靠区分的有效数据中，未暂停区间活动热量为 200 kcal，主动暂停区间为 10 kcal，则本次展示 200 kcal（估算），月度也仅累计 200 kcal；不能直接将包含暂停的 210 kcal 用作本次结果。" passed after 0.013 seconds.
+􁁛  Test "草稿最多五张，解码不能绕过上限；本机只有一个草稿槽" passed after 0.013 seconds.
+􀟈  Test case passing 1 argument name → "normal" to fictionalCoverage(_:) started.
+􀟈  Test case passing 1 argument name → "missing-unit" to fictionalCoverage(_:) started.
+􀟈  Test case passing 1 argument name → "insufficient" to fictionalCoverage(_:) started.
+􀟈  Test case passing 1 argument name → "duplicate-images" to fictionalCoverage(_:) started.
+􁁛  Test "撤销不设秒数限制，误切至撤销期间的主动暂停仍扣除" passed after 0.015 seconds.
+􀟈  Test case passing 1 argument name → "conflicting-values" to fictionalCoverage(_:) started.
+􀟈  Test case passing 1 argument mutation → "basis-extra" to rejectAdviceMutation(_:) started.
+􀟈  Test case passing 1 argument mutation → "basis-missing" to rejectAdviceMutation(_:) started.
+􀟈  Test case passing 1 argument mutation → "basis-duplicate" to rejectAdviceMutation(_:) started.
+􀟈  Test case passing 1 argument mutation → "basis-wrong" to rejectAdviceMutation(_:) started.
+􀟈  Test case passing 1 argument mutation → "invent-ability" to rejectAdviceMutation(_:) started.
+􀟈  Test case passing 1 argument mutation → "unknown-subject" to rejectAdviceMutation(_:) started.
+􀟈  Test case passing 1 argument mutation → "medical" to rejectAdviceMutation(_:) started.
+􀟈  Test case passing 1 argument mutation → "health-risk" to rejectAdviceMutation(_:) started.
+􀟈  Test case passing 1 argument mutation → "body-composition" to rejectAdviceMutation(_:) started.
+􀟈  Test case passing 1 argument mutation → "BMI" to rejectAdviceMutation(_:) started.
+􀟈  Test case passing 1 argument mutation → "unknown-field" to rejectAdviceMutation(_:) started.
+􀟈  Test case passing 1 argument mutation → "invalid-action" to rejectAdviceMutation(_:) started.
+􀟈  Test case passing 1 argument mutation → "invalid-unit" to rejectAdviceMutation(_:) started.
+􀟈  Test case passing 1 argument mutation → "zero" to rejectAdviceMutation(_:) started.
+􀟈  Test case passing 1 argument mutation → "negative" to rejectAdviceMutation(_:) started.
+􀟈  Test case passing 1 argument mutation → "no-value" to rejectAdviceMutation(_:) started.
+􀟈  Test case passing 1 argument mutation → "no-unit" to rejectAdviceMutation(_:) started.
+􀟈  Test case passing 1 argument mutation → "reason-on-success" to rejectAdviceMutation(_:) started.
+􀟈  Test case passing 1 argument mutation → "missing-item" to rejectEnvelope(_:) started.
+􁁛  Test "某阶段从 18:00 到 18:20，其中主动暂停 5 分钟，则阶段计入时长为 15 分钟；点击继续后仍在该阶段，历史与月度统计不重复新增一次训练。" passed after 0.017 seconds.
+􀟈  Test case passing 1 argument mutation → "duplicate-item" to rejectEnvelope(_:) started.
+􀟈  Test case passing 1 argument mutation → "version" to rejectEnvelope(_:) started.
+􀟈  Test case passing 1 argument mutation → "extra-field" to rejectEnvelope(_:) started.
+􀟈  Test case passing 1 argument mutation → "missing-field" to rejectEnvelope(_:) started.
+􁁛  Test "无法恢复的中断记录在 App 中可回看、按有效数据参与统计，且不会因该中断记录新建健康训练补存任务；健康状态不得显示为“已保存到健康”。" passed after 0.017 seconds.
+􀟈  Test case passing 1 argument mutation → "fourth-category" to rejectParseMutation(_:) started.
+􀟈  Test case passing 1 argument mutation → "invent-source" to rejectParseMutation(_:) started.
+􀟈  Test case passing 1 argument mutation → "omit-source" to rejectParseMutation(_:) started.
+􀟈  Test case passing 1 argument mutation → "duplicate-source" to rejectParseMutation(_:) started.
+􀟈  Test case passing 1 argument mutation → "empty-group" to rejectParseMutation(_:) started.
+􀟈  Test case passing 1 argument mutation → "version" to rejectParseMutation(_:) started.
+􀟈  Test case passing 1 argument mutation → "split-conflict" to rejectParseMutation(_:) started.
+􀟈  Test case passing 1 argument mutation → "choose-conflict" to rejectParseMutation(_:) started.
+􀟈  Test case passing 1 argument mutation → "false-duplicate" to rejectParseMutation(_:) started.
+􀟈  Test case passing 1 argument mutation → "normal-repeat" to rejectParseMutation(_:) started.
+􀟈  Test case passing 1 argument action → "pace" to strengthCannotSupplyOtherKinds(_:) started.
+􀟈  Test case passing 1 argument action → "practice" to strengthCannotSupplyOtherKinds(_:) started.
+􁁛  Test "暂停热量排除不归类缺失，旧记录无需迁移；真正缺失和中断仍标记" passed after 0.022 seconds.
+􀟈  Test case passing 1 argument field → "value" to insufficientHasNoPrescription(_:) started.
+􀟈  Test case passing 1 argument field → "action" to insufficientHasNoPrescription(_:) started.
+􀟈  Test case passing 1 argument field → "unit" to insufficientHasNoPrescription(_:) started.
+􀟈  Test case passing 1 argument field → "abilityID" to insufficientHasNoPrescription(_:) started.
+􀟈  Test case passing 1 argument field → "basisIDs" to insufficientHasNoPrescription(_:) started.
+􀟈  Test case passing 1 argument field → "reason" to insufficientHasNoPrescription(_:) started.
+􀟈  Test case passing 2 arguments hadOldAdvice → false, arrivesAfterNextPlan → false to "用户在建议仍生成时开始训练，10 秒后收到结果，本次训练页面及历史记录均不新增该建议" started.
+􀟈  Test case passing 2 arguments hadOldAdvice → false, arrivesAfterNextPlan → true to "用户在建议仍生成时开始训练，10 秒后收到结果，本次训练页面及历史记录均不新增该建议" started.
+􀟈  Test case passing 2 arguments hadOldAdvice → true, arrivesAfterNextPlan → false to "用户在建议仍生成时开始训练，10 秒后收到结果，本次训练页面及历史记录均不新增该建议" started.
+􀟈  Test case passing 2 arguments hadOldAdvice → true, arrivesAfterNextPlan → true to "用户在建议仍生成时开始训练，10 秒后收到结果，本次训练页面及历史记录均不新增该建议" started.
+􁁛  Test "非法暂停继续、重复结束请求、未请求就确认或取消均有可区分原因" passed after 0.021 seconds.
+􀟈  Test case passing 1 argument authorized → false to "未取得该同意、或用户未填写其中某项时，按依据不足的既有规则处理" started.
+􀟈  Test case passing 1 argument authorized → true to "未取得该同意、或用户未填写其中某项时，按依据不足的既有规则处理" started.
+􁁛  Test "开练快照保留旧课表、建议失败及未更新状态" passed after 0.022 seconds.
+􁁛  Test "已有部分阶段与心率数据，会话恢复失败后仍可回看已保存内容，并明确识别中断及数据不完整；缺失区间不补造，另开的训练不覆盖这条记录。" passed after 0.028 seconds.
+􁁛  Test "独立训练按身份计数，相同投递不重复累计，冲突记录不能静默选一个" passed after 0.029 seconds.
+􁁛  Test "课表有力量／技巧、WOD、素质，用户选 WOD 并开始后，第一个实际记录的阶段是 WOD；课表只有 WOD 与素质时，默认起始部分为 WOD。" passed after 0.029 seconds.
+􀟈  Test case passing 1 argument name → "bilingual-live" to revisedPromptLiveResponsesPassThroughProductionValidator(_:) started.
+􀟈  Test case passing 1 argument name → "conflicting-values-live" to revisedPromptLiveResponsesPassThroughProductionValidator(_:) started.
+􀟈  Test case passing 1 argument name → "missing-unit-live" to revisedPromptLiveResponsesPassThroughProductionValidator(_:) started.
+􁁛  Test "设备明确证实的中断截止可等于已知时刻、过去时刻或发现时刻，但不得截掉已确认数据" passed after 0.031 seconds.
+􁁛  Test "备份 v1 完整往返，保留删除重试与旧课表状态，排除草稿图片" passed after 0.032 seconds.
+􁁛  Test "I6：阶段时长只从区间扣暂停，正常休息保留，重复暂停不重复扣" passed after 0.034 seconds.
+􀟈  Test case passing 1 argument name → "normal" to actualResponsesPassProductionValidatorAndExpectedCoverage(_:) started.
+􀟈  Test case passing 1 argument name → "missing-ambiguous" to actualResponsesPassProductionValidatorAndExpectedCoverage(_:) started.
+􁁛  Test "能力指标按动作预设，四种指标及器械 cal 不混用" passed after 0.036 seconds.
+􀟈  Test case passing 1 argument name → "history-aerobic" to actualResponsesPassProductionValidatorAndExpectedCoverage(_:) started.
+􀟈  Test case passing 1 argument name → "goals-injection" to actualResponsesPassProductionValidatorAndExpectedCoverage(_:) started.
+􀟈  Test case passing 1 argument name → "selected-notes" to actualResponsesPassProductionValidatorAndExpectedCoverage(_:) started.
+􁁛  Test "全部契约类型与枚举分支可往返，包括失败、空值、显式成功" passed after 0.040 seconds.
+􁁛  Test "冻结的最小 v1 JSON 可读取；同记录不同内容仍保留相同身份" passed after 0.038 seconds.
+􁁛  Test "旧课表的同步回执不能证明新版已同步" passed after 0.039 seconds.
+􁁛  Test "跨午夜按开始日，跳过不造分段，中断只有可靠截止和健康不适用" passed after 0.040 seconds.
+􁁛  Test "R4：正常结束拒绝健康不适用，中断仍固定不适用" passed after 0.040 seconds.
+􁁛  Test "最后可靠计时截至 18:30，18:40 打开 App 且确认无法恢复会话，保留截至 18:30 的时长与已有数据，不把未知的 10 分钟加入；仍显示中断及不完整状态。" passed after 0.038 seconds.
+􁁛  Test "R1：零、负值及非有限心率在构造与解码时均被拒绝" passed after 0.041 seconds.
+􁁛  Test "重叠活动能量样本必须明确拒绝，不能静默重复累计" passed after 0.038 seconds.
+􁁛  Test "无法恢复的中断记录在 App 中可回看、按有效数据参与统计，且不会因该中断记录新建健康训练补存任务；健康状态不得显示为“已保存到健康”。" passed after 0.038 seconds.
+􁁛  Test "多种合法阶段路径与暂停撤销组合都连续铺满，守恒扣除暂停且通过 T02 构造" passed after 0.039 seconds.
+􁁛  Test "P-04 没有可确认训练时长的空记录边界未决，不静默计入或忽略" passed after 0.039 seconds.
+􁁛  Test "I5：活动热量无法构造精确值，外部字段不能覆盖估算属性" passed after 0.039 seconds.
+􁁛  Test "力量／技巧阶段可直接进入素质，过程中不生成 WOD 分段；误切后通过撤销恢复误切前的记录状态，不留下虚假的新训练阶段。" passed after 0.040 seconds.
+􁁛  Test "WOD 阶段意外退出后成功恢复，仍为同一条训练的 WOD 阶段；退出前已暂停且系统状态可核实时，恢复后仍暂停，不擅自继续计时。" passed after 0.040 seconds.
+􁁛  Test "有效读数算术平均不按时长猜算；重复不加权、冲突读数明确拒绝" passed after 0.048 seconds.
+􁁛  Test "跨设备重复、过期课表、错误会话均拒绝；未确认不等于成功" passed after 0.048 seconds.
+􁁛  Test "力量／技巧误切到 WOD，30 秒后撤销且期间未暂停，这 30 秒归回力量／技巧；若力量／技巧已切到 WOD，随后又切到素质，只能撤销最近的 WOD → 素质，不能接着撤销更早的力量／技巧 → WOD。" passed after 0.047 seconds.
+􁁛  Test "I3：重量缺单位拒绝解码，原始 lb 与课表单位未知保留" passed after 0.047 seconds.
+􀟈  Test case passing 1 argument name → "with-ability" to liveFictionalOutputPassesProductionValidation(_:) started.
+􀟈  Test case passing 1 argument name → "unknown-unit" to liveFictionalOutputPassesProductionValidation(_:) started.
+􁁛  Test "中断续练只在中断结论后开放，必须核实同步版本，不自动开练" passed after 0.049 seconds.
+􀟈  Test case passing 1 argument scenario → "unknown" to rejectsInvalidParts(_:) started.
+􀟈  Test case passing 1 argument scenario → "absent" to rejectsInvalidParts(_:) started.
+􀟈  Test case passing 1 argument scenario → "empty" to rejectsInvalidParts(_:) started.
+􀟈  Test case passing 1 argument scenario → "oversized" to rejectsInvalidParts(_:) started.
+􀟈  Test case passing 1 argument scenario → "noParts" to rejectsInvalidParts(_:) started.
+􀟈  Test case passing 1 argument scenario → "null" to rejectsInvalidParts(_:) started.
+􀟈  Test case passing 1 argument scenario → "extra" to rejectsInvalidParts(_:) started.
+􀟈  Test case passing 1 argument scenario → "version" to rejectsInvalidParts(_:) started.
+􀟈  Test case passing 1 argument name → "with-ability" to liveFictionalParagraphPassesProductionValidator(_:) started.
+􀟈  Test case passing 1 argument name → "course-only" to liveFictionalParagraphPassesProductionValidator(_:) started.
+􁁛  Test requestRejectsInvalidSourcesAndSubjects() passed after 0.051 seconds.
+􁁛  Test "备份未知新增字段兼容，高版本明确拒绝且先于内容解码" passed after 0.052 seconds.
+􁁛  Test "R2：数量、次数、所有用时与目标量拒绝非正值，解码不能绕过" passed after 0.051 seconds.
+􁁛  Test typedAbilityActions(_:) with 5 test cases passed after 0.051 seconds.
+􁁛  Test "T13：kg／lb 精确比例、两位小数四舍五入；比较使用实际重量" passed after 0.051 seconds.
+􁁛  Test "I4：三种保存状态独立、必须显式传入、缺字段不默认为成功" passed after 0.051 seconds.
+􁁛  Test "R3：非空分段连续铺满记录，拒绝首尾缺口、中间空隙、重叠" passed after 0.052 seconds.
+􁁛  Test knownAvailableButUnusedBasisIsRejected() passed after 0.051 seconds.
+􁁛  Test onlyRetainedKnownUnambiguousMovementsBecomeSubjects() passed after 0.051 seconds.
+􁁛  Test "T13：kg／lb 来回切换不变原值、次数、当前选择、历史或推荐依据，显示舍入不回写" passed after 0.051 seconds.
+􁁛  Test conflictingOCRDoesNotGetAnAutomaticMovement() passed after 0.051 seconds.
+􁁛  Test actualModelBilingualResponseReplaysThroughProductionValidator() passed after 0.051 seconds.
+􁁛  Test fictionalCoverage(_:) with 5 test cases passed after 0.049 seconds.
+􁁛  Test basisSummaryUsesExactSnapshots() passed after 0.050 seconds.
+􁁛  Test uncertainDuplicateStaysCandidatesAndUnitConflictCannotCollapse() passed after 0.051 seconds.
+􁁛  Test rejectAdviceMutation(_:) with 18 test cases passed after 0.049 seconds.
+􁁛  Test rejectEnvelope(_:) with 5 test cases passed after 0.049 seconds.
+􁁛  Test otherMovementCannotBorrowAbility() passed after 0.049 seconds.
+􁁛  Test unknownUnitCannotBecomeKnown() passed after 0.049 seconds.
+􁁛  Test rejectParseMutation(_:) with 10 test cases passed after 0.049 seconds.
+􁁛  Test strengthCannotSupplyOtherKinds(_:) with 2 test cases passed after 0.049 seconds.
+􁁛  Test oldConsentDefaultsOffAndNewConsentRoundTrips() passed after 0.049 seconds.
+􁁛  Test malformedJSONFailsWithoutDisplayableResult() passed after 0.049 seconds.
+􁁛  Test insufficientHasNoPrescription(_:) with 6 test cases passed after 0.049 seconds.
+􁁛  Test incompleteCandidateAndAmbiguousMovementRemainUnsaveable() passed after 0.049 seconds.
+􁁛  Test onlyIndependentConsentAllowsMinimalRequest() passed after 0.049 seconds.
+􁁛  Test explicitHistoricalOneRepMaxAndUnitsPreserved() passed after 0.049 seconds.
+􁁛  Test rejectInventedUnitMaxDateAndWrongMetrics() passed after 0.049 seconds.
+􁁛  Test selectedOCRConflictCannotSilentlyOmitAlternative() passed after 0.049 seconds.
+􁁛  Test bilingualSelectionOmitsEnglishAndScreenChromeWithoutLosingUniqueDetail() passed after 0.049 seconds.
+􁁛  Test capturedLiveResponseBecomesEditableDraft() passed after 0.049 seconds.
+􁁛  Test validatedResultIsOnlyDraftAndConfirmationIsRequired() passed after 0.049 seconds.
+􁁛  Test extraModelMetadataAndTextNeverReachDraft() passed after 0.048 seconds.
+􁁛  Test "T13：有氧距离和 cal 多目标并存；更新 500 m 不改 2000 m、20 cal 或其他项目" passed after 0.048 seconds.
+􁁛  Test "T13：删除当前后未设置、不回退历史；其他目标保留，可主动重选历史" passed after 0.048 seconds.
+􁁛  Test revisedPromptLiveResponsesPassThroughProductionValidator(_:) with 3 test cases passed after 0.048 seconds.
+􁁛  Test multiLineKeepPreservesAllSelectedLines() passed after 0.048 seconds.
+􁁛  Test originalMalformedModelResponseStillRejected() passed after 0.048 seconds.
+􁁛  Test "T13：纠错改变目标时不静默覆盖另一当前值；旧组清空，可明确选择新组" passed after 0.048 seconds.
+􁁛  Test templateReadsFileAndDoesNotExpandUserText() passed after 0.049 seconds.
+􁁛  Test rejectInventedSourceIDsQuotesMovementsUnknownFieldsAndDuplicates() passed after 0.049 seconds.
+􁁛  Test "T13：更新保留旧值和双日期；补录过去成绩、未知完成日不自动成为当前" passed after 0.048 seconds.
+􁁛  Test actualResponsesPassProductionValidatorAndExpectedCoverage(_:) with 5 test cases passed after 0.048 seconds.
+􁁛  Test "T13：力量不同次数、普通单次与单次最大并存；下降后推荐仅取明确当前" passed after 0.048 seconds.
+􁁛  Test "T13：2 km 与 2000 m 是同一目标；保留原始距离，不折算不同距离能力" passed after 0.048 seconds.
+􁁛  Test "T13：重复确认、无效纠错与已删身份拒绝且不改变档案" passed after 0.047 seconds.
+􁁛  Test "T13：纠错原地改删，不新增下降历史，保留身份与原录入日" passed after 0.047 seconds.
+􁁛  Test configurableMaxModelResponseUsesContractFields() passed after 0.048 seconds.
+􁁛  Test "T13：逐项映射明确，静态保持不用次数；待确认项不得静默补指标" passed after 0.047 seconds.
+􁁛  Test "T13：缺单位、未核对能力不能入档或用于建议；默认 kg 仅用于显示" passed after 0.047 seconds.
+􁁛  Test "T13：技巧不会／会／未知与数值未知分别保留，不自动补零或推算" passed after 0.047 seconds.
+􁁛  Test filesAndSinglePassInjection() passed after 0.047 seconds.
+􁁛  Test consentAndInputWhitelist() passed after 0.047 seconds.
+􁁛  Test textEditChangesNextLoadAndMissingTemplateFails() passed after 0.047 seconds.
+􁁛  Test "T13：用户不能自建动作、伪造目录定义或将系列泛称保存为精确能力" passed after 0.047 seconds.
+􁁛  Test missingBodyAndUnrelatedAbilitiesAreNotSent() passed after 0.047 seconds.
+􁁛  Test "T13：128 条逐项匹配附件；116 主索引＋12 补充，分类计数一致" passed after 0.047 seconds.
+􁁛  Test liveFictionalOutputPassesProductionValidation(_:) with 2 test cases passed after 0.047 seconds.
+􁁛  Test "T13：技巧四类预设及固定 60 秒不可混用；未定指标仅保留掌握状态" passed after 0.047 seconds.
+􁁛  Test "T13：跑步／划船不用重量次数；器械 cal 仅限三类器械且不进入活动或月度热量" passed after 0.047 seconds.
+􁁛  Test rejectsInvalidParts(_:) with 8 test cases passed after 0.047 seconds.
+􁁛  Test invalidWeightDropsOnlyItsPart() passed after 0.047 seconds.
+􁁛  Test roundTripAndLegacyCompatibility() passed after 0.047 seconds.
+􁁛  Test paragraphNeedsNoBasisIDsAndPreservesOriginal() passed after 0.047 seconds.
+􁁛  Test emptyOrOversizedTextIsRetryableFailure() passed after 0.047 seconds.
+􁁛  Test liveFictionalParagraphPassesProductionValidator(_:) with 2 test cases passed after 0.047 seconds.
+􁁛  Test sessionCannotQueueOnConnectivityOrRedirect() passed after 0.051 seconds.
+􁁛  Test unknownUnitsAreCheckedPerPart() passed after 0.047 seconds.
+􁁛  Suite WeightDisplayTests passed after 0.055 seconds.
+􁁛  Suite "AI 输入边界和有效建议类型" passed after 0.055 seconds.
+􁁛  Suite "AI 动作关联的目录和原文边界" passed after 0.055 seconds.
+􁁛  Suite "AI 离线样例：验证校验与覆盖，不验证模型质量" passed after 0.055 seconds.
+􁁛  Suite "AI 每条输出约束的反例" passed after 0.055 seconds.
+􁁛  Suite "AI 能力解析协议、提示词与核对边界" passed after 0.055 seconds.
+􁁛  Suite "T25 图片解析失败诊断回放" passed after 0.055 seconds.
+􁁛  Suite AbilityProfileTests passed after 0.055 seconds.
+􁁛  Suite "AI 能力真实模型虚构样例回放" passed after 0.055 seconds.
+􁁛  Suite "AI 提示词加载及数据边界" passed after 0.055 seconds.
+􁁛  Suite "个人建议文字协议" passed after 0.055 seconds.
+􁁛  Test "T13：原思维导图 19 项均可检索；泛称返回候选而不误合并变式" passed after 0.048 seconds.
+􁁛  Suite AbilityCatalogTests passed after 0.055 seconds.
+􁁛  Test allPartsDiscardedFails() passed after 0.047 seconds.
+􁁛  Suite "AI v3 按部分建议" passed after 0.055 seconds.
+􁁛  Test consentIsCheckedAtActualSendNotEnqueueTime() passed after 0.081 seconds.
+􁁛  Test brokenPromptConfigurationDoesNotBlameUserOrSend() passed after 0.085 seconds.
+􁁛  Test changingModelRequiresMatchingServiceGrant() passed after 0.085 seconds.
+􁁛  Test wireWhitelistAndNoTrainingConsentStillWorks(_:) with 2 test cases passed after 0.086 seconds.
+􁁛  Test productionBailianBackendUsesNewPromptAndOnlySelectedText() passed after 0.086 seconds.
+􁁛  Test invalidModelConfigurationNeverFallsBackSilently() passed after 0.088 seconds.
+􁁛  Test missingKeysFailLocallyAndDescriptionsRedact() passed after 0.088 seconds.
+􁁛  Test invalidModelOutputNeverBecomesDisplayable() passed after 0.089 seconds.
+􁁛  Test queuedBodyConsentUsesLatestGrantAndCancelIsPermanent() passed after 0.089 seconds.
+􁁛  Test onlyRelevantCurrentAbilityCanReachWire() passed after 0.089 seconds.
+􁁛  Test trainingServicePolicyNeverBorrowsOtherGrants() passed after 0.089 seconds.
+􁁛  Test "关闭 AI 后打开历史训练，仍可看到当时的建议与依据；确认新课表或修改能力时不发起新的 AI 请求" passed after 0.090 seconds.
+􁁛  Test "不能把旧课表标成最新版已同步" passed after 0.090 seconds.
+􁁛  Test "未获将相关个人能力发送给 AI 用于推荐的同意时，不发起个人推荐请求" passed after 0.090 seconds.
+􁁛  Test "关闭 AI 时手动确认了一份课表但未开练，重新开启且条件具备后自动生成该课表建议；历史训练的无建议状态保持不变" passed after 0.091 seconds.
+􁁛  Test "资料是否充分须结合该项建议所需的已确认能力与课表信息判断；不能仅因存在一条能力记录就认定足够" passed after 0.091 seconds.
+􁁛  Test fourIndependentConsents(_:) with 16 test cases passed after 0.091 seconds.
+􁁛  Test "个人资料不足或推荐失败、没有可用个性化建议时，仍允许开始训练" passed after 0.091 seconds.
+􁁛  Test "建议依据已确认的课表与相关个人能力生成" passed after 0.091 seconds.
+􁁛  Test lateResultsDiscarded(_:) with 4 test cases passed after 0.093 seconds.
+􁁛  Test noMovementLinksStillAllowsGeneralParagraphWithoutUnrelatedAbilities() passed after 0.092 seconds.
+􁁛  Test "训练内容已同步但推荐失败，用户能看到无可用建议的提示，并能开始记录；不会因等待建议而阻止启动" passed after 0.092 seconds.
+􁁛  Test "场馆要求某动作使用 60 kg，App 给出不同的个人重量建议时，用户仍能看到场馆的 60 kg" passed after 0.092 seconds.
+􁁛  Test "开练时已有个人建议，训练开始后更新相关动作能力，本次展示及结束后的历史建议仍保留开练时版本" passed after 0.093 seconds.
+􁁛  Test "用户已同意相应数据处理并有足够能力资料，核对确认课表后，界面显示建议生成状态，成功后在对应部分展示；无需额外触发" passed after 0.093 seconds.
+􁁛  Test "课表包含前蹲和双摇，前蹲的相关能力及课表依据充分，而双摇能力未填写" passed after 0.093 seconds.
+􁁛  Test "用户查看建议后，无需逐项点击采纳即可继续训练流程；原训练内容保持不变，也不自动产生实际完成成绩" passed after 0.093 seconds.
+􁁛  Test "未取得该同意、或用户未填写其中某项时，按依据不足的既有规则处理" with 2 test cases passed after 0.093 seconds.
+􁁛  Test "查看某部分建议时，可同时看到相关能力记录和课表要求的简短说明；若用户只提供连续完成情况，说明不能将其写成已测得的极限能力" passed after 0.094 seconds.
+􁁛  Test restoredInvalidResponseCanBeRetriedWithoutAutomaticUpload() passed after 0.098 seconds.
+􁁛  Test disableDiscardsBothKindsEvenAfterReenableAndPreservesOldState(_:) with 2 test cases passed after 0.101 seconds.
+􁁛  Test "尚未开练，用户将前蹲从 5 组改为 4 组并确认…建议如重新生成，须依据 4 组课表" passed after 0.101 seconds.
+􁁛  Test "尚未开练时，用户确认更新了与当前课表相关的个人能力，自动按新能力刷新个人建议" passed after 0.101 seconds.
+􁁛  Test "重新开启 AI 后，当前已确认且尚未开练的课表缺少建议时…自动生成建议" passed after 0.101 seconds.
+􁁛  Test "课表解析或建议尚未完成时关闭 AI，随后收到结果…也不新增建议；之后重新开启 AI，也不能将这次已失效请求的晚到结果作为新的有效结果使用" with 2 test cases passed after 0.101 seconds.
+􁁛  Test "模型输出不符合规则时，按建议生成失败或对应项资料不足处理" passed after 0.101 seconds.
+􁁛  Test malformedTruncatedAndUnvalidatedResponsesFail() passed after 0.102 seconds.
+􁁛  Test paragraphSurvivesFailurePersistenceAndStartFreeze() passed after 0.101 seconds.
+􁁛  Test "待练课表包含前蹲，用户确认修正了当前前蹲能力，App 自动刷新建议；成功后展示依据新能力生成的结果" passed after 0.100 seconds.
+􁁛  Test partTextsSurviveFailurePersistenceAndStartFreeze() passed after 0.100 seconds.
+􁁛  Test "失败则明确提示更新失败，旧建议若保留需注明依据未更新" passed after 0.100 seconds.
+􁁛  Test "用户已同意发送身体资料并填写完整，某条建议使用了体重和年龄时，依据说明中可看到这两项" passed after 0.101 seconds.
+􁁛  Test "重新录入并确认替换课表后，按新的已确认内容生成建议" passed after 0.105 seconds.
+􁁛  Suite "T12 AI 关闭重开、编辑与时机边界" passed after 0.107 seconds.
+􁁛  Test "用户在建议仍生成时开始训练，10 秒后收到结果，本次训练页面及历史记录均不新增该建议" with 4 test cases passed after 0.102 seconds.
+􁁛  Test queuedRevocationCannotSendAndNoAutomaticRetry() passed after 0.106 seconds.
+􁁛  Suite "AI 能力解析取消与百炼传输" passed after 0.110 seconds.
+􁁛  Test disableBeforeTaskStartsNeverSendsAndOffParsingIsRejected() passed after 0.107 seconds.
+􁁛  Test "缺单位候选保留数值，补齐前整批不能入档" passed after 0.109 seconds.
+􁁛  Test "历史日期与录入日独立；默认不替换当前" passed after 0.111 seconds.
+􁁛  Test transportErrorsAreHonestAndNeverRetried(_:) with 5 test cases passed after 0.117 seconds.
+􁁛  Test "明确 1RM 仍禁止次数冲突；计时窗口不擅自改写" passed after 0.118 seconds.
+􁁛  Test everyHTTPFailureHasExactlyOneAttempt(_:) with 7 test cases passed after 0.120 seconds.
+􁁛  Suite "T09 百炼离线协议与单次传输" passed after 0.123 seconds.
+􁁛  Test "建议因网络问题生成失败，网络恢复后仍显示失败状态和重试入口；用户点击后重新生成，也可直接开始训练" passed after 0.118 seconds.
+􁁛  Suite "T12 个性化建议：需求可观察场景逐条验证" passed after 0.123 seconds.
+􁁛  Test retryRechecksCurrentConsentDataAndService() passed after 0.122 seconds.
+􁁛  Suite "T09 网关授权与失效隔离" passed after 0.125 seconds.
+􁁛  Test "泛称不默认选变式，未知文字与来源仍可核对" passed after 0.154 seconds.
+􁁛  Test "跳过不完整项可保存，两个当前候选同目标拒绝整批" passed after 0.193 seconds.
+􁁛  Test "组数不当成连续次数，做五次不当成重量" passed after 0.194 seconds.
+􁁛  Test "技巧未知不补不会，连续次数不推最大值" passed after 0.202 seconds.
+􁁛  Test "器械 cal 与距离不混淆，分钟秒转换，字段可往返编辑" passed after 0.204 seconds.
+􁁛  Suite AbilityTextTests passed after 0.207 seconds.
+􁁛  Test "器械 cal 不得进入任何热量汇总；汇总不能作为裸 Double 展示" passed after 8.017 seconds.
+􁁛  Test "编译器拒绝第四类、裸重量、热量混用、缺省成功、可写时长和文本依据" passed after 10.408 seconds.
+􁁛  Test run with 219 tests in 19 suites passed after 10.409 seconds.

@@ -15,7 +15,9 @@ enum ReviewFixture {
         wod: TrainingSection(text: "划船 500 m", unitStatus: .explicitInText), conditioning: TrainingSection(text: "", unitStatus: .notApplicable))
     static func record(interrupted: Bool = false, empty: Bool = false, noHeart: Bool = false,
                        energy: Decimal? = 100, completeness: EnergyCompleteness = .complete,
-                       start: Date = start) throws -> TrainingRecord {
+                       start: Date = start,
+                       content: TrainingContent = content,
+                       recommendations: RecommendationSet = RecommendationSet(items: [], insufficient: [], freshness: .current, generation: .notRequested)) throws -> TrainingRecord {
         func at(_ seconds: Double) -> Date { start.addingTimeInterval(seconds) }
         let end = empty ? start : at(240)
         return try TrainingRecord(id: SessionID(UUID()), startedAt: start,
@@ -30,7 +32,7 @@ enum ReviewFixture {
                 gaps: empty ? [] : [HeartRateGap(interval: RecordedInterval(start: at(30), end: at(60)))]),
             activeEnergy: EstimatedActiveEnergy(kilocalories: energy, completeness: completeness),
             startSnapshot: TrainingStartSnapshot(planID: PlanID(UUID()), planVersion: PlanVersionID(UUID()), enteredOn: day,
-                content: content, recommendations: RecommendationSet(items: [], insufficient: [], freshness: .current, generation: .notRequested)),
+                content: content, recommendations: recommendations),
             notes: TrainingNotes(strengthAndSkill: nil, wod: nil, conditioning: nil), localSave: .saved, phoneSync: .acknowledged)
     }
 }
@@ -180,6 +182,56 @@ struct TrainingReviewTests {
         try data.write(to: URL(fileURLWithPath: "/private/tmp/slashwod-review-\(scheme == .light ? "light" : "dark").png"))
         #endif
     }
+    @Test("043 三部分合并卡与旧版整体建议：深浅色、长文字、辅助字号", arguments: [ColorScheme.light, .dark], [DynamicTypeSize.large, .accessibility1])
+    func mergedPartsRender(scheme: ColorScheme, size: DynamicTypeSize) throws {
+        let text = String(repeating: "资料有限，请关注动作质量并合理安排休息。", count: 8)
+        let content = TrainingContent(strengthAndSkill: .init(text: "前蹲 5 × 5 @ 60", unitStatus: .unspecified),
+            wod: ReviewFixture.content.wod, conditioning: .init(text: "平板支撑 3 组", unitStatus: .notApplicable))
+        let advice = RecommendationSet(items: [], insufficient: [InsufficientRecommendation(part: .wod, subject: "划船", reason: "未填写相关能力")], freshness: .outdated, generation: .completed,
+            partTexts: PartAdviceTexts(strengthAndSkill: "单位未明确，暂不给具体重量。" + text, conditioning: "注意躯干姿势。"))
+        for legacy in [false, true] {
+            let recommendations = legacy ? RecommendationSet(items: [], insufficient: [], freshness: .current,
+                generation: .completed, introduction: "旧版整体建议：" + text) : advice
+            let record = try ReviewFixture.record(content: content, recommendations: recommendations)
+            let detail = TrainingDetailView(record: record, calendar: ReviewFixture.calendar, catalog: nil, onNotes: { _ in })
+            let renderer = ImageRenderer(content: detail.detailContent(for: record, exporting: true)
+                .padding(20).frame(width: 393).background(SlashWODColor.background.color(for: scheme))
+                .environment(\.colorScheme, scheme).environment(\.dynamicTypeSize, size))
+            let image = try #require(renderer.cgImage)
+            #expect(image.height > 1200)
+            #if os(macOS)
+            let bitmap = NSBitmapImageRep(cgImage: image)
+            try #require(bitmap.representation(using: .png, properties: [:])).write(to:
+                URL(fileURLWithPath: "/private/tmp/slashwod-043-\(legacy ? "legacy" : "parts")-\(scheme == .light ? "light" : "dark")\(size.isAccessibilitySize ? "-accessibility" : "").png"))
+            if !legacy && size == .large && scheme == .dark {
+                let interactive = ImageRenderer(content: detail.detailContent(for: record, exporting: false)
+                    .buttonStyle(AccessibleButtonStyle())
+                    .padding(20).frame(width: 393).background(SlashWODColor.background.color(for: scheme))
+                    .environment(\.colorScheme, scheme).environment(\.dynamicTypeSize, size))
+                let bitmap = NSBitmapImageRep(cgImage: try #require(interactive.cgImage))
+                try #require(bitmap.representation(using: .png, properties: [:])).write(to:
+                    URL(fileURLWithPath: "/private/tmp/slashwod-043-parts-interactive.png"))
+            }
+            #endif
+        }
+    }
+
+    @Test("逐部分资料不足即使没有建议文本也展示，其他部分保持空白")
+    func insufficientBelongsToItsPart() throws {
+        let recommendations = RecommendationSet(items: [], insufficient: [
+            InsufficientRecommendation(part: .wod, subject: "划船", reason: "缺少相关能力")
+        ], freshness: .current, generation: .completed)
+        func height(_ part: TrainingPart) throws -> Int {
+            let renderer = ImageRenderer(content: VStack {
+                Text("课表")
+                PartAdviceView(recommendations: recommendations, part: part, catalog: nil)
+            }.frame(width: 353))
+            return try #require(renderer.cgImage).height
+        }
+        #expect(try height(.wod) > height(.strengthAndSkill) + 30)
+        #expect(try height(.strengthAndSkill) == height(.conditioning))
+    }
+
     @Test("分享图使用完整详情内容，高度由底部卡片决定")
     func detailSnapshotIsNotViewportClipped() throws {
         let record = try ReviewFixture.record()

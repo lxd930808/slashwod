@@ -1,11 +1,20 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "$id": "urn:slashwod:advice:2",
+  "$id": "urn:slashwod:advice:3",
   "type": "object",
-  "required": ["version", "text"],
+  "required": ["version", "parts"],
   "additionalProperties": false,
   "properties": {
-    "version": {"const": 2},
-    "text": {"type": "string", "minLength": 1, "maxLength": 4000}
+    "version": {"const": 3},
+    "parts": {
+      "type": "object",
+      "minProperties": 1,
+      "additionalProperties": false,
+      "properties": {
+        "strengthAndSkill": {"type": "string", "minLength": 1, "maxLength": 4000},
+        "wod": {"type": "string", "minLength": 1, "maxLength": 4000},
+        "conditioning": {"type": "string", "minLength": 1, "maxLength": 4000}
+      }
+    }
   }
 }

@@ -397,3 +397,17 @@ import AppKit
         #expect(r.view.totalDuration == 45)
     }
 }
+
+@Suite("043 按部分展示")
+struct PartAdvicePresentationTests {
+    @Test func eachPartUsesOnlyItsOwnTextAndOldParagraphRemainsVisible() {
+        let advice = RecommendationSet(items: [], insufficient: [], freshness: .outdated, generation: .completed,
+            partTexts: PartAdviceTexts(strengthAndSkill: "力量建议", wod: "WOD建议"))
+        #expect(WatchPartAdvice(advice, part: .strengthAndSkill).introduction == "力量建议")
+        #expect(WatchPartAdvice(advice, part: .wod).introduction == "WOD建议")
+        #expect(!WatchPartAdvice(advice, part: .conditioning).hasContent)
+        #expect(WatchPartAdvice(advice, part: .wod).isOutdated)
+        let old = RecommendationSet(items: [], insufficient: [], freshness: .current, generation: .completed, introduction: "旧版整体")
+        for part in TrainingPart.allCases { #expect(WatchPartAdvice(old, part: part).introduction == "旧版整体") }
+    }
+}
