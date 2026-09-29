@@ -1,0 +1,188 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>训练详情 · 按部分合并</title>
+<style>
+:root{
+  --bg:#F4F2EE; --card:#FFFFFF; --ink:#16150F; --sub:#6E6A60; --faint:#8C887E;
+  --line:#F0ECE5; --accent:#C2431C; --accent-soft:#FBEDE7; --muted-bar:#E3DFD8;
+  --ok-bg:#E4F0E7; --ok:#1F6B39; --warn-bg:#FFF4DC; --warn:#8A5A00; --danger:#9E3A1A;
+  --page:#E9E6E0;
+}
+*{box-sizing:border-box}
+body{margin:0;background:var(--page);color:var(--ink);font-family:-apple-system,"SF Pro Text","PingFang SC",system-ui,sans-serif;-webkit-font-smoothing:antialiased}
+header.doc{max-width:1320px;margin:0 auto;padding:28px 16px 8px}
+header.doc h1{margin:0 0 6px;font-size:22px}
+header.doc p{margin:0;color:var(--sub);font-size:14px;line-height:1.6;max-width:820px}
+.boards{max-width:1320px;margin:0 auto;padding:16px;display:flex;flex-wrap:wrap;gap:28px;align-items:flex-start}
+.board{display:flex;flex-direction:column;gap:10px}
+.board>.label{font-size:13px;font-weight:700;color:var(--sub)}
+.phone{width:393px;max-width:calc(100vw - 32px);background:var(--bg);border-radius:36px;overflow:hidden;box-shadow:0 1px 3px rgba(0,0,0,.08),0 10px 30px rgba(0,0,0,.06)}
+.nav{padding:54px 12px 6px;display:flex;align-items:center}
+.nav .back{display:flex;align-items:center;gap:2px;font-size:17px;font-weight:500;color:var(--accent);min-height:44px}
+.nav .title{flex:1;text-align:center;font-size:17px;font-weight:600}
+.nav .icon{width:44px;height:44px;display:flex;align-items:center;justify-content:center;color:var(--accent)}
+.content{padding:0 20px 28px;display:flex;flex-direction:column;gap:14px}
+.time{font-size:14px;font-weight:600;color:var(--sub);font-variant-numeric:tabular-nums}
+.big{display:flex;align-items:baseline;gap:8px}
+.big b{font-size:40px;letter-spacing:-1px;line-height:1;font-variant-numeric:tabular-nums}
+.big span,.date{font-size:13px;color:var(--sub)}
+.metrics{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
+.m{background:var(--card);border-radius:16px;padding:11px 12px;box-shadow:0 1px 2px rgba(22,21,15,.05);display:flex;flex-direction:column;gap:2px}
+.m span{font-size:11px;font-weight:600;color:var(--sub);display:flex;align-items:center;gap:4px}
+.m b{font-size:21px;font-variant-numeric:tabular-nums}
+.card{background:var(--card);border-radius:20px;padding:15px 16px;box-shadow:0 1px 2px rgba(22,21,15,.05);display:flex;flex-direction:column;gap:10px}
+.card h2{margin:0;font-size:16px}
+.chart{height:150px;border-radius:10px;background:repeating-linear-gradient(90deg,transparent 0 30px,#F7F4EF 30px 31px);position:relative;overflow:hidden}
+.chart svg{position:absolute;inset:0}
+.muted-note{font-size:12px;color:var(--sub);line-height:1.5}
+.section-h{display:flex;align-items:baseline;justify-content:space-between;margin-top:6px}
+.section-h h3{margin:0;font-size:20px;font-weight:700}
+.section-h span{font-size:12px;color:var(--sub)}
+/* part card */
+.part{background:var(--card);border-radius:20px;box-shadow:0 1px 2px rgba(22,21,15,.05);overflow:hidden}
+.part-head{display:flex;align-items:center;gap:10px;padding:14px 16px 12px}
+.bar{width:4px;align-self:stretch;min-height:34px;border-radius:2px;background:var(--accent)}
+.bar.off{background:var(--muted-bar)}
+.part-head .t{flex:1;display:flex;flex-direction:column;gap:2px}
+.part-head .t b{font-size:17px}
+.part-head .t span{font-size:12px;color:var(--sub);font-variant-numeric:tabular-nums}
+.part-head .dur{font-size:20px;font-weight:700;font-variant-numeric:tabular-nums}
+.part-head .dur.off{font-size:13px;font-weight:600;color:var(--faint)}
+.row{padding:12px 16px;border-top:1px solid var(--line);display:flex;flex-direction:column;gap:4px}
+.row .k{display:flex;align-items:center;justify-content:space-between;font-size:12px;font-weight:700;color:var(--sub);min-height:20px}
+.row .k a{font-size:15px;font-weight:600;color:var(--accent);min-height:30px;display:inline-flex;align-items:center}
+.row p{margin:0;font-size:15px;line-height:1.55;white-space:pre-line}
+.row p.empty{color:var(--faint)}
+.row.advice{background:var(--accent-soft)}
+.row.advice .k{color:var(--accent)}
+.row .basis{font-size:12px;color:var(--sub);line-height:1.5}
+.pill{display:inline-flex;align-items:center;gap:4px;font-size:12px;font-weight:600;padding:3px 8px;border-radius:999px;background:var(--warn-bg);color:var(--warn);align-self:flex-start}
+.overall{background:var(--card);border-radius:20px;padding:15px 16px;box-shadow:0 1px 2px rgba(22,21,15,.05);display:flex;flex-direction:column;gap:8px;border-left:4px solid var(--accent)}
+.overall .k{font-size:12px;font-weight:700;color:var(--accent)}
+.overall p{margin:0;font-size:15px;line-height:1.55}
+.health{display:flex;align-items:center;gap:9px;padding:13px 15px;background:var(--ok-bg);border-radius:16px;color:var(--ok);font-size:14px;font-weight:600}
+.del{text-align:center;color:var(--danger);font-size:16px;padding:10px 0}
+/* annotations */
+.notes{width:360px;max-width:calc(100vw - 32px);background:#fff;border-radius:20px;padding:18px 20px;font-size:14px;line-height:1.65;box-shadow:0 1px 3px rgba(0,0,0,.06)}
+.notes h3{margin:0 0 8px;font-size:16px}
+.notes h4{margin:14px 0 4px;font-size:14px}
+.notes ol,.notes ul{margin:0;padding-left:20px}
+.notes .q{background:var(--warn-bg);border-radius:12px;padding:10px 12px;margin-top:12px}
+.notes code{font-size:12px;background:#F4F2EE;padding:1px 5px;border-radius:5px}
+.tag{display:inline-block;font-size:11px;font-weight:700;background:var(--accent);color:#fff;border-radius:6px;padding:1px 6px;margin-right:4px;vertical-align:1px}
+
+.watch{width:205px;height:251px;border-radius:44px;background:#000;color:#fff;padding:30px 14px 14px;overflow:hidden;box-shadow:0 0 0 7px #2A2A2C,0 10px 30px rgba(0,0,0,.2);font-size:14px;margin:7px}
+.watch .wt{display:flex;justify-content:space-between;font-size:13px;margin-bottom:6px}
+.watch .wt b{color:#FF7A45}
+.watch .wc{background:#1C1C1E;border-radius:14px;padding:10px;display:flex;flex-direction:column;gap:5px}
+.watch .cap{font-size:12px;color:#98989D}
+.watch .adv{font-size:13px;color:#FF7A45;line-height:1.35}
+.status{display:flex;align-items:center;gap:8px;font-size:13px;color:var(--sub)}
+.btn{align-self:flex-start;font-size:15px;font-weight:600;color:var(--accent);min-height:44px;display:flex;align-items:center}
+.warnbox{background:var(--warn-bg);color:var(--warn);border-radius:14px;padding:10px 12px;font-size:13px;line-height:1.5}
+</style>
+</head>
+<body>
+<header class="doc">
+  <h1>训练详情 · 按部分合并（设计稿 v2，待确认）</h1>
+  <p>v2 变更：个人建议改为按部分生成。训练详情按 力量／技巧 → WOD → 素质 每部分一张卡，卡内为完成时间、实际完成、原始要求、个人建议；首页、正在训练页与 Watch 也只在对应部分下展示该部分建议。示例数据均为虚构。</p>
+</header>
+<div class="boards">
+<div class="board"><div class="label">① 训练详情 · 常规</div><div class="phone"><div class="nav">
+      <span class="back"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="m15 5-7 7 7 7"/></svg>9月20日</span>
+      <span class="title">训练详情</span>
+      <span class="icon"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v12M7.5 7.5 12 3l4.5 4.5M5 12v7a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-7"/></svg></span>
+    </div><div class="content">
+<div><div class="time">09:12 – 09:52</div><div class="big"><b>40:12</b><span>已扣除主动暂停</span></div><div class="date">2026年9月20日</div></div>
+<div class="metrics"><div class="m"><span>平均心率</span><b>142</b></div><div class="m"><span>最高心率</span><b>176</b></div><div class="m"><span>活动热量 ⓘ</span><b>312</b></div></div>
+<div class="card"><div style="display:flex;justify-content:space-between;align-items:baseline"><h2>心率曲线</h2><span class="muted-note">bpm</span></div>
+<div class="chart"><svg viewBox="0 0 321 150" preserveAspectRatio="none" width="100%" height="100%"><rect x="80" y="0" width="22" height="150" fill="#F0ECE5"/><rect x="160" y="0" width="15" height="150" fill="#EAE6DE"/><line x1="212" y1="0" x2="212" y2="150" stroke="#16150F" stroke-dasharray="3 3" opacity=".45"/><path d="M0 140 20 110 40 92 60 85 80 70M102 62 125 55 145 48 160 52M175 100 195 60 212 55 240 28 260 26 290 30 321 64" fill="none" stroke="#C2431C" stroke-width="2"/></svg></div>
+<div class="muted-note">（心率图与图例保持 040 现状，此处简化示意）</div></div>
+<div class="section-h"><h3>分部分复盘</h3><span>按开练时课表</span></div>
+<div class="part"><div class="part-head"><span class="bar"></span><div class="t"><b>力量／技巧</b><span>09:12 – 09:37 · 含休息与准备</span></div><span class="dur">25:00</span></div><div class="row"><div class="k">实际完成<a>编辑</a></div><p>前蹲实际做了 4 组 × 5 次，60 kg，最后一组降到 55 kg。</p></div><div class="row"><div class="k">原始要求</div><p>Front Squat 前蹲
+5 × 5 @ 60 kg
+组间休息 2 分钟</p></div><div class="row advice"><div class="k">个人建议 · 仅供参考</div><p>你的前蹲 1RM 约 80 kg，60 kg 约为 75%，可以按课表执行；最后两组若速度明显下降，降到 55 kg 保证动作质量。</p></div></div>
+<div class="part"><div class="part-head"><span class="bar"></span><div class="t"><b>WOD</b><span>09:37 – 09:52</span></div><span class="dur">15:12</span></div><div class="row"><div class="k">实际完成<a>编辑</a></div><p>11 分 40 秒完成，硬拉降到 90 kg。</p></div><div class="row"><div class="k">原始要求</div><p>For Time（15 分钟封顶）
+21-15-9
+Deadlift 100 kg
+Burpee</p></div><div class="row advice"><div class="k">个人建议 · 仅供参考</div><p>硬拉建议 85–90 kg，21 次拆成 11 + 10 完成；波比保持匀速，不要在第一轮冲太快。</p></div></div>
+<div class="muted-note">原始要求与建议保留开练时版本；之后更新能力或修改补记都不会改写。</div><div class="health"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6 9 17l-5-5"/></svg>已保存到 Apple「健康」</div><div class="del">删除训练记录</div></div></div></div>
+<div class="board"><div class="label">② 训练详情 · 边界（未补记／单位未明确／跳过的部分）</div><div class="phone"><div class="nav">
+      <span class="back"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="m15 5-7 7 7 7"/></svg>9月21日</span>
+      <span class="title">训练详情</span>
+      <span class="icon"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v12M7.5 7.5 12 3l4.5 4.5M5 12v7a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-7"/></svg></span>
+    </div><div class="content">
+<div class="muted-note">（顶部时间、指标、心率曲线同画板 ①，省略）</div>
+<div class="section-h"><h3>分部分复盘</h3><span>按开练时课表</span></div>
+<div class="part"><div class="part-head"><span class="bar"></span><div class="t"><b>WOD</b><span>18:05 – 18:24</span></div><span class="dur">19:30</span></div><div class="row"><div class="k">实际完成<a>补记</a></div><p class="empty">未补记</p></div><div class="row"><div class="k">原始要求</div><p>AMRAP 18
+Row 500 m
+Thruster 15 × 40</p><span class="pill">⚠ 单位未明确</span></div><div class="row advice"><div class="k">个人建议 · 仅供参考</div><p>课表未写重量单位，暂不给具体重量。划船建议控制在每 500 m 约 2:00，推举选择能连续做 8 次以上的重量。</p></div></div>
+<div class="part"><div class="part-head"><span class="bar off"></span><div class="t"><b style="color:var(--faint)">素质</b><span>已跳过，未生成分段</span></div><span class="dur off">—</span></div><div class="row"><div class="k">实际完成<a>补记</a></div><p class="empty">未补记</p></div><div class="row"><div class="k">原始要求</div><p>3 组 平板支撑 60 秒</p></div><div class="row advice"><div class="k">个人建议 · 仅供参考</div><p>每组尽量保持躯干一条直线，撑不住时短暂跪姿休息后继续。</p></div></div>
+<div class="muted-note">原始要求与建议保留开练时版本；之后更新能力或修改补记都不会改写。</div><div class="health" style="background:var(--warn-bg);color:var(--warn)">健康写入待重试</div></div></div></div>
+<div class="notes">
+  <h3>改动说明</h3>
+  <h4>建议改为按部分生成</h4>
+  <ol>
+    <li>AI 为课表里有内容的每个部分（力量／技巧、WOD、素质）各写一小段建议，仍是自然语言，不回到逐项处方。</li>
+    <li>建议只出现在对应部分下方，不再有独立的整体建议卡。</li>
+    <li>影响四处：训练详情、首页待练课表、iPhone 正在训练页、Watch 部分内容。</li>
+  </ol>
+  <h4>训练详情结构</h4>
+  <ol>
+    <li>「分段时长」「实际完成补记」「开练时的原课表与建议」三张卡合并为「分部分复盘」，每部分一张卡。</li>
+    <li>卡内顺序：部分名 + 起止时间 + 完成时长 → 实际完成 → 原始要求 → 个人建议（浅色底，“仅供参考”）。</li>
+    <li>“保留开练时版本”说明只在小节末尾出现一次。顶部时间、指标、心率曲线、健康状态、删除保持现状。</li>
+  </ol>
+  <h4>各状态</h4>
+  <ul>
+    <li><b>跳过的部分</b>：灰色色条、“已跳过，未生成分段”、时长“—”，仍显示原始要求、补记、建议。</li>
+    <li><b>未补记</b>：灰字“未补记”，入口“补记”；已补记为“编辑”，都进入现有补记页。</li>
+    <li><b>课表没有的部分</b>：不出卡。</li>
+    <li><b>单位未明确</b>：原始要求下方提示；该部分建议不给具体重量。</li>
+    <li><b>生成中／失败／依据未更新</b>：在各部分之前统一提示一次（画板 ④）；失败可重试，不阻断训练。</li>
+    <li><b>AI 对某部分没给建议</b>：该部分不显示建议区。</li>
+    <li><b>旧记录</b>：改版前的整段建议仍放在小节最前（画板 ⑥），更早的逐部分建议放入对应部分。</li>
+    <li><b>分享图片</b>：同样结构，不含编辑／补记／删除按钮。</li>
+  </ul>
+  <div class="q"><span class="tag">说明</span>已开练的训练、已生成的待练建议不会被自动重写；改版后新确认的课表，或手动“重试个人建议”，才会得到按部分的建议。</div>
+</div>
+<div class="board"><div class="label">③ 首页 · 待练课表</div><div class="phone"><div class="nav"><span class="title" style="text-align:left;font-size:28px;font-weight:700;padding-left:8px">今天</span></div><div class="content">
+<div class="status">✓ 已同步到 Watch · 今天录入</div>
+<div class="part"><div class="part-head"><span class="bar"></span><div class="t"><b>力量／技巧</b></div></div><div class="row"><div class="k">原始要求</div><p>Front Squat 前蹲
+5 × 5 @ 60 kg
+组间休息 2 分钟</p></div><div class="row advice"><div class="k">个人建议 · 仅供参考</div><p>你的前蹲 1RM 约 80 kg，60 kg 约为 75%，可以按课表执行；最后两组若速度明显下降，降到 55 kg 保证动作质量。</p></div></div>
+<div class="part"><div class="part-head"><span class="bar"></span><div class="t"><b>WOD</b></div></div><div class="row"><div class="k">原始要求</div><p>For Time（15 分钟封顶）
+21-15-9
+Deadlift 100 kg
+Burpee</p></div><div class="row advice"><div class="k">个人建议 · 仅供参考</div><p>硬拉建议 85–90 kg，21 次拆成 11 + 10 完成；波比保持匀速，不要在第一轮冲太快。</p></div></div>
+<div class="muted-note">内容已同步，请在 Watch 选择起始部分并开始训练。</div></div></div></div>
+<div class="board"><div class="label">④ 首页 · 建议状态（失败／生成中／资料不足）</div><div class="phone"><div class="nav"><span class="title" style="text-align:left;font-size:28px;font-weight:700;padding-left:8px">今天</span></div><div class="content">
+<div class="warnbox">个人建议生成失败：网络连接中断。原课表不受影响，可以直接开始训练。</div>
+<div class="btn">重试个人建议</div>
+<div class="part"><div class="part-head"><span class="bar"></span><div class="t"><b>力量／技巧</b></div></div><div class="row"><div class="k">原始要求</div><p>Front Squat 前蹲
+5 × 5 @ 60 kg
+组间休息 2 分钟</p></div></div>
+<div class="muted-note" style="margin-top:6px">生成中：顶部显示“正在生成个人建议…”，各部分暂不出建议区。<br>某部分资料不足：该部分建议写明缺什么（如“未关联前蹲能力，只能给一般说明”），其余部分正常。<br>依据未更新：顶部一次提示“依据未更新”，各部分建议保留。</div>
+</div></div></div>
+<div class="board"><div class="label">⑤ Watch · 部分内容（只显示本部分建议）</div>
+<div style="display:flex;gap:18px;flex-wrap:wrap">
+<div class="watch"><div class="wt"><span>力量／技巧</span><b>12:04</b></div><div class="wc"><div>Front Squat 前蹲<br>5 × 5 @ 60 kg</div><div class="cap">个人建议</div><div class="adv">60 kg 约为 75%，最后两组可降到 55 kg…</div></div></div>
+<div class="watch"><div class="wt"><span>WOD</span><b>03:40</b></div><div class="wc"><div>21-15-9<br>Deadlift 100 kg<br>Burpee</div><div class="cap">个人建议</div><div class="adv">硬拉 85–90 kg，21 次拆成 11 + 10…</div></div></div>
+</div>
+<div class="muted-note" style="max-width:430px">保持 041 现有 Watch 布局与点按查看完整内容；原来每个部分都重复同一整段建议，改为只显示本部分那一段。iPhone「正在训练」页同理。</div></div>
+<div class="board"><div class="label">⑥ 训练详情 · 旧记录兼容（改版前的整段建议）</div><div class="phone"><div class="nav">
+      <span class="back"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="m15 5-7 7 7 7"/></svg>9月18日</span>
+      <span class="title">训练详情</span>
+      <span class="icon"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v12M7.5 7.5 12 3l4.5 4.5M5 12v7a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-7"/></svg></span>
+    </div><div class="content">
+<div class="section-h"><h3>分部分复盘</h3><span>按开练时课表</span></div>
+<div class="overall"><div class="k">本次个人建议 · 仅供参考（旧版整体建议）</div><p>整体强度偏高，力量部分技术质量优先；WOD 划船配速控制在 2:00/500m 左右，后半程再加速。</p></div>
+<div class="part"><div class="part-head"><span class="bar"></span><div class="t"><b>力量／技巧</b><span>17:02 – 17:25 · 含休息与准备</span></div><span class="dur">23:10</span></div><div class="row"><div class="k">实际完成<a>编辑</a></div><p>按计划完成。</p></div><div class="row"><div class="k">原始要求</div><p>Back Squat 后蹲
+5 × 3 @ 80 kg</p></div></div>
+<div class="muted-note">原始要求与建议保留开练时版本；之后更新能力或修改补记都不会改写。</div></div></div></div>
+</div>
+</body>
+</html>
