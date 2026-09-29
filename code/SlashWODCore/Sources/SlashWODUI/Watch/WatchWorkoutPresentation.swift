@@ -2,6 +2,41 @@ import Foundation
 import SlashWODCore
 import SlashWODWorkout
 
+public enum WatchCompletionDisposition: Equatable {
+    case unresolved, saved, deleted
+
+    public static func resolve(localSave: LocalSaveStatus?, deleted: Bool) -> Self {
+        if deleted { return .deleted }
+        return localSave == .saved ? .saved : .unresolved
+    }
+}
+
+/// 只记录本次可见的完成摘要；冷启动读到历史 finished 时保持首页。
+public enum WatchCompletionNavigation {
+    public static func visibleCompletion(current: SessionID?, from oldPhase: SessionPhase?,
+                                         to newPhase: SessionPhase?, sessionID: SessionID?,
+                                         interrupted: Bool) -> SessionID? {
+        if newPhase == .ready { return nil }
+        if oldPhase != nil && oldPhase != .finished && newPhase == .finished && !interrupted {
+            return sessionID
+        }
+        return current
+    }
+}
+
+public struct WatchPartAdvice {
+    public let introduction: String?
+    public let items: [PersonalRecommendation]
+    public let isOutdated: Bool
+    public var hasContent: Bool { introduction != nil || !items.isEmpty }
+
+    public init(_ advice: RecommendationSet?, part: TrainingPart) {
+        introduction = advice?.introduction
+        items = advice?.items.filter { $0.part == part } ?? []
+        isOutdated = advice?.freshness == .outdated
+    }
+}
+
 /// 每次读取控制器；不缓存、演进或持久化第二份训练状态。
 @MainActor
 public struct WatchWorkoutPresentation {
@@ -32,6 +67,13 @@ public struct WatchWorkoutPresentation {
             if state.timing == .paused { return .paused }
             return state.canUndoLastSwitch ? .switched : .live
         }
+    }
+    /// 完成摘要只在刚结束的这次会话展示；再次进入时回到未同步首页。
+    /// 本地保存失败及中断记录仍留在各自的处理页。
+    public func showsUnsyncedHome(completionToShow: SessionID?, disposition: WatchCompletionDisposition) -> Bool {
+        guard screen == .finished, state.completion?.conclusion.isInterrupted == false,
+              state.id != completionToShow else { return false }
+        return disposition != .unresolved
     }
     public var didRecover: Bool {
         state.phase == .active && controller?.requiresRecovery == false

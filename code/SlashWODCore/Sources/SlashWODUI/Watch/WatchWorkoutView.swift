@@ -8,6 +8,9 @@ public struct WatchWorkoutView: View {
     @State private var dismissedSwitchAt: Date?
     @Environment(\.dynamicTypeSize) private var typeSize
     @ScaledMetric(relativeTo: .largeTitle) private var timerSize: CGFloat = 42
+    @ScaledMetric(relativeTo: .headline) private var compactTimerSize: CGFloat = 17
+    @ScaledMetric(relativeTo: .title3) private var metricValueSize: CGFloat = 28
+    @ScaledMetric(relativeTo: .body) private var metricMinimumHeight: CGFloat = 76
     private let presentation: WatchWorkoutPresentation
     private let command: (WatchWorkoutCommand) -> Void
     private let start: () -> Void
@@ -17,20 +20,28 @@ public struct WatchWorkoutView: View {
     private let deferSave: () -> Void
     private let requestAuthorization: () -> Void
     private let done: (() -> Void)?
+    private let showsUnsyncedHome: Bool
+    private let completionDisposition: WatchCompletionDisposition
+    private let finishedReview: TrainingReview?
 
     public init(presentation: WatchWorkoutPresentation, command: @escaping (WatchWorkoutCommand) -> Void,
                 start: @escaping () -> Void, checkSync: @escaping () -> Void,
                 continueInterrupted: @escaping () -> Void, retrySave: @escaping () -> Void,
-                requestAuthorization: @escaping () -> Void, deferSave: @escaping () -> Void = {}, done: (() -> Void)? = nil) {
+                requestAuthorization: @escaping () -> Void, deferSave: @escaping () -> Void = {}, done: (() -> Void)? = nil,
+                showsUnsyncedHome: Bool = false, completionDisposition: WatchCompletionDisposition = .unresolved,
+                finishedReview: TrainingReview? = nil) {
         self.presentation = presentation; self.command = command; self.start = start
         self.checkSync = checkSync; self.continueInterrupted = continueInterrupted
         self.deferSave = deferSave
         self.retrySave = retrySave; self.requestAuthorization = requestAuthorization; self.done = done
+        self.showsUnsyncedHome = showsUnsyncedHome
+        self.completionDisposition = completionDisposition
+        self.finishedReview = finishedReview
     }
 
     public var body: some View {
         VStack(alignment: .leading, spacing: 12) {
-            switch presentation.screen {
+            switch showsUnsyncedHome ? .blocked : presentation.screen {
             case .blocked: blocked
             case .start: startPage
             case .live, .paused: livePage
@@ -123,19 +134,7 @@ public struct WatchWorkoutView: View {
     private var livePage: some View {
         VStack(alignment: .leading, spacing: 10) {
             if presentation.didRecover { recoveredBanner }
-            HStack {
-                if let part = presentation.state.currentPart {
-                    WatchNotice(presentation.state.timing == .paused ? "已暂停 · \(WatchWorkoutPresentation.title(part))" : WatchWorkoutPresentation.title(part),
-                        symbol: presentation.state.timing == .paused ? "pause.circle.fill" : "circle.fill",
-                        color: presentation.state.timing == .paused ? .attention : .accent)
-                }
-                Spacer(minLength: 0)
-                if let part = presentation.state.currentPart, let index = presentation.state.availableParts.firstIndex(of: part) {
-                    Text("\(index + 1) / \(presentation.state.availableParts.count)").font(.caption2).foregroundStyle(.secondary)
-                }
-            }
-            timer(presentation.stageDuration, paused: presentation.state.timing == .paused)
-                .accessibilityLabel("当前阶段 \(presentation.stageDuration.map(WatchWorkoutPresentation.duration) ?? "暂无数据")")
+            liveHeader
             if presentation.screen == .paused {
                 VStack(alignment: .leading, spacing: 5) {
                     WatchDuration(title: "已扣除暂停", value: presentation.pauseDuration)
@@ -153,16 +152,15 @@ public struct WatchWorkoutView: View {
                 Text("最近读数 \(sample.timestamp, format: .dateTime.hour().minute().second())").font(.caption2).foregroundStyle(.secondary)
             }
             if let message = presentation.activeEnergy.flatMap({ ReviewText.energyCompleteness($0.completeness) }) { ReviewNotice(message) }
-            if let part = presentation.state.currentPart {
-                VStack(alignment: .leading, spacing: 4) {
-                    Text(presentation.state.snapshot?.content[part].text ?? "").font(.callout).lineLimit(2)
-                    if presentation.state.snapshot?.content[part].unitStatus == .unspecified { ReviewNotice("单位未明确") }
-                }.padding(12).frame(maxWidth: .infinity, alignment: .leading)
-                    .background(SlashWODColor.watchCard.color(for: .dark), in: RoundedRectangle(cornerRadius: 18))
-            }
+            if let part = presentation.state.currentPart { currentPartCard(part) }
             if let next = presentation.nextPart {
-                Label("按已配置的 Action 按钮切换到 \(WatchWorkoutPresentation.title(next))", systemImage: "applewatch.side.right")
-                    .font(.caption2).foregroundStyle(.secondary)
+                HStack(alignment: .firstTextBaseline, spacing: 5) {
+                    Image(systemName: "arrow.right.circle.fill")
+                        .foregroundStyle(SlashWODColor.accent.color(for: .dark))
+                    Text("Action 按钮切换到 \(WatchWorkoutPresentation.title(next))")
+                        .foregroundStyle(.secondary)
+                }.font(.caption2)
+                    .accessibilityLabel("按已配置的 Action 按钮切换到 \(WatchWorkoutPresentation.title(next))")
             }
             if presentation.state.timing == .paused {
                 Button { command(.resume) } label: { Label("继续", systemImage: "play.fill") }
@@ -173,8 +171,16 @@ public struct WatchWorkoutView: View {
                 layout {
                     Button { command(.pause) } label: { Image(systemName: "pause.fill") }.accessibilityLabel("暂停")
                     if let next = presentation.nextPart {
-                        Button("切换到 \(WatchWorkoutPresentation.title(next))") { command(.switchPart) }
-                            .font(.caption).buttonStyle(WatchTrainingButtonStyle(primary: true))
+                        Button { command(.switchPart) } label: {
+                            VStack(spacing: 2) {
+                                Image(systemName: "arrow.right").font(.caption.bold())
+                                Text(WatchWorkoutPresentation.title(next))
+                                    .font(.caption.bold()).lineLimit(1).minimumScaleFactor(0.7)
+                            }
+                            .frame(maxWidth: .infinity)
+                        }
+                        .buttonStyle(WatchTrainingButtonStyle(primary: true))
+                        .accessibilityLabel("切换到 \(WatchWorkoutPresentation.title(next))")
                     }
                     Button { command(.requestEnd) } label: { Image(systemName: "stop.fill") }.accessibilityLabel("结束训练")
                 }
@@ -189,7 +195,7 @@ public struct WatchWorkoutView: View {
                         }
                     }.padding()
                 }.preferredColorScheme(.dark)
-            } label: { Text("浏览完整内容与建议").font(.caption) }
+            } label: { Text("浏览全部部分").font(.caption) }
             if presentation.laterParts.count > 1 {
                 NavigationLink("跳过到后续部分") {
                     ScrollView {
@@ -204,11 +210,94 @@ public struct WatchWorkoutView: View {
             }
         }.accessibilityIdentifier("WLive")
     }
-    private func timer(_ value: TimeInterval?, paused: Bool = false) -> some View {
+    private var liveHeader: some View {
+        VStack(alignment: .leading, spacing: 4) {
+            if presentation.state.timing == .paused {
+                Label("已暂停", systemImage: "pause.circle.fill")
+                    .font(.caption.bold()).foregroundStyle(SlashWODColor.attention.color(for: .dark))
+            }
+            ViewThatFits(in: .horizontal) {
+                HStack(spacing: 5) {
+                    partTitle
+                    compactTimer
+                    Spacer(minLength: 0)
+                    partIndex
+                }
+                VStack(alignment: .leading, spacing: 2) {
+                    HStack(spacing: 5) { partTitle; Spacer(minLength: 0); partIndex }
+                    compactTimer
+                }
+            }
+        }.accessibilityIdentifier("WLive.header")
+    }
+    private var partTitle: some View {
+        HStack(spacing: 5) {
+            Circle().fill((presentation.state.timing == .paused ? SlashWODColor.attention : .accent).color(for: .dark))
+                .frame(width: 5, height: 5)
+            Text(presentation.state.currentPart.map(WatchWorkoutPresentation.title) ?? "")
+                .font(.headline)
+                .foregroundStyle((presentation.state.timing == .paused ? SlashWODColor.attention : .accent).color(for: .dark))
+                .fixedSize(horizontal: true, vertical: false)
+        }
+    }
+    private var compactTimer: some View {
+        timer(presentation.stageDuration, paused: presentation.state.timing == .paused, compact: true)
+            .fixedSize(horizontal: true, vertical: false)
+            .accessibilityLabel("当前阶段 \(presentation.stageDuration.map(WatchWorkoutPresentation.duration) ?? "暂无数据")")
+    }
+    private var partIndex: some View {
+        Group {
+            if let part = presentation.state.currentPart,
+               let index = presentation.state.availableParts.firstIndex(of: part) {
+                Text("\(index + 1) / \(presentation.state.availableParts.count)")
+                    .font(.caption2).foregroundStyle(.secondary)
+                    .fixedSize(horizontal: true, vertical: false)
+            }
+        }
+    }
+    private func timer(_ value: TimeInterval?, paused: Bool = false, compact: Bool = false) -> some View {
         Text(value.map(WatchWorkoutPresentation.duration) ?? "暂无数据")
-            .font(.system(size: timerSize, weight: .bold, design: .rounded)).monospacedDigit()
+            .font(.system(size: compact ? compactTimerSize : timerSize, weight: .bold, design: .rounded)).monospacedDigit()
             .minimumScaleFactor(0.7).lineLimit(1)
-            .foregroundStyle((paused ? SlashWODColor.unknown : .accent).color(for: .dark))
+            .foregroundStyle((paused ? SlashWODColor.attention : .accent).color(for: .dark))
+    }
+
+    private func currentPartCard(_ part: TrainingPart) -> some View {
+        NavigationLink {
+            ScrollView {
+                VStack(alignment: .leading, spacing: 14) {
+                    HStack {
+                        Text(WatchWorkoutPresentation.title(part)).font(.headline)
+                        Spacer()
+                        Text(presentation.stageDuration.map(WatchWorkoutPresentation.duration) ?? "暂无数据")
+                            .monospacedDigit().foregroundStyle(SlashWODColor.accent.color(for: .dark))
+                    }
+                    HStack(spacing: 12) {
+                        Label(presentation.heartRate.map { String(Int($0.beatsPerMinute)) } ?? "暂无数据", systemImage: "heart.fill")
+                        Label(presentation.activeEnergy?.kilocalories.map(ReviewText.kilocalories) ?? "暂无数据", systemImage: "flame.fill")
+                    }.font(.caption)
+                    Text("训练内容").font(.caption).foregroundStyle(.secondary)
+                    Text(presentation.state.snapshot?.content[part].text ?? "").font(.body)
+                    if presentation.state.snapshot?.content[part].unitStatus == .unspecified {
+                        ReviewNotice("单位未明确")
+                    }
+                    adviceSection(part, detailed: true)
+                }.frame(maxWidth: .infinity, alignment: .leading).padding()
+            }.preferredColorScheme(.dark)
+        } label: {
+            HStack(spacing: 6) {
+                VStack(alignment: .leading, spacing: 5) {
+                    Text(presentation.state.snapshot?.content[part].text ?? "").font(.callout).lineLimit(2)
+                    if let item = WatchPartAdvice(presentation.state.snapshot?.recommendations, part: part).items.first {
+                        Text(item.text).font(.caption2).foregroundStyle(SlashWODColor.accent.color(for: .dark)).lineLimit(1)
+                    }
+                    if presentation.state.snapshot?.content[part].unitStatus == .unspecified { Text("单位未明确").font(.caption2) }
+                }
+                Spacer(minLength: 0)
+                Image(systemName: "chevron.right").font(.caption2).foregroundStyle(.secondary)
+            }.padding(10).frame(maxWidth: .infinity, alignment: .leading)
+                .background(SlashWODColor.watchCard.color(for: .dark), in: RoundedRectangle(cornerRadius: 18))
+        }.accessibilityLabel("查看\(WatchWorkoutPresentation.title(part))完整内容与建议")
     }
 
     private var switchPage: some View {
@@ -275,18 +364,18 @@ public struct WatchWorkoutView: View {
         VStack(alignment: .leading, spacing: 4) {
             HStack(spacing: 3) {
                 Image(systemName: icon)
-                if title == "活动热量（估算）" { EstimatedTitleLabel("活动热量") }
+                if title == "活动热量（估算）" { Text("热量") }
                 else { Text(title) }
             }.font(.caption2).foregroundStyle(.secondary)
             if let value {
                 HStack(alignment: .firstTextBaseline, spacing: 2) {
-                    Text(value).font(.title3.bold()).minimumScaleFactor(0.7)
-                    Text(unit).font(.caption2).foregroundStyle(.secondary)
+                    Text(value).font(.system(size: metricValueSize, weight: .bold, design: .rounded)).minimumScaleFactor(0.7)
                 }
             } else { NoDataLabel().font(.caption) }
-        }.padding(10).frame(maxWidth: .infinity, alignment: .leading)
+        }.padding(10).frame(maxWidth: .infinity, minHeight: metricMinimumHeight, alignment: .leading)
             .background(SlashWODColor.watchCard.color(for: .dark), in: RoundedRectangle(cornerRadius: 16))
-            .accessibilityElement(children: .combine)
+            .accessibilityElement(children: .ignore)
+            .accessibilityLabel("\(title)，\(value.map { "\($0) \(unit)" } ?? "暂无数据")")
     }
 
     private var endPage: some View {
@@ -335,8 +424,7 @@ public struct WatchWorkoutView: View {
             timer(presentation.totalDuration)
             Text("总时长 · 已扣除暂停 \(presentation.pauseDuration.map(WatchWorkoutPresentation.duration) ?? "暂无数据")")
                 .font(.caption2).foregroundStyle(.secondary)
-            if let record = try? presentation.controller?.completedRecord(),
-               let review = try? TrainingStatistics.review(for: record, calendar: .current) {
+            if let review = finishedReview {
                 AdaptiveRow(spacing: 8) {
                     switch review.heartRate.summary {
                     case .noData: metric("平均心率", icon: "heart.fill", value: nil, unit: "bpm")
@@ -347,11 +435,11 @@ public struct WatchWorkoutView: View {
                 if case .available(_, let maximum, _) = review.heartRate.summary {
                     Text("最高心率 \(Int(maximum.value)) bpm · \(review.segments.count) 个阶段").font(.caption2).foregroundStyle(.secondary)
                 }
-                if record.isDataIncomplete { ReviewNotice("数据不完整") }
+                if review.record.isDataIncomplete { ReviewNotice("数据不完整") }
             }
             ReviewCard(background: .watchCard) { completionStatus }
             Text("复盘与文字补记请在 iPhone 查看").font(.caption).foregroundStyle(.secondary)
-            if let done, let record = try? presentation.controller?.completedRecord(), record.localSave == .saved {
+            if let done, completionDisposition != .unresolved {
                 Button("完成", action: done).buttonStyle(WatchTrainingButtonStyle(primary: true))
             }
         }.accessibilityIdentifier("WFinished")
@@ -359,9 +447,13 @@ public struct WatchWorkoutView: View {
     @ViewBuilder private var completionStatus: some View {
         if case .deferred = presentation.controller?.completionSaveStatus {
             ReviewNotice("本次保存已移入待处理；可从待处理保存入口继续。训练已停止。")
-        } else if let record = try? presentation.controller?.completedRecord(), record.localSave == .saved {
+        } else if completionDisposition == .deleted {
+            Text("App 记录已删除")
+        } else if completionDisposition == .saved {
             Text("App 记录已保留")
-            TrainingHealthStatusView(record.conclusion)
+            if let conclusion = presentation.state.completion?.conclusion {
+                TrainingHealthStatusView(conclusion)
+            }
         } else {
             ReviewNotice("本地保存尚未完成，训练已停止，不能确认记录已保存。")
             Button("重试本地保存", action: retrySave)
@@ -374,16 +466,22 @@ public struct WatchWorkoutView: View {
             Text(content[part].text).font(.body)
             if content[part].unitStatus == .unspecified { Text("单位未明确").font(.caption) }
         }
-        if let advice = presentation.state.snapshot?.recommendations ?? presentation.state.plan?.recommendations {
-            if let text = advice.introduction {
-                Text("个人建议").font(.caption)
-                Text(text).font(.footnote)
+        adviceSection(part, detailed: false)
+    }
+    @ViewBuilder private func adviceSection(_ part: TrainingPart, detailed: Bool) -> some View {
+        let advice = WatchPartAdvice(presentation.state.snapshot?.recommendations ?? presentation.state.plan?.recommendations, part: part)
+        if advice.hasContent {
+            Text(detailed ? "建议" : "个人建议").font(.caption).foregroundStyle(.secondary)
+            if let introduction = advice.introduction {
+                Text(introduction).font(detailed ? .body : .footnote)
+                    .foregroundStyle(SlashWODColor.accent.color(for: .dark))
             }
-            ForEach(Array(advice.items.filter { $0.part == part }.enumerated()), id: \.offset) { _, item in
-                Text("建议：\(item.text)").font(.footnote).foregroundStyle(SlashWODColor.accent.color(for: .dark))
+            ForEach(Array(advice.items.enumerated()), id: \.offset) { _, item in
+                Text(item.text).font(detailed ? .body : .footnote)
+                    .foregroundStyle(SlashWODColor.accent.color(for: .dark))
             }
-            if advice.freshness == .outdated { Text("建议依据未更新").font(.caption) }
-            if advice.hasAdvice { Text("建议仅供参考").font(.caption) }
+            if advice.isOutdated { Text("建议依据未更新").font(.caption) }
+            Text("建议仅供参考").font(.caption)
         }
     }
 }

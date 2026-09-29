@@ -15,6 +15,8 @@ final class WatchWorkoutRuntime {
     private(set) var controller: WorkoutController?
     private(set) var issue: String?
     private(set) var revision = 0
+    private(set) var finishedReview: TrainingReview?
+    private var finishedReviewID: SessionID?
     private let device = HealthKitWorkoutDevice()
     private let preparation = WatchConnectivityPlanTransport()
     private var health: HealthCoordinator?
@@ -153,6 +155,24 @@ final class WatchWorkoutRuntime {
             && pendingPreparation?.confirmsCourse(controller?.state.plan) == true
             && preparationReceiver?.context.sessionID == preparedFromSessionID)
     }
+    var completionDisposition: WatchCompletionDisposition {
+        guard let controller, controller.state.phase == .finished, let id = controller.state.id else { return .unresolved }
+        return .resolve(localSave: controller.completionSaveStatus,
+                        deleted: repository?.snapshot().contents.deletedTrainings.contains(where: { $0.id == id }) == true)
+    }
+    private func refreshFinishedReview() {
+        guard let controller, controller.state.phase == .finished, let id = controller.state.id else {
+            finishedReviewID = nil; finishedReview = nil; return
+        }
+        guard finishedReviewID != id else { return }
+        finishedReviewID = id
+        do {
+            finishedReview = try controller.completedRecord().flatMap { try TrainingStatistics.review(for: $0, calendar: .current) }
+        } catch {
+            finishedReview = nil
+            issue = "完成摘要暂不可用；训练保存状态请查看下方提示。"
+        }
+    }
     /// T11 仅在课表回执持久化后，使用当前准备接收器调用。
     func prepare(from receiver: SyncReceiver) throws {
         guard receiver.channel == .preparation, let plan = receiver.acceptedPlan,
@@ -175,13 +195,8 @@ final class WatchWorkoutRuntime {
                 return
             }
             if controller.state.phase == .finished {
-                if let completedID = controller.state.id,
-                   case .deferred = try repository?.durableRecord(id: completedID)?.localSave {
-                    // 用户已明确稍后处理；允许换准备槽，旧记录仍由待处理列表持有。
-                } else {
-                    try controller.preserveCompletion()
-                    guard try controller.completedRecord()?.localSave == .saved else { throw PersistenceError.storageUnavailable }
-                }
+                guard let repository else { throw PersistenceError.storageUnavailable }
+                try WatchCompletionReplacement.prepare(controller, repository: repository)
             }
         }
         // 续练 Slot 已提交但控制器安装失败时仍恢复新日志，不能退回中断来源。
@@ -206,11 +221,14 @@ final class WatchWorkoutRuntime {
             self?.retainCompletedRecords()
         }
         next.onChange = { [weak self] in
+            self?.refreshFinishedReview()
             self?.revision += 1
             // 中断路径不一定调用 completeEnd；本地保存后同样进入交付入口。
             if self?.controller?.state.completion?.conclusion.isInterrupted == true { self?.retainCompletedRecords() }
         }
         controller = next
+        finishedReviewID = nil
+        refreshFinishedReview()
         Task { [weak self] in await self?.retryHealthWrites() }
         if let id = next.state.id ?? startID {
             coordinator = try SyncCoordinator(plan: plan, sessionID: id, preparation: preparation)

@@ -68,6 +68,53 @@ import AppKit
         #expect(old.screen == .blocked)
         #expect(try WatchUIRig(emptyAll: true).view.screen == .blocked)
     }
+    @Test("完成摘要关闭后回未同步首页；活动与中断不被遮盖")
+    func completedSessionReturnsToUnsyncedHome() async throws {
+        let r = try WatchUIRig()
+        #expect(!r.view.showsUnsyncedHome(completionToShow: nil, disposition: .saved))
+        try await r.start()
+        try r.checkpoint(20)
+        try await r.command(.requestEnd, 21)
+        try await r.command(.confirmEnd, 22)
+        #expect(r.view.screen == .finished)
+        #expect(!r.view.showsUnsyncedHome(completionToShow: r.id, disposition: .saved))
+        #expect(!r.view.showsUnsyncedHome(completionToShow: nil, disposition: .unresolved))
+        #expect(r.view.showsUnsyncedHome(completionToShow: nil, disposition: .saved))
+        #expect(r.view.showsUnsyncedHome(completionToShow: nil, disposition: .deleted))
+
+        let interrupted = try WatchUIRig()
+        try await interrupted.start()
+        try interrupted.checkpoint(20)
+        try interrupted.restart()
+        try await interrupted.controller.handleActiveWorkoutRecovery(at: WatchUIRig.date(60))
+        #expect(interrupted.view.screen == .interrupted)
+        #expect(!interrupted.view.showsUnsyncedHome(completionToShow: nil, disposition: .saved))
+    }
+    @Test("完成导航覆盖正常结束、恢复直接完成、冷启动与中断")
+    func completionNavigationTransitions() {
+        let id = SessionID(UUID())
+        #expect(WatchCompletionNavigation.visibleCompletion(current: nil, from: .active, to: .finished, sessionID: id, interrupted: false) == id)
+        #expect(WatchCompletionNavigation.visibleCompletion(current: nil, from: .awaitingRecovery, to: .finished, sessionID: id, interrupted: false) == id)
+        #expect(WatchCompletionNavigation.visibleCompletion(current: nil, from: nil, to: .finished, sessionID: id, interrupted: false) == nil)
+        #expect(WatchCompletionNavigation.visibleCompletion(current: nil, from: .awaitingRecovery, to: .finished, sessionID: id, interrupted: true) == nil)
+        #expect(WatchCompletionNavigation.visibleCompletion(current: id, from: .finished, to: .ready, sessionID: id, interrupted: false) == nil)
+        #expect(WatchCompletionDisposition.resolve(localSave: .saved, deleted: false) == .saved)
+        #expect(WatchCompletionDisposition.resolve(localSave: nil, deleted: true) == .deleted)
+        #expect(WatchCompletionDisposition.resolve(localSave: .failed(.explained("虚构失败")), deleted: false) == .unresolved)
+    }
+    @Test("某部分没有建议时不出现孤立说明；过期建议保留提醒")
+    func adviceOnlyAppearsWithRelevantContent() throws {
+        let r = try WatchUIRig()
+        let basis = try RecommendationBasis(usedMaterials: [
+            .course(version: r.plan.version, part: .wod, section: r.plan.content[.wod])
+        ])
+        let set = RecommendationSet(items: [PersonalRecommendation(part: .wod, text: "虚构建议", basis: basis)],
+            insufficient: [], freshness: .outdated, generation: .completed)
+        let strength = WatchPartAdvice(set, part: .strengthAndSkill)
+        #expect(!strength.hasContent)
+        let wod = WatchPartAdvice(set, part: .wod)
+        #expect(wod.hasContent && wod.isOutdated && wod.items.count == 1)
+    }
     @Test("默认首个有内容部分；选择不开始、不产生分段")
     func startSelectionUsesController() async throws {
         let r = try WatchUIRig(emptyFirst: true)
@@ -232,7 +279,7 @@ import AppKit
         #expect(!app.contains(".id(workout.revision)"))
         #expect(view.contains("minWidth: 52, maxWidth: .infinity, minHeight: 52"))
         #expect(view.contains(".preferredColorScheme(.dark)"))
-        #expect(view.contains("NoDataLabel()") && view.contains("EstimatedTitleLabel(\"活动热量\")"))
+        #expect(view.contains("NoDataLabel()"))
         for source in [app, intent, runtime, view] { #expect(!source.contains(".advance(to:")) }
     }
     @Test("设备尚未确认暂停时仍显示原状态；重复操作不提前生成界面状态")
@@ -282,14 +329,14 @@ import AppKit
     @Test("29 状态核对：Watch 页面在真实逻辑宽度与辅助字号下不越界", arguments: [DynamicTypeSize.large, .accessibility3])
     func designWidthRendering(size: DynamicTypeSize) async throws {
         let r = try WatchUIRig()
-        func render(_ name: String, _ presentation: WatchWorkoutPresentation) throws {
+        func render(_ name: String, _ presentation: WatchWorkoutPresentation, width: CGFloat = 205) throws {
             let content = WatchWorkoutView(presentation: presentation, command: { _ in }, start: {}, checkSync: {},
                 continueInterrupted: {}, retrySave: {}, requestAuthorization: {})
-                .padding(10).frame(width: 205).background(SlashWODColor.background.color(for: .dark))
+                .padding(10).frame(width: width).background(SlashWODColor.background.color(for: .dark))
                 .environment(\.dynamicTypeSize, size).environment(\.colorScheme, .dark)
             let renderer = ImageRenderer(content: content); renderer.scale = 2
             let image = try #require(renderer.cgImage)
-            #expect(image.width == 410)
+            #expect(image.width == Int(width * 2))
             #expect(image.height > 0)
             if let directory = ProcessInfo.processInfo.environment["SLASHWOD_DESIGN_SNAPSHOTS"] {
                 let root = URL(fileURLWithPath: directory)
@@ -303,10 +350,15 @@ import AppKit
         try render("WStart", r.view)
         try await r.start(); try r.checkpoint(18)
         try render("WLive", r.view)
+        try render("WLive-170pt", r.view, width: 170)
+        let pausedStrength = try WatchUIRig()
+        try await pausedStrength.start(); try await pausedStrength.command(.pause, 18)
+        try render("WPausedStrength-170pt", pausedStrength.view, width: 170)
         try await r.command(.switchPart, 20); try r.checkpoint(25)
         try render("WSwitch", r.view)
         try await r.command(.pause, 30); try r.checkpoint(35)
         try render("WPaused", r.view)
+        try render("WPaused-170pt", r.view, width: 170)
         try await r.command(.requestEnd, 40)
         try render("WEnd", r.view)
         try await r.command(.confirmEnd, 45)

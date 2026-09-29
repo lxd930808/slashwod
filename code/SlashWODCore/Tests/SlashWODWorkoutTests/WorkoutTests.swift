@@ -6,6 +6,8 @@ import SlashWODWorkoutTestSupport
 import SlashWODPersistenceTestSupport
 import SlashWODPersistence
 import SlashWODSyncTestSupport
+import SlashWODConnectivity
+import SlashWODUI
 
 enum WFixture {
     static func uuid(_ n: Int) -> UUID { UUID(uuidString: String(format: "77000000-0000-0000-0000-%012d", n))! }
@@ -169,6 +171,44 @@ enum WFixture {
         #expect(r.controller.state.completion?.totalDuration == 50)
         #expect(Array(r.device.effects.dropFirst()) == [.advance(.wod), .undo(.strengthAndSkill), .pause, .resume, .end])
         #expect(try r.controller.journal.replay() == r.controller.state)
+    }
+    @Test("已删除的上次训练不阻止 Watch 接收下一份课表")
+    func deletedCompletedWorkoutCanBeReplaced() async throws {
+        let r = try WorkoutRig(); try await r.start()
+        r.prove(10); try await r.controller.requestEnd(at: WFixture.at(10))
+        r.prove(20); try await r.controller.confirmEnd(at: WFixture.at(20))
+        #expect(r.controller.completionSaveStatus == .saved)
+        try r.repository.deleteTraining(id: WFixture.id, status: .notApplicable)
+        #expect(try r.controller.completedRecord() == nil)
+        try WatchCompletionReplacement.prepare(r.controller, repository: r.repository)
+    }
+    @Test("删除旧训练后，新课表仍能持久接收并显示待练入口")
+    func deletedWorkoutDoesNotBlockNewPreparationReceipt() async throws {
+        let r = try WorkoutRig(); try await r.start()
+        r.prove(10); try await r.controller.requestEnd(at: WFixture.at(10))
+        r.prove(20); try await r.controller.confirmEnd(at: WFixture.at(20))
+        try r.repository.deleteTraining(id: WFixture.id, status: .notApplicable)
+
+        let old = try WFixture.plan()
+        let plan = try ConfirmedPlan(id: PlanID(WFixture.uuid(40)), version: PlanVersionID(WFixture.uuid(41)),
+            enteredOn: old.enteredOn, content: old.content, watchSync: .notRequested,
+            recommendations: old.recommendations)
+        let session = SessionID(WFixture.uuid(42))
+        let packet = SyncPacket(channel: .preparation, sequence: 1,
+            message: try DeviceMessage(id: MessageID(WFixture.uuid(43)), sessionID: session,
+                planVersion: plan.version, payload: .plan(plan)))
+        let order = try PhonePlanConfirmationOrder(store: FaultInjectingDocumentStore(disk: .init()))
+        let transfer = try order.transfer(packet, currentPlan: plan)
+        let watch = try WatchPlanPreparation(store: FaultInjectingDocumentStore(disk: .init()),
+            inboxStore: { _ in FaultInjectingDocumentStore(disk: .init()) })
+        let receipt = try #require(await watch.receive(transfer))
+        try WatchCompletionReplacement.prepare(r.controller, repository: r.repository)
+        let accepted = try #require(watch.acceptedPlan)
+        let next = try WorkoutController(plan: accepted, device: FakeWorkoutDevice(),
+            store: WorkoutJournalStore(store: FaultInjectingDocumentStore(disk: .init())), repository: r.repository)
+        #expect(receipt.message.planVersion == accepted.version)
+        #expect(WatchWorkoutPresentation(controller: next, hasPreparedIdentity: true).screen == .start)
+        #expect(r.repository.snapshot().contents.deletedTrainings.contains(where: { $0.id == WFixture.id }))
     }
     @Test func nativeSystemPauseUsesEventDate() async throws {
         let r = try WorkoutRig(); try await r.start(); r.now = WFixture.at(100)
