@@ -41,8 +41,13 @@ import Testing
         try WorkoutController(plan: plan, device: FakeWorkoutDevice(),
             store: WorkoutJournalStore(store: FaultInjectingDocumentStore(disk: .init())))
     }
-    func screen(_ controller: WorkoutController?) -> WatchWorkoutPresentation.Screen {
-        WatchWorkoutPresentation(controller: controller, hasPreparedIdentity: watch.matches(controller?.state.plan)).screen
+    func screen(_ controller: WorkoutController?, feedback: WatchWorkoutFeedback? = nil) -> WatchWorkoutPresentation.Screen {
+        presentation(controller, feedback: feedback).screen
+    }
+    func presentation(_ controller: WorkoutController?, feedback: WatchWorkoutFeedback? = nil) -> WatchWorkoutPresentation {
+        WatchWorkoutPresentation(controller: controller, hasPreparedIdentity: watch.matches(controller?.state.plan),
+            isSynchronizing: feedback?.isSynchronizing ?? false, hasPendingPreparation: watch.current != nil,
+            preparationFailed: feedback?.preparationFailed ?? false)
     }
 }
 
@@ -57,6 +62,122 @@ import Testing
 }
 
 @MainActor struct WatchPreparationTests {
+    @Test("新修订已落盘而旧控制器尚未替换时，显示同步中")
+    func newRevisionAwaitingInstallationShowsSyncing() async throws {
+        let r = try PreparationRig(); defer { r.cleanup() }
+        _ = try await r.watch.receive(r.transfer(r.plan("旧版")))
+        let oldController = try r.controller(#require(r.watch.acceptedPlan))
+        _ = try await r.watch.receive(r.transfer(r.plan("新版")))
+        #expect(r.screen(oldController) == .syncing)
+        #expect(try r.screen(r.controller(#require(r.watch.acceptedPlan))) == .start)
+    }
+
+    @Test("接收前及接收与安装之间不能开始；准备成功只清理开始同步提示")
+    func receivingAndInstallingKeepStartUnavailable() async throws {
+        let r = try PreparationRig(); defer { r.cleanup() }
+        let feedback = WatchWorkoutFeedback()
+        feedback.report(SessionRejection.planNotConfirmed, category: .start)
+        let retained: [WatchWorkoutFeedback.Category] = [.storage, .health, .recovery, .continuation]
+        for category in retained { feedback[category] = "其他问题仍需处理" }
+        _ = try await r.watch.receive(r.transfer(r.plan("旧版")))
+        var controller = try r.controller(#require(r.watch.acceptedPlan))
+        let gate = PreparationGate()
+        let task = Task { @MainActor in
+            try await feedback.synchronize {
+                // 此时旧身份仍一致；UI 必须在第一个 await 之前就禁用开始。
+                #expect(r.screen(controller, feedback: feedback) == .syncing)
+                #expect(!r.presentation(controller, feedback: feedback).canStart)
+                let receipt = try await r.watch.receive(r.transfer(r.plan("新版")))
+                await gate.hold()
+                controller = try r.controller(#require(r.watch.acceptedPlan))
+                return receipt
+            }
+        }
+        await gate.waitUntilHeld()
+        #expect(r.screen(controller, feedback: feedback) == .syncing)
+        #expect(!r.presentation(controller, feedback: feedback).canStart)
+        #expect(feedback[.start] == WatchWorkoutError.updatingPlan)
+        gate.resume()
+        #expect(try await task.value != nil)
+        #expect(r.screen(controller, feedback: feedback) == .start)
+        #expect(!feedback.isSynchronizing && !feedback.preparationFailed)
+        #expect(feedback[.preparation] == nil && feedback[.start] == nil)
+        for category in retained { #expect(feedback[category] == "其他问题仍需处理") }
+    }
+
+    @Test("新身份落盘后接收失败退出同步中，重试清除同步错误且保留独立保存问题")
+    func failedPreparationCanRetryWithoutClearingStorageIssue() async throws {
+        let r = try PreparationRig(); defer { r.cleanup() }
+        let feedback = WatchWorkoutFeedback()
+        feedback[.storage] = "另一次训练保存尚未完成"
+        let inbox = FaultInjectingDocumentStore(disk: .init(), writes: [.fail])
+        r.watch = try WatchPlanPreparation(store: r.file("retry-watch.json"), inboxStore: { _ in inbox })
+        let transfer = try r.transfer(r.plan())
+        await #expect(throws: PersistenceError.storageUnavailable) {
+            try await feedback.synchronize { try await r.watch.receive(transfer) }
+        }
+        #expect(r.watch.current == transfer && r.watch.acceptedPlan == nil)
+        #expect(r.screen(nil, feedback: feedback) == .blocked)
+        #expect(!feedback.isSynchronizing && feedback.preparationFailed)
+        #expect(feedback[.preparation]?.contains("检查同步") == true)
+        #expect(feedback[.storage] == "另一次训练保存尚未完成")
+        var controller: WorkoutController?
+        try await feedback.synchronize {
+            _ = try await r.watch.receive(transfer)
+            controller = try r.controller(#require(r.watch.acceptedPlan))
+        }
+        #expect(r.screen(controller, feedback: feedback) == .start)
+        #expect(feedback[.preparation] == nil && feedback[.storage] != nil)
+    }
+
+    @Test("课表已接收但安装失败也退出等待，重试安装成功后恢复开始")
+    func installationFailureRequiresRetry() async throws {
+        let r = try PreparationRig(); defer { r.cleanup() }
+        let feedback = WatchWorkoutFeedback()
+        let transfer = try r.transfer(r.plan())
+        await #expect(throws: WorkoutDeviceError.identityMismatch) {
+            try await feedback.synchronize {
+                _ = try await r.watch.receive(transfer)
+                throw WorkoutDeviceError.identityMismatch
+            }
+        }
+        #expect(r.watch.acceptedPlan != nil)
+        #expect(r.screen(nil, feedback: feedback) == .blocked)
+        #expect(feedback[.preparation]?.contains("检查同步") == true)
+        var controller: WorkoutController?
+        try await feedback.synchronize { controller = try r.controller(#require(r.watch.acceptedPlan)) }
+        #expect(r.screen(controller, feedback: feedback) == .start)
+    }
+
+    @Test("准备身份仍一致时同步失败，不撤销既有开始资格")
+    func failedAttachmentDoesNotInvalidateConfirmedCourse() async throws {
+        let r = try PreparationRig(); defer { r.cleanup() }
+        _ = try await r.watch.receive(r.transfer(r.plan()))
+        let controller = try r.controller(#require(r.watch.acceptedPlan))
+        let feedback = WatchWorkoutFeedback()
+        await #expect(throws: PersistenceError.storageUnavailable) {
+            try await feedback.synchronize { throw PersistenceError.storageUnavailable }
+        }
+        #expect(r.presentation(controller, feedback: feedback).canStart)
+        #expect(feedback[.preparation] != nil)
+        #expect(feedback[.storage] == nil)
+        try await feedback.synchronize {}
+        #expect(feedback.notices.isEmpty)
+    }
+
+    @Test("重入同步的一个操作完成后，另一个仍在处理时不能开始")
+    func overlappingPreparationKeepsWaitingUntilBothFinish() async throws {
+        let feedback = WatchWorkoutFeedback()
+        let gate = PreparationGate()
+        let first = Task { try await feedback.synchronize { await gate.hold() } }
+        await gate.waitUntilHeld()
+        try await feedback.synchronize {}
+        #expect(feedback.isSynchronizing)
+        gate.resume()
+        try await first.value
+        #expect(!feedback.isSynchronizing)
+    }
+
     @Test("首次收到配对伴侣的已确认课表，持久接收后 WBlocked 转 WStart")
     func confirmedPlanEstablishesStartIdentity() async throws {
         let r = try PreparationRig(); defer { r.cleanup() }
@@ -81,7 +202,7 @@ import Testing
         #expect(r.watch.current == newest)
         #expect(r.watch.acceptedPlan?.version == newest.packet.message.planVersion)
         let staleController = try r.controller(try #require(old.planForTest))
-        #expect(r.screen(staleController) == .blocked)
+        #expect(r.screen(staleController) == .syncing)
         #expect(try r.screen(r.controller(#require(r.watch.acceptedPlan))) == .start)
     }
 
@@ -103,7 +224,7 @@ import Testing
         await #expect(throws: SyncError.identityMismatch) { try await r.watch.receive(first) }
     }
 
-    @Test("T06 预期版本不匹配或当前身份缺失时保持 WBlocked")
+    @Test("待准备版本不匹配显示同步中；完全没有准备身份仍为 WBlocked")
     func mismatchedVersionRemainsBlocked() async throws {
         let r = try PreparationRig(); defer { r.cleanup() }
         let transfer = try r.transfer(r.plan())
@@ -111,7 +232,7 @@ import Testing
         let controller = try r.controller(#require(r.watch.acceptedPlan))
         try r.watch.receiver?.expectPreparation(sessionID: transfer.packet.message.sessionID, planVersion: PlanVersionID(UUID()))
         #expect(r.watch.acceptedPlan == nil)
-        #expect(r.screen(controller) == .blocked)
+        #expect(r.screen(controller) == .syncing)
         #expect(WatchWorkoutPresentation(controller: controller, hasPreparedIdentity: false).screen == .blocked)
     }
 
@@ -223,4 +344,20 @@ private extension ConfirmedPlanTransfer {
         return try? ConfirmedPlan(id: plan.id, version: plan.version, enteredOn: plan.enteredOn,
             content: plan.content, watchSync: .acknowledged(version: plan.version), recommendations: plan.recommendations)
     }
+}
+
+@MainActor private final class PreparationGate {
+    private var continuation: CheckedContinuation<Void, Never>?
+    private var observer: CheckedContinuation<Void, Never>?
+    func hold() async {
+        await withCheckedContinuation {
+            continuation = $0
+            observer?.resume(); observer = nil
+        }
+    }
+    func waitUntilHeld() async {
+        if continuation != nil { return }
+        await withCheckedContinuation { observer = $0 }
+    }
+    func resume() { continuation?.resume(); continuation = nil }
 }

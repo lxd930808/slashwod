@@ -50,6 +50,53 @@ import AppKit
 }
 
 @MainActor struct WatchWorkoutViewTests {
+    @Test("成功开始清除同步提示，失败则保留；其他类别始终保留")
+    func successfulStartClearsOnlyPreparationNotice() async throws {
+        let r = try WatchUIRig()
+        let feedback = WatchWorkoutFeedback()
+        feedback.report(SessionRejection.planNotConfirmed, category: .start)
+        for category in WatchWorkoutFeedback.Category.allCases where category != .preparation && category != .start {
+            feedback[category] = "仍需处理"
+        }
+        r.device.permission = .workoutWriteDenied
+        await #expect(throws: WorkoutDeviceError.authorization(.workoutWriteDenied)) {
+            try await feedback.start { try await r.start() }
+        }
+        #expect(feedback[.start] != nil)
+        #expect(r.controller.state.phase == .ready)
+        r.device.permission = .available
+        try await feedback.start { try await r.start() }
+        #expect(feedback[.start] == nil)
+        #expect(r.view.screen == .live)
+        for category in WatchWorkoutFeedback.Category.allCases where category != .preparation && category != .start {
+            #expect(feedback[category] == "仍需处理")
+        }
+    }
+
+    @Test("同步展示不会覆盖活动训练、恢复核对或保存失败页")
+    func syncingDoesNotMaskTrainingOrRecovery() async throws {
+        let r = try WatchUIRig()
+        func view() -> WatchWorkoutPresentation {
+            WatchWorkoutPresentation(controller: r.controller, hasPreparedIdentity: false,
+                isSynchronizing: true, hasPendingPreparation: true)
+        }
+        try await r.start()
+        #expect(view().screen == .live)
+        try r.checkpoint(20)
+        try r.restart()
+        #expect(view().screen == .recovering)
+        try await r.controller.handleActiveWorkoutRecovery(at: WatchUIRig.date(30))
+        #expect(view().screen == .interrupted)
+        let completed = try WatchUIRig()
+        try await completed.start()
+        try await completed.command(.requestEnd, 20)
+        try await completed.command(.confirmEnd, 21)
+        let finished = WatchWorkoutPresentation(controller: completed.controller, hasPreparedIdentity: false,
+            isSynchronizing: true, hasPendingPreparation: true)
+        #expect(finished.screen == .finished)
+        #expect(!finished.showsUnsyncedHome(completionToShow: nil, disposition: .unresolved))
+    }
+
     @Test("未同步的所有状态均无开始入口", arguments: [PlanSyncStatus.notRequested,
         .awaitingAcknowledgement(MessageID(UUID())), .failed(.explained("虚构失败"))])
     func unsyncedNeverOffersStart(sync: PlanSyncStatus) async throws {
@@ -348,6 +395,9 @@ import AppKit
         }
         try render("WBlocked", WatchWorkoutPresentation(controller: nil, hasPreparedIdentity: false))
         try render("WStart", r.view)
+        let syncing = WatchWorkoutPresentation(controller: r.controller, hasPreparedIdentity: true, isSynchronizing: true)
+        try render("WSyncing", syncing)
+        try render("WSyncing-170pt", syncing, width: 170)
         try await r.start(); try r.checkpoint(18)
         try render("WLive", r.view)
         try render("WLive-170pt", r.view, width: 170)

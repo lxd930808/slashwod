@@ -40,17 +40,26 @@ public struct WatchPartAdvice {
 /// 每次读取控制器；不缓存、演进或持久化第二份训练状态。
 @MainActor
 public struct WatchWorkoutPresentation {
-    public enum Screen: Equatable { case blocked, start, live, switched, paused, end, recovering, interrupted, finished }
+    public enum Screen: Equatable { case blocked, syncing, start, live, switched, paused, end, recovering, interrupted, finished }
     public let controller: WorkoutController?
     /// 由组合根提供当前拟用身份是否已核实；旧 journal 的同步标签不足以授权开始。
     public let hasPreparedIdentity: Bool
 
-    public init(controller: WorkoutController?, hasPreparedIdentity: Bool) {
+    public let isSynchronizing: Bool
+    public let hasPendingPreparation: Bool
+    public let preparationFailed: Bool
+
+    public init(controller: WorkoutController?, hasPreparedIdentity: Bool,
+                isSynchronizing: Bool = false, hasPendingPreparation: Bool = false,
+                preparationFailed: Bool = false) {
         self.controller = controller; self.hasPreparedIdentity = hasPreparedIdentity
+        self.isSynchronizing = isSynchronizing
+        self.hasPendingPreparation = hasPendingPreparation
+        self.preparationFailed = preparationFailed
     }
     public var state: TrainingSessionState { controller?.state ?? TrainingSessionState() }
     public var canStart: Bool {
-        guard let controller, hasPreparedIdentity, !controller.requiresRecovery,
+        guard let controller, hasPreparedIdentity, !isSynchronizing, !controller.requiresRecovery,
               state.phase == .ready, let plan = state.plan,
               plan.watchSync == .acknowledged(version: plan.version),
               let selected = state.selectedStart, state.availableParts.contains(selected) else { return false }
@@ -59,7 +68,9 @@ public struct WatchWorkoutPresentation {
     public var screen: Screen {
         if controller?.requiresRecovery == true || state.phase == .awaitingRecovery { return .recovering }
         switch state.phase {
-        case .ready: return canStart ? .start : .blocked
+        case .ready:
+            if isSynchronizing || (hasPendingPreparation && !hasPreparedIdentity && !preparationFailed) { return .syncing }
+            return canStart ? .start : .blocked
         case .awaitingRecovery: return .recovering
         case .finished: return state.completion?.conclusion.isInterrupted == true ? .interrupted : .finished
         case .active:

@@ -1,6 +1,6 @@
 # 044：Watch 开始时同步中报错
 
-- 状态：进行中
+- 状态：待验收
 - 负责人 / agent：开发 Codex；诊断与 review Claude Code
 - 分支 / worktree：`fix/watch-start-sync`，worktree `../slashwod-044`
 - 最后更新：2026-09-29
@@ -34,6 +34,31 @@
 ## 实现计划与进度
 
 - [x] 诊断
-- [ ] Codex 实现与测试
+- [x] Codex 实现与测试
 - [ ] Claude Code review
 - [ ] 用户真机验收
+
+## 实现说明（Codex，2026-09-29）
+
+- `WatchWorkoutFeedback.swift`：新增可测试的 UI 层中文错误映射，覆盖 `SessionRejection`、`SyncError`、`WorkoutDeviceError`、`PersistenceError`、`TrainingSaveError`；未知错误使用固定中文，不输出关联值、类型名或系统原始描述。开始身份不一致使用已确认的指定文案。
+- 提示按开始、课表同步、保存、健康、恢复、续练、记录交付、授权、一般操作分类。成功准备／成功开始只清除开始和课表同步类；准备槽的落盘失败归同步类，替换准备前旧训练保存失败单独保留为保存类，避免同步重试成功后留下已解决的同步存储提示。
+- `WatchWorkoutRuntime.swift`：接收与恢复准备均由同步展示状态包住完整的 receive → prepare 窗口；进入第一个 await 前就标记同步中，用计数处理重入，失败后退出等待并提供重试说明。prepare 的幂等、同版本更新、新身份安装成功路径均清除对应旧提示；start 成功后同样清除。其他错误拼接全部改用中文映射。
+- `WatchWorkoutPresentation.swift` / `WatchWorkoutView.swift`：增加 `syncing` 页面，显示“正在同步最新训练内容…”，没有开始按钮，保留原生同步图标与“检查同步”入口；正在接收时禁用重复检查。新准备已落盘但身份未安装时保持同步中，失败时可检查同步重试。训练中、恢复、中断和未解决的完成保存页不被同步页覆盖。
+- `SlashWODWatchApp.swift`：开始失败按开始类报告，各类提示分别展示；控制器历史 `lastIssue` 仅透传白名单内既有中文指引，其他诊断字符串显示通用中文，堵住内部名展示旁路。
+- 沿用原有准备身份、课表版本、授权和控制器守卫，没有修改同步协议、持久数据格式或增加依赖。沿用既有决定：同步中的等待不放宽开始条件；操作结束后，若原课表准备身份仍一致（例如建议附件失败），不额外撤销既有开始资格。
+
+## 验证记录
+
+- 定向回归先红后绿：`newRevisionAwaitingInstallationShowsSyncing` 修复前实测得到 `blocked`，与预期 `syncing` 不符；修复后通过。命令采用 `swift test --package-path code/SlashWODCore --disable-sandbox --cache-path "$PWD/code/DerivedData/SwiftPMCache" --filter newRevisionAwaitingInstallationShowsSyncing`，并将模块缓存指向仓库内 `code/DerivedData/ModuleCache`。
+- 新增 11 项具名测试：四组错误枚举逐项中文映射及未知错误；开始错误分类；真实持久课表接收与控制器之间的暂停窗口；接收／安装失败及重试；重入同步；成功开始／准备只清对应提示；不遮盖训练、恢复和保存状态；身份仍一致时保留既有开始条件。使用虚构数据，未读取用户真机资料。
+- 展示与异步时序测试运行于 macOS 包测试。真实 Watch runtime 通过 App 构建检查接线；没有声称包测试已经运行 Watch App 或实机 WatchConnectivity 回调。
+- 同步页补入既有 205 pt／170 pt、默认／辅助字号参数的离屏渲染检查，人工核对 170 pt 截图文字换行和无开始按钮。macOS 离屏渲染不能代表 watchOS 动态字体实际缩放、滚动和触控效果。
+- 最终 `SLASHWOD_CONSTRAINED_BUILD=1 ./code/scripts/check.sh` 退出码 0：语义色检查、491 项具名测试（52 + 77 + 22 + 121 + 219）、iOS 与 watchOS generic Simulator 构建全部通过。日志位于 `code/DerivedData/check-logs/`（生成产物，不提交）。`git diff --check` 通过。
+- 本地交接提交题目：`fix: Watch 同步中开始的提示与状态`，分支 `fix/watch-start-sync`；未推送、未合并 main。
+
+## 未执行项与交接
+
+- 未执行 Watch 模拟器自动点击、真机安装及两端同步窗口复现；本次使用包测试与无签名 Simulator 构建，没有模拟器／真机运行证据。未验证实机最大动态字体、VoiceOver 或真实收包延迟。
+- Claude Code review 尚未执行。请重点检查提示分类边界、接收／恢复 prepare 的 await 窗口，以及保留 042 旧记录保存门槛和 041 完成导航的行为。
+- 真机验收：在 iPhone 更新并确认课表，Watch 同步期间应显示等待且不能开始；完成后恢复开始，旧开始错误消失。同步失败时点“检查同步”重试；另有保存／健康／恢复／续练提示时，成功准备和开始均不能清掉它们。还需验证冷启动恢复准备与建议后续包到达。
+- 无新增产品待决定项。真实同步到达时序及 watchOS 原生交互仍待实机验收，不以静态渲染代替。
