@@ -168,6 +168,7 @@ public struct WatchWorkoutView: View, Equatable {
                 Text("最近读数 \(sample.timestamp, format: .dateTime.hour().minute().second())").font(.caption2).foregroundStyle(.secondary)
             }
             if let message = presentation.activeEnergy.flatMap({ ReviewText.energyCompleteness($0.completeness) }) { ReviewNotice(message) }
+            undoRoundButton
             if let part = presentation.state.currentPart { currentPartCard(part) }
             if let next = presentation.nextPart {
                 HStack(alignment: .firstTextBaseline, spacing: 5) {
@@ -241,12 +242,16 @@ public struct WatchWorkoutView: View, Equatable {
                 .handGestureShortcut(.primaryAction, isEnabled: presentation.canCountRound)
                 #endif
                 .accessibilityIdentifier("Watch.countRound")
-            if presentation.state.canUndoLastRound {
-                Button("撤销上一轮") { command(.undoLastRound) }
-                    .buttonStyle(.bordered)
-                    .font(.caption)
-                    .disabled(!presentation.canUndoRound)
-            }
+        }
+    }
+
+    /// 训练中页放在心率与热量下方，远离 +1 按钮，减少误触（049 用户调整）。
+    @ViewBuilder private var undoRoundButton: some View {
+        if presentation.state.canUndoLastRound {
+            Button("撤销上一轮") { command(.undoLastRound) }
+                .buttonStyle(.bordered)
+                .font(.caption)
+                .disabled(!presentation.canUndoRound)
         }
     }
 
@@ -353,6 +358,7 @@ public struct WatchWorkoutView: View, Equatable {
             }
             timer(presentation.stageDuration)
             roundCounter
+            undoRoundButton
             VStack(alignment: .leading, spacing: 8) {
                 if let part = presentation.state.currentPart {
                     Label("已切换到 \(WatchWorkoutPresentation.title(part))", systemImage: "checkmark").font(.subheadline.bold())
