@@ -50,6 +50,29 @@ import AppKit
 }
 
 @MainActor struct WatchWorkoutViewTests {
+    @Test("049 计数及撤销在同一时刻也改变视图输入，不能依赖计时刷新")
+    func roundsChangeViewInputs() async throws {
+        let r = try WatchUIRig(); try await r.start(); try r.checkpoint(10)
+        func makeView() -> WatchWorkoutView {
+            WatchWorkoutView(presentation: r.view, command: { _ in }, start: {}, checkSync: {},
+                             continueInterrupted: {}, retrySave: {}, requestAuthorization: {})
+        }
+        let before = makeView()
+        #expect(r.view.canCountRound && !r.view.canUndoRound)
+        try await r.command(.countRound, 10)
+        let counted = makeView()
+        #expect(before != counted && r.view.state.currentRoundCount == 1)
+        #expect(r.view.canUndoRound)
+        try await r.command(.countRound, 10)
+        let countedAgain = makeView()
+        #expect(counted != countedAgain && r.view.state.currentRoundCount == 2)
+        try await r.command(.undoLastRound, 10)
+        #expect(countedAgain != makeView() && r.view.state.currentRoundCount == 1)
+        #expect(!r.view.canUndoRound)
+        try await r.command(.pause, 20)
+        #expect(!r.view.canCountRound && !r.view.canUndoRound)
+    }
+
     /// 真机日志：控制器已 active，但同一控制器引用使 SwiftUI 认为视图输入未变，开始页不刷新。
     @Test("045 开始后视图输入必须变化，SwiftUI 才会重绘为训练中")
     func startChangesViewInputs() async throws {
@@ -114,6 +137,10 @@ import AppKit
         await r.device.waitForHeldEffect()
         #expect(changes > 0, "系统回调前必须通知界面显示处理中")
         #expect(r.view.isProcessing && r.view.operationLabel == "正在切换…")
+        #expect(!r.view.canCountRound)
+        try await r.command(.countRound, 10)
+        try await r.command(.undoLastRound, 10)
+        #expect(r.controller.state.rounds.isEmpty)
         do { try await r.command(.switchPart, 10) }
         catch { Issue.record("重复点击不应产生错误：\(error)") }
         r.device.completeHeldEffect()
@@ -424,6 +451,9 @@ import AppKit
         try await r.start(); try r.checkpoint(18)
         try render("WLive", r.view)
         try render("WLive-170pt", r.view, width: 170)
+        try await r.command(.countRound, 18)
+        try render("WLive-round", r.view)
+        try render("WLive-round-170pt", r.view, width: 170)
         let pausedStrength = try WatchUIRig()
         try await pausedStrength.start(); try await pausedStrength.command(.pause, 18)
         try render("WPausedStrength-170pt", pausedStrength.view, width: 170)

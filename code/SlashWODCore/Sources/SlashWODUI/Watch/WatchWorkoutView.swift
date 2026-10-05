@@ -150,6 +150,7 @@ public struct WatchWorkoutView: View, Equatable {
         VStack(alignment: .leading, spacing: 10) {
             if presentation.didRecover { recoveredBanner }
             liveHeader
+            roundCounter
             if presentation.screen == .paused {
                 VStack(alignment: .leading, spacing: 5) {
                     WatchDuration(title: "已扣除暂停", value: presentation.pauseDuration)
@@ -225,6 +226,30 @@ public struct WatchWorkoutView: View, Equatable {
             }
         }.accessibilityIdentifier("WLive")
     }
+    private var roundCounter: some View {
+        VStack(spacing: 6) {
+            Text("第 \(presentation.state.currentRoundCount) 轮")
+                .font(.title3.bold()).monospacedDigit()
+                .accessibilityIdentifier("Watch.roundCount")
+            Button { command(.countRound) } label: {
+                Text("+1 轮").font(.title2.bold())
+                    .frame(maxWidth: .infinity, minHeight: 52)
+            }
+                .buttonStyle(.borderedProminent)
+                .disabled(!presentation.canCountRound)
+                #if os(watchOS)
+                .handGestureShortcut(.primaryAction, isEnabled: presentation.canCountRound)
+                #endif
+                .accessibilityIdentifier("Watch.countRound")
+            if presentation.state.canUndoLastRound {
+                Button("撤销上一轮") { command(.undoLastRound) }
+                    .buttonStyle(.bordered)
+                    .font(.caption)
+                    .disabled(!presentation.canUndoRound)
+            }
+        }
+    }
+
     private var liveHeader: some View {
         VStack(alignment: .leading, spacing: 4) {
             if presentation.state.timing == .paused {
@@ -327,6 +352,7 @@ public struct WatchWorkoutView: View, Equatable {
                 }
             }
             timer(presentation.stageDuration)
+            roundCounter
             VStack(alignment: .leading, spacing: 8) {
                 if let part = presentation.state.currentPart {
                     Label("已切换到 \(WatchWorkoutPresentation.title(part))", systemImage: "checkmark").font(.subheadline.bold())

@@ -314,6 +314,7 @@ final class WatchWorkoutRuntime {
     func perform(_ command: WatchWorkoutCommand) async throws {
         guard let controller else { throw SessionRejection.notStarted }
         try await command.perform(on: controller, at: Date())
+        if (command == .countRound || command == .undoLastRound), issue == "轮次保存失败，请重试。" { issue = nil }
         revision += 1
         mirror?.publishWatchSnapshot()
     }
@@ -416,6 +417,7 @@ final class WatchWorkoutRuntime {
     }
     func report(_ error: any Error) {
         if case WorkoutDeviceError.authorization(let status) = error { issue = status.guidance }
+        else if error as? WorkoutDeviceError == .roundSaveFailed { issue = "轮次保存失败，请重试。" }
         else { issue = String(describing: error) }
     }
 }

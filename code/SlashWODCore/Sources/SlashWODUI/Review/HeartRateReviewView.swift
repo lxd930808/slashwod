@@ -5,9 +5,11 @@ import SwiftUI
 public struct HeartRateReviewView: View {
     @Environment(\.colorScheme) private var scheme
     public let review: HeartRateReview
+    public let roundMarkers: [HeartRateRoundMarker]
     private let showSummary: Bool
     private let recordedInterval: ClosedRange<Date>?
-    public init(_ review: HeartRateReview, showSummary: Bool = true, recordedInterval: ClosedRange<Date>? = nil) {
+    public init(_ review: HeartRateReview, showSummary: Bool = true, recordedInterval: ClosedRange<Date>? = nil, rounds: [TrainingRound]? = nil) {
+        roundMarkers = HeartRateRoundMarker.make(rounds ?? [])
         self.review = review; self.showSummary = showSummary; self.recordedInterval = recordedInterval
     }
 
@@ -42,7 +44,10 @@ public struct HeartRateReviewView: View {
         let gaps = review.gaps.map {
             "心率缺失：\($0.interval.start.formatted(date: .omitted, time: .shortened))至\($0.interval.end.formatted(date: .omitted, time: .shortened))"
         }
-        return (segments + pauses + gaps).joined(separator: "；")
+        let rounds = roundMarkers.map {
+            "\(ReviewText.part($0.part))第 \($0.number) 轮：\($0.timestamp.formatted(date: .omitted, time: .standard))"
+        }
+        return (segments + pauses + gaps + rounds).joined(separator: "；")
     }
 
     public var body: some View {
@@ -112,6 +117,15 @@ public struct HeartRateReviewView: View {
                     .lineStyle(StrokeStyle(lineWidth: 1, dash: [4, 3]))
                     .foregroundStyle(SlashWODColor.textSecondary.color(for: scheme))
             }
+            ForEach(roundMarkers) { round in
+                RuleMark(x: .value("轮次", round.timestamp))
+                    .lineStyle(StrokeStyle(lineWidth: 1))
+                    .foregroundStyle(SlashWODColor.textSecondary.color(for: scheme).opacity(0.3))
+                    .annotation(position: .bottom, alignment: .center, spacing: 4) {
+                        Text(round.label).font(.caption2)
+                            .foregroundStyle(SlashWODColor.textSecondary.color(for: scheme))
+                    }
+            }
             // series 身份直接来自 T04 的 run 索引。禁止 flatMap 后用同一条 LineMark。
             ForEach(Array(review.runs.enumerated()), id: \.offset) { runIndex, run in
                 ForEach(Array(run.samples.enumerated()), id: \.offset) { _, sample in
@@ -140,8 +154,15 @@ public struct HeartRateReviewView: View {
         }
         .chartXScale(domain: (timeBounds?.lowerBound ?? Date(timeIntervalSince1970: 0))...(timeBounds?.upperBound ?? Date(timeIntervalSince1970: 1)))
         .chartXAxis {
-            AxisMarks(values: Array(timeTicks.dropFirst().dropLast())) {
-                AxisValueLabel(format: .dateTime.hour().minute())
+            // 有轮次时为短训练也预留两行；首末时间仍由原有 overlay 展示。
+            AxisMarks(values: roundMarkers.isEmpty ? Array(timeTicks.dropFirst().dropLast()) : timeTicks) { value in
+                AxisValueLabel {
+                    if let date = value.as(Date.self) {
+                        Text(date, format: .dateTime.hour().minute())
+                            .padding(.top, roundMarkers.isEmpty ? 0 : 18)
+                            .opacity(date == timeBounds?.lowerBound || date == timeBounds?.upperBound ? 0 : 1)
+                    }
+                }
             }
         }
         .overlay(alignment: .bottom) {
@@ -176,6 +197,23 @@ public struct HeartRateReviewView: View {
                     }
                 }
             }.allowsHitTesting(false)
+        }
+    }
+}
+
+/// 每部分从 R1 起编号，使用日志顺序；撤销后的记录不会产生标记。
+public struct HeartRateRoundMarker: Identifiable, Equatable {
+    public let id: Int
+    public let part: TrainingPart
+    public let timestamp: Date
+    public let number: Int
+    public var label: String { "R\(number)" }
+
+    public static func make(_ rounds: [TrainingRound]) -> [Self] {
+        var counts: [TrainingPart: Int] = [:]
+        return rounds.enumerated().map { index, round in
+            counts[round.part, default: 0] += 1
+            return Self(id: index, part: round.part, timestamp: round.timestamp, number: counts[round.part]!)
         }
     }
 }

@@ -124,6 +124,11 @@ public struct WatchWorkoutPresentation: Equatable {
               let index = state.availableParts.firstIndex(of: current), index + 1 < state.availableParts.count else { return nil }
         return state.availableParts[index + 1]
     }
+    public var canCountRound: Bool {
+        !isProcessing && state.phase == .active && state.timing == .running
+            && !state.endConfirmationPending && controller?.requiresRecovery == false
+    }
+    public var canUndoRound: Bool { canCountRound && state.canUndoLastRound }
     public var canUndo: Bool {
         state.canUndoLastSwitch && !state.endConfirmationPending && controller?.requiresRecovery == false
     }
@@ -160,7 +165,7 @@ public struct WatchWorkoutPresentation: Equatable {
 
 /// 屏幕和 Action intent 共用的命令适配；合法性与全部训练副作用仍由 T07 决定。
 public enum WatchWorkoutCommand: Equatable, Sendable {
-    case selectStart(TrainingPart), advanceTo(TrainingPart), switchPart, undo, pause, resume, requestEnd, cancelEnd, confirmEnd
+    case selectStart(TrainingPart), advanceTo(TrainingPart), switchPart, undo, countRound, undoLastRound, pause, resume, requestEnd, cancelEnd, confirmEnd
 
     @MainActor public func perform(on controller: WorkoutController, at date: Date) async throws {
         guard !controller.isPerformingOperation else { return }
@@ -169,6 +174,8 @@ public enum WatchWorkoutCommand: Equatable, Sendable {
         case .switchPart: try await controller.switchToNextPart(at: date)
         case .advanceTo(let part): try await controller.advance(to: part, at: date)
         case .undo: try await controller.undo(at: date)
+        case .countRound: try await controller.countRound(at: date)
+        case .undoLastRound: try await controller.undoLastRound(at: date)
         case .pause: try await controller.pause(at: date)
         case .resume: try await controller.resume(at: date)
         case .requestEnd: try await controller.requestEnd(at: date)

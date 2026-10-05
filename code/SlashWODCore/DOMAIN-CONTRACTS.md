@@ -59,3 +59,7 @@
 每个 payload 都在同一 `DeviceMessage` 信封内，必带消息 ID、会话 ID、课表版本；课表/记录 payload 与信封必须一致。`disposition(for:)` 仅返回 `.eligible` / `.duplicate` / `.wrongSession` / `.stalePlanVersion`，eligible 不等于已执行或成功。T06 提供当前预期会话/版本；准备同步课表时也须有拟用的会话关联，不能使用旧会话冒充。
 
 T06 将已处理 ID 与处理结果原子保留后，重复投递不得重复执行。`CommandDelivery.awaitingAcknowledgement` 明确保留“已发出、未确认”；响应要通过 `replyTo` 与请求关联。T03/T06 继续负责当前阶段/暂停状态是否合法、同版本乱序、回执关联、断连请求不排队及重启去重账本；本任务只定义纯判定契约，不实现遥控队列或训练状态机。
+
+## 049 轮次可选字段
+
+`TrainingRecord.rounds` 是可选的 `[TrainingRound]`，每项保存 `part` 与 `timestamp`，序号由部分内顺序派生；旧记录缺字段和无有效计数均不展示轮次，不迁移既有 v1 文件。构造／解码核对时间顺序及部分区间；零时长尾段仅保留截止时刻的点，不生成虚假时长。记录副本、同步、备份和身份冲突判断包含轮次。运行期计数／撤销通过原状态机及 `WorkoutJournal` 重放，手机不新增轮次命令；详情见 [049](../../codingplan/049-训练轮次计数器.md)。

@@ -16,7 +16,7 @@ public enum WorkoutAuthorization: Equatable, Sendable {
 public enum WorkoutDeviceError: Error, Equatable, Sendable {
     case authorization(WorkoutAuthorization), startFailed, anotherWorkoutStarted
     case databaseLocked, unavailable, operationUnconfirmed, identityMismatch, busy
-    case invalidJournal, pendingSystemOperation, noNextPart
+    case invalidJournal, pendingSystemOperation, noNextPart, roundSaveFailed
 }
 
 public struct WorkoutIdentity: Codable, Equatable, Sendable {

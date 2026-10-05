@@ -90,7 +90,7 @@ public struct TrainingDetailView: View {
                 }
                 HeartRateReviewView(
                     review.heartRate, showSummary: false,
-                    recordedInterval: record.startedAt...record.conclusion.recordedThrough
+                    recordedInterval: record.startedAt...record.conclusion.recordedThrough, rounds: record.rounds
                 )
             case .failure:
                 Text(record.startedAt, format: .dateTime.year().month().day().hour().minute()).font(.headline)
@@ -158,7 +158,8 @@ public struct TrainingDetailView: View {
         ForEach(TrainingPart.allCases, id: \.self) { part in
             if !snapshot.content[part].text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
                 let segments = review?.segments.filter { $0.segment.part == part } ?? []
-                let skipped = !record.segments.contains { $0.part == part }
+                let roundCount = record.rounds?.filter { $0.part == part }.count ?? 0
+                let skipped = !record.segments.contains { $0.part == part } && roundCount == 0
                 let note = ReviewText.notes(record.notes, part: part)
                     .flatMap { $0.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty ? nil : $0 }
                 ReviewCard {
@@ -186,6 +187,7 @@ public struct TrainingDetailView: View {
                                 Text("—").font(.title3.bold()).foregroundStyle(.secondary)
                             } else {
                                 VStack(alignment: .trailing, spacing: 4) {
+                                    if roundCount > 0 { Text("\(roundCount) 轮").font(.subheadline.bold()) }
                                     ForEach(Array(segments.enumerated()), id: \.offset) { _, segment in
                                         DurationSummaryView(segment.duration, showCompleteness: false)
                                             .font(.title3.bold()).monospacedDigit()

@@ -103,7 +103,7 @@ import Observation
         let updated = try TrainingRecord(id: original.id, startedAt: original.startedAt,
             conclusion: original.conclusion, segments: original.segments, pauses: original.pauses,
             heartRate: original.heartRate, activeEnergy: original.activeEnergy, startSnapshot: original.startSnapshot,
-            notes: notes, localSave: original.localSave, phoneSync: original.phoneSync)
+            notes: notes, localSave: original.localSave, phoneSync: original.phoneSync, rounds: original.rounds)
         try persist(document.replacing(updated))
         return updated
     }
@@ -128,7 +128,7 @@ import Observation
         let updated = try TrainingRecord(id: original.id, startedAt: original.startedAt,
             conclusion: .ended(at: end, health: status), segments: original.segments, pauses: original.pauses,
             heartRate: original.heartRate, activeEnergy: original.activeEnergy, startSnapshot: original.startSnapshot,
-            notes: original.notes, localSave: original.localSave, phoneSync: original.phoneSync)
+            notes: original.notes, localSave: original.localSave, phoneSync: original.phoneSync, rounds: original.rounds)
         try persist(document.replacing(updated))
     }
 

@@ -16,6 +16,8 @@ public struct TrainingSessionState: Equatable, Sendable {
     public fileprivate(set) var pauseStartedAt: Date?
     public fileprivate(set) var reliableThrough: Date?
     public fileprivate(set) var completion: SessionCompletion?
+    public fileprivate(set) var rounds: [TrainingRound] = []
+    fileprivate var canUndoRound = false
     fileprivate var lastInputAt: Date?
     fileprivate var canUndo = false
     fileprivate var usedIDs: Set<SessionID> = []
@@ -27,6 +29,8 @@ public struct TrainingSessionState: Equatable, Sendable {
 
     public var currentPart: TrainingPart? { openSegment?.part }
     public var canUndoLastSwitch: Bool { phase == .active && canUndo }
+    public var currentRoundCount: Int { rounds.filter { $0.part == currentPart }.count }
+    public var canUndoLastRound: Bool { phase == .active && canUndoRound }
     public var availableParts: [TrainingPart] { plan.map(Self.parts) ?? [] }
 
     fileprivate static func parts(in plan: ConfirmedPlan) -> [TrainingPart] {
@@ -192,12 +196,32 @@ public enum TrainingSessionStateMachine {
                     interval: try RecordedInterval(start: open.startedAt, end: now)))
                 state.openSegment = OpenSessionSegment(part: part, startedAt: now)
                 state.canUndo = true
+                state.canUndoRound = false
             case .undoLastSwitch:
                 guard state.canUndo, let previous = state.closedSegments.popLast() else {
                     throw SessionRejection.noSwitchToUndo
                 }
+                // 撤销误切后，该段时间归回前一部分；轮次一起归回，不丢弃或重复。
+                let removedPart = state.currentPart
+                state.rounds = state.rounds.map {
+                    $0.part == removedPart ? TrainingRound(part: previous.part, timestamp: $0.timestamp) : $0
+                }
+                state.canUndoRound = false
                 state.openSegment = OpenSessionSegment(part: previous.part, startedAt: previous.interval.start)
                 state.canUndo = false
+            case .countRound, .undoLastRound:
+                guard source == .watch else { throw SessionRejection.phoneRoundNotEnabled }
+                guard state.timing == .running else { throw SessionRejection.roundWhilePaused }
+                if command == .countRound {
+                    state.rounds.append(TrainingRound(part: state.currentPart!, timestamp: now))
+                    state.canUndoRound = true
+                } else {
+                    guard state.canUndoRound, state.rounds.last?.part == state.currentPart else {
+                        throw SessionRejection.noRoundToUndo
+                    }
+                    state.rounds.removeLast()
+                    state.canUndoRound = false
+                }
             case .pause:
                 guard state.timing == .running else { throw SessionRejection.alreadyPaused }
                 state.timing = .paused
@@ -229,10 +253,11 @@ public enum TrainingSessionStateMachine {
         state.closedSegments = try state.recordedSegments()
         state.pauses = try state.recordedPauses()
         state.completion = SessionCompletion(id: state.id!, startedAt: state.startedAt!, snapshot: state.snapshot!,
-            segments: state.closedSegments, pauses: state.pauses, conclusion: conclusion)
+            segments: state.closedSegments, pauses: state.pauses, conclusion: conclusion, rounds: state.rounds)
         state.openSegment = nil
         state.pauseStartedAt = nil
         state.canUndo = false
+        state.canUndoRound = false
         state.endConfirmationPending = false
         state.phase = .finished
     }

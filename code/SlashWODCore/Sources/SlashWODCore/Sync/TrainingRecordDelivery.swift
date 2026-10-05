@@ -42,7 +42,7 @@ public final class TrainingRecordDelivery: ObservableObject {
             guard existing.record.startedAt == record.startedAt,
                   existing.record.recordedThrough == record.recordedThrough,
                   existing.record.startSnapshot == record.startSnapshot,
-                  existing.record.segments == record.segments, existing.record.pauses == record.pauses,
+                  existing.record.segments == record.segments, existing.record.rounds == record.rounds, existing.record.pauses == record.pauses,
                   existing.record.heartRate == record.heartRate, existing.record.activeEnergy == record.activeEnergy,
                   existing.record.conclusion.isInterrupted == record.conclusion.isInterrupted else {
                 throw PersistenceError.identityConflict(record.id)
@@ -132,6 +132,6 @@ extension TrainingRecord {
                              notes: TrainingNotes? = nil) throws -> TrainingRecord {
         try TrainingRecord(id: id, startedAt: startedAt, conclusion: conclusion, segments: segments,
             pauses: pauses, heartRate: heartRate, activeEnergy: activeEnergy, startSnapshot: startSnapshot,
-            notes: notes ?? self.notes, localSave: localSave, phoneSync: phoneSync)
+            notes: notes ?? self.notes, localSave: localSave, phoneSync: phoneSync, rounds: rounds)
     }
 }

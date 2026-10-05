@@ -66,6 +66,8 @@ public final class WorkoutController {
         try await advance(to: state.availableParts[index + 1], at: date)
     }
     public func undo(at date: Date) async throws { try await execute(.undo, at: date) }
+    public func countRound(at date: Date) async throws { try await execute(.countRound, at: date) }
+    public func undoLastRound(at date: Date) async throws { try await execute(.undoLastRound, at: date) }
     public func pause(at date: Date) async throws { try await execute(.pause, at: date) }
     public func resume(at date: Date) async throws { try await execute(.resume, at: date) }
     public func requestEnd(at date: Date) async throws { try await execute(.requestEnd, at: date) }
@@ -225,6 +227,15 @@ public final class WorkoutController {
         if input == .recovered, let oldCutoff, date > oldCutoff {
             next.gaps.append(HeartRateGap(interval: try RecordedInterval(start: oldCutoff, end: date)))
         }
+        // 轮次没有系统效果，先落盘再公布；失败仍保留原计数，可明确重试。
+        if input == .countRound || input == .undoLastRound {
+            do { try store.save(next) }
+            catch { lastIssue = "轮次保存失败，请重试。"; onChange?(); throw WorkoutDeviceError.roundSaveFailed }
+            state = nextState; journal = next
+            if lastIssue == "轮次保存失败，请重试。" { lastIssue = nil }
+            onChange?()
+            return
+        }
         // 此写入失败时，在内存保留已接纳的结果，并明确标记需要恢复。
         // 磁盘保留预留操作；重启后不得重放系统效果。
         state = nextState; journal = next
@@ -266,7 +277,7 @@ public final class WorkoutController {
             guard durable.startedAt == result.startedAt, durable.recordedThrough == result.recordedThrough,
                   durable.conclusion.isInterrupted == result.conclusion.isInterrupted,
                   durable.startSnapshot == result.startSnapshot, durable.segments == result.segments,
-                  durable.pauses == result.pauses, durable.heartRate == result.heartRate,
+                  durable.pauses == result.pauses, durable.rounds == result.rounds, durable.heartRate == result.heartRate,
                   durable.activeEnergy == result.activeEnergy else { throw PersistenceError.identityConflict(result.id) }
             return durable
         }

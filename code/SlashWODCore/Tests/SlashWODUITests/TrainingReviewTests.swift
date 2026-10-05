@@ -16,7 +16,7 @@ enum ReviewFixture {
     static func record(interrupted: Bool = false, empty: Bool = false, noHeart: Bool = false,
                        energy: Decimal? = 100, completeness: EnergyCompleteness = .complete,
                        start: Date = start,
-                       content: TrainingContent = content,
+                       content: TrainingContent = content, rounds: [TrainingRound]? = nil,
                        recommendations: RecommendationSet = RecommendationSet(items: [], insufficient: [], freshness: .current, generation: .notRequested)) throws -> TrainingRecord {
         func at(_ seconds: Double) -> Date { start.addingTimeInterval(seconds) }
         let end = empty ? start : at(240)
@@ -33,12 +33,25 @@ enum ReviewFixture {
             activeEnergy: EstimatedActiveEnergy(kilocalories: energy, completeness: completeness),
             startSnapshot: TrainingStartSnapshot(planID: PlanID(UUID()), planVersion: PlanVersionID(UUID()), enteredOn: day,
                 content: content, recommendations: recommendations),
-            notes: TrainingNotes(strengthAndSkill: nil, wod: nil, conditioning: nil), localSave: .saved, phoneSync: .acknowledged)
+            notes: TrainingNotes(strengthAndSkill: nil, wod: nil, conditioning: nil), localSave: .saved, phoneSync: .acknowledged, rounds: rounds)
     }
 }
 
 @Suite("T14 展示保留统计口径和状态") @MainActor
 struct TrainingReviewTests {
+    @Test("049 心率轮次每部分从 R1 编号，旧记录无标记，时间刻度保持不变")
+    func roundMarkersRestartPerPart() throws {
+        let review = try TrainingStatistics.heartRate(for: ReviewFixture.record(noHeart: true))
+        let rounds = [TrainingRound(part: .strengthAndSkill, timestamp: ReviewFixture.start.addingTimeInterval(10)),
+                      TrainingRound(part: .strengthAndSkill, timestamp: ReviewFixture.start.addingTimeInterval(20)),
+                      TrainingRound(part: .wod, timestamp: ReviewFixture.start.addingTimeInterval(150))]
+        let chart = HeartRateReviewView(review, rounds: rounds)
+        #expect(chart.roundMarkers.map(\.label) == ["R1", "R2", "R1"])
+        #expect(chart.roundMarkers.map(\.timestamp) == rounds.map(\.timestamp))
+        #expect(chart.timeTicks == HeartRateReviewView(review).timeTicks)
+        #expect(HeartRateReviewView(review).roundMarkers.isEmpty)
+    }
+
     @Test("详情直接消费 T04 输出，缺失分组暂停阶段与不完整状态不丢弃")
     func detailUsesStatisticsWithoutFlatteningStates() throws {
         let record = try ReviewFixture.record(interrupted: true, completeness: .cannotSeparateActivePauses)
@@ -182,6 +195,46 @@ struct TrainingReviewTests {
         try data.write(to: URL(fileURLWithPath: "/private/tmp/slashwod-review-\(scheme == .light ? "light" : "dark").png"))
         #endif
     }
+    @Test("049 短训练和缺失心率仍显示轮次，首末时间不与轮次挤在同一行")
+    func shortRoundChartRenders() throws {
+        let base = try ReviewFixture.record(noHeart: true)
+        let end = base.startedAt.addingTimeInterval(60)
+        let rounds = [0.0, 20, 40, 60].map { TrainingRound(part: .wod, timestamp: base.startedAt.addingTimeInterval($0)) }
+        let record = try TrainingRecord(id: base.id, startedAt: base.startedAt, conclusion: .ended(at: end, health: .notRequested),
+            segments: [TimedSegment(part: .wod, interval: RecordedInterval(start: base.startedAt, end: end))], pauses: [],
+            heartRate: base.heartRate, activeEnergy: base.activeEnergy, startSnapshot: base.startSnapshot,
+            notes: base.notes, localSave: .saved, phoneSync: .acknowledged, rounds: rounds)
+        let chart = HeartRateReviewView(try TrainingStatistics.heartRate(for: record), rounds: rounds)
+        #expect(chart.timeTicks == [base.startedAt, end])
+        let renderer = ImageRenderer(content: chart.padding(20).frame(width: 393)
+            .background(SlashWODColor.background.color(for: .light)).environment(\.colorScheme, .light))
+        let image = try #require(renderer.cgImage)
+        #expect(image.width == 393 && chart.roundMarkers.count == 4)
+        #if os(macOS)
+        try #require(NSBitmapImageRep(cgImage: image).representation(using: .png, properties: [:])).write(to:
+            URL(fileURLWithPath: "/private/tmp/slashwod-049-short.png"))
+        #endif
+    }
+
+    @Test("049 轮次曲线与部分卡片在深浅色、辅助字号下可渲染", arguments: [ColorScheme.light, .dark], [DynamicTypeSize.large, .accessibility1])
+    func roundsRender(scheme: ColorScheme, size: DynamicTypeSize) throws {
+        let rounds = [30.0, 65, 115, 140, 190, 230].map {
+            TrainingRound(part: $0 < 120 ? .strengthAndSkill : .wod,
+                          timestamp: ReviewFixture.start.addingTimeInterval($0))
+        }
+        let record = try ReviewFixture.record(rounds: rounds)
+        let detail = TrainingDetailView(record: record, calendar: ReviewFixture.calendar, catalog: nil, onNotes: { _ in })
+        let renderer = ImageRenderer(content: detail.detailContent(for: record, exporting: true)
+            .padding(20).frame(width: 393).background(SlashWODColor.background.color(for: scheme))
+            .environment(\.colorScheme, scheme).environment(\.dynamicTypeSize, size))
+        let image = try #require(renderer.cgImage)
+        #expect(image.width == 393 && image.height > 800)
+        #if os(macOS)
+        try #require(NSBitmapImageRep(cgImage: image).representation(using: .png, properties: [:])).write(to:
+            URL(fileURLWithPath: "/private/tmp/slashwod-049-\(scheme == .light ? "light" : "dark")-\(size.isAccessibilitySize ? "accessibility" : "default").png"))
+        #endif
+    }
+
     @Test("043 三部分合并卡与旧版整体建议：深浅色、长文字、辅助字号", arguments: [ColorScheme.light, .dark], [DynamicTypeSize.large, .accessibility1])
     func mergedPartsRender(scheme: ColorScheme, size: DynamicTypeSize) throws {
         let text = String(repeating: "资料有限，请关注动作质量并合理安排休息。", count: 8)

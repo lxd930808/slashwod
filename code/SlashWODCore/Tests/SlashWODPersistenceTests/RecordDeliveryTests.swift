@@ -7,6 +7,25 @@ import Testing
 
 @Suite("T20 Watch → iPhone 完整记录交付") @MainActor
 struct RecordDeliveryTests {
+    @Test("049 轮次经过出站箱重启、重复交付、补记和健康状态更新仍完整，冲突不能替换")
+    func roundDeliverySurvivesCopiesAndRestart() async throws {
+        let rounds = [TrainingRound(part: .wod, timestamp: PFixture.start.addingTimeInterval(100))]
+        let rig = try RecordDeliveryRig(rounds: rounds)
+        let restarted = try TrainingRecordDelivery(store: FaultInjectingDocumentStore(disk: rig.outbox.disk), transport: rig.transport)
+        #expect(restarted.items.first?.record.rounds == rounds)
+        rig.transport.faults = [.duplicate]
+        try restarted.retryPending(); try await rig.transport.deliver()
+        let notes = TrainingNotes(strengthAndSkill: nil, wod: "虚构新补记", conditioning: nil)
+        try rig.phone.saveNotes(notes, for: PFixture.id, expecting: rig.record.notes)
+        try rig.phone.updateHealth(.needsAuthorization, for: PFixture.id)
+        let reopened = try PFixture.repository(FaultInjectingDocumentStore(disk: rig.phoneStore.disk))
+        #expect(reopened.snapshot().contents.trainings.count == 1)
+        #expect(try reopened.durableRecord(id: PFixture.id)?.rounds == rounds)
+        #expect(throws: PersistenceError.identityConflict(PFixture.id)) {
+            try restarted.retain(PFixture.record(status: .saved))
+        }
+    }
+
     @Test("047 前台和可达事件重叠时只发一次，回执丢失后再次事件补发幂等")
     func overlappingTriggersAndLostReceiptRetry() async throws {
         let rig = try RecordDeliveryRig()
@@ -264,10 +283,10 @@ struct RecordDeliveryTests {
     let receiver: SyncReceiver
     let delivery: TrainingRecordDelivery
     let record: TrainingRecord
-    init(interrupted: Bool = false) throws {
+    init(interrupted: Bool = false, rounds: [TrainingRound]? = nil) throws {
         phone = try PFixture.repository(phoneStore)
         record = try PFixture.record(status: .saved,
-            conclusion: interrupted ? .interrupted(recordedThrough: PFixture.end) : .ended(at: PFixture.end, health: .notRequested))
+            conclusion: interrupted ? .interrupted(recordedThrough: PFixture.end) : .ended(at: PFixture.end, health: .notRequested), rounds: rounds)
         receiver = try SyncReceiver(channel: .preparation, sessionID: PFixture.id, planVersion: PFixture.version, store: inbox)
         delivery = try TrainingRecordDelivery(store: outbox, transport: transport)
         try delivery.retain(record)

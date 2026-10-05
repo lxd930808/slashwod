@@ -5,6 +5,7 @@ import SlashWODCore
 /// 解码始终重放原状态转换器；不修改 Domain 或 Session 的 Codable 契约。
 public enum WorkoutInput: Codable, Equatable, Sendable {
     case select(TrainingPart), start(SessionID), advance(TrainingPart), undo, pause, resume
+    case countRound, undoLastRound
     case requestEnd, cancelEnd, end, checkpoint, interrupted, recoveryFailed, recovered
 
     func event(in state: TrainingSessionState) throws -> SessionEvent {
@@ -13,6 +14,8 @@ public enum WorkoutInput: Codable, Equatable, Sendable {
         case .start(let id): .command(.start(id: id, authorization: .ready), source: .watch)
         case .advance(let part): .command(.advance(to: part), source: .watch)
         case .undo: .command(.undoLastSwitch, source: .watch)
+        case .countRound: .command(.countRound, source: .watch)
+        case .undoLastRound: .command(.undoLastRound, source: .watch)
         case .pause: .command(.pause, source: .watch)
         case .resume: .command(.resume, source: .watch)
         case .requestEnd: .command(.requestEnd, source: .watch)

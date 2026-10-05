@@ -196,6 +196,17 @@ public struct TrainingNotes: Codable, Equatable, Sendable {
     }
 }
 
+/// 用户完成一轮的时间点；编号由所属部分内的顺序生成，不单独持久化。
+public struct TrainingRound: Codable, Equatable, Sendable {
+    public let part: TrainingPart
+    public let timestamp: Date
+
+    public init(part: TrainingPart, timestamp: Date) {
+        self.part = part
+        self.timestamp = timestamp
+    }
+}
+
 public struct TrainingRecord: Codable, Equatable, Sendable {
     public let id: SessionID
     public let startedAt: Date
@@ -208,8 +219,10 @@ public struct TrainingRecord: Codable, Equatable, Sendable {
     public let notes: TrainingNotes
     public let localSave: LocalSaveStatus
     public let phoneSync: WatchToPhoneSyncStatus
+    /// 旧记录缺省为 nil，不迁移，也不展示零轮。
+    public let rounds: [TrainingRound]?
 
-    public init(id: SessionID, startedAt: Date, conclusion: TrainingConclusion, segments: [TimedSegment], pauses: [ActivePause], heartRate: HeartRateSeries, activeEnergy: EstimatedActiveEnergy, startSnapshot: TrainingStartSnapshot, notes: TrainingNotes, localSave: LocalSaveStatus, phoneSync: WatchToPhoneSyncStatus) throws {
+    public init(id: SessionID, startedAt: Date, conclusion: TrainingConclusion, segments: [TimedSegment], pauses: [ActivePause], heartRate: HeartRateSeries, activeEnergy: EstimatedActiveEnergy, startSnapshot: TrainingStartSnapshot, notes: TrainingNotes, localSave: LocalSaveStatus, phoneSync: WatchToPhoneSyncStatus, rounds: [TrainingRound]? = nil) throws {
         guard startedAt.timeIntervalSinceReferenceDate.isFinite, conclusion.recordedThrough.timeIntervalSinceReferenceDate.isFinite, conclusion.recordedThrough >= startedAt else { throw ContractError.invalidValue("record end precedes start") }
         var previousEnd = startedAt
         var previousPart = -1
@@ -226,6 +239,23 @@ public struct TrainingRecord: Codable, Equatable, Sendable {
         guard pauses.allSatisfy({ $0.interval.start >= startedAt && $0.interval.end <= conclusion.recordedThrough }) else {
             throw ContractError.invalidValue("pause outside recorded interval")
         }
+        var previousRoundAt = startedAt
+        for round in rounds ?? [] {
+            // 刚开始或切换的同一时刻计数后中断，可能只有轮次点、尚无正时长尾段。
+            // 保留该点，不能为满足校验伪造分段时长。
+            let isZeroLengthTail = round.timestamp == conclusion.recordedThrough
+                && TrainingPart.allCases.firstIndex(of: round.part)! > previousPart
+                && !startSnapshot.content[round.part].text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+            guard round.timestamp.timeIntervalSinceReferenceDate.isFinite,
+                  round.timestamp >= previousRoundAt, round.timestamp <= conclusion.recordedThrough,
+                  segments.contains(where: {
+                      $0.part == round.part && round.timestamp >= $0.interval.start && round.timestamp <= $0.interval.end
+                  }) || isZeroLengthTail else {
+                throw ContractError.invalidValue("round outside its recorded segment or out of order")
+            }
+            previousRoundAt = round.timestamp
+        }
+        self.rounds = rounds?.isEmpty == false ? rounds : nil
         self.id = id
         self.startedAt = startedAt
         self.conclusion = conclusion
@@ -239,7 +269,7 @@ public struct TrainingRecord: Codable, Equatable, Sendable {
         self.phoneSync = phoneSync
     }
 
-    private enum CodingKeys: String, CodingKey { case id, startedAt, conclusion, segments, pauses, heartRate, activeEnergy, startSnapshot, notes, localSave, phoneSync }
+    private enum CodingKeys: String, CodingKey { case id, startedAt, conclusion, segments, pauses, heartRate, activeEnergy, startSnapshot, notes, localSave, phoneSync, rounds }
     public init(from decoder: any Decoder) throws {
         let c = try decoder.container(keyedBy: CodingKeys.self)
         try self.init(
@@ -253,7 +283,8 @@ public struct TrainingRecord: Codable, Equatable, Sendable {
             startSnapshot: c.decode(TrainingStartSnapshot.self, forKey: .startSnapshot),
             notes: c.decode(TrainingNotes.self, forKey: .notes),
             localSave: c.decode(LocalSaveStatus.self, forKey: .localSave),
-            phoneSync: c.decode(WatchToPhoneSyncStatus.self, forKey: .phoneSync)
+            phoneSync: c.decode(WatchToPhoneSyncStatus.self, forKey: .phoneSync),
+            rounds: c.decodeIfPresent([TrainingRound].self, forKey: .rounds)
         )
     }
     public var endedAt: Date? { conclusion.endedAt }
