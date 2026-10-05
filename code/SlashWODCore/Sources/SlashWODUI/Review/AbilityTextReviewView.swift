@@ -23,11 +23,11 @@ public struct AbilityTextReviewView: View {
                 save: @escaping (AbilityProfile) throws -> Void, skip: @escaping () -> Void) {
         self.sources = sources; self.catalog = catalog; self.original = original; self.enteredOn = enteredOn
         self.usedAI = usedAI; self.fromNotes = fromNotes; self.save = save; self.skip = skip
-        _drafts = State(initialValue: candidates.map { candidate in
+        _drafts = State(initialValue: AbilityTextReview.resolvingCurrentConflicts(drafts: candidates.map { candidate in
             var draft = AbilityTextDraft(candidate: candidate)
             draft.selected = !fromNotes || (try? draft.review(catalog: catalog, enteredOn: enteredOn)) != nil
             return draft
-        })
+        }, catalog: catalog, enteredOn: enteredOn))
     }
     private var selectedCount: Int { drafts.filter(\.selected).count }
     private var incompleteCount: Int {
@@ -43,6 +43,8 @@ public struct AbilityTextReviewView: View {
                 ForEach(sources, id: \.id) { Text("「\($0.text)」").font(.subheadline) }
             }
             if drafts.isEmpty { ReviewNotice("未提取到能力项目。可返回修改描述，或在下方手动补充。") }
+            Text("新增默认设为当前能力；同一目标有多条时，默认最后一条为当前，其余仅保存历史。可逐项改选。")
+                .font(.caption).foregroundStyle(.secondary)
             ForEach($drafts) { $draft in
                 candidateCard($draft)
             }
@@ -54,6 +56,10 @@ public struct AbilityTextReviewView: View {
             Text(fromNotes ? "之后修改补记不会再改变能力档案；误录请到能力档案单独更正。" : "请逐项核对动作、单位和日期。普通完成记录不会标记为极限。")
                 .font(.caption).foregroundStyle(.secondary)
             if let failure { ReviewNotice(failure) }
+        }
+        .onChange(of: drafts) { _, value in
+            let resolved = AbilityTextReview.resolvingCurrentConflicts(drafts: value, catalog: catalog, enteredOn: enteredOn)
+            if resolved != value { drafts = resolved }
         }
         .navigationTitle(fromNotes ? "核对要更新的能力" : "核对识别结果")
         #if os(iOS)
@@ -121,7 +127,11 @@ public struct AbilityTextReviewView: View {
                 HStack {
                     Menu(draft.makeCurrent ? "设为当前能力" : "仅保存历史") {
                         Button("仅保存历史，保留当前能力") { binding.wrappedValue.makeCurrent = false }
-                        Button("同时设为当前能力") { binding.wrappedValue.makeCurrent = true }
+                        Button("同时设为当前能力") {
+                            binding.wrappedValue.makeCurrent = true
+                            drafts = AbilityTextReview.resolvingCurrentConflicts(drafts: drafts, catalog: catalog,
+                                enteredOn: enteredOn, preferredID: draft.id)
+                        }
                         Button("改选动作") { choosing = DraftRoute(id: draft.id) }
                     }
                     Spacer()
@@ -137,7 +147,7 @@ public struct AbilityTextReviewView: View {
         do {
             let profile = try AbilityTextReview.confirmedProfile(drafts: drafts, original: original, catalog: catalog, enteredOn: enteredOn)
             try save(profile)
-        } catch { failure = "未能写入。请核对指标；同一目标只能选一项当前能力。若档案已变化，请返回重新核对。当前输入仍保留。" }
+        } catch { failure = "未能写入。请核对指标。若档案已变化，请返回重新核对。当前输入仍保留。" }
     }
 }
 private struct DraftRoute: Identifiable { let id: UUID }

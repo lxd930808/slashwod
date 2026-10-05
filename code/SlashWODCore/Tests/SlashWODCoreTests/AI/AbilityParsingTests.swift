@@ -58,11 +58,11 @@ struct AIAbilityParsingTests {
         let candidates = try AbilityParseValidator.validate(abilityOutput(), request: abilityRequest())
         let catalog = try MovementCatalog(), day = try CalendarDay(year: 2026, month: 9, day: 22)
         let draft = AbilityTextDraft(candidate: try #require(candidates.first), selected: true)
-        #expect(!draft.makeCurrent && draft.fields.oneRepMax != true)
+        #expect(draft.makeCurrent && draft.fields.oneRepMax != true)
         let original = try AbilityProfileEditor(catalog: catalog).profile
         #expect(original.records.isEmpty)
         let saved = try AbilityTextReview.confirmedProfile(drafts: [draft], original: original, catalog: catalog, enteredOn: day)
-        #expect(saved.records.count == 1 && saved.selections.isEmpty && original.records.isEmpty)
+        #expect(saved.records.count == 1 && saved.selections.count == 1 && original.records.isEmpty)
     }
     @Test func incompleteCandidateAndAmbiguousMovementRemainUnsaveable() throws {
         let source = [AbilityTextSource(id: "description", text: "前蹲70做5次，单杠双力臂还不会")]
@@ -99,7 +99,7 @@ struct AIAbilityParsingTests {
         let candidate = try #require(result.first)
         #expect(candidate.fields.weightUnit == .lb && candidate.fields.oneRepMax == true)
         #expect(candidate.fields.performedOn == (try CalendarDay(year: 2025, month: 9, day: 1)))
-        #expect(!AbilityTextDraft(candidate: candidate).makeCurrent)
+        #expect(AbilityTextDraft(candidate: candidate).makeCurrent)
     }
 }
 
@@ -204,7 +204,7 @@ struct AIAbilityLiveReplayTests {
         let candidates = try AbilityParseValidator.validate(output, request: abilityRequest(snapshot.sources))
         let expected = ["normal": 3, "missing-ambiguous": 3, "history-aerobic": 4, "goals-injection": 1, "selected-notes": 2]
         #expect(candidates.count == expected[name])
-        #expect(candidates.allSatisfy { !AbilityTextDraft(candidate: $0).makeCurrent })
+        #expect(candidates.allSatisfy { AbilityTextDraft(candidate: $0).makeCurrent })
         switch name {
         case "normal":
             #expect(candidates[0].fields.amount == 70 && candidates[0].fields.repetitions == 5)
