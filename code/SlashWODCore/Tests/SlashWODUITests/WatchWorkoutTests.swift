@@ -50,6 +50,22 @@ import AppKit
 }
 
 @MainActor struct WatchWorkoutViewTests {
+    /// 真机日志：控制器已 active，但同一控制器引用使 SwiftUI 认为视图输入未变，开始页不刷新。
+    @Test("045 开始后视图输入必须变化，SwiftUI 才会重绘为训练中")
+    func startChangesViewInputs() async throws {
+        let r = try WatchUIRig()
+        let noop: (WatchWorkoutCommand) -> Void = { _ in }
+        func makeView() -> WatchWorkoutView {
+            WatchWorkoutView(presentation: r.view, command: noop, start: {}, checkSync: {},
+                             continueInterrupted: {}, retrySave: {}, requestAuthorization: {})
+        }
+        let before = makeView()
+        #expect(before == makeView())
+        try await r.start()
+        #expect(r.view.screen == .live)
+        #expect(before != makeView())
+    }
+
     @Test("045 第一次开始即进入处理态，重复开始不创建会话，首个回调后开始计时")
     func firstStartIsVisibleAndOnlyRunsOnce() async throws {
         let r = try WatchUIRig()

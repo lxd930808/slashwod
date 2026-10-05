@@ -39,14 +39,32 @@ public struct WatchPartAdvice {
 
 /// 每次读取控制器；不缓存、演进或持久化第二份训练状态。
 @MainActor
-public struct WatchWorkoutPresentation {
+public struct WatchWorkoutPresentation: Equatable {
     public enum Screen: Equatable { case blocked, start, live, switched, paused, end, recovering, interrupted, finished }
     public let controller: WorkoutController?
     /// 由组合根提供当前拟用身份是否已核实；旧 journal 的同步标签不足以授权开始。
     public let hasPreparedIdentity: Bool
 
+    /// 只作为 SwiftUI 的变化标记，读取仍走控制器。控制器是引用且不可观察，
+    /// 缺少此值时状态改变不会改变视图输入，开始后仍停留在开始页（045 真机日志）。
+    private let changeToken: ChangeToken
+    private struct ChangeToken: Equatable {
+        let controller: ObjectIdentifier?
+        let state: TrainingSessionState?
+        let processing: Bool
+        let requiresRecovery: Bool?
+        let pending: WorkoutInput?
+    }
+
+    nonisolated public static func == (lhs: Self, rhs: Self) -> Bool {
+        lhs.hasPreparedIdentity == rhs.hasPreparedIdentity && lhs.changeToken == rhs.changeToken
+    }
+
     public init(controller: WorkoutController?, hasPreparedIdentity: Bool) {
         self.controller = controller; self.hasPreparedIdentity = hasPreparedIdentity
+        changeToken = ChangeToken(controller: controller.map(ObjectIdentifier.init), state: controller?.state,
+                                  processing: controller?.isPerformingOperation == true,
+                                  requiresRecovery: controller?.requiresRecovery, pending: controller?.journal.pending?.input)
     }
     public var state: TrainingSessionState { controller?.state ?? TrainingSessionState() }
     public var isProcessing: Bool { controller?.isPerformingOperation == true }

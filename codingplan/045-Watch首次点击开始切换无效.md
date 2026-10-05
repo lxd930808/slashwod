@@ -1,7 +1,7 @@
 # 045：Watch 首次点击开始／切换无效
 
 - 状态：待验收
-- 负责人 / agent：Claude Code 统筹，Codex（gpt-6.1-sol，high）实现
+- 负责人 / agent：Claude Code 统筹，Codex（gpt-6-astra，high；gpt-6.1-sol 不支持 ChatGPT 账号）实现，根因由 Claude Code 真机日志定位修复
 - 分支 / worktree：feat/044-047-wod-stats-watch-fixes
 - 最后更新：2026-10-05
 
@@ -28,8 +28,10 @@
 - 根因待代码与日志定位；模拟器无法完全复现时列入真机验收。
 
 ## 实现计划与进度
-- [x] 定位可复现的异步反馈／重复输入缺陷（真机首次触控原因仍待复验）
+- [x] 定位可复现的异步反馈／重复输入缺陷
 - [x] 修复与回归测试
+- [x] 真机日志定位根因：开始后视图不重绘（见下）
+- [ ] 真机复验
 
 ## 定位证据与边界
 - 可重复命令：`swift test --package-path code/SlashWODCore --filter firstSwitchProvidesFeedbackAndCoalescesRepeatedInput`。修复前实跑失败：`changes > 0` 实际为 0；第二次 `.switchPart` 报 `.busy`。测试暂停 `FakeWorkoutDevice.perform(.advance)` 的回调，走实际 `WatchWorkoutCommand → WorkoutController` 调用链；释放首次回调后已经只切一次，证明此处是等待无反馈及重复输入报错，不是必须第二次才驱动状态机。
@@ -39,7 +41,15 @@
 - Apple 官方 [活动开始 API](https://developer.apple.com/documentation/healthkit/hkworkoutsession/beginnewactivity(configuration:date:metadata:)) 说明开始后调用 delegate；[authorizationStatus](https://developer.apple.com/documentation/healthkit/hkhealthstore/authorizationstatus(for:)) 仅报告写入权限。本机 WatchOS SDK 的 `HKWorkoutSession.h`（begin/end activity 与 delegate）、`HKHealthStore.h` 已核对。未改 HealthKit 时序及训练状态机。
 - **真机“第一次触控未命中”的根因尚未确认**：本机 `xcrun simctl list runtimes` 只有 iOS／tvOS 26.5，无 watchOS runtime，也没有用户故障时的触控／系统回调日志。依用户要求继续修复已复现缺陷，将触控、首次亮屏与系统回调时序留作真机验收，不用包测试冒充原现象已完全复现。
 
+## 根因（2026-10-05 真机日志确认）
+- 用户真机：点开始后 Watch 停在开始页并提示 `planNotConfirmed`，iPhone 已显示训练计时。
+- 临时日志（`[DEBUG-wst1]`，已删除）显示：第一次点击后约 1.5 秒控制器已进入 active，`presentation.screen == .live`，App 主体也在重算；用户 5 秒后再次点击仍命中开始按钮，`start` 因 `canStart == false`（训练已开始）抛出 `planNotConfirmed`。
+- 结论：**第一次点击其实已开始训练，是 `WatchWorkoutView` 没有重绘**。`WatchWorkoutPresentation` 只持有不可观察的 `WorkoutController` 引用与 `hasPreparedIdentity`，状态变化前后视图输入看起来不变，SwiftUI 跳过子视图 body，开始页残留；“需要点第二次”是用户对未刷新页面的再次点击。切换同理。上一轮“处理中反馈”在这条路径同样无法显示。
+- 修复：`WatchWorkoutPresentation` 在构造时记录状态快照（会话状态、处理中、恢复标记、待处理输入）作为变化标记并实现 `Equatable`；`WatchWorkoutView` 以显示数据实现 `Equatable`（忽略稳定闭包），Watch App 使用 `.equatable()`。读取仍走控制器，不缓存第二份训练状态。
+- 回归：`startChangesViewInputs` 断言开始前后视图输入不相等；去掉变化标记（只比较控制器引用）时实跑失败，恢复后通过。
+
 ## 验证记录
+- 2026-10-05（根因修复）：`swift test --package-path code/SlashWODCore` 共 497 项通过（含新增 1 项）；`SlashWOD`、`SlashWODWatch` 模拟器 Debug 构建成功。真机复验待用户执行。
 - 2026-10-05：红灯回归修复后通过；新增 3 项覆盖首次开始、首次切换、重复输入、开始失败解锁、授权初次读取。原「处理中重复操作报 busy」断言按本任务确认行为调整为忽略，并继续断言原阶段及仅一次设备效果。
 - `./code/scripts/check.sh`：487 项包测试通过，语义色检查、`SlashWOD`／`SlashWODWatch` 模拟器目标 Debug 构建均成功。首次全套检查只发现上述旧 busy 断言与新要求冲突，更新后重跑通过。
 - Watch 实际触控、Action 按钮及系统回调：未执行；无 watchOS 模拟器 runtime，尚未进行真机操作。下一步按下方清单验收。

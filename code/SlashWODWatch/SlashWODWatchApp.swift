@@ -33,6 +33,7 @@ struct SlashWODWatchApp: App {
                                 disposition: workout.completionDisposition),
                             completionDisposition: workout.completionDisposition,
                             finishedReview: workout.finishedReview)
+                            .equatable() // 045：按训练状态快照判断重绘，控制器引用不变也能刷新。
                         ForEach(workout.pendingSaves, id: \.id) { record in
                             NavigationLink("待处理保存 · \(record.startedAt.formatted(date: .abbreviated, time: .shortened))") {
                                 ScrollView {

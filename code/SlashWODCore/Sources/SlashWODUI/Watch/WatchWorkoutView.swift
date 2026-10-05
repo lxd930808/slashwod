@@ -3,7 +3,13 @@ import SlashWODWorkout
 import SwiftUI
 
 /// 七块画板是同一控制器的状态分支；NavigationStack 只管理课表浏览。
-public struct WatchWorkoutView: View {
+public struct WatchWorkoutView: View, Equatable {
+    /// 闭包无法比较且由组合根稳定提供；以显示数据判断是否需要重绘。
+    nonisolated public static func == (lhs: Self, rhs: Self) -> Bool {
+        lhs.presentation == rhs.presentation && lhs.showsUnsyncedHome == rhs.showsUnsyncedHome
+            && lhs.completionDisposition == rhs.completionDisposition && lhs.finishedReview == rhs.finishedReview
+    }
+
     @State private var showingHealthExplanation = false
     @State private var dismissedSwitchAt: Date?
     @Environment(\.dynamicTypeSize) private var typeSize
