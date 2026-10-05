@@ -56,6 +56,15 @@ public struct WatchWorkoutView: View {
             case .finished: finishedPage
             }
         }
+        .disabled(presentation.isProcessing)
+        .overlay {
+            if presentation.isProcessing {
+                ProgressView(presentation.operationLabel)
+                    .padding(12)
+                    .background(.regularMaterial, in: RoundedRectangle(cornerRadius: 12))
+                    .accessibilityIdentifier("Watch.operationProgress")
+            }
+        }
         .fixedSize(horizontal: false, vertical: true)
         .frame(maxWidth: .infinity, alignment: .leading)
         .buttonStyle(WatchTrainingButtonStyle())
@@ -122,7 +131,7 @@ public struct WatchWorkoutView: View {
             if let authorization = presentation.controller?.authorization, authorization != .available {
                 Text(authorization.guidance ?? "").font(.footnote)
             }
-            Button("开始") {
+            Button(presentation.isProcessing ? "正在开始…" : "开始") {
                 if presentation.controller?.authorization == .available { start() }
                 else { showingHealthExplanation = true }
             }
@@ -174,7 +183,7 @@ public struct WatchWorkoutView: View {
                         Button { command(.switchPart) } label: {
                             VStack(spacing: 2) {
                                 Image(systemName: "arrow.right").font(.caption.bold())
-                                Text(WatchWorkoutPresentation.title(next))
+                                Text(presentation.isProcessing ? "切换中…" : WatchWorkoutPresentation.title(next))
                                     .font(.caption.bold()).lineLimit(1).minimumScaleFactor(0.7)
                             }
                             .frame(maxWidth: .infinity)

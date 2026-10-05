@@ -293,8 +293,9 @@ final class WatchWorkoutRuntime {
         mirror = WorkoutMirrorBinding(wire: channel, coordinator: coordinator, receiver: receiver, watchController: controller)
     }
     func start() async throws {
-        guard let controller, let startID, presentation.canStart else { throw SessionRejection.planNotConfirmed }
-        try await controller.start(id: startID, at: Date())
+        guard !presentation.isProcessing else { return }
+        guard let startID else { throw SessionRejection.planNotConfirmed }
+        try await presentation.start(id: startID, at: Date())
         startHeartbeat()
         do { try await NextTrainingPartIntent().donate() }
         catch { issue = "Action 按钮暂不可用，请使用屏幕切换。" }

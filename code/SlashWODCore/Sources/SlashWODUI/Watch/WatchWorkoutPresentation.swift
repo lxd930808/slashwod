@@ -49,6 +49,23 @@ public struct WatchWorkoutPresentation {
         self.controller = controller; self.hasPreparedIdentity = hasPreparedIdentity
     }
     public var state: TrainingSessionState { controller?.state ?? TrainingSessionState() }
+    public var isProcessing: Bool { controller?.isPerformingOperation == true }
+    public var operationLabel: String {
+        switch controller?.journal.pending?.input {
+        case .start: "正在开始…"
+        case .advance, .undo: "正在切换…"
+        case .pause: "正在暂停…"
+        case .resume: "正在继续…"
+        case .end: "正在结束…"
+        default: state.phase == .ready ? "正在开始…" : "正在处理…"
+        }
+    }
+    /// Watch 屏幕和 Action intent 共用，重复输入不排队、不覆盖首个操作。
+    public func start(id: SessionID, at date: Date) async throws {
+        guard !isProcessing else { return }
+        guard let controller, canStart else { throw SessionRejection.planNotConfirmed }
+        try await controller.start(id: id, at: date)
+    }
     public var canStart: Bool {
         guard let controller, hasPreparedIdentity, !controller.requiresRecovery,
               state.phase == .ready, let plan = state.plan,
@@ -128,6 +145,7 @@ public enum WatchWorkoutCommand: Equatable, Sendable {
     case selectStart(TrainingPart), advanceTo(TrainingPart), switchPart, undo, pause, resume, requestEnd, cancelEnd, confirmEnd
 
     @MainActor public func perform(on controller: WorkoutController, at date: Date) async throws {
+        guard !controller.isPerformingOperation else { return }
         switch self {
         case .selectStart(let part): try await controller.selectStart(part, at: date)
         case .switchPart: try await controller.switchToNextPart(at: date)

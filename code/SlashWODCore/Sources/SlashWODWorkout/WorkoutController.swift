@@ -16,7 +16,11 @@ public final class WorkoutController {
     private let store: WorkoutJournalStore
     private let repository: (any TrainingRepository)?
     private let clock: @MainActor () -> Date
-    private var busy = false
+    private var busy = false {
+        didSet { if oldValue != busy { onChange?() } }
+    }
+    /// 设备效果尚未确认时立即通知界面；不提前更改训练状态。
+    public var isPerformingOperation: Bool { busy }
 
     public init(plan: ConfirmedPlan, device: any WorkoutSessionDevice, store: WorkoutJournalStore,
                 repository: (any TrainingRepository)? = nil, clock: @escaping @MainActor () -> Date = Date.init) throws {
