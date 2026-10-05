@@ -25,6 +25,7 @@ public struct TrainingStatisticsView: View {
             case .success(let value):
                 calendarCard(value)
                 MonthSummaryCard(MonthlyPresentation(value))
+                WODTypeCard(counts: value.wodTypeCounts)
                 if value.recordsByDay.isEmpty { Text("本月还没有训练记录。录入内容不会计为训练。") }
             case .failure:
                 ReviewNotice("统计暂不可用，未将读取失败显示为 0。请重新打开统计页。")
@@ -109,6 +110,27 @@ public struct TrainingStatisticsView: View {
                 Text("点击日期查看当天各次训练").font(.caption)
                     .foregroundStyle(SlashWODColor.textSecondary.color(for: scheme))
                 AdaptiveRow { Label("有训练", systemImage: "circle.fill"); Label("含中断记录", systemImage: "exclamationmark.circle.fill") }.font(.caption)
+            }
+        }
+    }
+}
+
+public struct WODTypeCard: View {
+    @Environment(\.dynamicTypeSize) private var size
+    public let counts: [WODType: Int]
+    public init(counts: [WODType: Int]) { self.counts = counts }
+    public var body: some View {
+        ReviewCard {
+            Text("WOD 类型").font(.headline)
+            if counts.isEmpty {
+                Text("本月暂无有 WOD 内容的训练").font(.subheadline).foregroundStyle(.secondary)
+            }
+            ForEach(WODType.allCases.filter { (counts[$0] ?? 0) > 0 }, id: \.self) { type in
+                AdaptiveRow {
+                    Text(type.rawValue)
+                    if !size.isAccessibilitySize { Spacer(minLength: 8) }
+                    Text("\(counts[type] ?? 0) 次").monospacedDigit()
+                }.accessibilityElement(children: .combine)
             }
         }
     }

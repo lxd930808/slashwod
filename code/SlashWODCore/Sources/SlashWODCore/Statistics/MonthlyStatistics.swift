@@ -29,12 +29,16 @@ extension TrainingStatistics {
             confirmedDays.insert(day)
         }
 
+        var wodTypeCounts: [WODType: Int] = [:]
         var seconds: TimeInterval = 0
         var energy: Decimal?
         var energyCompleteness: EnergyCompleteness = .complete
         var includesInterruptions = false
         var incomplete = false
         for record in confirmed {
+            if let type = WODType.identify(in: record.startSnapshot.content.wod.text) {
+                wodTypeCounts[type, default: 0] += 1
+            }
             includesInterruptions = includesInterruptions || record.conclusion.isInterrupted
             for segment in record.segments {
                 seconds += segment.totalDuration(excluding: record.pauses)
@@ -60,6 +64,7 @@ extension TrainingStatistics {
             includesInterruptions: includesInterruptions,
             completeness: incomplete || confirmed.isEmpty ? .incomplete : .complete)
         return MonthlyStatistics(recordsByDay: byDay, summary: undecided.isEmpty ? .available(totals)
-            : .countingPolicyRequired(recordIDs: undecided, confirmedRecordsOnly: totals))
+            : .countingPolicyRequired(recordIDs: undecided, confirmedRecordsOnly: totals),
+            wodTypeCounts: wodTypeCounts)
     }
 }
