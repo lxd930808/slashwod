@@ -51,7 +51,7 @@
 前文“适配器只允许 plan”是 T06 交付时的边界；本任务沿用现有 `preparation` WC 通道扩展接纳 T02 已预留的 `DevicePayload.record`。`SyncCoordinator.sendRecord` 仍通过原 `submit/receive` 校验通道、序号、消息、会话与版本；`confirmed(rejected)` 不是同步成功。没有新传输协议、遥控队列或 T02 schema 变更。
 
 - `TrainingRecordDelivery` 是 T06 的业务接线，使用独立 `record-delivery.json` 保存完整已本地保存的快照与原 `WatchToPhoneSyncStatus`。先持久保存待确认状态才发送，只有匹配 applied 回执且本机确认状态提交成功后展示已同步。首次快照冻结，后续健康补存不改写在途 payload；不承诺本次快照之后的健康状态增量同步。
-- 初始化/重连不会重发已有条目。Watch 正常完成回调与中断后的状态回调入账；启动时从本地训练库补齐尚未入账的记录。失败/待确认条目可主动重试，新消息 ID 仍由同一协调器机制处理；旧尝试回调不能改变新尝试。当前 journal 更换不删除历史待交付快照。
+- 047（2026-10-05）接续：出站箱初始化仍只读取；Watch runtime 在启动／回到前台／WC 激活完成且可达／恢复可达时调用 `retryPending(retaining:)`，补齐本地已保存记录，并重发全部未确认条目。完成回调在健康写入之前交付，不依赖完成页按钮。相同记录的重叠发送合并，回调结束后允许再次重试；旧尝试回调不能改变新尝试。当前 journal 或待练课表更换不影响历史待交付快照。首页始终保留待同步记录入口，使用原生导航／列表。
 - 手机每条历史记录使用独立的 T06 `SyncReceiver` 和 `record-inbox-<session>.json`，不修改当前待练/控制会话的预期身份。这里从完整 record 信封建立的是历史数据的接收上下文，不授予开练/控制资格。
 - `receiveRecord` 先保存原始快照身份证据，再调用 T05 `stage` 与 `retry`；持久库确认 `.saved` 后才保存 applied 回执。记录是可幂等重复提交的数据，设备控制仍保持 T06 原来的 at-most-once 规则。训练库提交、回执账本提交之间失败后可再次核验落盘事实；不重复建立记录、不覆盖手机后续补记、不复活已删除记录，同身份不同 payload 明确拒绝。
 - Watch 库和交付账本的确认提交失败时保留待确认和重试入口。手机入库的同步状态代表本机已收妥，不代表 Watch 已收到回执。中断的 `TrainingConclusion` 原样交付，健康状态仍为 `.notApplicable`。
@@ -90,3 +90,9 @@ SDK 核对：Xcode 27 `WCSession.h` 的发送／回执失败均可进入 errorHa
 手机在 T06 核验实际 active／finished 快照后调用 `CaptureCoordinator.trainingDidStart` → 原 T12 `AdviceCoordinator.trainingDidStart`；同一事务中冻结请求，持久清待练并记 used。冻结先于保存，保存失败也不允许晚到结果写回，后续快照可重试保存。离线未收到镜像时，完整记录或直接续练通知补上同一生命周期，不新增通道，也不排队训练控制命令。手机获知之前无法声称已经取消远端发生之后的本地请求；历史始终取 Watch 冻结快照。
 
 重建手机进程时，同一待练课表复用持久镜像关联中的 session；`PhonePlanConfirmationOrder.resumePreparation` 递增现有 revision，隔离旧进程的数据包并允许新 sender 的序号从 1 开始。没有自动发送、重新确认课表或自动开练。旧文件无需增加必填字段即可读取。恢复其他备份课表仍建立其自己的身份。
+
+## 047 后备通道评估与设备边界
+
+已核查 [Apple WCSession](https://developer.apple.com/documentation/watchconnectivity/wcsession) 及本机 WatchOS SDK `WCSession.h`：`sendMessageData` 要求当前可达；`transferUserInfo` 可排队后台交付，但交付时刻由系统调度，其发送完成不代表 App 仓储已提交，仍须独立应用回执。
+
+本次保留现有持久出站箱与直达回执通道，未采用 `transferUserInfo`。采用它还需要跨进程回执队列、在途去重／过期队列清理及完整记录体量验证；用排队成功冒充落盘成功不可接受。本次已实现用户指定的生命周期和可达事件补发，训练控制仍不排队。应用被终止／挂起且未获运行机会时不保证立即补发；启动／回到前台会再次扫描。长训练消息体上限沿用既有未验证限制，若拒绝则保留记录及手动入口，不删数据、不谎报同步。配对设备的后台行为、10/4 旧记录实际体量须按 [047](../../codingplan/047-Watch训练记录补同步.md) 验收。

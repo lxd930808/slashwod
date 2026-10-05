@@ -106,13 +106,18 @@ final class WatchWorkoutRuntime {
         let delivery = try TrainingRecordDelivery(store: WorkoutFileStore(url: directory.appending(path: "record-delivery.json")),
                                                   transport: preparation)
         delivery.onConfirmed = { [weak self, weak repository] id in
-            try repository?.confirmPhoneDelivery(id)
+            guard let repository else { throw PersistenceError.storageUnavailable }
+            // 手机删除已同步到 Watch 的身份只消费回执，不恢复本地训练。
+            if !repository.snapshot().contents.deletedTrainings.contains(where: { $0.id == id }) {
+                try repository.confirmPhoneDelivery(id)
+            }
             Task { [weak self] in await self?.healthDelivery?.retry() }
         }
         healthDelivery = try HealthStatusDelivery(store: WorkoutFileStore(url: directory.appending(path: "health-status-delivery.json")), transport: preparation)
         continuationDelivery = try ContinuationDelivery(store: WorkoutFileStore(url: directory.appending(path: "continuation-delivery.json")), transport: preparation)
         preparation.onReachable = { [weak self] in
             self?.retryContinuationDelivery()
+            self?.retainCompletedRecords()
             Task { await self?.healthDelivery?.retry() }
         }
         recordDelivery = delivery
@@ -216,6 +221,7 @@ final class WatchWorkoutRuntime {
         guard let repository else { throw PersistenceError.storageUnavailable }
         let next = try WorkoutController(plan: plan, device: device, store: store, repository: repository)
         next.onLocalCompletion = { [weak self] id in
+            self?.retainCompletedRecords() // 本地已保存即可交付，不等待健康写入或完成页按钮。
             do { try await self?.health?.localTrainingEnded(id) }
             catch { self?.issue = "App 记录已保留，健康保存尚未确认：\(error)" }
             self?.retainCompletedRecords()
@@ -250,8 +256,10 @@ final class WatchWorkoutRuntime {
         guard let repository, let recordDelivery else { return }
         do {
             // 重启也从所有本地已保存记录补齐入账，不能只保留最新一次 journal。
+            try recordDelivery.retryPending(retaining: repository.snapshot().contents.trainings)
+        } catch { issue = "训练记录仍保留，未同步到手机：\(error)" }
+        do {
             for record in repository.snapshot().contents.trainings where record.localSave == .saved {
-                if try recordDelivery.retain(record) { try recordDelivery.retry(record.id) }
                 try healthDelivery?.retain(record)
             }
             Task { [weak self] in await self?.healthDelivery?.retry() }
@@ -318,6 +326,7 @@ final class WatchWorkoutRuntime {
         issue = result.guidance; revision += 1
     }
     func checkSync() {
+        retainCompletedRecords()
         retryContinuationDelivery()
         preparation.activate()
         Task { [weak self] in await self?.restorePreparation() }
@@ -337,6 +346,7 @@ final class WatchWorkoutRuntime {
         } catch { report(error) }
     }
     func ordinaryLaunch() async {
+        retainCompletedRecords() // 启动／回到前台均补发，包括已有新课表的情况。
         revision += 1 // 从系统设置返回时重读权限；不自动开始。
         if recoveryDispatch.ordinaryLaunch(controller) == .awaitingSystemEvidence {
             issue = "训练状态待核对：尚未收到系统恢复结果，不能判定训练已中断。"

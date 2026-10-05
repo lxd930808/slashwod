@@ -7,6 +7,102 @@ import Testing
 
 @Suite("T20 Watch → iPhone 完整记录交付") @MainActor
 struct RecordDeliveryTests {
+    @Test("047 前台和可达事件重叠时只发一次，回执丢失后再次事件补发幂等")
+    func overlappingTriggersAndLostReceiptRetry() async throws {
+        let rig = try RecordDeliveryRig()
+        rig.transport.faults = [.replyLost]
+        try rig.delivery.retryPending()
+        try rig.delivery.retryPending(retaining: [rig.record])
+        try rig.delivery.retry(PFixture.id)
+        #expect(rig.transport.submitted.count == 1)
+        try await rig.transport.deliver()
+        #expect(rig.delivery.pendingItems.count == 1)
+        try rig.delivery.retryPending()
+        #expect(rig.transport.submitted.count == 2)
+        try await rig.transport.deliver()
+        #expect(rig.delivery.pendingItems.isEmpty)
+        #expect(rig.phone.snapshot().contents.trainings.count == 1)
+        try rig.delivery.retryPending(retaining: [rig.record])
+        #expect(rig.transport.submitted.count == 2)
+    }
+
+    @Test("047 重启可只从旧出站箱补发 awaiting；不依赖当前课表或当前 journal")
+    func pendingOutboxSurvivesWithoutCurrentRecord() async throws {
+        let rig = try RecordDeliveryRig()
+        try rig.delivery.retry(PFixture.id)
+        rig.transport.disconnect()
+        let restarted = try TrainingRecordDelivery(store: FaultInjectingDocumentStore(disk: rig.outbox.disk), transport: rig.transport)
+        #expect(restarted.pendingItems.count == 1)
+        try restarted.retryPending()
+        #expect(rig.transport.submitted.count == 1)
+        rig.transport.reconnect()
+        try restarted.retryPending()
+        try await rig.transport.deliver()
+        #expect(restarted.pendingItems.isEmpty)
+        #expect(rig.phone.snapshot().contents.trainings.count == 1)
+    }
+
+    @Test("047 本地已保存但还未发送的记录在离线时入账，可达后自动交付")
+    func neverRequestedRecordWaitsForReachability() async throws {
+        let rig = try RecordDeliveryRig()
+        rig.transport.disconnect()
+        try rig.delivery.retryPending(retaining: [rig.record])
+        #expect(rig.delivery.items.first?.status == .notRequested)
+        #expect(rig.transport.submitted.isEmpty)
+        rig.transport.reconnect()
+        try rig.delivery.retryPending()
+        try await rig.transport.deliver()
+        #expect(rig.delivery.items.first?.status == .acknowledged)
+    }
+
+    @Test("047 单条入账失败不阻断其他旧记录交付，失败项仍可下次补齐")
+    func oneRetentionFailureDoesNotBlockOtherRecords() async throws {
+        let rig = try RecordDeliveryRig()
+        let second = try PFixture.record(id: SessionID(UUID()), status: .saved)
+        rig.outbox.writes = [.fail]
+        #expect(throws: PersistenceError.self) {
+            try rig.delivery.retryPending(retaining: [second, rig.record])
+        }
+        #expect(rig.transport.submitted.count == 1)
+        try await rig.transport.deliver()
+        #expect(rig.delivery.items.first?.status == .acknowledged)
+        rig.transport.disconnect()
+        try rig.delivery.retryPending(retaining: [second])
+        #expect(rig.delivery.pendingItems.map(\.id) == [second.id])
+    }
+
+    @Test("047 手机已收到后回执丢失，再删除记录，重启补发不会复活")
+    func automaticRedeliveryDoesNotResurrectDeletedRecord() async throws {
+        let rig = try RecordDeliveryRig()
+        rig.transport.faults = [.replyLost]
+        try rig.delivery.retryPending()
+        try await rig.transport.deliver()
+        try rig.phone.deleteTraining(id: PFixture.id, status: .notApplicable)
+        let receiver = try rig.receiverAfterRestart()
+        rig.transport.receiver = { try receiver.receiveRecord($0, repository: rig.phone) }
+        let restarted = try TrainingRecordDelivery(store: FaultInjectingDocumentStore(disk: rig.outbox.disk), transport: rig.transport)
+        try restarted.retryPending()
+        try await rig.transport.deliver()
+        #expect(restarted.pendingItems.isEmpty)
+        #expect(rig.phone.snapshot().contents.trainings.isEmpty)
+        #expect(rig.phone.snapshot().contents.deletedTrainings.map(\.id) == [PFixture.id])
+    }
+
+    @Test("047 旧版本已入账但未送达记录，重启后生命周期补发无需再次 retain 成功")
+    func retainedRecordResendsOnLifecycleRetry() async throws {
+        let rig = try RecordDeliveryRig()
+        rig.transport.disconnect()
+        try rig.delivery.retry(PFixture.id)
+        let restarted = try TrainingRecordDelivery(store: FaultInjectingDocumentStore(disk: rig.outbox.disk), transport: rig.transport)
+        rig.transport.reconnect()
+        try restarted.retryPending(retaining: [rig.record])
+        #expect(rig.transport.submitted.count == 1, "已有出站记录也须补发")
+        guard rig.transport.inFlightCount > 0 else { return }
+        try await rig.transport.deliver()
+        #expect(restarted.items.first?.status == .acknowledged)
+        #expect(rig.phone.snapshot().contents.trainings.count == 1)
+    }
+
     @Test("成功落盘：匹配 applied 回执后 Watch 才显示已同步，完整曲线分段与快照不丢失")
     func successfulDeliveryIsDurableBeforeAcknowledgement() async throws {
         let rig = try RecordDeliveryRig()
@@ -58,7 +154,7 @@ struct RecordDeliveryTests {
         #expect(rig.phone.snapshot().contents.trainings.count == 1)
     }
 
-    @Test("断连与回执丢失保持未同步/待确认，重连不自动重发，手动重试幂等")
+    @Test("传输自身不重放：断连与回执丢失保留待确认，显式重试仍幂等")
     func disconnectAndLostReceiptNeverClaimSuccess() async throws {
         let rig = try RecordDeliveryRig()
         rig.transport.disconnect()

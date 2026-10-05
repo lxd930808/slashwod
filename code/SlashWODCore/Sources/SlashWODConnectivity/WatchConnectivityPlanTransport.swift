@@ -78,7 +78,7 @@ public final class WatchConnectivityPlanTransport: NSObject, DeviceSyncTransport
     nonisolated public func sessionReachabilityDidChange(_ session: WCSession) {
         Task { @MainActor [weak self] in
             guard let self, self.isReachable else { return }
-            self.onReachable?() // 只用于关联／健康状态数据回传，不重放训练控制。
+            self.onReachable?() // 用于记录／关联／健康状态数据回传，不重放训练控制。
         }
     }
 

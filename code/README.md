@@ -295,3 +295,9 @@ Debug Simulator 的 `SLASHWOD_VISUAL_AUDIT=energy` 为独立虚构长小数／�
 ### 036 动漫 App 图标
 
 两端图标分别位于 `SlashWOD/Assets.xcassets/AppIcon.appiconset` 和 `SlashWODWatch/Assets.xcassets/AppIcon.appiconset`；由 `project.yml` 的 `ASSETCATALOG_COMPILER_APPICON_NAME` 指定。使用用户确认的动漫原稿缩放成1024×1024不透明PNG，系统生成各尺寸。更新后重新 Build／Run 安装到对应设备即可查看。验证记录见 `../codingplan/036-动漫图标接入.md`。
+
+## 047 Watch 待同步记录补发
+
+Watch 启动、回到前台或手机恢复可达时，自动重试已保存但尚未获手机回执的记录；新待练课表不会隐藏首页「待同步训练」入口。正常结束后无需点击完成页「完成」来提交记录。原 v1 出站箱直接兼容；查看手机统计确认实际到账，未确认期间保留原记录。传输和后台限制见 [同步说明](SlashWODCore/SYNC.md#047-后备通道评估与设备边界)及 [047 任务](../codingplan/047-Watch训练记录补同步.md)。
+
+相关回归：`swift test --package-path code/SlashWODCore --filter RecordDeliveryTests`（仓库根目录）；完整验证继续使用 `./code/scripts/check.sh`，未修改签名配置。
