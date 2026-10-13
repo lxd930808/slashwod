@@ -47,7 +47,7 @@ import SlashWODWorkout
         }
         try coordinator.addImages(images)
         coordinator.useManualEntry()
-        try coordinator.edit(.strengthAndSkill, text: "前蹲 5 × 5，60 kg\n每组间充分休息")
+        try coordinator.edit(.strengthAndSkill, text: "前蹲 5 × 5，60 kg\n推举 3 × 8，40\n每组间充分休息")
         try coordinator.edit(.wod, text: "3 轮：划船 500 m，波比跳 12 次")
         try coordinator.edit(.conditioning, text: "轻松跑 800 m")
         coordinator.showCapture()

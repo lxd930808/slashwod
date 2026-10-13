@@ -71,7 +71,7 @@ struct SettingsView: View {
                     Text("kg").tag(WeightUnit.kg)
                     Text("lb").tag(WeightUnit.lb)
                 }.pickerStyle(.segmented)
-                Text("默认 kg。只换算显示，不改原始体重、能力或训练记录，不重新生成建议。").font(.footnote)
+                Text("默认 kg。录入训练时未标单位的重量也按此单位理解；切换只换算显示，不改原始体重、能力或已确认的训练内容，不重新生成建议。").font(.footnote)
             }
             ReviewCard {
                 Text("手动备份 · 无需密码").font(.headline)

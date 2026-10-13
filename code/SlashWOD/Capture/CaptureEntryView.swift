@@ -105,7 +105,8 @@ struct CaptureEntryView: View {
             if let failure { ReviewNotice(failure) }
         }
         .navigationTitle("今日").toolbar(.hidden, for: .navigationBar)
-        .sheet(item: $route) { route in CaptureFlowView(model: coordinator, hasExistingDraft: route.hasExistingDraft, settings: services.settings) }
+        .sheet(item: $route) { route in CaptureFlowView(model: coordinator, hasExistingDraft: route.hasExistingDraft, settings: services.settings,
+            weightUnit: services.repository.snapshot().contents.displayPreferences.weightUnit) }
     }
     @ViewBuilder private func syncStatus(_ plan: ConfirmedPlan) -> some View {
         switch plan.watchSync {

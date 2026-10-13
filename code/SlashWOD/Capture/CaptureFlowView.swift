@@ -8,6 +8,7 @@ struct CaptureFlowView: View {
     @ObservedObject var model: CaptureCoordinator
     let hasExistingDraft: Bool
     @ObservedObject var settings: SettingsCoordinator
+    let weightUnit: WeightUnit
     @State private var consentPurpose: AIConsentPurpose?
     @State private var consentContinuation: ConsentContinuation?
     @State private var cameraExplanation = false
@@ -39,7 +40,7 @@ struct CaptureFlowView: View {
                     switch model.screen {
                     case .capture: capture
                     case .parsing: parsing
-                    case .review: CaptureReviewView(model: model, report: { message = $0 })
+                    case .review: CaptureReviewView(model: model, report: { message = $0 }, weightUnit: weightUnit)
                     case .completed: completed
                     }
                 }

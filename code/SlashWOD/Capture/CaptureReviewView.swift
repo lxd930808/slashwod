@@ -6,6 +6,7 @@ import SwiftUI
 struct CaptureReviewView: View {
     @ObservedObject var model: CaptureCoordinator
     let report: (String) -> Void
+    let weightUnit: WeightUnit
     @Environment(\.colorScheme) private var scheme
     @State private var movementPart: MovementSelection?
 
@@ -27,6 +28,8 @@ struct CaptureReviewView: View {
             }.disabled(model.isAssociatingMovements || !model.unsavedEdits.isEmpty)
                 .frame(minHeight: 44)
             Text("AI 匹配仅作预填，请核对下面的动作名称；确认课表时一起确认。未匹配动作可手动关联，个人能力不会由 AI 猜测。")
+                .font(.caption).foregroundStyle(color(.textSecondary))
+            Text("未标单位的重量按 \(weightUnit.rawValue) 理解，与设置中的“重量显示单位”一致；原文写明 kg 或 lb 的以原文为准。")
                 .font(.caption).foregroundStyle(color(.textSecondary))
             if let failure = model.failure { Text(failure).foregroundStyle(color(.attention)) }
             ForEach(model.review?.candidates.filter { !$0.resolved } ?? []) { group in
@@ -72,24 +75,6 @@ struct CaptureReviewView: View {
             .overlay(RoundedRectangle(cornerRadius: 13).stroke(color(.unknown).opacity(0.20)))
             .accessibilityLabel(part.captureTitle).accessibilityIdentifier("capture.editor.\(part.rawValue)")
             if let section = model.draft?.content[part], !section.text.isEmpty {
-                if section.unitStatus == .unspecified {
-                    VStack(alignment: .leading, spacing: 6) {
-                        Label("单位未明确", systemImage: "exclamationmark.circle").font(.subheadline)
-                        Text("请在对应重量后补上单位，或保留原文确认。")
-                            .font(.caption)
-                        AdaptiveRow {
-                            unitMenu("kg", part: part, text: section.text)
-                            unitMenu("lb", part: part, text: section.text)
-                            Button("保留原文") { run { try model.edit(part, text: section.text, unitStatus: .unspecified) } }
-                        }.buttonStyle(AccessibleButtonStyle(bordered: true)).frame(minHeight: 44).disabled(model.unsavedEdits[part] != nil)
-                    }.padding(10).foregroundStyle(color(.attention))
-                        .background(color(.attention).opacity(0.10), in: RoundedRectangle(cornerRadius: 12))
-                }
-                Menu("核对单位状态") {
-                    Button("保留原文 · 单位未明确") { setStatus(.unspecified, part: part) }
-                    Button("已逐项核对，单位在原文中明确") { setStatus(.explicitInText, part: part) }
-                    Button("已核对，本部分不涉及重量单位") { setStatus(.notApplicable, part: part) }
-                }.font(.caption).frame(minHeight: 44).disabled(model.unsavedEdits[part] != nil)
                 Button("关联已核对动作（用于个人建议）") { movementPart = MovementSelection(part: part) }
                     .font(.caption).frame(minHeight: 44).disabled(model.unsavedEdits[part] != nil)
                 ForEach(model.review?.subjects.filter { $0.part == part } ?? [], id: \.id) { subject in
@@ -115,25 +100,6 @@ struct CaptureReviewView: View {
                     .font(.caption).foregroundStyle(color(.textSecondary))
             }
         }.padding(15).background(color(.card), in: RoundedRectangle(cornerRadius: 20))
-    }
-    // 补单位必须由用户指定哪个数值，不能给整段所有数字默认为 kg。
-    private func unitMenu(_ unit: String, part: TrainingPart, text: String) -> some View {
-        Menu(unit) {
-            ForEach(Array(text.split(separator: "\n", omittingEmptySubsequences: false).enumerated()), id: \.offset) { row in
-                let line = String(row.element)
-                if line.last?.isNumber == true {
-                    Button("\(line) → \(unit)") {
-                        var lines = text.components(separatedBy: "\n")
-                        lines[row.offset] += " " + unit
-                        run { try model.edit(part, text: lines.joined(separator: "\n"), unitStatus: .unspecified) }
-                    }
-                }
-            }
-            Text("其他位置请直接编辑原文，再核对单位状态。")
-        }
-    }
-    private func setStatus(_ status: CourseUnitStatus, part: TrainingPart) {
-        run { try model.edit(part, text: model.draft?.content[part].text ?? "", unitStatus: status) }
     }
     private func run(_ action: () throws -> Void) {
         do { try action() } catch { report("草稿修改未能保存，请重试；确认前需保存成功。") }
