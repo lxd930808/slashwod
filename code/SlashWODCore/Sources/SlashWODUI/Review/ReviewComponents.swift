@@ -169,7 +169,7 @@ public struct CourseAdviceView: View {
         DesignSectionTitle(ReviewText.part(part))
         Text("场馆原要求").font(.caption)
         Text(content[part].text).font(.body).lineSpacing(5)
-        if content[part].unitStatus == .unspecified { ReviewNotice("单位未明确") }
+        if let unitNote = content[part].weightUnitNote { ReviewNotice(unitNote) }
         PartAdviceView(recommendations: recommendations, part: part, catalog: catalog)
     }
 }

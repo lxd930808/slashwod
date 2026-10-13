@@ -1,9 +1,9 @@
 # AI 提示词
 
-- [parse-workout.zh.txt](parse-workout.zh.txt)：课表来源归类、双语合并与截图杂字过滤、多行段落整理、缺单位及冲突核对、内置动作自动预填与歧义候选（v1.2.0）。
+- [parse-workout.zh.txt](parse-workout.zh.txt)：课表来源归类、双语合并与截图杂字过滤、多行段落整理、保留缺单位原文及冲突核对、内置动作自动预填与歧义候选（v1.3.0）。
 - [parse-ability.zh.txt](parse-ability.zh.txt)：能力描述／选中补记提取、动作歧义、缺单位、历史日期与器械指标（v1.0.3），只返回待确认候选；035 补充技巧 preset 到契约字段的映射，兼容 max 模型。
-- [advice.zh.txt](advice.zh.txt)：按有内容的部分各写一段自然语言建议，须含可执行的具体数值（v3.1.0）；资料不足时给一般说明，保留授权边界。
-- [Schemas/](Schemas/)：独立 JSON Schema 2020-12 输出契约，课表／能力解析版本 1、建议版本 3；解析仍检查来源与上下文，文字建议检查格式、非空、长度、部分归属及单位未明确部分的显式数值重量（不能穷尽自然语言语义）。schema 不是客户端校验的替代品。
+- [advice.zh.txt](advice.zh.txt)：按有内容的部分各写一段自然语言建议，须含可执行的具体数值（v3.2.0）；资料不足时给一般说明，保留授权边界。
+- [Schemas/](Schemas/)：独立 JSON Schema 2020-12 输出契约，课表／能力解析版本 1、建议版本 3；解析仍检查来源与上下文，文字建议检查格式、非空、长度、部分归属及旧课表未记录默认单位且单位未明确部分的显式数值重量（不能穷尽自然语言语义）。schema 不是客户端校验的替代品。
 
 负责人：T10 实现由 Codex；任务中安排的 Claude review 尚待执行。规则来源是需求文档，不能靠改提示词放宽产品边界。仅使用虚构样例，没有凭证或真实训练／个人资料。034 新增独立能力文字解析用途及 `parse-ability` 提示词；原课表／推荐授权不自动覆盖新用途。AI 不直接写入能力档案，必须经过用户核对确认。
 
@@ -18,3 +18,5 @@
 2026-09-22：能力解析采用同样的文件加载、Schema 注入和用户数据隔离规范；真实百炼虚构样例、首轮失败结果及修订版回归见 [034 评估](../Fixtures/Evaluations/ai-ability-034/README.md)。只改 `.txt` 文案后重新构建即可改变请求，不需要改 Swift 中的提示词副本。
 
 2026-09-29：043 改为 `version: 3, parts: { strengthAndSkill?, wod?, conditioning? }`。省略无内容部分；未知部分、空文本、空 parts 或 null 值失败。历史 v1/v2 校验和存储继续兼容。两组真实虚构百炼响应及离线回放见 [043 评估](../Fixtures/Evaluations/advice-043/README.md)。
+
+2026-10-13（051）：建议请求 content 各部分新增 defaultWeightUnit，按确认时偏好解释无单位重量；数字后明确单位优先且不影响同段其他重量。解析保持原文，确认由 App 固化。离线评估见 CourseUnitTests、AdvicePartsTests 和 CaptureTests；没有真实调用百炼，模型生成质量待后续单独评估。

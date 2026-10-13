@@ -127,7 +127,7 @@ public struct WatchWorkoutView: View, Equatable {
                             .font(.headline)
                         if let content = presentation.state.plan?.content {
                             Text(content[part].text).font(.caption).foregroundStyle(.secondary).lineLimit(2)
-                            if content[part].unitStatus == .unspecified { Text("单位未明确").font(.caption2) }
+                            if let unitNote = content[part].weightUnitNote { Text(unitNote).font(.caption2) }
                         }
                     }.frame(maxWidth: .infinity, alignment: .leading)
                 }
@@ -323,8 +323,8 @@ public struct WatchWorkoutView: View, Equatable {
                     }.font(.caption)
                     Text("训练内容").font(.caption).foregroundStyle(.secondary)
                     Text(presentation.state.snapshot?.content[part].text ?? "").font(.body)
-                    if presentation.state.snapshot?.content[part].unitStatus == .unspecified {
-                        ReviewNotice("单位未明确")
+                    if let unitNote = presentation.state.snapshot?.content[part].weightUnitNote {
+                        ReviewNotice(unitNote)
                     }
                     adviceSection(part, detailed: true)
                 }.frame(maxWidth: .infinity, alignment: .leading).padding()
@@ -336,7 +336,7 @@ public struct WatchWorkoutView: View, Equatable {
                     if let item = WatchPartAdvice(presentation.state.snapshot?.recommendations, part: part).items.first {
                         Text(item.text).font(.caption2).foregroundStyle(SlashWODColor.accent.color(for: .dark)).lineLimit(1)
                     }
-                    if presentation.state.snapshot?.content[part].unitStatus == .unspecified { Text("单位未明确").font(.caption2) }
+                    if let unitNote = presentation.state.snapshot?.content[part].weightUnitNote { Text(unitNote).font(.caption2) }
                 }
                 Spacer(minLength: 0)
                 Image(systemName: "chevron.right").font(.caption2).foregroundStyle(.secondary)
@@ -511,7 +511,7 @@ public struct WatchWorkoutView: View, Equatable {
     @ViewBuilder private func section(_ part: TrainingPart) -> some View {
         if let content = presentation.state.snapshot?.content ?? presentation.state.plan?.content {
             Text(content[part].text).font(.body)
-            if content[part].unitStatus == .unspecified { Text("单位未明确").font(.caption) }
+            if let unitNote = content[part].weightUnitNote { Text(unitNote).font(.caption) }
         }
         adviceSection(part, detailed: false)
     }

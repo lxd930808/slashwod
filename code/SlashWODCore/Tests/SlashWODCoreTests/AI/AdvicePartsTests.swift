@@ -104,6 +104,23 @@ struct AIAdvicePartsTests {
         #expect(throws: AIOutputError.invalid("empty advice parts")) { try AdviceValidator.validate(aiJSON(output), request: request) }
     }
 
+    @Test func frozenDefaultsAllowNumericWeightAdviceAndReachPrompt() throws {
+        for unit in [WeightUnit.kg, .lb] {
+            let (fixture, raw) = try AIFixture.load("default-unit-" + unit.rawValue)
+            let section = fixture.expectedContent.strengthAndSkill
+            let request = try fixture.adviceRequest()
+            let advice = try #require(raw["advice"] as? [String: Any])
+            let output = try #require(advice["output"])
+            let messages = try PromptTemplate(directory: aiCodeURL.appendingPathComponent("Prompts")).messages(for: request)
+            #expect(messages.system.contains("defaultWeightUnit"))
+            #expect(messages.user.contains("defaultWeightUnit"))
+            #expect(try AdviceValidator.validate(aiJSON(output), request: request).recommendations.partTexts?[.strengthAndSkill] != nil)
+            let encoded = String(decoding: try JSONEncoder().encode(request), as: UTF8.self)
+            #expect(encoded.contains("defaultWeightUnit"))
+            #expect(encoded.contains(unit.rawValue))
+            #expect(!section.needsUnitClarification)
+        }
+    }
     @Test func unknownUnitsAreCheckedPerPart() throws {
         let content = TrainingContent(strengthAndSkill: .init(text: "前蹲 5 × 5 @ 60", unitStatus: .unspecified),
             wod: .init(text: "硬拉 40 kg", unitStatus: .explicitInText), conditioning: .init(text: "平板支撑", unitStatus: .notApplicable))

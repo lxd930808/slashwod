@@ -219,7 +219,7 @@ public struct TrainingDetailView: View {
                     Divider()
                     Text("原始要求").font(.caption.bold()).foregroundStyle(.secondary)
                     Text(snapshot.content[part].text).lineSpacing(5)
-                    if snapshot.content[part].unitStatus == .unspecified { ReviewNotice("单位未明确") }
+                    if let unitNote = snapshot.content[part].weightUnitNote { ReviewNotice(unitNote) }
                     PartAdviceView(recommendations: snapshot.recommendations, part: part, catalog: catalog)
                 }
             }

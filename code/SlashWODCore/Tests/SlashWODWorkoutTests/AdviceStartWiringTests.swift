@@ -113,7 +113,7 @@ import SlashWODSyncTestSupport
     }
     func confirm() throws {
         try flow.begin(on: WFixture.plan().enteredOn)
-        try flow.edit(.strengthAndSkill, text: "前蹲 60 kg", unitStatus: .explicitInText)
+        try flow.edit(.strengthAndSkill, text: "前蹲 60 kg")
         try flow.edit(.wod, text: "跳绳")
         try flow.linkMovement(movement.id, part: .strengthAndSkill, original: "前蹲 60 kg")
         _ = try flow.confirm()

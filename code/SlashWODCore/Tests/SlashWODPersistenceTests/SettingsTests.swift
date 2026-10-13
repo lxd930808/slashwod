@@ -65,6 +65,22 @@ import SlashWODSyncTestSupport
 }
 
 @MainActor @Suite("T18 设置、独立同意与个人资料") struct SettingsTests {
+    @Test("051 切换重量显示单位不改变冻结课表或刷新建议")
+    func frozenPlanSurvivesPreferenceChanges() throws {
+        let r = try SettingsRig()
+        let recommendations = RecommendationSet(items: [], insufficient: [], freshness: .current,
+            generation: .completed, partTexts: PartAdviceTexts(strengthAndSkill: "虚构建议 50 lb"))
+        let plan = try ConfirmedPlan(id: PlanID(UUID()), version: r.input.version, enteredOn: PFixture.day,
+            content: r.input.content.freezingWeightUnit(.lb), watchSync: .notRequested, recommendations: recommendations)
+        r.advice.restore(plan, subjects: r.input.subjects)
+        try r.repo.savePreparation(.init(draft: nil, pendingPlan: plan), retiredPlans: [])
+        for unit in [WeightUnit.kg, .lb, .kg] {
+            try r.settings.setWeightUnit(unit)
+            #expect(r.repo.snapshot().contents.preparation.pendingPlan == plan)
+            #expect(r.advice.pendingPlan == plan)
+            #expect(r.fake.sentCount == 0)
+        }
+    }
     @Test("关闭任一授权保留其他用途状态和各自请求行为", arguments: AIConsentPurpose.allCases, Array(0..<32))
     func independentSwitches(_ purpose: AIConsentPurpose, _ bits: Int) async throws {
         let original = AIConsent(courseParsing: bits & 1 != 0, abilityRecommendations: bits & 2 != 0,

@@ -58,7 +58,7 @@ public struct PhoneLiveWorkoutView: View {
                             if part == state.currentPart { Text(state.timing == .paused ? "已暂停" : "进行中").font(.caption).foregroundStyle(SlashWODColor.accent.color(for: .dark)) }
                         }
                         Text(snapshot.content[part].text).lineSpacing(5)
-                        if snapshot.content[part].unitStatus == .unspecified { ReviewNotice("单位未明确") }
+                        if let unitNote = snapshot.content[part].weightUnitNote { ReviewNotice(unitNote) }
                         if let text = snapshot.recommendations.partTexts?[part] ?? snapshot.recommendations.introduction {
                             Divider()
                             Text("个人建议（开练时版本）").font(.caption.bold()).foregroundStyle(SlashWODColor.accent.color(for: .dark))

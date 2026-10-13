@@ -1,0 +1,4 @@
+ae5ed63ca570edf69d3b85c5e9315ffa7e8144c79438d6e8b5f2a802f33ba732  code/Prompts/advice.zh.txt
+f724229a856b28adb74900a0c44e3d917c759a2ed7ef57d11f7c26d316257d82  code/Prompts/parse-workout.zh.txt
+616b48cb82aad8df6f6d93c883e5e79645029dd024cd0f3084a247ebc2ad13c0  code/Fixtures/T10/default-unit-kg.json
+267b0db9e0250ffe66918182de15b2c164094e329ff1761c17958d3834d357e9  code/Fixtures/T10/default-unit-lb.json

@@ -133,7 +133,7 @@ public enum AdviceValidator {
                     throw AIOutputError.invalid("empty or oversized advice text")
                 }
                 // 自由文字不能完全机器判定；至少拒绝单位未明确部分中的显式数值重量。
-                if request.content[part].unitStatus == .unspecified,
+                if request.content[part].needsUnitClarification,
                    text.range(of: #"(?i)[0-9０-９零〇一二两三四五六七八九十百千万]+(?:[.．点][0-9０-９零〇一二两三四五六七八九]+)?\s*(?:kg|kgs|lb|lbs|公斤|千克|磅|斤)"#, options: .regularExpression) != nil {
                     // 仅丢弃这一部分；其他部分仍可正常展示。全部丢弃由下方空结果检查判失败。
                     continue
@@ -181,7 +181,7 @@ public enum AdviceValidator {
                 guard item.reason == nil, let action = item.action,
                       let ability = request.abilities.first(where: { $0.id == item.abilityID }),
                       ability.movement.id == subject.movement else { throw AIOutputError.invalid("unprovided or unrelated ability") }
-                guard request.content[subject.part].unitStatus != .unspecified else {
+                guard !request.content[subject.part].needsUnitClarification else {
                     throw AIOutputError.invalid("unknown course unit cannot support a prescription")
                 }
                 let prescription = try render(action: action, item: item, ability: ability)
