@@ -225,10 +225,11 @@ import SlashWODWorkout
 /// 独立于 LLM 的设备识别。不同照片/不同文本位置身份不同，绝不按动作名称合并。
 /// OCR 结果仍是待核对来源；每行保留识别候选，单位先视为未明确，由用户核对。
 actor CaptureTextRecognition {
-    func recognize(_ images: [(ImageID, Data)]) throws -> [WorkoutSource] {
+    func recognize(_ images: [(ImageID, Data)], progress: @Sendable (Int) async -> Void) async throws -> [WorkoutSource] {
         var sources: [WorkoutSource] = []
         var identicalImages: [Data: String] = [:]
-        for (imageID, data) in images {
+        for (index, image) in images.enumerated() {
+            let (imageID, data) = image
             try Task.checkCancellation()
             let imageOccurrence = identicalImages[data] ?? imageID.rawValue.uuidString
             identicalImages[data] = imageOccurrence
@@ -245,6 +246,8 @@ actor CaptureTextRecognition {
                         text: candidate.string, unitStatus: .unspecified))
                 }
             }
+            try Task.checkCancellation()
+            await progress(index + 1)
         }
         guard !sources.isEmpty else { throw AIGatewayFailure.invalidInput }
         return sources

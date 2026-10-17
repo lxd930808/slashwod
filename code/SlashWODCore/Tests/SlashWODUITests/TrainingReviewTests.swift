@@ -117,14 +117,14 @@ struct TrainingReviewTests {
         #expect(view.footnote?.contains("数据不完整") == true && view.footnote?.contains("含中断记录") == true)
         #expect(view.policyNotice == nil)
     }
-    @Test("P-04 空中断保留在日期列表，显示计数规则待确认且小计不冒充全月")
+    @Test("P-04 空中断保留在日期列表，显示暂未计入汇总且小计不冒充全月")
     func unresolvedEmptyInterruptionIsVisible() throws {
         let a = try ReviewFixture.record()
         let empty = try ReviewFixture.record(interrupted: true, empty: true, energy: nil)
         let source = try TrainingStatistics.monthly(records: [a, empty], month: ReviewFixture.month, calendar: ReviewFixture.calendar)
         let view = MonthlyPresentation(source)
         #expect(view.pendingRecordIDs == [empty.id])
-        #expect(view.policyNotice == "计数规则待确认")
+        #expect(view.policyNotice == "有 1 次训练暂未计入汇总")
         #expect(view.heading == "已明确规则记录小计（非全月总量）")
         #expect(view.totals.trainingCount == 1)
         #expect(source.recordsByDay[ReviewFixture.day] == [a, empty])

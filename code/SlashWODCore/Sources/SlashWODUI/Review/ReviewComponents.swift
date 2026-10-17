@@ -51,17 +51,22 @@ public struct ReviewNotice: View {
 }
 
 public struct EnergySummaryView: View {
+    @Environment(\.dynamicTypeSize) private var size
     @State private var showingExplanation = false
     public let summary: ActiveEnergySummary
     private let showCompleteness: Bool
-    public init(_ summary: ActiveEnergySummary, showCompleteness: Bool = true) {
+    private let showsUnit: Bool
+    private let valueFont: Font
+    private let emptyMonth: Bool
+    public init(_ summary: ActiveEnergySummary, showCompleteness: Bool = true, showsUnit: Bool = false, valueFont: Font = .title3.bold(), emptyMonth: Bool = false) {
         self.summary = summary; self.showCompleteness = showCompleteness
+        self.showsUnit = showsUnit; self.valueFont = valueFont; self.emptyMonth = emptyMonth
     }
     public var body: some View {
         VStack(alignment: .leading, spacing: 6) {
             HStack(spacing: 4) {
                 Text("活动热量").font(.caption).foregroundStyle(.secondary)
-                    .lineLimit(1).minimumScaleFactor(0.75)
+                    .lineLimit(showsUnit ? nil : 1).minimumScaleFactor(showsUnit ? 1 : 0.75)
                 Button { showingExplanation = true } label: {
                     Image(systemName: "info.circle").font(.caption)
                         .frame(width: 20, height: 24)
@@ -70,11 +75,20 @@ public struct EnergySummaryView: View {
                 .contentShape(.interaction, Rectangle().inset(by: -10))
                 .accessibilityLabel("活动热量估算与忽略说明")
             }
-            switch summary {
-            case .noData: NoDataLabel()
-            case .available(let energy):
-                if let value = energy.kilocalories { Text(ReviewText.kilocalories(value)).monospacedDigit().font(.title3.bold()) }
-                else { NoDataLabel() }
+            if emptyMonth {
+                // 真正没有训练的月份按设计显示零，不构造虚假的活动能量领域值。
+                Text("0 kcal").font(valueFont)
+            } else {
+                switch summary {
+                case .noData: NoDataLabel()
+                case .available(let energy):
+                    if let value = energy.kilocalories {
+                        Text(ReviewText.kilocalories(value) + (showsUnit ? " kcal" : ""))
+                            .monospacedDigit().font(valueFont)
+                            .lineLimit(showsUnit && !size.isAccessibilitySize ? 1 : nil)
+                            .minimumScaleFactor(showsUnit && !size.isAccessibilitySize ? 0.7 : 1)
+                    } else { NoDataLabel() }
+                }
             }
             if showCompleteness, let message = ReviewText.energyCompleteness(summary.completeness) { ReviewNotice(message) }
         }

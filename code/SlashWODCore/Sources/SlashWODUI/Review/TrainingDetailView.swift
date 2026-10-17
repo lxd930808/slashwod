@@ -31,7 +31,7 @@ public struct TrainingDetailView: View {
 
     public var body: some View {
         ReviewPage(topPadding: 12) { detailContent(for: record, exporting: false) }
-            .navigationTitle("训练详情")
+            .navigationTitle(ReviewText.dateTitle(record.startedAt, calendar: calendar))
             #if os(iOS)
             .navigationBarTitleDisplayMode(.inline)
             .toolbar(.hidden, for: .tabBar)
@@ -66,25 +66,23 @@ public struct TrainingDetailView: View {
     @ViewBuilder func detailContent(for record: TrainingRecord, exporting: Bool) -> some View {
         let result = Result { try TrainingStatistics.review(for: record, calendar: calendar) }
         VStack(alignment: .leading, spacing: 16) {
-            if exporting { Text("训练详情").font(.title2.bold()) }
+            if exporting { Text(ReviewText.dateTitle(record.startedAt, calendar: calendar)).font(.title2.bold()) }
             switch result {
             case .success(let review):
                 VStack(alignment: .leading, spacing: 7) {
                     Text("\(record.startedAt.formatted(date: .omitted, time: .shortened)) – \(record.conclusion.recordedThrough.formatted(date: .omitted, time: .shortened))")
                         .font(.subheadline.bold()).foregroundStyle(.secondary)
-                    HStack(alignment: .firstTextBaseline, spacing: 8) {
+                    AdaptiveRow(spacing: 8) {
                         DurationSummaryView(review.duration, showCompleteness: false)
                             .font(.system(size: 40, weight: .bold, design: .rounded))
                         if !record.pauses.isEmpty {
                             Text("已扣除主动暂停").font(.caption).foregroundStyle(.secondary)
                         }
                     }
-                    Text(record.startedAt, format: .dateTime.year().month().day())
-                        .font(.caption).foregroundStyle(.secondary)
                     TrainingRecordStatusView(record)
                 }
                 metrics(review)
-                if review.countingPolicyRequired { ReviewNotice("计数规则待确认") }
+                if review.countingPolicyRequired { ReviewNotice("本次训练暂未计入汇总") }
                 if let message = ReviewText.energyCompleteness(review.activeEnergy.completeness) {
                     ReviewNotice(message)
                 }
@@ -93,7 +91,7 @@ public struct TrainingDetailView: View {
                     recordedInterval: record.startedAt...record.conclusion.recordedThrough, rounds: record.rounds
                 )
             case .failure:
-                Text(record.startedAt, format: .dateTime.year().month().day().hour().minute()).font(.headline)
+                Text("\(record.startedAt.formatted(date: .omitted, time: .shortened)) – \(record.conclusion.recordedThrough.formatted(date: .omitted, time: .shortened))").font(.headline)
                 TrainingRecordStatusView(record)
                 ReviewNotice("统计暂不可用，原始记录仍保留。未用 0 替代缺失结果。")
             }
@@ -116,7 +114,7 @@ public struct TrainingDetailView: View {
             metricCard("平均心率", heartValue(review.heartRate.summary, maximum: false))
             metricCard("最高心率", heartValue(review.heartRate.summary, maximum: true))
             ReviewCard {
-                EnergySummaryView(review.activeEnergy, showCompleteness: false)
+                EnergySummaryView(review.activeEnergy, showCompleteness: false, showsUnit: true)
                     .frame(maxWidth: .infinity, minHeight: 58, alignment: .leading)
             }
         }
@@ -126,7 +124,7 @@ public struct TrainingDetailView: View {
         ReviewCard {
             VStack(alignment: .leading, spacing: 6) {
                 Text(title).font(.caption).foregroundStyle(.secondary)
-                Text(value).font(.title3.bold()).minimumScaleFactor(0.75).lineLimit(1)
+                Text(value).font(.title3.bold()).fixedSize(horizontal: false, vertical: true)
             }
             .frame(maxWidth: .infinity, minHeight: 58, alignment: .leading)
         }
@@ -136,7 +134,7 @@ public struct TrainingDetailView: View {
         switch summary {
         case .noData: "暂无数据"
         case .available(let average, let peak, _):
-            (maximum ? peak.value : average.value).formatted(.number.precision(.fractionLength(0)))
+            (maximum ? peak.value : average.value).formatted(.number.precision(.fractionLength(0))) + " bpm"
         }
     }
 
@@ -145,7 +143,7 @@ public struct TrainingDetailView: View {
         ReviewAlignedRow(alignment: .firstTextBaseline) {
             Text("分部分复盘").font(.title3.bold())
         } trailing: {
-            Text("按开练时课表").font(.caption).foregroundStyle(.secondary)
+            Text("按开练时的课表和建议").font(.caption).foregroundStyle(.secondary)
         }
         AdviceStatusView(recommendations: snapshot.recommendations, frozen: true)
         if let text = snapshot.recommendations.introduction {
@@ -176,8 +174,8 @@ public struct TrainingDetailView: View {
                                 } else if segments.isEmpty {
                                     ReviewNotice("分段统计暂不可用")
                                 } else {
-                                    ForEach(Array(segments.enumerated()), id: \.offset) { _, segment in
-                                        Text("\(segment.segment.interval.start.formatted(date: .omitted, time: .shortened)) – \(segment.segment.interval.end.formatted(date: .omitted, time: .shortened)) · 含休息与准备")
+                                    ForEach(Array(segments.enumerated()), id: \.offset) { index, segment in
+                                        Text("\(segment.segment.interval.start.formatted(date: .omitted, time: .shortened)) – \(segment.segment.interval.end.formatted(date: .omitted, time: .shortened))\(index == 0 ? " · 含休息与准备" : "")")
                                             .font(.caption).foregroundStyle(.secondary)
                                     }
                                 }
@@ -224,8 +222,6 @@ public struct TrainingDetailView: View {
                 }
             }
         }
-        Text("原始要求与建议保留开练时版本；之后更新能力或修改补记都不会改写。")
-            .font(.footnote).foregroundStyle(.secondary)
     }
 
     #if os(iOS)
