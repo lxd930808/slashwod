@@ -230,7 +230,7 @@ struct CaptureFlowView: View {
         }.padding(.top, 30)
     }
     @ViewBuilder private var completed: some View {
-        Text("已保存确认后的文字课表。原图副本不进入历史附件。")
+        Text("课表已保存")
         if let plan = model.confirmedPlan {
             switch plan.watchSync {
             case .acknowledged:

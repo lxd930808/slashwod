@@ -4,6 +4,7 @@ import SwiftUI
 
 /// 描述与补记共用网络状态／授权界面；只由用户进入本页或点击重试触发，无网络恢复自动重试。
 public struct AbilityTextParsingView: View {
+    @Environment(\.colorScheme) private var scheme
     let sources: [AbilityTextSource]
     let catalog: MovementCatalog
     let original: AbilityProfile
@@ -34,7 +35,7 @@ public struct AbilityTextParsingView: View {
     }
     public var body: some View {
         ReviewPage {
-            if fromNotes { ReviewNotice("补记已保存。以下选定文字仅在你同意后发送，确认能力前不会写入档案。") }
+            if fromNotes { Label("补记已保存", systemImage: "checkmark.circle.fill").font(.footnote).foregroundStyle(SlashWODColor.confirmed.color(for: scheme)) }
             ReviewCard {
                 DesignSectionTitle("本次解析文字")
                 ForEach(sources, id: \.id) { Text($0.text).font(.subheadline).textSelection(.enabled) }
@@ -42,31 +43,33 @@ public struct AbilityTextParsingView: View {
             }
             if parsing {
                 ProgressView("百炼 AI 正在解析能力…").frame(maxWidth: .infinity).padding()
-                Text("结果仍需逐项核对；现在不会写入能力档案。").font(.footnote).foregroundStyle(.secondary)
                 Button("取消解析") { cancel(); failure = "解析已取消，文字仍保留。" }.frame(minHeight: 44)
             } else {
                 if let failure { ReviewNotice(failure) }
                 if !settings.consent.abilityParsing || settings.needsServiceConfirmation {
                     ReviewCard {
-                        DesignSectionTitle("使用 AI 解析能力文字")
-                        Text(AbilityParseRequest.disclosure).font(.subheadline)
-                        Text("供应商留存范围、具体期限和删除方式尚未查明；首轮内部试用暂缓核查。关闭授权不代表已发送的数据会被供应商删除。").font(.footnote).foregroundStyle(.secondary)
-                        Button("同意本次用途并解析") {
+                        DesignSectionTitle("用 AI 解析这段文字？")
+                        Text("只发送上面这段文字和公开动作目录。").font(.subheadline)
+                        AdaptiveRow {
+                            Text("留存期限尚未查明 ·").foregroundStyle(.secondary)
+                            NavigationLink("详情") { AIDataDisclosureView() }
+                        }.font(.footnote)
+                        Button("同意并解析") {
                             do { try settings.setConsent(.abilityParsing, to: true); start() }
                             catch { failure = "授权选择未能保存，请重试；尚未发送文字。" }
                         }.buttonStyle(DesignButtonStyle()).disabled(!settings.isEnabled || sources.isEmpty)
-                        Text("同一服务和范围会记住选择，可在设置中撤回。其他用途的同意保持不变。").font(.caption).foregroundStyle(.secondary)
                     }
                 } else {
                     Button(failure == nil ? "使用百炼 AI 解析" : "重试 AI 解析") { start() }
                         .buttonStyle(DesignButtonStyle()).disabled(!authorized || sources.isEmpty)
                 }
-                if !settings.isEnabled { ReviewNotice("AI 已暂停。可在设置中启用，或继续使用本地提取与手动填写。") }
-                Button("仅在本机提取并核对") {
+                if !settings.isEnabled { ReviewNotice("AI 已暂停，可用本机提取或手动填写。") }
+                Button("仅在本机提取") {
                     cancel(); usedLocal = true; candidates = LocalAbilityTextParser(catalog: catalog).parse(sources)
                 }.buttonStyle(DesignButtonStyle(primary: false)).disabled(sources.isEmpty)
-                Button("手动填写能力") { cancel(); usedLocal = true; candidates = [] }.frame(minHeight: 44)
+                Button("手动填写") { cancel(); usedLocal = true; candidates = [] }.frame(minHeight: 44)
             }
+            Text("核对确认后才会写入能力档案。").font(.footnote).foregroundStyle(.secondary)
         }
         .navigationTitle("解析能力")
         #if os(iOS)

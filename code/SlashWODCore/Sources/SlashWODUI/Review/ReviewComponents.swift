@@ -81,7 +81,11 @@ public struct EnergySummaryView: View {
         .alert("活动热量说明", isPresented: $showingExplanation) {
             Button("知道了", role: .cancel) {}
         } message: {
+            #if os(watchOS)
             Text("单位：kcal（千卡）。活动热量是估算值。主动暂停期间，以及无法可靠区分训练与暂停的热量会被忽略；缺失数据不会补算。")
+            #else
+            Text("估算值，不含暂停期间")
+            #endif
         }
     }
 }
@@ -132,7 +136,13 @@ public struct TrainingHealthStatusView: View {
             case .notRequested, .awaitingConfirmation, .needsAuthorization:
                 VStack(alignment: .leading) {
                     StatusBadge(state: .unconfirmed); Text(text)
-                    if health == .needsAuthorization { Text("请到系统设置 → 健康 → 数据访问与设备开启权限。再次请求不会重新弹出已拒绝的授权。").font(.caption) }
+                    if health == .needsAuthorization {
+                        #if os(watchOS)
+                        Text("请到系统设置 → 健康 → 数据访问与设备开启权限。再次请求不会重新弹出已拒绝的授权。").font(.caption)
+                        #else
+                        Text("健康 → 数据访问与设备 → SlashWOD").font(.caption)
+                        #endif
+                    }
                 }
             }
         }

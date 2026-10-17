@@ -5,6 +5,7 @@ import SwiftUI
 /// 全部输入是待核对值：缺单位不默认填，普通连续完成不自动变为极限。
 public struct AbilityCandidateForm: View {
     @Environment(\.dismiss) private var dismiss
+    @Environment(\.colorScheme) private var scheme
     let movement: CatalogMovement
     let enteredOn: CalendarDay
     let initial: AbilityRecord?
@@ -39,12 +40,17 @@ public struct AbilityCandidateForm: View {
                     case .strength:
                         TextField("重量", text: $amount).textFieldStyle(.roundedBorder)
                         Picker("重量单位（必选）", selection: $weightUnit) {
-                            Text("请选择").tag(Optional<WeightUnit>.none)
+                            Text("请选择单位").tag(Optional<WeightUnit>.none)
                             ForEach(WeightUnit.allCases, id: \.self) { Text($0.rawValue).tag(Optional($0)) }
                         }
+                        .tint((weightUnit == nil ? SlashWODColor.attention : .accent).color(for: scheme))
+                        if weightUnit == nil {
+                            Text("请选择单位").font(.caption).foregroundStyle(SlashWODColor.attention.color(for: scheme))
+                        }
                         TextField("连续完成次数", text: $repetitions).textFieldStyle(.roundedBorder)
-                        Toggle("明确记录为单次最大", isOn: $oneRepMax)
-                        Text("只有 1 次且由你主动确认时可标为单次最大；其他均为连续完成记录。").font(.caption)
+                        if Int(repetitions.trimmingCharacters(in: .whitespacesAndNewlines)) == 1 {
+                            Toggle("单次最大", isOn: $oneRepMax)
+                        }
                     case .skill(let preset):
                         Picker("掌握情况", selection: $mastery) {
                             ForEach(SkillMastery.allCases, id: \.self) { Text(ReviewText.mastery($0)).tag($0) }
@@ -65,11 +71,20 @@ public struct AbilityCandidateForm: View {
                     Text("录入日期：\(ReviewText.day(enteredOn))").font(.caption)
                 }
                 if let failure { ReviewNotice(failure) }
-                Button("加入核对，尚不更新档案") { submit() }.buttonStyle(AccessibleButtonStyle(bordered: true)).frame(minHeight: 44)
+                Button("加入核对") { submit() }.buttonStyle(AccessibleButtonStyle(bordered: true)).frame(minHeight: 44)
+                    .disabled(missingWeightUnit)
+                    .accessibilityHint("核对确认后才会写入能力档案")
             }.navigationTitle("填写能力指标")
                 .toolbar { ToolbarItem(placement: .cancellationAction) { Button("取消") { dismiss() } } }
         }
         .onAppear { if !loadedInitial { loadInitial(); loadedInitial = true } }
+        .onChange(of: repetitions) { _, value in
+            if Int(value.trimmingCharacters(in: .whitespacesAndNewlines)) != 1 { oneRepMax = false }
+        }
+    }
+    private var missingWeightUnit: Bool {
+        if case .strength = movement.capability { return weightUnit == nil }
+        return false
     }
     private func loadInitial() {
         guard let initial else {

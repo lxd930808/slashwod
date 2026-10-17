@@ -309,6 +309,39 @@ import SlashWODSyncTestSupport
 
 @MainActor @Suite("T19 独立用途说明与资料保存")
 struct T19ConsentPersistenceTests {
+    @Test("052 同意与不同意都持久保存，其他用途不变", arguments: AIConsentPurpose.allCases, [false, true])
+    func bothConsentChoicesPersist(_ purpose: AIConsentPurpose, _ choice: Bool) throws {
+        let initial = purpose.setting(!choice, in: SettingsCoordinator.noConsent)
+        let r = try SettingsRig(consent: initial)
+        try r.settings.setConsent(purpose, to: choice)
+        let reopened = try SettingsCoordinator(repository: r.repo, receiptStore: r.receipt, service: .bailian,
+            advice: r.advice, recommendationRevocation: .discardInFlight, didChangeAdvice: {}, didImport: {})
+        #expect(purpose.value(in: reopened.consent) == choice)
+        #expect(!reopened.needsExplanation(purpose))
+        #expect(r.repo.snapshot().contents.aiConsent == reopened.consent)
+        for other in AIConsentPurpose.allCases where other != purpose {
+            #expect(other.value(in: reopened.consent) == other.value(in: initial))
+        }
+    }
+
+    @Test("052 两种选择保存失败保留原授权，可重试", arguments: AIConsentPurpose.allCases, [false, true])
+    func bothConsentChoicesFailWithoutApplying(_ purpose: AIConsentPurpose, _ choice: Bool) throws {
+        for failReceipt in [false, true] {
+            let initial = purpose.setting(!choice, in: SettingsCoordinator.noConsent)
+            let r = try SettingsRig(consent: initial)
+            let before = r.repo.snapshot().contents
+            let neededExplanation = r.settings.needsExplanation(purpose)
+            if failReceipt { r.receipt.writes = [.fail] } else { r.store.writes = [.fail] }
+            #expect(throws: (any Error).self) { try r.settings.setConsent(purpose, to: choice) }
+            #expect(r.settings.consent == initial)
+            #expect(r.repo.snapshot().contents == before)
+            #expect(r.settings.needsExplanation(purpose) == neededExplanation)
+            try r.settings.setConsent(purpose, to: choice)
+            #expect(purpose.value(in: r.settings.consent) == choice)
+            #expect(!r.settings.needsExplanation(purpose))
+        }
+    }
+
     @Test("D01 四项开启互不影响，拒绝也记住同服务已选择，重启不重复询问")
     func allFourChoicesAreIndependentAndRemembered() throws {
         for purpose in AIConsentPurpose.allCases {

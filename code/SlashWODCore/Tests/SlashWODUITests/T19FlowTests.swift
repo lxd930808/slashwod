@@ -14,6 +14,23 @@ struct T19FlowTests {
         try String(contentsOf: code.appendingPathComponent(file), encoding: .utf8)
     }
 
+    @Test("052 两个授权按钮直连原保存入口，成功后返回、失败留页")
+    func consentButtonsUseExistingSaveAndFailurePath() throws {
+        let consent = try source("SlashWOD/Flows/AIConsentView.swift")
+        #expect(consent.contains("Button(\"同意\") { save(true) }"))
+        #expect(consent.contains("Button(\"不同意\") { save(false) }"))
+        #expect(consent.contains("DesignButtonStyle(primary: purpose != .providerModelTraining)"))
+        #expect(consent.contains("DesignButtonStyle(primary: purpose == .providerModelTraining)"))
+        #expect(consent.contains("try model.setConsent(purpose, to: value)\n            dismiss(); completed?(value)"))
+        #expect(consent.contains("catch { failure = \"选择未能保存，请重试。\" }"))
+        #expect(consent.contains("if let failure { ReviewNotice(failure) }"))
+        #expect(!consent.contains("Toggle(") && !consent.contains("完成选择"))
+        for file in ["SlashWOD/Settings/SettingsView.swift", "SlashWOD/Flows/AIConsentView.swift",
+                     "SlashWODCore/Sources/SlashWODUI/Review/AbilityTextParsingView.swift"] {
+            #expect(try source(file).contains("AIDataDisclosureView()"))
+        }
+    }
+
     @Test("D03/D04 分类覆盖全部128条，别名搜索与含糊候选不默认首项")
     func movementCategoriesAliasesAndExplicitSelection() throws {
         let catalog = try MovementCatalog()
@@ -49,7 +66,7 @@ struct T19FlowTests {
     @Test("D04 选择器无自建入口，完整身份常显，三处入口复用内置选择器")
     func movementUIHasNoCreationAndKeepsVariantsVisible() throws {
         let selector = try source("SlashWODCore/Sources/SlashWODUI/Review/MovementSelectionView.swift")
-        for required in ["movement.chineseName", "movement.englishName", "movement.variantNotes", "movement.category", "MovementBrowseCategory.allCases", "browse.candidates", "保留并核对"] {
+        for required in ["movement.chineseName", "movement.englishName", "movement.variantNotes", "movement.category", "MovementBrowseCategory.allCases", "browse.candidates", "搜索中英文名或别名"] {
             #expect(selector.contains(required))
         }
         for forbidden in ["TextField(", "新建动作", "创建动作", "添加动作", "candidates.first!", "selected = candidates.first"] {
@@ -72,7 +89,9 @@ struct T19FlowTests {
             #expect(!TrainingDeletionText.healthResult(status).contains("已确认删除"))
         }
         let settings = try source("SlashWOD/Settings/SettingsView.swift")
-        #expect(settings.contains("NavigationLink(\"健康删除待处理"))
+        #expect(settings.contains("NavigationLink {\n                        HealthDeletionQueueView(services: services)"))
+        #expect(settings.contains("Text(\"健康删除待处理\")"))
+        #expect(settings.contains("if !services.health.pendingDeletions.isEmpty"))
         #expect(try source("SlashWOD/Flows/HealthDeletionViews.swift").contains("NavigationLink(\"处理健康删除\")"))
         #expect(try source("SlashWOD/Flows/HealthDeletionViews.swift").contains("services.health.retryDeletion(deleted.id)"))
     }
@@ -164,7 +183,7 @@ struct T19FlowTests {
         let settings = try source("SlashWOD/Settings/SettingsView.swift")
         for purpose in AIConsentPurpose.allCases { #expect(settings.contains("ConsentChoiceLink(purpose: .\(purpose.rawValue)")) }
         let consent = try source("SlashWOD/Flows/AIConsentView.swift")
-        #expect(consent.contains("留存范围、具体期限和删除方式尚未查明"))
+        #expect(consent.contains("留存期限尚未查明；撤回不会删除已发送的数据。"))
         #expect(consent.contains("try model.setConsent(purpose, to: value)"))
     }
 }

@@ -34,13 +34,12 @@ public struct TrainingNotesView: View {
     public var body: some View {
         NavigationStack {
             ReviewPage {
-                Text("按部分写下实际做了什么，可以跳过或之后再补。补记与场馆内容、个人建议分开保存。").font(.footnote)
                 ForEach(TrainingPart.allCases, id: \.self) { part in
                     if !editor.record.startSnapshot.content[part].text.isEmpty || !binding(part).wrappedValue.isEmpty {
                         ReviewCard {
                             DesignSectionTitle(ReviewText.part(part))
                             Text("原安排：\(editor.record.startSnapshot.content[part].text)").font(.caption)
-                            TextField("可留空", text: binding(part), axis: .vertical).lineLimit(3...8)
+                            TextField("实际做了什么（可留空）", text: binding(part), axis: .vertical).lineLimit(3...8)
                                 .padding(12).background(SlashWODColor.background.color(for: scheme), in: RoundedRectangle(cornerRadius: 12)).accessibilityLabel("\(ReviewText.part(part))实际完成补记")
                             if wantsAbilities {
                                 Toggle("将这部分补记用于能力提取", isOn: Binding(
@@ -52,23 +51,21 @@ public struct TrainingNotesView: View {
                 }
                 ReviewCard {
                     Toggle("用于更新能力档案", isOn: $wantsAbilities)
-                    Text("下一步仅解析选中部分的补记文字。AI 解析需另行同意，也可本地提取；核对确认后才写入档案。只保存补记不会改变能力。").font(.caption)
+                    Text("核对确认后才会写入档案。").font(.caption)
                 }
                 if let failure { ReviewNotice(failure) }
             }
-            .safeAreaInset(edge: .bottom) {
-                VStack(spacing: 8) {
-                    Button(wantsAbilities ? "保存补记并核对能力" : "只保存补记") { save(reviewAbilities: wantsAbilities) }
-                        .buttonStyle(DesignButtonStyle())
-                    if wantsAbilities { Button("只保存补记") { save(reviewAbilities: false) }.frame(minHeight: 44) }
-                }.padding(.horizontal, 20).padding(.vertical, 10)
-                    .background(SlashWODColor.background.color(for: scheme))
-            }
-            .navigationTitle("补记实际完成")
+            .navigationTitle("训练补记")
             #if os(iOS)
             .navigationBarTitleDisplayMode(.inline)
             #endif
-            .toolbar { ToolbarItem(placement: .cancellationAction) { Button("取消") { dismiss() } } }
+            .toolbar {
+                ToolbarItem(placement: .cancellationAction) { Button("取消") { dismiss() } }
+                ToolbarItem(placement: .confirmationAction) {
+                    Button("保存") { save(reviewAbilities: wantsAbilities) }
+                        .accessibilityHint(wantsAbilities ? "保存补记并核对能力" : "只保存补记")
+                }
+            }
             .navigationDestination(isPresented: Binding(get: { abilityReview != nil }, set: { if !$0 { abilityReview = nil } })) {
                 if let review = abilityReview {
                     AbilityTextParsingView(sources: review.sources, catalog: catalog,

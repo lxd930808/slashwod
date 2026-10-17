@@ -37,7 +37,14 @@ struct ExportResultView: View {
                 Text(result.url.lastPathComponent).textSelection(.enabled)
                 Text("保存位置：\(result.url.deletingLastPathComponent().path)").font(.footnote).textSelection(.enabled)
             }
-            Text("此文件无需密码，包含个人和训练资料，请自行保管。导出不会清理原设备的草稿或训练记录。")
+            ReviewCard {
+                Text("备份包含").font(.headline)
+                Text("已保存的训练记录与心率曲线（含阶段、暂停和缺失信息）")
+                Text("能力档案与个人资料")
+                Text("已确认的待练课表与已有建议")
+                Text("不含未确认草稿、临时图片或 AI 授权。").font(.footnote).foregroundStyle(.secondary)
+            }
+            Text("备份文件未加密，请妥善保管。").font(.footnote)
             Button("完成") { dismiss() }.buttonStyle(CapturePrimaryButton())
         }.navigationTitle("备份已导出")
     }

@@ -43,8 +43,6 @@ public struct AbilityTextReviewView: View {
                 ForEach(sources, id: \.id) { Text("「\($0.text)」").font(.subheadline) }
             }
             if drafts.isEmpty { ReviewNotice("未提取到能力项目。可返回修改描述，或在下方手动补充。") }
-            Text("新增默认设为当前能力；同一目标有多条时，默认最后一条为当前，其余仅保存历史。可逐项改选。")
-                .font(.caption).foregroundStyle(.secondary)
             ForEach($drafts) { $draft in
                 candidateCard($draft)
             }
@@ -182,7 +180,7 @@ private struct AbilityInlineFields: View {
                         }.buttonStyle(.plain).accessibilityValue(fields.weightUnit == unit ? "已选择" : "未选择")
                     }
                 }
-                if fields.weightUnit == nil { Text("缺少单位不能保存，不会默认按公斤处理。").font(.caption).foregroundStyle(.secondary) }
+                if fields.weightUnit == nil { Text("请选择单位").font(.caption).foregroundStyle(SlashWODColor.attention.color(for: scheme)) }
             case .skill(let preset):
                 Picker("掌握情况", selection: Binding(get: { fields.mastery ?? .unknown }, set: { fields.mastery = $0 == .unknown ? nil : $0 })) {
                     Text("未知").tag(SkillMastery.unknown)

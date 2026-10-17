@@ -14,14 +14,13 @@ struct AbilityDescriptionView: View {
         ReviewPage {
             ReviewCard {
                 DesignSectionTitle("用一段话描述你的能力")
-                Text("例如：前蹲 70 kg 做 5 次，严格引体能做 8 个。缺少单位或动作不明确时，需要在下一页补充。").font(.subheadline).foregroundStyle(.secondary)
-                TextField("描述你的力量、技巧或有氧能力", text: $text, axis: .vertical)
+                TextField("例如：前蹲 70 kg 做 5 次，严格引体能做 8 个", text: $text, axis: .vertical)
                     .lineLimit(6...12).padding(12)
                     .background(SlashWODColor.background.color(for: scheme), in: RoundedRectangle(cornerRadius: 12))
+                    .accessibilityLabel("描述你的力量、技巧或有氧能力")
                     .accessibilityIdentifier("ability-description-input")
-                Text("\(text.count) / 2000 字").font(.caption).foregroundStyle(.secondary)
+                if text.count > 1800 { Text("\(text.count) / 2000 字").font(.caption).foregroundStyle(.secondary) }
             }
-            Text("百炼 AI 解析需单独同意发送本次文字。结果需你核对确认后才写入档案，也可选择仅在本机提取。").font(.footnote).foregroundStyle(.secondary)
         }
         .onAppear {
             #if DEBUG && targetEnvironment(simulator)

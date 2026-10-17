@@ -83,7 +83,7 @@ struct CaptureEntryView: View {
                         .buttonStyle(DesignButtonStyle(primary: false))
                 }.frame(maxWidth: .infinity).padding(.top, 56)
                 ReviewCard {
-                    Label("已完成的训练保存在「统计」中。每次只准备一份待练内容，不提供「再练一次」。", systemImage: "info.circle")
+                    Label("已完成的训练可在「统计」中查看", systemImage: "info.circle")
                         .font(.footnote).foregroundStyle(.secondary).lineSpacing(4)
                 }.padding(.top, 58)
             }

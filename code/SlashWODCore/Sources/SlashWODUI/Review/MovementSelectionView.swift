@@ -34,17 +34,15 @@ public struct MovementSelectionView: View {
             if let selected = browse.selected {
                 Text("你选择的是").font(.headline)
                 ReviewCard { MovementIdentityView(selected) }
-                Text("请核对完整名称与变式；不同动作的能力分别保存。确认保存前，不写入能力档案。")
                 Button("使用此动作") { finish(selected) }
+                    .accessibilityHint("请核对完整名称与变式")
                 Button("重新选择") { browse = clearedSelection }
             } else {
                 Picker("动作分类", selection: $browse.category) {
                     ForEach(MovementBrowseCategory.allCases, id: \.self) { Text($0.rawValue).tag($0) }
                 }.pickerStyle(.menu)
-                Text("内置 128 条 · 先分清完整名称、器械与方式。含糊名称不会替你选择第一项。").font(.footnote)
                 if browse.candidates.isEmpty {
                     Text("没有找到匹配动作").font(.headline)
-                    Text("可更换中文名、英文名或别名，也可返回分类浏览。课表无法匹配的文字仍可保留并核对，不会删除课程内容。")
                     Button("返回分类浏览") { browse.query = ""; browse.category = .all }
                 }
                 ForEach(browse.candidates, id: \.id) { movement in
@@ -59,7 +57,7 @@ public struct MovementSelectionView: View {
             Button("取消选择") { dismiss() }
         }
         .navigationTitle(browse.selected == nil ? "选择内置动作" : "核对所选动作")
-        .searchable(text: $browse.query, prompt: "中文、英文或别名")
+        .searchable(text: $browse.query, prompt: "搜索中英文名或别名")
         .onDisappear {
             // 等选择器退出后再让调用方打开指标面板，避免两次导航相互抢占。
             if let confirmedChoice { self.confirmedChoice = nil; choose(confirmedChoice) }

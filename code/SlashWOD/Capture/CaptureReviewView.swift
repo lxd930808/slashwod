@@ -27,7 +27,7 @@ struct CaptureReviewView: View {
                 run { try model.associateMovements() }
             }.disabled(model.isAssociatingMovements || !model.unsavedEdits.isEmpty)
                 .frame(minHeight: 44)
-            Text("AI 匹配仅作预填，请核对下面的动作名称；确认课表时一起确认。未匹配动作可手动关联，个人能力不会由 AI 猜测。")
+            Text("AI 已预填动作，请核对")
                 .font(.caption).foregroundStyle(color(.textSecondary))
             Text("未标单位的重量按 \(weightUnit.rawValue) 理解，与设置中的“重量显示单位”一致；原文写明 kg 或 lb 的以原文为准。")
                 .font(.caption).foregroundStyle(color(.textSecondary))
