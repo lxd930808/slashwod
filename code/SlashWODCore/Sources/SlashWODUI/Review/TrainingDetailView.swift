@@ -88,7 +88,8 @@ public struct TrainingDetailView: View {
                 }
                 HeartRateReviewView(
                     review.heartRate, showSummary: false,
-                    recordedInterval: record.startedAt...record.conclusion.recordedThrough, rounds: record.rounds
+                    recordedInterval: record.startedAt...record.conclusion.recordedThrough, rounds: record.rounds,
+                    selectionEnabled: !exporting
                 )
             case .failure:
                 Text("\(record.startedAt.formatted(date: .omitted, time: .shortened)) – \(record.conclusion.recordedThrough.formatted(date: .omitted, time: .shortened))").font(.headline)
@@ -123,8 +124,15 @@ public struct TrainingDetailView: View {
     private func metricCard(_ title: String, _ value: String) -> some View {
         ReviewCard {
             VStack(alignment: .leading, spacing: 6) {
-                Text(title).font(.caption).foregroundStyle(.secondary)
-                Text(value).font(.title3.bold()).fixedSize(horizontal: false, vertical: true)
+                // 与活动热量标题行的说明按钮同高，三张卡数值对齐。
+                Text(title).font(.caption).foregroundStyle(.secondary).frame(minHeight: 24)
+                // 数字大、单位小，标准字号下同一行显示；无数据时不加单位。
+                HStack(alignment: .firstTextBaseline, spacing: 3) {
+                    Text(value).font(.title3.bold())
+                    if value != "暂无数据" { Text("bpm").font(.caption.bold()).foregroundStyle(.secondary) }
+                }
+                .lineLimit(dynamicTypeSize.isAccessibilitySize ? nil : 1)
+                .minimumScaleFactor(dynamicTypeSize.isAccessibilitySize ? 1 : 0.7)
             }
             .frame(maxWidth: .infinity, minHeight: 58, alignment: .leading)
         }
@@ -134,7 +142,7 @@ public struct TrainingDetailView: View {
         switch summary {
         case .noData: "暂无数据"
         case .available(let average, let peak, _):
-            (maximum ? peak.value : average.value).formatted(.number.precision(.fractionLength(0))) + " bpm"
+            (maximum ? peak.value : average.value).formatted(.number.precision(.fractionLength(0)))
         }
     }
 

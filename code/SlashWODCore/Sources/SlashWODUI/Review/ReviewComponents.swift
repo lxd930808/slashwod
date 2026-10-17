@@ -77,16 +77,21 @@ public struct EnergySummaryView: View {
             }
             if emptyMonth {
                 // 真正没有训练的月份按设计显示零，不构造虚假的活动能量领域值。
-                Text("0 kcal").font(valueFont)
+                HStack(alignment: .firstTextBaseline, spacing: 3) {
+                    Text("0").font(valueFont)
+                    Text("kcal").font(.caption.bold()).foregroundStyle(.secondary)
+                }
             } else {
                 switch summary {
                 case .noData: NoDataLabel()
                 case .available(let energy):
                     if let value = energy.kilocalories {
-                        Text(ReviewText.kilocalories(value) + (showsUnit ? " kcal" : ""))
-                            .monospacedDigit().font(valueFont)
-                            .lineLimit(showsUnit && !size.isAccessibilitySize ? 1 : nil)
-                            .minimumScaleFactor(showsUnit && !size.isAccessibilitySize ? 0.7 : 1)
+                        HStack(alignment: .firstTextBaseline, spacing: 3) {
+                            Text(ReviewText.kilocalories(value)).monospacedDigit().font(valueFont)
+                            if showsUnit { Text("kcal").font(.caption.bold()).foregroundStyle(.secondary) }
+                        }
+                        .lineLimit(showsUnit && !size.isAccessibilitySize ? 1 : nil)
+                        .minimumScaleFactor(showsUnit && !size.isAccessibilitySize ? 0.7 : 1)
                     } else { NoDataLabel() }
                 }
             }

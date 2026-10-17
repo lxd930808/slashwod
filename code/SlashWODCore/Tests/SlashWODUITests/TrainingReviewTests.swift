@@ -87,13 +87,13 @@ struct TrainingReviewTests {
         #expect(result.heartRate.completeness == .incomplete)
         #expect(HeartRateVerticalScale(runs: result.heartRate.runs) == nil)
     }
-    @Test("纵轴按有效读数两端留白并四等分，排除暂停异常读数")
+    @Test("052 决定 5 替代 040 四等分：保留有效读数留白、整数刻度、排除暂停异常值")
     func heartRateAxisUsesActualReadings() throws {
         let review = try TrainingStatistics.heartRate(for: ReviewFixture.record())
         let scale = try #require(HeartRateVerticalScale(runs: review.runs))
         #expect(scale.minimum == 97.5)
         #expect(scale.maximum == 162.5)
-        #expect(scale.ticks == [97.5, 113.75, 130, 146.25, 162.5])
+        #expect(scale.ticks == [100, 120, 140, 160])
         let timeTicks = HeartRateReviewView(review).timeTicks
         #expect(timeTicks.first == ReviewFixture.start)
         #expect(timeTicks.last == ReviewFixture.start.addingTimeInterval(240))
