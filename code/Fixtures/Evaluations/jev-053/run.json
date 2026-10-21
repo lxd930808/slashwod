@@ -1,0 +1,17 @@
+{
+  "models": [
+    "typesafe/jev-1.13",
+    "qwen3.8-max"
+  ],
+  "rows_per_batch": 8,
+  "sha256": {
+    "Fixtures/Evaluations/jev-053/cases.json": "d8d22cb68cff72130b7921ce86f07d951cff3ba3fd79c59e90d8573ecb4fea3e",
+    "Prompts/jev-parse-workout.zh.json": "71c53e0dd9948c4e6eb51d621a996c733555e161168b95027b11f06dcbae9aa8",
+    "Prompts/parse-workout.zh.txt": "f724229a856b28adb74900a0c44e3d917c759a2ed7ef57d11f7c26d316257d82",
+    "Prompts/Schemas/parse-workout.schema.json": "eda15de1e0c8cc4ca9d8e7fd3cf58decba5dbb3cd0a135114517389b0556fe8d"
+  },
+  "label_revision": {
+    "reason": "泛称倒立撑的合法变式集合原漏列面墙、无支撑、加深幅度；补全公开目录集合，两供应商一致重算，未更改任何来源输入或响应。",
+    "sha256": "3d1d8af22331ac7d74f1ef1c9b06660f820322999adf9c6c5281f451f829366e"
+  }
+}

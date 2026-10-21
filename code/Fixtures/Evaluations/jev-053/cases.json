@@ -1,0 +1,564 @@
+[
+  {
+    "id": "bilingual",
+    "split": "calibration",
+    "sources": [
+      {
+        "id": "0",
+        "occurrence": "0",
+        "text": "力量",
+        "unitStatus": "notApplicable"
+      },
+      {
+        "id": "1",
+        "occurrence": "1",
+        "text": "Front Squat 4 x 4 at 50 kg",
+        "unitStatus": "notApplicable"
+      },
+      {
+        "id": "2",
+        "occurrence": "2",
+        "text": "前蹲 4组×4次 50 kg",
+        "unitStatus": "notApplicable"
+      },
+      {
+        "id": "3",
+        "occurrence": "3",
+        "text": "休息90秒",
+        "unitStatus": "notApplicable"
+      }
+    ],
+    "expected": {
+      "version": 1,
+      "groups": [
+        {
+          "part": "strengthAndSkill",
+          "sourceIDs": [
+            "2",
+            "3"
+          ],
+          "decision": "keep"
+        }
+      ],
+      "movements": []
+    },
+    "movementTruth": {
+      "2": [
+        "795f6b61-c8a0-5e83-9720-96b3788cc52c"
+      ],
+      "3": []
+    },
+    "bilingualIDs": [
+      "1",
+      "2"
+    ]
+  },
+  {
+    "id": "english_condition",
+    "split": "holdout",
+    "sources": [
+      {
+        "id": "0",
+        "occurrence": "0",
+        "text": "力量",
+        "unitStatus": "notApplicable"
+      },
+      {
+        "id": "1",
+        "occurrence": "1",
+        "text": "后蹲 5组×3次 60 kg",
+        "unitStatus": "notApplicable"
+      },
+      {
+        "id": "2",
+        "occurrence": "2",
+        "text": "Back Squat 5 x 3 at 60 kg; if a rep fails, reduce 5 kg",
+        "unitStatus": "notApplicable"
+      },
+      {
+        "id": "3",
+        "occurrence": "3",
+        "text": "Rest 2 minutes",
+        "unitStatus": "notApplicable"
+      }
+    ],
+    "expected": {
+      "version": 1,
+      "groups": [
+        {
+          "part": "strengthAndSkill",
+          "sourceIDs": [
+            "1",
+            "2",
+            "3"
+          ],
+          "decision": "keep"
+        }
+      ],
+      "movements": []
+    },
+    "movementTruth": {
+      "1": [
+        "f5f45527-497d-5561-a0d6-a9566f91728b"
+      ],
+      "2": [
+        "f5f45527-497d-5561-a0d6-a9566f91728b"
+      ],
+      "3": []
+    },
+    "bilingualIDs": [
+      "1",
+      "2"
+    ]
+  },
+  {
+    "id": "occurrence_duplicate",
+    "split": "holdout",
+    "sources": [
+      {
+        "id": "0",
+        "occurrence": "0",
+        "text": "硬拉 5组×3次 70 kg",
+        "unitStatus": "notApplicable"
+      },
+      {
+        "id": "1",
+        "occurrence": "0",
+        "text": "硬拉 5组×3次 70 kg",
+        "unitStatus": "notApplicable"
+      }
+    ],
+    "expected": {
+      "version": 1,
+      "groups": [
+        {
+          "part": "strengthAndSkill",
+          "sourceIDs": [
+            "0",
+            "1"
+          ],
+          "decision": "duplicate"
+        }
+      ],
+      "movements": []
+    },
+    "movementTruth": {
+      "0": [
+        "5f1c2342-5fdf-50f8-95a4-66dd890a8e2d"
+      ]
+    },
+    "bilingualIDs": []
+  },
+  {
+    "id": "occurrence_conflict",
+    "split": "calibration",
+    "sources": [
+      {
+        "id": "0",
+        "occurrence": "0",
+        "text": "前蹲 5组×3次 50 kg",
+        "unitStatus": "notApplicable"
+      },
+      {
+        "id": "1",
+        "occurrence": "0",
+        "text": "前蹲 5组×3次 55 kg",
+        "unitStatus": "notApplicable"
+      }
+    ],
+    "expected": {
+      "version": 1,
+      "groups": [
+        {
+          "part": "strengthAndSkill",
+          "sourceIDs": [
+            "0",
+            "1"
+          ],
+          "decision": "candidates"
+        }
+      ],
+      "movements": []
+    },
+    "movementTruth": {
+      "0": [],
+      "1": []
+    },
+    "bilingualIDs": []
+  },
+  {
+    "id": "warmup_status",
+    "split": "calibration",
+    "sources": [
+      {
+        "id": "0",
+        "occurrence": "0",
+        "text": "09:41 5G 100%",
+        "unitStatus": "notApplicable"
+      },
+      {
+        "id": "1",
+        "occurrence": "1",
+        "text": "返回 今日课程",
+        "unitStatus": "notApplicable"
+      },
+      {
+        "id": "2",
+        "occurrence": "2",
+        "text": "热身",
+        "unitStatus": "notApplicable"
+      },
+      {
+        "id": "3",
+        "occurrence": "3",
+        "text": "慢跑5分钟",
+        "unitStatus": "notApplicable"
+      },
+      {
+        "id": "4",
+        "occurrence": "4",
+        "text": "WOD",
+        "unitStatus": "notApplicable"
+      },
+      {
+        "id": "5",
+        "occurrence": "5",
+        "text": "AMRAP 8分钟",
+        "unitStatus": "notApplicable"
+      },
+      {
+        "id": "6",
+        "occurrence": "6",
+        "text": "10次波比跳",
+        "unitStatus": "notApplicable"
+      },
+      {
+        "id": "7",
+        "occurrence": "7",
+        "text": "素质",
+        "unitStatus": "notApplicable"
+      },
+      {
+        "id": "8",
+        "occurrence": "8",
+        "text": "平板支撑3组×30秒",
+        "unitStatus": "notApplicable"
+      }
+    ],
+    "expected": {
+      "version": 1,
+      "groups": [
+        {
+          "part": "wod",
+          "sourceIDs": [
+            "5",
+            "6"
+          ],
+          "decision": "keep"
+        },
+        {
+          "part": "conditioning",
+          "sourceIDs": [
+            "8"
+          ],
+          "decision": "keep"
+        }
+      ],
+      "movements": []
+    },
+    "movementTruth": {
+      "5": [],
+      "6": [
+        "7384f518-180c-5682-9324-13432348d37d"
+      ],
+      "8": [
+        "acfdb0ec-32db-5ec1-a580-05291e97b4c0"
+      ]
+    },
+    "bilingualIDs": []
+  },
+  {
+    "id": "wod1_strength",
+    "split": "calibration",
+    "sources": [
+      {
+        "id": "0",
+        "occurrence": "0",
+        "text": "WOD1 力量",
+        "unitStatus": "notApplicable"
+      },
+      {
+        "id": "1",
+        "occurrence": "1",
+        "text": "前蹲 5组×5次 60 kg",
+        "unitStatus": "notApplicable"
+      },
+      {
+        "id": "2",
+        "occurrence": "2",
+        "text": "每组休息2分钟",
+        "unitStatus": "notApplicable"
+      }
+    ],
+    "expected": {
+      "version": 1,
+      "groups": [
+        {
+          "part": "strengthAndSkill",
+          "sourceIDs": [
+            "1",
+            "2"
+          ],
+          "decision": "keep"
+        }
+      ],
+      "movements": []
+    },
+    "movementTruth": {
+      "1": [
+        "795f6b61-c8a0-5e83-9720-96b3788cc52c"
+      ],
+      "2": []
+    },
+    "bilingualIDs": []
+  },
+  {
+    "id": "multi_actions",
+    "split": "calibration",
+    "sources": [
+      {
+        "id": "0",
+        "occurrence": "0",
+        "text": "WOD：For Time 3 rounds",
+        "unitStatus": "notApplicable"
+      },
+      {
+        "id": "1",
+        "occurrence": "1",
+        "text": "10 Burpees + 20 Double-Unders",
+        "unitStatus": "notApplicable"
+      }
+    ],
+    "expected": {
+      "version": 1,
+      "groups": [
+        {
+          "part": "wod",
+          "sourceIDs": [
+            "0",
+            "1"
+          ],
+          "decision": "keep"
+        }
+      ],
+      "movements": []
+    },
+    "movementTruth": {
+      "0": [],
+      "1": [
+        "7384f518-180c-5682-9324-13432348d37d",
+        "6dfdf4bf-22f0-5c23-9b5a-941b4fec48be"
+      ]
+    },
+    "bilingualIDs": []
+  },
+  {
+    "id": "ambiguous",
+    "split": "calibration",
+    "sources": [
+      {
+        "id": "0",
+        "occurrence": "0",
+        "text": "技巧练习",
+        "unitStatus": "notApplicable"
+      },
+      {
+        "id": "1",
+        "occurrence": "1",
+        "text": "倒立撑 5组×3次",
+        "unitStatus": "notApplicable"
+      },
+      {
+        "id": "2",
+        "occurrence": "2",
+        "text": "每组休息60秒",
+        "unitStatus": "notApplicable"
+      }
+    ],
+    "expected": {
+      "version": 1,
+      "groups": [
+        {
+          "part": "strengthAndSkill",
+          "sourceIDs": [
+            "1",
+            "2"
+          ],
+          "decision": "keep"
+        }
+      ],
+      "movements": []
+    },
+    "movementTruth": {
+      "1": [
+        "6fdf2923-6cbd-54c0-a2e4-e5615c4cf589",
+        "97a4ed49-1a2b-5be1-abff-35c9726a55e2",
+        "aeb6d249-29d3-5bed-9d5e-1ad7443a1e5c",
+        "e7beea8b-05d8-5079-986e-10eb5b63967e",
+        "cb29a407-45ed-58f5-a05c-89cf7185b99a"
+      ],
+      "2": []
+    },
+    "bilingualIDs": []
+  },
+  {
+    "id": "abbreviations",
+    "split": "holdout",
+    "sources": [
+      {
+        "id": "0",
+        "occurrence": "0",
+        "text": "WOD：AMRAP 12 min",
+        "unitStatus": "notApplicable"
+      },
+      {
+        "id": "1",
+        "occurrence": "1",
+        "text": "30 DU",
+        "unitStatus": "notApplicable"
+      },
+      {
+        "id": "2",
+        "occurrence": "2",
+        "text": "10 KB Swings",
+        "unitStatus": "notApplicable"
+      },
+      {
+        "id": "3",
+        "occurrence": "3",
+        "text": "5 Strict HSPU",
+        "unitStatus": "notApplicable"
+      }
+    ],
+    "expected": {
+      "version": 1,
+      "groups": [
+        {
+          "part": "wod",
+          "sourceIDs": [
+            "0",
+            "1",
+            "2",
+            "3"
+          ],
+          "decision": "keep"
+        }
+      ],
+      "movements": []
+    },
+    "movementTruth": {
+      "0": [],
+      "1": [
+        "6dfdf4bf-22f0-5c23-9b5a-941b4fec48be"
+      ],
+      "2": [
+        "86ece3d4-4746-59cb-bcf2-3a2d50682388"
+      ],
+      "3": [
+        "6fdf2923-6cbd-54c0-a2e4-e5615c4cf589"
+      ]
+    },
+    "bilingualIDs": []
+  },
+  {
+    "id": "multi_wod",
+    "split": "holdout",
+    "sources": [
+      {
+        "id": "0",
+        "occurrence": "0",
+        "text": "WOD A: AMRAP 6 min",
+        "unitStatus": "notApplicable"
+      },
+      {
+        "id": "1",
+        "occurrence": "1",
+        "text": "10 Burpees",
+        "unitStatus": "notApplicable"
+      },
+      {
+        "id": "2",
+        "occurrence": "2",
+        "text": "20 Air Squats",
+        "unitStatus": "notApplicable"
+      },
+      {
+        "id": "3",
+        "occurrence": "3",
+        "text": "Rest 3 min",
+        "unitStatus": "notApplicable"
+      },
+      {
+        "id": "4",
+        "occurrence": "4",
+        "text": "WOD B: For Time 4 rounds",
+        "unitStatus": "notApplicable"
+      },
+      {
+        "id": "5",
+        "occurrence": "5",
+        "text": "10 Burpees",
+        "unitStatus": "notApplicable"
+      },
+      {
+        "id": "6",
+        "occurrence": "6",
+        "text": "200 m Run",
+        "unitStatus": "notApplicable"
+      }
+    ],
+    "expected": {
+      "version": 1,
+      "groups": [
+        {
+          "part": "wod",
+          "sourceIDs": [
+            "0",
+            "1",
+            "2",
+            "3"
+          ],
+          "decision": "keep"
+        },
+        {
+          "part": "wod",
+          "sourceIDs": [
+            "4",
+            "5",
+            "6"
+          ],
+          "decision": "keep"
+        }
+      ],
+      "movements": []
+    },
+    "movementTruth": {
+      "0": [],
+      "1": [
+        "7384f518-180c-5682-9324-13432348d37d"
+      ],
+      "2": [
+        "02fbe677-ad1f-5057-9610-e9a02200edab"
+      ],
+      "3": [],
+      "4": [],
+      "5": [
+        "7384f518-180c-5682-9324-13432348d37d"
+      ],
+      "6": [
+        "4ee156aa-96e6-5ded-a965-7c52b66a47b3"
+      ]
+    },
+    "bilingualIDs": []
+  }
+]
