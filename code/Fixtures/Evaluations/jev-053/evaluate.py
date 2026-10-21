@@ -4,6 +4,7 @@ import argparse
 import hashlib
 import json
 import statistics
+from datetime import datetime, timezone
 from probe import CODE, HERE, ENDPOINT, MODEL, catalog, post
 
 ROWS_PER_BATCH = 8
@@ -281,7 +282,7 @@ if __name__ == '__main__':
                 path.write_text(json.dumps(records, ensure_ascii=False, indent=2)+'\n')
                 print(case['id'], provider, 'failed' if result.get('failure') else 'ok', flush=True)
         hashes = {str(p.relative_to(CODE)): hashlib.sha256(p.read_bytes()).hexdigest() for p in
-                  [HERE/'cases.json', CODE/'Prompts/jev-parse-workout.zh.json', CODE/'Prompts/parse-workout.zh.txt', CODE/'Prompts/Schemas/parse-workout.schema.json']}
-        (HERE/'run.json').write_text(json.dumps(dict(models=[MODEL, 'qwen3.8-max'], rows_per_batch=ROWS_PER_BATCH, sha256=hashes), indent=2)+'\n')
+                  [HERE/'cases.json', HERE/'evaluate.py', HERE/'probe.py', CODE/'SlashWODCore/Sources/SlashWODCore/Abilities/Resources/movements.json', CODE/'Prompts/jev-parse-workout.zh.json', CODE/'Prompts/parse-workout.zh.txt', CODE/'Prompts/Schemas/parse-workout.schema.json']}
+        (HERE/'run.json').write_text(json.dumps(dict(date=datetime.now(timezone.utc).isoformat(), models=[MODEL, 'qwen3.8-max'], rows_per_batch=ROWS_PER_BATCH, sha256=hashes), indent=2)+'\n')
     calibrate(cases, records)
     report(cases, records)

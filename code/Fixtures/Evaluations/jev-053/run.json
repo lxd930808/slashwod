@@ -13,5 +13,11 @@
   "label_revision": {
     "reason": "泛称倒立撑的合法变式集合原漏列面墙、无支撑、加深幅度；补全公开目录集合，两供应商一致重算，未更改任何来源输入或响应。",
     "sha256": "3d1d8af22331ac7d74f1ef1c9b06660f820322999adf9c6c5281f451f829366e"
+  },
+  "date": "2026-10-21",
+  "replay_sha256": {
+    "SlashWODCore/Sources/SlashWODCore/Abilities/Resources/movements.json": "f74e4190bc5d9bebb4add55005bc6637b01f6c433c903d10a36fee7ff6606b48",
+    "Fixtures/Evaluations/jev-053/evaluate.py": "944f1d094c4860b0298dd5a5897e434a62650565fc4b148fa2cc29af7f6b6924",
+    "Fixtures/Evaluations/jev-053/probe.py": "38947a932e56256b5b64877d06c9352de1b8233800230adc04b59a0ff8133e41"
   }
 }

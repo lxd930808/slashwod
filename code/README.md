@@ -301,3 +301,16 @@ Debug Simulator 的 `SLASHWOD_VISUAL_AUDIT=energy` 为独立虚构长小数／�
 Watch 启动、回到前台或手机恢复可达时，自动重试已保存但尚未获手机回执的记录；新待练课表不会隐藏首页「待同步训练」入口。正常结束后无需点击完成页「完成」来提交记录。原 v1 出站箱直接兼容；查看手机统计确认实际到账，未确认期间保留原记录。传输和后台限制见 [同步说明](SlashWODCore/SYNC.md#047-后备通道评估与设备边界)及 [047 任务](../codingplan/047-Watch训练记录补同步.md)。
 
 相关回归：`swift test --package-path code/SlashWODCore --filter RecordDeliveryTests`（仓库根目录）；完整验证继续使用 `./code/scripts/check.sh`，未修改签名配置。
+
+
+### 053 Jev 课表解析试验
+
+默认 `Config/AI.xcconfig` 中 `SLASHWOD_PARSE_PROVIDER = bailian`，现有百炼行为保持。仅试验时将其改为 `jev` 后重新 Build；「录入训练」解析及核对页「AI 关联动作」改走 OpenRouter `typesafe/jev-1.13`，个人建议、能力文字解析继续百炼。未知 provider 明确配置失败，不自动切供应商。
+
+OpenRouter 密钥只填写在本机、被 Git 忽略的 `Config/Secrets.xcconfig` 的 `SLASHWOD_OPENROUTER_API_KEY`，由 iPhone Info.plist 注入；Watch 不注入密钥。不要把密钥放到共享配置或命令行。`project.yml` 已配置资源与占位符，重新生成沿用 `Signing.xcconfig` / 忽略的 `Signing.local.xcconfig`，不改变签名方式。
+
+切换后必须重新确认 AI 用途；服务身份为 `openrouter-jev-1.13-api`，收据同时记录仍用于建议/能力解析的百炼模型身份。授权页面只切换供应商说明文字，录入/核对交互和三类文本框保持。恢复 bailian 并 Build 同样重新比对收据，不删除既有课表/建议。
+
+Jev 输入只有完整课表的 id/occurrence/text 和公开动作目录。每批 8 行、32 问，顺序调用，各批带完整上下文；任一失败不返回半份课表，不自动重试。暂停 AI、撤回解析同意、取消或服务变化会阻止后续批次与晚到结果。输出由纯拼装器转换成既有 JSON，再走 `WorkoutParseValidator`；同 occurrence 重复/冲突本地确定，原文和单位由本机来源恢复。
+
+模板为独立的 [jev-parse-workout.zh.json](Prompts/jev-parse-workout.zh.json) v1.0.0；阈值 T1=0.90、T2=0.04、领先差=0.30。真实接口探测、10 份虚构课表与 qwen3.8-max 对比、离线回放步骤见 [053 评估](Fixtures/Evaluations/jev-053/README.md)。这是实验配置，地域/留存/用途核查未完成，不改变正式百炼选择。真机体验由产品经理验收。

@@ -20,3 +20,6 @@
 2026-09-29：043 改为 `version: 3, parts: { strengthAndSkill?, wod?, conditioning? }`。省略无内容部分；未知部分、空文本、空 parts 或 null 值失败。历史 v1/v2 校验和存储继续兼容。两组真实虚构百炼响应及离线回放见 [043 评估](../Fixtures/Evaluations/advice-043/README.md)。
 
 2026-10-13（051）：建议请求 content 各部分新增 defaultWeightUnit，按确认时偏好解释无单位重量；数字后明确单位优先且不影响同段其他重量。解析保持原文，确认由 App 固化。离线评估见 CourseUnitTests、AdvicePartsTests 和 CaptureTests；没有真实调用百炼，模型生成质量待后续单独评估。
+
+
+2026-10-21（053）：新增 [jev-parse-workout.zh.json](jev-parse-workout.zh.json) v1.0.0，仅用于 Jev 课表试验，不替换默认百炼模板。JSON 保存四类独立问题及固定 criteria；`{{SOURCE_ID}}` 在 instructions 中恰好出现一次，替换为 JSON 转义的来源 ID，课表全文独立放在 state，不递归展开。动作选项来自公开目录。来源文字不做本地翻译/改写。模板或模型变更须重跑 [Jev 虚构评估](../Fixtures/Evaluations/jev-053/README.md) 并校准阈值；当前不足与真实响应已保留。
