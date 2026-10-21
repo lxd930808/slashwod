@@ -26,6 +26,8 @@ targets:
         CFBundleVersion: $(CURRENT_PROJECT_VERSION)
         SlashWODBailianAPIKey: $(SLASHWOD_BAILIAN_API_KEY)
         SlashWODBailianModel: $(SLASHWOD_BAILIAN_MODEL)
+        SlashWODParseProvider: $(SLASHWOD_PARSE_PROVIDER)
+        SlashWODOpenRouterAPIKey: $(SLASHWOD_OPENROUTER_API_KEY)
     type: application
     platform: iOS
     sources:

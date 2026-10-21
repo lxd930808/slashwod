@@ -61,12 +61,26 @@ import SlashWODWorkout
             journalStore: WorkoutFileStore(url: root.appendingPathComponent("health-journal.json")))
         let local = repository.snapshot().contents
         // 先关闭所有用途，随后由 T18 比对持久收据的服务/范围与本机授权。
-        let service = AIServiceIdentity.bailian(model: BailianLocalConfiguration.modelName())
+        let provider = try? WorkoutParseProvider.bundled()
+        let bailianService = AIServiceIdentity.bailian(model: BailianLocalConfiguration.modelName())
+        let service = provider == .jev ? AIServiceIdentity.jev : bailianService
         let grant = AIConsentGrant(service: service, consent: initial.aiConsent)
         let base: any AIGateway
-        if Self.visualAuditScenario == nil || Self.visualAuditScenario == "abilities-ai", let configuration = try? BailianLocalConfiguration.bundled(), let prompts = try? PromptTemplate.bundled() {
-            base = BailianAIGateway.make(enabled: false, grant: grant, prompts: prompts, configuration: configuration)
-            configurationNotice = nil
+        if (Self.visualAuditScenario == nil || Self.visualAuditScenario == "abilities-ai"),
+           let provider, let prompts = try? PromptTemplate.bundled() {
+            let bailian = try? BailianLocalConfiguration.bundled()
+            if provider == .jev {
+                let jev = try? JevLocalConfiguration.bundled()
+                base = JevDecisionGateway.makeWithBailian(enabled: false, grant: grant, prompts: prompts,
+                    jev: jev, bailian: bailian)
+                configurationNotice = jev == nil || bailian == nil ? "部分 AI 服务尚未配置，可先手动填写。" : nil
+            } else if let bailian {
+                base = BailianAIGateway.make(enabled: false, grant: grant, prompts: prompts, configuration: bailian)
+                configurationNotice = nil
+            } else {
+                base = UnconfiguredAIGateway()
+                configurationNotice = "AI 服务尚未配置，可先手动填写。"
+            }
         } else {
             base = UnconfiguredAIGateway()
             configurationNotice = "AI 服务尚未配置，可先手动填写。"
@@ -94,7 +108,7 @@ import SlashWODWorkout
         }
         settings = try SettingsCoordinator(repository: repository,
             receiptStore: AIConsentReceiptFileStore(url: root.appendingPathComponent("ai-consent-receipt.json")),
-            service: service, advice: advice, recommendationRevocation: trialRevocation,
+            service: service, companionService: provider == .jev ? bailianService.service : nil, advice: advice, recommendationRevocation: trialRevocation,
             didChangeAdvice: { [weak coordinator] in coordinator?.refreshConfirmedEffects() },
             didImport: restoreConnection)
         #if DEBUG && targetEnvironment(simulator)

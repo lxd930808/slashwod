@@ -8,7 +8,12 @@ public struct AIDataDisclosureView: View {
     public var body: some View {
         ReviewPage {
             Text("阿里云百炼 · \(BailianLocalConfiguration.modelName())").font(.headline)
-            Text("北京地域接入，不自动切换到境外服务").font(.footnote).foregroundStyle(.secondary)
+            if (try? WorkoutParseProvider.bundled()) == .jev {
+                Text("课表解析试验：OpenRouter · Jev 1.13，仅发送课表文字和公开动作目录；个人建议与能力解析仍用百炼。")
+                    .font(.footnote).foregroundStyle(.secondary)
+            } else {
+                Text("北京地域接入，不自动切换到境外服务").font(.footnote).foregroundStyle(.secondary)
+            }
             ReviewCard {
                 DesignSectionTitle("同意后会发送")
                 disclosure("课表解析", detail: "选定课表识别出的文字，图片本身不上传")
@@ -27,7 +32,9 @@ public struct AIDataDisclosureView: View {
                 DesignSectionTitle("需要你知道")
                 ReviewNotice("供应商对数据的留存范围、期限和删除方式尚未查明，App 不承诺保存天数。")
                 ReviewNotice("关闭授权或暂停 AI，不会删除已经发送的数据。")
-                ReviewNotice("按要求只在中国大陆处理和存储，实际链路仍在核实。")
+                ReviewNotice((try? WorkoutParseProvider.bundled()) == .jev
+                    ? "Jev 为试验服务，尚未核查数据处理地域和供应商用途。"
+                    : "按要求只在中国大陆处理和存储，实际链路仍在核实。")
             }
         }
         .navigationTitle("AI 数据说明")

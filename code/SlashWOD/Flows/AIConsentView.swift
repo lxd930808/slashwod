@@ -65,7 +65,9 @@ struct AIConsentView: View {
     @State private var failure: String?
     var body: some View {
         ReviewPage {
-            Text(purpose == .providerModelTraining ? "阿里云百炼" : "阿里云百炼 · \(BailianLocalConfiguration.modelName())").font(.headline)
+            Text(purpose == .courseParsing && (try? WorkoutParseProvider.bundled()) == .jev
+                 ? "OpenRouter · Jev 1.13（课表试验）"
+                 : purpose == .providerModelTraining ? "阿里云百炼" : "阿里云百炼 · \(BailianLocalConfiguration.modelName())").font(.headline)
             ReviewCard {
                 Text(purpose == .providerModelTraining ? "用途" : "会发送").font(.headline)
                 Text(purpose.disclosure)

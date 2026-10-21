@@ -1,0 +1,197 @@
+import Foundation
+
+public enum WorkoutParseProvider: String, Sendable {
+    case bailian, jev
+    public static func bundled(in bundle: Bundle = .main) throws -> Self {
+        let value = (bundle.object(forInfoDictionaryKey: "SlashWODParseProvider") as? String ?? "bailian")
+            .trimmingCharacters(in: .whitespacesAndNewlines)
+        guard let provider = Self(rawValue: value) else { throw AIGatewayFailure.missingConfiguration }
+        return provider
+    }
+}
+
+/// 和百炼相同：只从本机配置展开的 Info.plist 读取，不提供可编码或公开密钥属性。
+public struct JevLocalConfiguration: Sendable, CustomStringConvertible, CustomDebugStringConvertible {
+    fileprivate let apiKey: String
+    public var description: String { "JevLocalConfiguration(<redacted>)" }
+    public var debugDescription: String { description }
+    public static func bundled(in bundle: Bundle = .main) throws -> Self {
+        try Self(apiKey: bundle.object(forInfoDictionaryKey: "SlashWODOpenRouterAPIKey") as? String ?? "")
+    }
+    init(apiKey: String) throws {
+        let value = apiKey.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !value.isEmpty, !value.contains("$("), value != "LOCAL_ONLY_REPLACE_ME",
+              !value.contains("\n"), !value.contains("\r") else { throw AIGatewayFailure.missingConfiguration }
+        self.apiKey = value
+    }
+}
+
+@MainActor public enum JevDecisionGateway {
+    /// 单一用途门禁；解析去 Jev，其余两种请求只能进入百炼后端。
+    public static func makeWithBailian(enabled: Bool, grant: AIConsentGrant, prompts: PromptTemplate,
+                                      jev: JevLocalConfiguration?, bailian: BailianLocalConfiguration?) -> any AIGateway {
+        let parsing = jev.map { JevBackend(prompts: prompts, configuration: $0, transport: SingleAttemptAIHTTPTransport()) }
+        let other = bailian.map { BailianBackend(prompts: prompts, configuration: $0, transport: SingleAttemptAIHTTPTransport()) }
+        return ConsentAIGateway(backend: JevParseRoutingBackend(parsing: parsing, other: other), enabled: enabled, grant: grant)
+    }
+
+    public static func make(enabled: Bool, grant: AIConsentGrant, prompts: PromptTemplate,
+                            configuration: JevLocalConfiguration) -> any AIGateway {
+        ConsentAIGateway(backend: JevBackend(prompts: prompts, configuration: configuration,
+            transport: SingleAttemptAIHTTPTransport()), enabled: enabled, grant: grant)
+    }
+}
+
+struct JevQuestion: Codable, Sendable {
+    let type: String
+    var instructions: String
+    var criteria: [String: String]
+}
+struct JevQuestionTemplate: Decodable {
+    let version: String
+    let part: JevQuestion
+    let movement: JevQuestion
+    let bilingual_dup: JevQuestion
+    let new_segment: JevQuestion
+
+    init(prompts: PromptTemplate) throws {
+        do {
+            self = try JSONDecoder().decode(Self.self, from: Data(contentsOf:
+                prompts.directory.appendingPathComponent("jev-parse-workout.zh.json")))
+            guard version == "1.0.0", part.type == "choice", movement.type == "choice",
+                  Set(part.criteria.keys) == Set(TrainingPart.allCases.map(\.rawValue) + ["omit"]),
+                  Set(movement.criteria.keys) == ["none"],
+                  bilingual_dup.type == "noul", new_segment.type == "noul",
+                  Set(bilingual_dup.criteria.keys) == ["true", "false"],
+                  Set(new_segment.criteria.keys) == ["true", "false"],
+                  [part, movement, bilingual_dup, new_segment].allSatisfy({
+                      $0.instructions.components(separatedBy: "{{SOURCE_ID}}").count == 2
+                  }) else { throw AIGatewayFailure.missingConfiguration }
+        } catch { throw AIGatewayFailure.missingConfiguration }
+    }
+
+    func questions(for request: WorkoutParseRequest, indices: Range<Int>) throws -> [String: JevQuestion] {
+        var result: [String: JevQuestion] = [:]
+        for index in indices {
+            // 使用 JSON 字符串表示来源 ID，来源内容从不作为模板再展开。
+            let id = String(decoding: try JSONEncoder().encode(request.sources[index].id), as: UTF8.self)
+            for (name, template) in [("part", part), ("movement", movement),
+                                      ("bilingual_dup", bilingual_dup), ("new_segment", new_segment)] {
+                var question = template
+                question.instructions = question.instructions.replacingOccurrences(of: "{{SOURCE_ID}}", with: id)
+                if name == "movement" {
+                    for movement in request.movements {
+                        question.criteria[movement.id] = ([movement.chineseName, movement.englishName] + movement.aliases).joined(separator: " / ")
+                    }
+                }
+                result["\(name)_\(index)"] = question
+            }
+        }
+        return result
+    }
+}
+
+struct JevAnswer: Codable, Sendable {
+    let type: String
+    var choice: String?
+    var confidence: Double?
+    var probabilities: [String: Double]?
+    var noul: Double?
+
+    func validate(for question: JevQuestion) throws {
+        func probability(_ value: Double) -> Bool { value.isFinite && (0...1).contains(value) }
+        guard type == question.type else { throw AIGatewayFailure.invalidResponse }
+        if type == "noul" {
+            guard let noul, probability(noul) else { throw AIGatewayFailure.invalidResponse }
+        } else {
+            guard let choice, let confidence, probability(confidence), let probabilities,
+                  Set(probabilities.keys) == Set(question.criteria.keys),
+                  probabilities.values.allSatisfy(probability),
+                  abs(probabilities.values.reduce(0, +) - 1) <= 0.02,
+                  let selected = probabilities[choice], selected == probabilities.values.max() else {
+                throw AIGatewayFailure.invalidResponse
+            }
+        }
+    }
+}
+
+@MainActor final class JevBackend: AIBackend {
+    let service = AIServiceIdentity.jev
+    // 053 已授权的实验例外；不构成供应商用途控制或大陆链路已核查的结论。
+    let trainingUse = AIProviderTrainingUse.notUsed
+    static let model = "typesafe/jev-1.13"
+    static let endpoint = URL(string: "https://openrouter.ai/api/alpha/decisions")!
+    // 控制重复目录造成的请求大小；每批共享整份来源，分类不因分页丢失上下文。
+    static let rowsPerBatch = 8
+    private let prompts: PromptTemplate
+    private let configuration: JevLocalConfiguration
+    private let transport: any AIHTTPTransport
+    init(prompts: PromptTemplate, configuration: JevLocalConfiguration, transport: any AIHTTPTransport) {
+        self.prompts = prompts; self.configuration = configuration; self.transport = transport
+    }
+    struct Body: Encodable {
+        struct State: Encodable {
+            struct Source: Encodable { let id: String; let occurrence: String; let text: String }
+            let sources: [Source]
+        }
+        let model = "typesafe/jev-1.13"
+        let state: State
+        let questions: [String: JevQuestion]
+    }
+    private struct Response: Decodable { let answers: [String: JevAnswer] }
+    func parse(_ request: WorkoutParseRequest) async throws -> Data {
+        let template = try JevQuestionTemplate(prompts: prompts)
+        let state = Body.State(sources: request.sources.map { .init(id: $0.id, occurrence: $0.occurrence, text: $0.text) })
+        var answers: [String: JevAnswer] = [:]
+        for start in stride(from: 0, to: request.sources.count, by: Self.rowsPerBatch) {
+            try Task.checkCancellation()
+            let questions = try template.questions(for: request, indices: start..<min(start + Self.rowsPerBatch, request.sources.count))
+            var http = URLRequest(url: Self.endpoint)
+            http.httpMethod = "POST"
+            http.setValue("Bearer \(configuration.apiKey)", forHTTPHeaderField: "Authorization")
+            http.setValue("application/json", forHTTPHeaderField: "Content-Type")
+            http.httpBody = try JSONEncoder().encode(Body(state: state, questions: questions))
+            let (data, response) = try await transport.sendOnce(http)
+            try Task.checkCancellation()
+            switch response.statusCode {
+            case 200: break
+            case 401, 403: throw AIGatewayFailure.authentication
+            case 429: throw AIGatewayFailure.rateLimited
+            case 500...599: throw AIGatewayFailure.serviceUnavailable
+            default: throw AIGatewayFailure.generationFailed
+            }
+            guard data.count <= 2_097_152,
+                  let output = try? JSONDecoder().decode(Response.self, from: data),
+                  Set(output.answers.keys) == Set(questions.keys) else { throw AIGatewayFailure.invalidResponse }
+            for (key, question) in questions {
+                guard let answer = output.answers[key] else { throw AIGatewayFailure.invalidResponse }
+                try answer.validate(for: question)
+                answers[key] = answer
+            }
+        }
+        return try JevParseAssembler.assemble(request: request, answers: answers)
+    }
+    func recommend(_ request: AdviceRequest) async throws -> Data { throw AIGatewayFailure.serviceUseNotAllowed }
+    func parseAbilities(_ request: AbilityParseRequest) async throws -> Data { throw AIGatewayFailure.serviceUseNotAllowed }
+}
+
+/// 不共享请求体；不存在把 AdviceRequest / AbilityParseRequest 转换成 Jev state 的路径。
+@MainActor final class JevParseRoutingBackend: AIBackend {
+    let service = AIServiceIdentity.jev
+    let trainingUse = AIProviderTrainingUse.notUsed
+    private let parsing: (any AIBackend)?
+    private let other: (any AIBackend)?
+    init(parsing: (any AIBackend)?, other: (any AIBackend)?) { self.parsing = parsing; self.other = other }
+    func parse(_ request: WorkoutParseRequest) async throws -> Data {
+        guard let parsing else { throw AIGatewayFailure.missingConfiguration }
+        return try await parsing.parse(request)
+    }
+    func recommend(_ request: AdviceRequest) async throws -> Data {
+        guard let other else { throw AIGatewayFailure.missingConfiguration }
+        return try await other.recommend(request)
+    }
+    func parseAbilities(_ request: AbilityParseRequest) async throws -> Data {
+        guard let other else { throw AIGatewayFailure.missingConfiguration }
+        return try await other.parseAbilities(request)
+    }
+}
