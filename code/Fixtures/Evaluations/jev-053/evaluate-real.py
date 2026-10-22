@@ -12,7 +12,7 @@ from probe import CODE
 from segments import segment_indices, is_title
 
 PARTS = ['strengthAndSkill', 'wod', 'conditioning']
-OUT = CODE.parent / '手机导出数据/eval-053'
+OUT = CODE.parent / '手机导出数据/eval-053/round3'
 
 
 def extract(backup):
@@ -86,7 +86,7 @@ def report(plans, records):
         final=dict(correct=correct, wrong=wrong, omitted=omitted, accuracy=correct/rows_total, omissionReasons=dict(omission_reasons)),
         segmentOnly=dict(correct=segment_correct, accuracy=segment_correct/rows_total),
         movementCounts=dict(associated=associated, unique=unique, candidates=candidates, truthAvailable=False),
-        medianSeconds=statistics.median(durations), costUSD=sum(costs),
+        jevMedianSeconds=statistics.median(durations), costUSD=sum(costs),
         historical=dict(jevLineAccuracy=.788, referenceV2Accuracy=.988, qwenAccuracy=.761))
 
 
@@ -107,17 +107,21 @@ def main():
         (OUT/'plans.json').write_text(json.dumps(plans, ensure_ascii=False, indent=2)+'\n')
         records = {}
         for plan in plans:
-            result = evaluate.live(dict(sources=plan['sources']), 'jev')
-            records[plan['id']] = dict(jev=result)
+            result = evaluate.live_pair(dict(sources=plan['sources']))
+            records[plan['id']] = result
             path.write_text(json.dumps(records, ensure_ascii=False, indent=2)+'\n')
-            print(plan['id'], 'failed' if result.get('failure') else 'ok', flush=True)
+            print(plan['id'], 'failed' if result['jev'].get('failure') else 'ok', flush=True)
         (OUT/'run.json').write_text(json.dumps(dict(date=datetime.now(timezone.utc).isoformat(),
-            sha256=evaluate.input_hashes(), rows_per_batch=evaluate.ROWS_PER_BATCH), indent=2)+'\n')
+            sha256=evaluate.input_hashes(), questions_per_batch=evaluate.QUESTIONS_PER_BATCH, qwen_timeout_seconds=evaluate.QWEN_TIMEOUT), indent=2)+'\n')
     else:
         if plans != json.loads((OUT/'plans.json').read_text()):
             raise RuntimeError('输入课表与既有评估不同；请显式重新评估')
         records = json.loads(path.read_text())
+    for plan in plans:
+        evaluate.apply_merge(plan, records[plan['id']])
+    hybrid = evaluate.association_summary(plans, records)
     summary = report(plans, records)
+    summary['hybrid'] = hybrid
     path.write_text(json.dumps(records, ensure_ascii=False, indent=2)+'\n')
     (OUT/'summary.json').write_text(json.dumps(summary, ensure_ascii=False, indent=2)+'\n')
     print(json.dumps(summary, ensure_ascii=False, indent=2))

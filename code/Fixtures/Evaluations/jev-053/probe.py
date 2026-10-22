@@ -34,12 +34,12 @@ class NoRedirect(urllib.request.HTTPRedirectHandler):
         return None
 
 
-def post(endpoint, key_name, body):
+def post(endpoint, key_name, body, timeout=60):
     req = urllib.request.Request(endpoint, data=json.dumps(body, ensure_ascii=False).encode(),
                                  headers={'Authorization': 'Bearer ' + config(key_name), 'Content-Type': 'application/json'})
     start = time.monotonic()
     try:
-        with urllib.request.build_opener(NoRedirect(), urllib.request.HTTPSHandler(context=ssl.create_default_context(cafile="/etc/ssl/cert.pem"))).open(req, timeout=60) as response:
+        with urllib.request.build_opener(NoRedirect(), urllib.request.HTTPSHandler(context=ssl.create_default_context(cafile="/etc/ssl/cert.pem"))).open(req, timeout=timeout) as response:
             raw = response.read(2_097_153)
             if len(raw) > 2_097_152:
                 return dict(status='oversized', seconds=time.monotonic()-start)

@@ -1,0 +1,33 @@
+{
+  "date": "2026-10-22T08:20:11.124239+00:00",
+  "model": "typesafe/jev-1.13",
+  "qwen": "qwen3.8-max，同次并行请求完整返回作为基线",
+  "questions_per_batch": 2048,
+  "qwen_timeout_seconds": 15,
+  "bilingual": 0.8,
+  "sha256": {
+    "Fixtures/Evaluations/jev-053/cases.json": "3d1d8af22331ac7d74f1ef1c9b06660f820322999adf9c6c5281f451f829366e",
+    "Fixtures/Evaluations/jev-053/evaluate.py": "74967434a6950dbcd2999a221150cc9c68e072a6c6b79996de2d16f9e5ce5c78",
+    "Fixtures/Evaluations/jev-053/evaluate-real.py": "207824f05c69ba075ecf9e234fb8141a239e17bdcc8c68f61a6a9accaf71787f",
+    "Fixtures/Evaluations/jev-053/segments.py": "e0efab0ffd580a4c4ae92a7eaa090c96a258c1ebecb2ee6ce574a9d3bf958d6b",
+    "Fixtures/Evaluations/jev-053/probe.py": "f19f432c4bb93fd7afd6b9ca352bdd42f4799b54c4e83f69798d3eda59e5049a",
+    "SlashWODCore/Sources/SlashWODCore/Abilities/Resources/movements.json": "f74e4190bc5d9bebb4add55005bc6637b01f6c433c903d10a36fee7ff6606b48",
+    "Prompts/jev-parse-workout.zh.json": "10f90ecd775853e36a7408b00649fa5d08eb7c967e2f471877c6fa0ec15a7c1a",
+    "Prompts/segment-rules.zh.json": "aa5571277cad6c9320f99fcc2bdeb21a05870d253653d6962199cf342b60319a",
+    "Prompts/parse-workout.zh.txt": "f724229a856b28adb74900a0c44e3d917c759a2ed7ef57d11f7c26d316257d82",
+    "Prompts/Schemas/parse-workout.schema.json": "eda15de1e0c8cc4ca9d8e7fd3cf58decba5dbb3cd0a135114517389b0556fe8d"
+  },
+  "reportSHA256": {
+    "Fixtures/Evaluations/jev-053/cases.json": "3d1d8af22331ac7d74f1ef1c9b06660f820322999adf9c6c5281f451f829366e",
+    "Fixtures/Evaluations/jev-053/evaluate.py": "cd526cefe0406fc28b0d70884f99ae01035c75cf783e1a3c62bb1753d2b5cd8d",
+    "Fixtures/Evaluations/jev-053/evaluate-real.py": "ead8e64df3721c079b29c6d21f097829b42e8ce436a1b5d5f997ec513d49cd42",
+    "Fixtures/Evaluations/jev-053/segments.py": "e0efab0ffd580a4c4ae92a7eaa090c96a258c1ebecb2ee6ce574a9d3bf958d6b",
+    "Fixtures/Evaluations/jev-053/probe.py": "f19f432c4bb93fd7afd6b9ca352bdd42f4799b54c4e83f69798d3eda59e5049a",
+    "SlashWODCore/Sources/SlashWODCore/Abilities/Resources/movements.json": "f74e4190bc5d9bebb4add55005bc6637b01f6c433c903d10a36fee7ff6606b48",
+    "Prompts/jev-parse-workout.zh.json": "10f90ecd775853e36a7408b00649fa5d08eb7c967e2f471877c6fa0ec15a7c1a",
+    "Prompts/segment-rules.zh.json": "aa5571277cad6c9320f99fcc2bdeb21a05870d253653d6962199cf342b60319a",
+    "Prompts/parse-workout.zh.txt": "f724229a856b28adb74900a0c44e3d917c759a2ed7ef57d11f7c26d316257d82",
+    "Prompts/Schemas/parse-workout.schema.json": "eda15de1e0c8cc4ca9d8e7fd3cf58decba5dbb3cd0a135114517389b0556fe8d"
+  },
+  "hashesRecordedAt": "sha256为调用完成时读取的磁盘指纹；reportSHA256为最终离线报告版本。调用期间请求模板与输入未变。"
+}

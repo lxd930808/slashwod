@@ -1,8 +1,35 @@
 # 053 Jev 课表试验评估
 
+## 第 3 轮：Jev 分类 + qwen 关联（当前入口）
+
+`evaluate.py --live` 同时启动 Jev 与百炼，保留同次 qwen 完整响应作为独立解析基线，再按 App 纯函数规则合并。每例只调用一次百炼，不重复计费；分类和关联均未改人工标签。输出写 `round3/`，第 1 / 2 轮保持归档。当前命令如下：
+
+```sh
+python3 code/Fixtures/Evaluations/jev-053/evaluate.py --live
+python3 code/Fixtures/Evaluations/jev-053/evaluate.py
+python3 code/Fixtures/Evaluations/jev-053/evaluate-real.py <只读备份JSON路径> --live
+python3 code/Fixtures/Evaluations/jev-053/evaluate-real.py <同一备份JSON路径>
+python3 code/Fixtures/Evaluations/jev-053/test_evaluation.py
+SLASHWOD_JEV_REAL_REPLAY=1 SLASHWOD_CONSTRAINED_BUILD=1 ./code/scripts/check.sh
+```
+
+- Jev v3 模板仅段分类 / 行省略 / 双语三类问题，不发送动作目录；实际题数每批 ≤2048，题目独立，批次共享完整来源和段落。2048 已实测可用、4096 曾超 token 限额，并非 API 固定上限。
+- qwen 请求白名单与 App 一致：sources 的 id / occurrence / text / unitStatus，以及公开可发送动作目录；使用原解析提示词、schema 和非思考 JSON 参数。不发送个人资料、能力、心率或热量。
+- 合并前 qwen 整份须过原 validator，只取有效动作关联；仅 Jev `keep` 行可预填，未知动作 ID 整行丢弃；`duplicate` / `candidates` 不预填。失败或超过 15 秒降级为空动作，Jev 分组不变。Swift 用结构化取消终止 URLSession；Python 使用 15 秒网络超时并额外以实测耗时检查总期限，迟到结果不合并。
+- `parallelSeconds` 是实际并行起止墙钟时间，含客户端开销；两家各自耗时另留 calls。Python 网络超时为 socket 期限，极端慢速流可能超过 App 总期限；本轮是否发生见 run / 汇总，不把理论上限当实测。
+- 关联一致率分母是两侧至少一侧有效关联的行；另列 Jev keep 中 qwen 有效关联的一致率。因 Jev 省略而丢弃的行，与 duplicate / candidates 而丢弃的行分开。qwen 整份校验失败的降级数量单列，不把失败计成准确。
+- 真实输入/输出写本 worktree `手机导出数据/eval-053/round3/`，Git 忽略；不会覆盖第 2 轮文件。053 只记汇总。Swift 回放检查 Python 与真实 App 拼装、合并和 validator 一致，真实断言不输出原文。
+- 百炼按[官方北京原价](https://help.aliyun.com/zh/model-studio/qwen3-8-max)输入12、缓存输入1.5、输出36元/百万token估算（2026-10-22复核），非实际账单。Jev 使用响应 USD `usage.cost`。失败未返回 usage 的费用未知，不视作免费。
+
+详见 [round3/comparison.md](round3/comparison.md) 和 [round3/run.json](round3/run.json)。
+
+最终模板 v3.0.1：虚构分类40/40、真实最终323/335（第2轮320/335）。初版v3.0.0真实315/335出现回归，通用指令补明用途标题优先及不按文字长度省略后完整重跑两家；初次虚构响应/模板保存在 `round3/initial/`，真实初次结果留忽略目录的 `round3/initial/`。不挑选逐例最优响应，也未改人工标签。35份最终请求全部在15秒内完成；真实qwen最大13.417秒。完整成本含两轮见053，不只计算最终成功轮。
+
+运行评估结束后再跑Swift回放；live期间checkpoint尚未补齐本地validator字段，不应被当作最终结果读取。`run.json`记录调用完成时文件指纹，`reportSHA256`单独记录最终离线报告版本，保留网络调用时的提示词和原始响应。
+
 ## 第 2 轮：按段分类
 
-当前入口 `evaluate.py` 将新结果写入 `round2/`，根目录第 1 轮响应、报告与校准表保持归档。第 2 轮只重新调用 Jev，百炼比较列复用第 1 轮同一份输入的响应，明确标注为历史基线；没有重调动作或双语阈值。
+历史第 2 轮入口将结果写入 `round2/`，根目录第 1 轮响应、报告与校准表保持归档。第 2 轮只重新调用 Jev，百炼比较列复用第 1 轮同一份输入的响应，明确标注为历史基线；没有重调动作或双语阈值。
 
 - `segment-rules.zh.json` 与 App 共用；`segments.py` 镜像 Swift 切段，`JevReplayTests` 核对实际拼装和 validator。
 - `segment-cases.json`：48 组虚构输入，通过只读参考脚本的 `segments_rule2` 生成期望；包含归一化前后文本与参考 SHA-256。`generate-segment-fixtures.py --reference <参考segment_test.py路径>` 只抽取函数和三个正则常量，不执行参考文件的真实数据读取和网络代码。
@@ -12,9 +39,9 @@
 在仓库根目录执行：
 
 ```sh
-# 付费调用仅限固定虚构集；覆盖 round2/，保留第 1 轮
+# 以下命令当前运行第 3 轮；round2/ 为只读历史归档
 python3 code/Fixtures/Evaluations/jev-053/evaluate.py --live
-# 离线重算第 2 轮结果，无密钥或网络
+# 离线重算当前第 3 轮结果，无密钥或网络
 python3 code/Fixtures/Evaluations/jev-053/evaluate.py
 # 虚构输入验证提取、真值顺序、去重、上传白名单与失败中止
 python3 code/Fixtures/Evaluations/jev-053/test_evaluation.py
@@ -57,7 +84,7 @@ SLASHWOD_JEV_REAL_REPLAY=1 SLASHWOD_CONSTRAINED_BUILD=1 ./code/scripts/check.sh
 # 最小真实探针；仅从 code/Config/Secrets.xcconfig 取 OpenRouter key
 python3 code/Fixtures/Evaluations/jev-053/probe.py 2
 
-# 当前 evaluate.py 已升级为第 2 轮；第 1 轮结果保持归档，不再覆盖
+# 当前 evaluate.py 已升级为第 3 轮；第 1 轮结果保持归档，不再覆盖
 
 # 第 1 轮阈值网格留在 calibration.json；第 2 轮使用原阈值
 

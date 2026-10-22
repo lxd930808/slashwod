@@ -43,7 +43,7 @@ class EvaluationTests(unittest.TestCase):
         with patch.object(evaluate, 'post', post):
             result = evaluate.live(dict(sources=sources, abilities='fictional-private'), 'jev')
         self.assertNotIn('failure', result)
-        self.assertEqual(len(sent), 2)
+        self.assertEqual(len(sent), 1)
         for body in sent:
             self.assertEqual(set(body['state']), {'sources', 'segments'})
             self.assertEqual(len(body['state']['sources']), 9)
@@ -54,6 +54,39 @@ class EvaluationTests(unittest.TestCase):
         self.assertTrue(failed['failure'])
         self.assertNotIn('output', failed)
         self.assertEqual(mocked.call_count, 1)
+
+    def test_qwen_request_is_existing_whitelist_and_uses_short_deadline(self):
+        sources = [dict(id='a', occurrence='a', text='前蹲3次', unitStatus='notApplicable', personalProfile='fictional-private')]
+        sent = []
+        def post(endpoint, key_name, body, timeout):
+            sent.append((body, timeout))
+            return dict(status=503, seconds=0)
+        with patch.object(evaluate, 'post', post):
+            result = evaluate.live(dict(sources=sources, abilities='fictional-private'), 'qwen')
+        self.assertTrue(result['failure'])
+        body, timeout = sent[0]
+        self.assertEqual(timeout, 15)
+        request = json.loads(body['messages'][1]['content'])
+        self.assertEqual(set(request), {'sources', 'movements'})
+        self.assertEqual(set(request['sources'][0]), {'id', 'occurrence', 'text', 'unitStatus'})
+        self.assertNotIn('fictional-private', json.dumps(body))
+        self.assertEqual(request['movements'], evaluate.catalog())
+
+    def test_question_budget_and_merge_match_swift_rules(self):
+        sources = [dict(id=str(i), occurrence=str(i), text='前蹲3次', unitStatus='notApplicable') for i in range(1024)]
+        batches = list(evaluate.row_batches(sources))
+        self.assertEqual(batches, [range(1023), range(1023, 1024)])
+        self.assertTrue(all(len(evaluate.questions(sources, rows)) <= 2048 for rows in batches))
+        allowed = evaluate.catalog()[0]['id']
+        grouping = dict(version=1, groups=[dict(part='wod', sourceIDs=['0'], decision='keep')], movements=[])
+        qwen = dict(version=1, groups=[dict(part='conditioning', sourceIDs=['0','1'], decision='keep')],
+            movements=[dict(sourceID='0', movementIDs=[allowed]), dict(sourceID='1', movementIDs=[allowed])])
+        merged = evaluate.merge(grouping, qwen, sources)
+        self.assertEqual(merged['groups'], grouping['groups'])
+        self.assertEqual(merged['movements'], qwen['movements'][:1])
+        qwen['groups'][0]['sourceIDs'] = ['invented']
+        self.assertEqual(evaluate.merge(grouping, qwen, sources), grouping)
+
 
 
 if __name__ == '__main__':
