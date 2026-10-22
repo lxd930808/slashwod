@@ -19,7 +19,7 @@ import Testing
             let payload = try JSONDecoder().decode(Questions.self, from: request.httpBody!)
             let answers = payload.questions.mapValues { question -> JevAnswer in
                 if question.type == "noul" { return JevAnswer(type: "noul", noul: 0) }
-                let choice = question.criteria["none"] == nil ? "strengthAndSkill" : "none"
+                let choice = question.criteria["keep"] != nil ? "keep" : (question.criteria["none"] == nil ? "strengthAndSkill" : "none")
                 return JevAnswer(type: "choice", choice: choice, confidence: 1,
                     probabilities: question.criteria.mapValues { _ in 0 }.merging([choice: 1]) { _, new in new })
             }
@@ -55,11 +55,16 @@ struct JevGatewayTests {
             #expect(Set(body.keys) == ["model", "state", "questions"])
             #expect(body["model"] as? String == "typesafe/jev-1.13")
             let state = try #require(body["state"] as? [String: Any])
-            #expect(Set(state.keys) == ["sources"])
+            #expect(Set(state.keys) == ["sources", "segments"])
             let sources = try #require(state["sources"] as? [[String: String]])
             #expect(sources.count == 9 && sources.allSatisfy { Set($0.keys) == ["id", "occurrence", "text"] })
+            let segments = try #require(state["segments"] as? [[String: Any]])
+            #expect(segments.count == 1)
+            #expect(segments[0]["sourceIDs"] as? [String] == request.sources.map(\.id))
             let questions = try JSONDecoder().decode(JevHTTP.Questions.self, from: httpRequest.httpBody!).questions
-            #expect(questions.count == (i == 0 ? 32 : 4))
+            #expect(questions.count == (i == 0 ? 25 : 3))
+            #expect(questions.keys.filter { $0.hasPrefix("segment_") }.count == (i == 0 ? 1 : 0))
+            #expect(!questions.keys.contains { $0.hasPrefix("part_") || $0.hasPrefix("new_segment_") })
             for (name, q) in questions where name.hasPrefix("movement_") {
                 #expect(q.criteria.count == 124)
                 #expect(Set(q.criteria.keys) == Set(request.movements.map(\.id) + ["none"]))
@@ -68,6 +73,24 @@ struct JevGatewayTests {
             for forbidden in ["nickname", "heartRate", "activeEnergy", "bodyWeight", "image_url", "unitStatus", "fictional-test-only"] {
                 #expect(!wire.contains(forbidden))
             }
+        }
+    }
+    @Test func segmentQuestionsAppearOnceInBatchContainingTheirFirstRow() async throws {
+        let http = JevHTTP()
+        let sources: [WorkoutSource] = (0..<17).map { index in
+            let text = [0: "AMRAP 8", 8: "WOD2", 9: "EMOM 6", 16: "WOD3"][index] ?? "10 Burpees"
+            return .init(id: "s\(index)", occurrence: "o\(index)", text: text, unitStatus: .notApplicable)
+        }
+        let request = try WorkoutParseRequest(sources: sources, aiEnabled: true, consent: aiConsent)
+        _ = try await backend(http).parse(request)
+        #expect(http.requests.count == 3)
+        for (i, call) in http.requests.enumerated() {
+            let questions = try JSONDecoder().decode(JevHTTP.Questions.self, from: call.httpBody!).questions
+            #expect(Set(questions.keys.filter { $0.hasPrefix("segment_") }) == ["segment_\(i)"])
+            let body = try #require(JSONSerialization.jsonObject(with: call.httpBody!) as? [String: Any])
+            let state = try #require(body["state"] as? [String: Any])
+            #expect((state["sources"] as? [Any])?.count == 17)
+            #expect((state["segments"] as? [Any])?.count == 3)
         }
     }
     @Test(arguments: [400, 401, 403, 429, 500, 503, 307])

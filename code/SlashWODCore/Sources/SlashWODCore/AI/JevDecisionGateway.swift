@@ -49,34 +49,41 @@ struct JevQuestion: Codable, Sendable {
 }
 struct JevQuestionTemplate: Decodable {
     let version: String
-    let part: JevQuestion
+    let segment: JevQuestion
     let movement: JevQuestion
     let bilingual_dup: JevQuestion
-    let new_segment: JevQuestion
+    let omit: JevQuestion
 
     init(prompts: PromptTemplate) throws {
         do {
             self = try JSONDecoder().decode(Self.self, from: Data(contentsOf:
                 prompts.directory.appendingPathComponent("jev-parse-workout.zh.json")))
-            guard version == "1.0.0", part.type == "choice", movement.type == "choice",
-                  Set(part.criteria.keys) == Set(TrainingPart.allCases.map(\.rawValue) + ["omit"]),
+            guard version == "2.0.0", segment.type == "choice", movement.type == "choice",
+                  Set(segment.criteria.keys) == Set(TrainingPart.allCases.map(\.rawValue) + ["omit"]),
                   Set(movement.criteria.keys) == ["none"],
-                  bilingual_dup.type == "noul", new_segment.type == "noul",
+                  bilingual_dup.type == "noul", omit.type == "choice",
                   Set(bilingual_dup.criteria.keys) == ["true", "false"],
-                  Set(new_segment.criteria.keys) == ["true", "false"],
-                  [part, movement, bilingual_dup, new_segment].allSatisfy({
+                  Set(omit.criteria.keys) == ["keep", "omit"],
+                  segment.instructions.components(separatedBy: "{{SEGMENT_ID}}").count == 2,
+                  [movement, bilingual_dup, omit].allSatisfy({
                       $0.instructions.components(separatedBy: "{{SOURCE_ID}}").count == 2
                   }) else { throw AIGatewayFailure.missingConfiguration }
         } catch { throw AIGatewayFailure.missingConfiguration }
     }
 
-    func questions(for request: WorkoutParseRequest, indices: Range<Int>) throws -> [String: JevQuestion] {
+    func questions(for request: WorkoutParseRequest, indices: Range<Int>, segments: [[Int]]) throws -> [String: JevQuestion] {
         var result: [String: JevQuestion] = [:]
+        // 每段只出一道题，放在含该段首行的批次；每批 state 仍有整份来源与完整切段。
+        for (index, rows) in segments.enumerated() where rows.first.map(indices.contains) == true {
+            var question = segment
+            question.instructions = question.instructions.replacingOccurrences(of: "{{SEGMENT_ID}}", with: String(index))
+            result["segment_\(index)"] = question
+        }
         for index in indices {
             // 使用 JSON 字符串表示来源 ID，来源内容从不作为模板再展开。
             let id = String(decoding: try JSONEncoder().encode(request.sources[index].id), as: UTF8.self)
-            for (name, template) in [("part", part), ("movement", movement),
-                                      ("bilingual_dup", bilingual_dup), ("new_segment", new_segment)] {
+            for (name, template) in [("omit", omit), ("movement", movement),
+                                      ("bilingual_dup", bilingual_dup)] {
                 var question = template
                 question.instructions = question.instructions.replacingOccurrences(of: "{{SOURCE_ID}}", with: id)
                 if name == "movement" {
@@ -132,7 +139,9 @@ struct JevAnswer: Codable, Sendable {
     struct Body: Encodable {
         struct State: Encodable {
             struct Source: Encodable { let id: String; let occurrence: String; let text: String }
+            struct Segment: Encodable { let segment: String; let sourceIDs: [String] }
             let sources: [Source]
+            let segments: [Segment]
         }
         let model = "typesafe/jev-1.13"
         let state: State
@@ -141,11 +150,16 @@ struct JevAnswer: Codable, Sendable {
     private struct Response: Decodable { let answers: [String: JevAnswer] }
     func parse(_ request: WorkoutParseRequest) async throws -> Data {
         let template = try JevQuestionTemplate(prompts: prompts)
-        let state = Body.State(sources: request.sources.map { .init(id: $0.id, occurrence: $0.occurrence, text: $0.text) })
+        let segmenter = try JevSegmenter(rules: .init(prompts: prompts))
+        let segments = segmenter.segments(request.sources.map(\.text))
+        let state = Body.State(sources: request.sources.map { .init(id: $0.id, occurrence: $0.occurrence, text: $0.text) },
+            segments: segments.enumerated().map { index, rows in
+                .init(segment: String(index), sourceIDs: rows.map { request.sources[$0].id })
+            })
         var answers: [String: JevAnswer] = [:]
         for start in stride(from: 0, to: request.sources.count, by: Self.rowsPerBatch) {
             try Task.checkCancellation()
-            let questions = try template.questions(for: request, indices: start..<min(start + Self.rowsPerBatch, request.sources.count))
+            let questions = try template.questions(for: request, indices: start..<min(start + Self.rowsPerBatch, request.sources.count), segments: segments)
             var http = URLRequest(url: Self.endpoint)
             http.httpMethod = "POST"
             http.setValue("Bearer \(configuration.apiKey)", forHTTPHeaderField: "Authorization")
@@ -169,7 +183,7 @@ struct JevAnswer: Codable, Sendable {
                 answers[key] = answer
             }
         }
-        return try JevParseAssembler.assemble(request: request, answers: answers)
+        return try JevParseAssembler.assemble(request: request, answers: answers, segmenter: segmenter)
     }
     func recommend(_ request: AdviceRequest) async throws -> Data { throw AIGatewayFailure.serviceUseNotAllowed }
     func parseAbilities(_ request: AbilityParseRequest) async throws -> Data { throw AIGatewayFailure.serviceUseNotAllowed }

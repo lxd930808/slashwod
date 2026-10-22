@@ -23,3 +23,22 @@
 
 
 2026-10-21（053）：新增 [jev-parse-workout.zh.json](jev-parse-workout.zh.json) v1.0.0，仅用于 Jev 课表试验，不替换默认百炼模板。JSON 保存四类独立问题及固定 criteria；`{{SOURCE_ID}}` 在 instructions 中恰好出现一次，替换为 JSON 转义的来源 ID，课表全文独立放在 state，不递归展开。动作选项来自公开目录。来源文字不做本地翻译/改写。模板或模型变更须重跑 [Jev 虚构评估](../Fixtures/Evaluations/jev-053/README.md) 并校准阈值；当前不足与真实响应已保留。
+
+2026-10-22（053 第 2 轮）：`jev-parse-workout.zh.json` 升为 **v2.0.0**。`segment` 用 `{{SEGMENT_ID}}` 指定整段；`omit`、`movement`、`bilingual_dup` 用 `{{SOURCE_ID}}` 指定来源行。段分类采用参考实验的 instructions / criteria，新增逐行 `omit` choice；不再生成 `part` 或 `new_segment` 题。动作与双语阈值保持第 1 轮数值。
+
+### 切段词表维护
+
+[segment-rules.zh.json](segment-rules.zh.json) **v2.0.0** 是 App 与 Python 评估共用的词表。产品经理只在数组中添加、删除或调整文字，不写正则；修改时递增小版本号（如 `2.0.1`），结构规则变化另评估主版本。
+
+| 中文类别 | 匹配方式 | 示例 |
+| --- | --- | --- |
+| 段标题 | 整行只有标题，可有末尾冒号；WOD 可有数字编号 | `力量`、`WOD2：` |
+| 训练格式 | 行内出现即是段开头 | `AMRAP`、`计时完成` |
+| 段结尾 | 行内出现，下一行开段；词条末尾带冒号时限定为行首标签 | `时间上限`、`time cap`、`TC:` |
+| 修饰词 | 记录不触发开段的表达；仅填入这里不会增加开段信号 | `EVERY`、`窗口内`、`时限内` |
+
+代码统一处理大小写、全角／半角、前后及连续空白、中文／英文冒号；含空格的词条允许词间无空格。匹配只用副本，正文仍保留原文。词表均按字面文字处理，正则符号不会成为表达式。修饰词不否决同一行已有的明确格式（例如含 AMRAP 的行仍会开段），也不覆盖上一行的段结尾信号。
+
+固定结构在 `JevSegmenter.swift`，有中文注释：轮次（含 round/rounds/rouna/rounas）、N 分钟循环、整行次数序列、N 组及后接冒号／逗号、For time OCR 容错。连续段开头并为一段，与 v2 参考一致。「热身」没有另加进切段标题；是否省略仍由整段/逐行问题判断。词表中的纯标题在本地省略，包含训练条件的行仍交模型判断。
+
+维护步骤：例如在「段标题」加入 `体能补充`，`体能补充：` 即能开段且纯标题被省略。随后按 [评估说明](../Fixtures/Evaluations/jev-053/README.md) 跑 Swift 回归和虚构集评估；检查格式行未被误切、标题省略未吞掉条件。新增词导致旧期望变化时需说明原因，不能直接重写测试期望掩盖回归。`editingOnlyVocabularyAddsNewBoundary` 模拟只改 JSON 词表，证明此流程可用。

@@ -7,7 +7,6 @@ enum JevParseAssembler {
     static let candidateThreshold = 0.04
     static let minimumLead = 0.30
     static let bilingualThreshold = 0.80
-    static let segmentThreshold = 0.50
 
     struct Output: Codable {
         var version = 1
@@ -34,7 +33,12 @@ enum JevParseAssembler {
         return candidates.count > 1 ? candidates : []
     }
 
-    static func assemble(request: WorkoutParseRequest, answers: [String: JevAnswer]) throws -> Data {
+    static func assemble(request: WorkoutParseRequest, answers: [String: JevAnswer], segmenter: JevSegmenter) throws -> Data {
+        let segments = segmenter.segments(request.sources.map(\.text))
+        let segmentByRow = Dictionary(uniqueKeysWithValues: segments.enumerated().flatMap { segment, rows in
+            rows.map { ($0, segment) }
+        })
+        var lastKeptSegment: Int?
         var output = Output()
         var seen: Set<String> = []
         let occurrences = Dictionary(grouping: request.sources.indices, by: { request.sources[$0].occurrence })
@@ -47,7 +51,13 @@ enum JevParseAssembler {
             guard seen.insert(source.occurrence).inserted else { continue }
             let indices = occurrences[source.occurrence]!
             // 先处理整个 occurrence，禁止模型省略其中一个冲突候选。
-            let choices = try indices.map { try answer("part", $0).choice ?? "" }
+            let choices = try indices.map { row -> String in
+                let part = try answer("segment", segmentByRow[row]!).choice ?? ""
+                // 纯标题由同一词表确定性省略，其他噪声和明确热身仍逐行判断。
+                if segmenter.isTitle(request.sources[row].text) { return "omit" }
+                if try answer("omit", row).choice == "omit" { return "omit" }
+                return part
+            }
             guard let part = choices.compactMap({ TrainingPart(rawValue: $0) }).first else { continue }
             let sources = indices.map { request.sources[$0] }
             if sources.count > 1 {
@@ -61,12 +71,13 @@ enum JevParseAssembler {
                 continue
             }
             if try answer("bilingual_dup", index).noul ?? 0 >= bilingualThreshold { continue }
-            let newSegment = try answer("new_segment", index).noul ?? 0 >= segmentThreshold
-            if !newSegment, let last = output.groups.last, last.part == part, last.decision == "keep" {
+            let segment = segmentByRow[index]!
+            if lastKeptSegment == segment, let last = output.groups.last, last.part == part, last.decision == "keep" {
                 output.groups[output.groups.count - 1].sourceIDs.append(source.id)
             } else {
                 output.groups.append(Group(part: part, sourceIDs: [source.id], decision: "keep"))
             }
+            lastKeptSegment = segment
             let ids = movementIDs(try answer("movement", index))
             if !ids.isEmpty { output.movements.append(Movement(sourceID: source.id, movementIDs: ids)) }
         }
