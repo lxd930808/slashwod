@@ -305,12 +305,12 @@ Watch 启动、回到前台或手机恢复可达时，自动重试已保存但�
 
 ### 053 Jev 课表解析试验
 
-默认 `Config/AI.xcconfig` 中 `SLASHWOD_PARSE_PROVIDER = bailian`，现有百炼行为保持。仅试验时将其改为 `jev` 后重新 Build；「录入训练」解析及核对页「AI 关联动作」改走 OpenRouter `typesafe/jev-1.13`，个人建议、能力文字解析继续百炼。未知 provider 明确配置失败，不自动切供应商。
+默认 `Config/AI.xcconfig` 中 `SLASHWOD_PARSE_PROVIDER = bailian`，现有百炼行为保持。仅试验时将其改为 `jev` 后重新 Build；「录入训练」解析及核对页「AI 关联动作」并行使用 OpenRouter `typesafe/jev-1.13` 分类、百炼关联动作，个人建议、能力文字解析继续百炼。未知 provider 明确配置失败，不自动切供应商。
 
 OpenRouter 密钥只填写在本机、被 Git 忽略的 `Config/Secrets.xcconfig` 的 `SLASHWOD_OPENROUTER_API_KEY`，由 iPhone Info.plist 注入；Watch 不注入密钥。不要把密钥放到共享配置或命令行。`project.yml` 已配置资源与占位符，重新生成沿用 `Signing.xcconfig` / 忽略的 `Signing.local.xcconfig`，不改变签名方式。
 
-切换后必须重新确认 AI 用途；服务身份为 `openrouter-jev-1.13-api`，收据同时记录仍用于建议/能力解析的百炼模型身份。授权页面只切换供应商说明文字，录入/核对交互和三类文本框保持。恢复 bailian 并 Build 同样重新比对收据，不删除既有课表/建议。
+切换后必须重新确认 AI 用途；服务身份为 `openrouter-jev-1.13-api`、scopeVersion 2（旧 Jev 同意也需重新确认），收据同时记录用于动作关联及建议/能力解析的百炼模型身份。授权页面只切换供应商说明文字，录入/核对交互和三类文本框保持。恢复 bailian 并 Build 同样重新比对收据，不删除既有课表/建议。
 
-Jev 输入只有完整课表的 id/occurrence/text 和公开动作目录。每批 8 行、32 问，顺序调用，各批带完整上下文；任一失败不返回半份课表，不自动重试。暂停 AI、撤回解析同意、取消或服务变化会阻止后续批次与晚到结果。输出由纯拼装器转换成既有 JSON，再走 `WorkoutParseValidator`；同 occurrence 重复/冲突本地确定，原文和单位由本机来源恢复。
+Jev 输入只有完整课表的 id/occurrence/text 与本地切段，不含动作目录。每段一题 segment、每行 omit / bilingual_dup 两题，按实际题数每批最多 2048 题（已实测预算，非 API 硬上限）；通常一次请求完成。分组始终来自 Jev，任一 Jev 批次失败整次失败。并行百炼使用原提示词和请求，整份校验通过后只取动作；仅保留 Jev keep 行、且 ID 属于本次公开目录的关联。百炼失败或 15 秒内未完成，照常交付 Jev 分组、动作留空；默认百炼独立模式超时和行为不变。暂停、撤权、取消或服务变化同时取消两路，不交付半份或晚到结果。
 
-模板为独立的 [jev-parse-workout.zh.json](Prompts/jev-parse-workout.zh.json) v1.0.0；阈值 T1=0.90、T2=0.04、领先差=0.30。真实接口探测、10 份虚构课表与 qwen3.8-max 对比、离线回放步骤见 [053 评估](Fixtures/Evaluations/jev-053/README.md)。这是实验配置，地域/留存/用途核查未完成，不改变正式百炼选择。真机体验由产品经理验收。
+模板为独立的 [jev-parse-workout.zh.json](Prompts/jev-parse-workout.zh.json) v3.0.1；切段词表 v2.0.0、双语省略阈值 0.80。纯拼装与合并后照常经过 `WorkoutParseValidator`；occurrence 重复/冲突规则、原文及单位保持。评估、真实备份只读入口及离线回放见 [053 评估](Fixtures/Evaluations/jev-053/README.md)。这是实验配置，地域/留存/用途核查未完成，不改变正式百炼选择。真机体验由产品经理验收。
