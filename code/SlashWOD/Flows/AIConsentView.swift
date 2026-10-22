@@ -66,11 +66,13 @@ struct AIConsentView: View {
     var body: some View {
         ReviewPage {
             Text(purpose == .courseParsing && (try? WorkoutParseProvider.bundled()) == .jev
-                 ? "OpenRouter · Jev 1.13（课表试验）"
+                 ? "OpenRouter · Jev + 百炼北京"
                  : purpose == .providerModelTraining ? "阿里云百炼" : "阿里云百炼 · \(BailianLocalConfiguration.modelName())").font(.headline)
             ReviewCard {
                 Text(purpose == .providerModelTraining ? "用途" : "会发送").font(.headline)
-                Text(purpose.disclosure)
+                Text(purpose == .courseParsing && (try? WorkoutParseProvider.bundled()) == .jev
+                     ? "课表文字同时发给两家服务：Jev 分类，百炼关联动作。公开动作目录仅发百炼，图片不上传。"
+                     : purpose.disclosure)
             }
             ReviewCard {
                 Text(purpose == .providerModelTraining ? "范围" : "不同意也可以").font(.headline)

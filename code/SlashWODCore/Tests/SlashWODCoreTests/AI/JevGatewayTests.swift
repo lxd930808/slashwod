@@ -41,14 +41,14 @@ struct JevGatewayTests {
         try .init(sources: (0..<count).map { .init(id: "s\($0)", occurrence: "o\($0)", text: "前蹲 5次", unitStatus: .unspecified) },
                   aiEnabled: true, consent: aiConsent)
     }
-    @Test func sendsOnlySourcesAndCatalogWithFullContextInEveryBatch() async throws {
+    @Test func sendsOnlySourcesWithoutCatalogInOneRequest() async throws {
         let http = JevHTTP()
         let request = try request(9)
         let output = try await backend(http).parse(request)
         let review = try WorkoutParseValidator.validate(output, request: request)
         #expect(review.content.strengthAndSkill.text.components(separatedBy: "\n").count == 9)
-        #expect(http.requests.count == 2)
-        for (i, httpRequest) in http.requests.enumerated() {
+        #expect(http.requests.count == 1)
+        for httpRequest in http.requests {
             #expect(httpRequest.url == JevBackend.endpoint && httpRequest.httpMethod == "POST")
             #expect(httpRequest.value(forHTTPHeaderField: "Authorization") == "Bearer fictional-test-only")
             let body = try #require(JSONSerialization.jsonObject(with: httpRequest.httpBody!) as? [String: Any])
@@ -62,36 +62,39 @@ struct JevGatewayTests {
             #expect(segments.count == 1)
             #expect(segments[0]["sourceIDs"] as? [String] == request.sources.map(\.id))
             let questions = try JSONDecoder().decode(JevHTTP.Questions.self, from: httpRequest.httpBody!).questions
-            #expect(questions.count == (i == 0 ? 25 : 3))
-            #expect(questions.keys.filter { $0.hasPrefix("segment_") }.count == (i == 0 ? 1 : 0))
+            #expect(questions.count == 19)
+            #expect(questions.keys.filter { $0.hasPrefix("segment_") }.count == 1)
             #expect(!questions.keys.contains { $0.hasPrefix("part_") || $0.hasPrefix("new_segment_") })
-            for (name, q) in questions where name.hasPrefix("movement_") {
-                #expect(q.criteria.count == 124)
-                #expect(Set(q.criteria.keys) == Set(request.movements.map(\.id) + ["none"]))
-            }
+            #expect(!questions.keys.contains { $0.hasPrefix("movement_") })
             let wire = String(decoding: httpRequest.httpBody!, as: UTF8.self)
             for forbidden in ["nickname", "heartRate", "activeEnergy", "bodyWeight", "image_url", "unitStatus", "fictional-test-only"] {
                 #expect(!wire.contains(forbidden))
             }
         }
     }
-    @Test func segmentQuestionsAppearOnceInBatchContainingTheirFirstRow() async throws {
+    @Test func batchesUseQuestionBudgetAndAskEachSegmentOnce() async throws {
         let http = JevHTTP()
-        let sources: [WorkoutSource] = (0..<17).map { index in
-            let text = [0: "AMRAP 8", 8: "WOD2", 9: "EMOM 6", 16: "WOD3"][index] ?? "10 Burpees"
-            return .init(id: "s\(index)", occurrence: "o\(index)", text: text, unitStatus: .notApplicable)
+        let sources: [WorkoutSource] = (0..<1100).map { index in
+            .init(id: "s\(index)", occurrence: "o\(index)",
+                  text: index % 2 == 0 ? "WOD" : "10 Burpees", unitStatus: .notApplicable)
         }
         let request = try WorkoutParseRequest(sources: sources, aiEnabled: true, consent: aiConsent)
         _ = try await backend(http).parse(request)
-        #expect(http.requests.count == 3)
-        for (i, call) in http.requests.enumerated() {
+        #expect(http.requests.count == 2)
+        var names = Set<String>()
+        for call in http.requests {
             let questions = try JSONDecoder().decode(JevHTTP.Questions.self, from: call.httpBody!).questions
-            #expect(Set(questions.keys.filter { $0.hasPrefix("segment_") }) == ["segment_\(i)"])
+            #expect(questions.count <= 2048)
+            #expect(names.isDisjoint(with: questions.keys))
+            names.formUnion(questions.keys)
             let body = try #require(JSONSerialization.jsonObject(with: call.httpBody!) as? [String: Any])
             let state = try #require(body["state"] as? [String: Any])
-            #expect((state["sources"] as? [Any])?.count == 17)
-            #expect((state["segments"] as? [Any])?.count == 3)
+            #expect((state["sources"] as? [Any])?.count == 1100)
+            #expect((state["segments"] as? [Any])?.count == 550)
         }
+        #expect(names.count == 2750)
+        #expect(JevBackend.rowBatches(count: 1024, segments: [Array(0..<1024)]) == [0..<1023, 1023..<1024])
+        #expect(JevBackend.rowBatches(count: 0, segments: []).isEmpty)
     }
     @Test(arguments: [400, 401, 403, 429, 500, 503, 307])
     func statusErrorsDoNotRetryOrLeakProviderText(_ status: Int) async throws {
@@ -107,7 +110,7 @@ struct JevGatewayTests {
     }
     @Test func failedSecondBatchDoesNotReturnPartialReview() async throws {
         let http = JevHTTP(); http.failingCall = 2
-        await #expect(throws: AIGatewayFailure.serviceUnavailable) { try await backend(http).parse(request(17)) }
+        await #expect(throws: AIGatewayFailure.serviceUnavailable) { try await backend(http).parse(request(2100)) }
         #expect(http.requests.count == 2)
     }
     @Test(arguments: ["cancel", "disable", "revoke", "service"])
@@ -137,6 +140,14 @@ struct JevGatewayTests {
         #expect(failure == .serviceConsentRequired && http.requests.isEmpty)
         let receipt = AIConsentReceipt(grant: gatewayGrant(), enabled: true)
         #expect(!receipt.matches(.jev, consent: aiConsent))
+        let oldJev = AIServiceIdentity(service: AIServiceIdentity.jev.service, scopeVersion: 1)
+        #expect(!AIConsentReceipt(grant: .init(service: oldJev, consent: aiConsent), enabled: true).matches(.jev, consent: aiConsent))
+        let oldGateway = ConsentAIGateway(backend: try backend(http), enabled: true,
+            grant: .init(service: oldJev, consent: aiConsent))
+        failure = nil
+        oldGateway.parse(sources: try request().sources) { if case .failure(let error) = $0 { failure = error } }
+        await gatewayEventually { failure != nil }
+        #expect(failure == .serviceConsentRequired && http.requests.isEmpty)
         let mixed = AIConsentReceipt(grant: .init(service: .jev, consent: aiConsent), enabled: true,
             companionService: AIServiceIdentity.bailian(model: "qwen3.8-max").service)
         #expect(!mixed.matches(.jev, consent: aiConsent, companionService: AIServiceIdentity.bailian.service))
@@ -176,13 +187,5 @@ struct JevGatewayTests {
             consent: AIConsent(courseParsing: true, abilityRecommendations: true, bodyInformation: true, providerModelTraining: false, abilityParsing: true))
         await #expect(throws: AIGatewayFailure.serviceUseNotAllowed) { try await backend(http).parseAbilities(ability) }
         #expect(http.requests.isEmpty)
-    }
-    @Test func thresholdsNeverTurnLowConfidenceSingletonOrNoneIntoPrefill() {
-        func ids(_ values: [String: Double]) -> [String] { JevParseAssembler.movementIDs(.init(type: "choice", probabilities: values)) }
-        #expect(ids(["a": 0.90, "b": 0.05, "none": 0.05]) == ["a"])
-        #expect(ids(["a": 0.50, "b": 0.45, "none": 0.05]) == ["a", "b"])
-        #expect(ids(["a": 0.45, "b": 0.05, "none": 0.50]).isEmpty)
-        #expect(ids(["a": 0.5, "none": 0.5]).isEmpty)
-        #expect(ids(["a": 0.80, "b": 0.01, "c": 0.01, "none": 0.18]).isEmpty)
     }
 }

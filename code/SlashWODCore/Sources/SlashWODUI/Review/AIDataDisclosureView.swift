@@ -9,7 +9,7 @@ public struct AIDataDisclosureView: View {
         ReviewPage {
             Text("阿里云百炼 · \(BailianLocalConfiguration.modelName())").font(.headline)
             if (try? WorkoutParseProvider.bundled()) == .jev {
-                Text("课表解析试验：OpenRouter · Jev 1.13，仅发送课表文字和公开动作目录；个人建议与能力解析仍用百炼。")
+                Text("课表文字同时发给 OpenRouter（Jev 分类）和百炼北京（关联动作）；公开动作目录仅发百炼。个人建议与能力解析仍用百炼。")
                     .font(.footnote).foregroundStyle(.secondary)
             } else {
                 Text("北京地域接入，不自动切换到境外服务").font(.footnote).foregroundStyle(.secondary)

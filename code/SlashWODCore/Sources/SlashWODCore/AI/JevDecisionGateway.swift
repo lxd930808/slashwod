@@ -27,18 +27,12 @@ public struct JevLocalConfiguration: Sendable, CustomStringConvertible, CustomDe
 }
 
 @MainActor public enum JevDecisionGateway {
-    /// 单一用途门禁；解析去 Jev，其余两种请求只能进入百炼后端。
+    /// 单一用途门禁；解析并行调用 Jev / 百炼，其余两种请求只能进入百炼后端。
     public static func makeWithBailian(enabled: Bool, grant: AIConsentGrant, prompts: PromptTemplate,
                                       jev: JevLocalConfiguration?, bailian: BailianLocalConfiguration?) -> any AIGateway {
         let parsing = jev.map { JevBackend(prompts: prompts, configuration: $0, transport: SingleAttemptAIHTTPTransport()) }
         let other = bailian.map { BailianBackend(prompts: prompts, configuration: $0, transport: SingleAttemptAIHTTPTransport()) }
         return ConsentAIGateway(backend: JevParseRoutingBackend(parsing: parsing, other: other), enabled: enabled, grant: grant)
-    }
-
-    public static func make(enabled: Bool, grant: AIConsentGrant, prompts: PromptTemplate,
-                            configuration: JevLocalConfiguration) -> any AIGateway {
-        ConsentAIGateway(backend: JevBackend(prompts: prompts, configuration: configuration,
-            transport: SingleAttemptAIHTTPTransport()), enabled: enabled, grant: grant)
     }
 }
 
@@ -50,7 +44,6 @@ struct JevQuestion: Codable, Sendable {
 struct JevQuestionTemplate: Decodable {
     let version: String
     let segment: JevQuestion
-    let movement: JevQuestion
     let bilingual_dup: JevQuestion
     let omit: JevQuestion
 
@@ -58,14 +51,13 @@ struct JevQuestionTemplate: Decodable {
         do {
             self = try JSONDecoder().decode(Self.self, from: Data(contentsOf:
                 prompts.directory.appendingPathComponent("jev-parse-workout.zh.json")))
-            guard version == "2.0.0", segment.type == "choice", movement.type == "choice",
+            guard version == "3.0.1", segment.type == "choice",
                   Set(segment.criteria.keys) == Set(TrainingPart.allCases.map(\.rawValue) + ["omit"]),
-                  Set(movement.criteria.keys) == ["none"],
                   bilingual_dup.type == "noul", omit.type == "choice",
                   Set(bilingual_dup.criteria.keys) == ["true", "false"],
                   Set(omit.criteria.keys) == ["keep", "omit"],
                   segment.instructions.components(separatedBy: "{{SEGMENT_ID}}").count == 2,
-                  [movement, bilingual_dup, omit].allSatisfy({
+                  [bilingual_dup, omit].allSatisfy({
                       $0.instructions.components(separatedBy: "{{SOURCE_ID}}").count == 2
                   }) else { throw AIGatewayFailure.missingConfiguration }
         } catch { throw AIGatewayFailure.missingConfiguration }
@@ -82,15 +74,10 @@ struct JevQuestionTemplate: Decodable {
         for index in indices {
             // 使用 JSON 字符串表示来源 ID，来源内容从不作为模板再展开。
             let id = String(decoding: try JSONEncoder().encode(request.sources[index].id), as: UTF8.self)
-            for (name, template) in [("omit", omit), ("movement", movement),
+            for (name, template) in [("omit", omit),
                                       ("bilingual_dup", bilingual_dup)] {
                 var question = template
                 question.instructions = question.instructions.replacingOccurrences(of: "{{SOURCE_ID}}", with: id)
-                if name == "movement" {
-                    for movement in request.movements {
-                        question.criteria[movement.id] = ([movement.chineseName, movement.englishName] + movement.aliases).joined(separator: " / ")
-                    }
-                }
                 result["\(name)_\(index)"] = question
             }
         }
@@ -128,8 +115,24 @@ struct JevAnswer: Codable, Sendable {
     let trainingUse = AIProviderTrainingUse.notUsed
     static let model = "typesafe/jev-1.13"
     static let endpoint = URL(string: "https://openrouter.ai/api/alpha/decisions")!
-    // 控制重复目录造成的请求大小；每批共享整份来源，分类不因分页丢失上下文。
-    static let rowsPerBatch = 8
+    // 053 实测 2048 题可用、4096 题两次失败（确认过 max_tokens_exceeded）；2048 是保守批次预算，
+    // 不是 API 硬上限（仍受总 token 限制）。去掉动作目录后按题数尽量一次发完。
+    // 每行两题、段首再加一题；各批始终共享完整来源和切段，不丢上下文。
+    static let questionsPerBatch = 2048
+    static func rowBatches(count: Int, segments: [[Int]]) -> [Range<Int>] {
+        let starts = Set(segments.compactMap(\.first))
+        var batches: [Range<Int>] = []
+        var start = 0, questions = 0
+        for row in 0..<count {
+            let added = 2 + (starts.contains(row) ? 1 : 0)
+            if questions + added > questionsPerBatch {
+                batches.append(start..<row); start = row; questions = 0
+            }
+            questions += added
+        }
+        if start < count { batches.append(start..<count) }
+        return batches
+    }
     private let prompts: PromptTemplate
     private let configuration: JevLocalConfiguration
     private let transport: any AIHTTPTransport
@@ -157,9 +160,9 @@ struct JevAnswer: Codable, Sendable {
                 .init(segment: String(index), sourceIDs: rows.map { request.sources[$0].id })
             })
         var answers: [String: JevAnswer] = [:]
-        for start in stride(from: 0, to: request.sources.count, by: Self.rowsPerBatch) {
+        for indices in Self.rowBatches(count: request.sources.count, segments: segments) {
             try Task.checkCancellation()
-            let questions = try template.questions(for: request, indices: start..<min(start + Self.rowsPerBatch, request.sources.count), segments: segments)
+            let questions = try template.questions(for: request, indices: indices, segments: segments)
             var http = URLRequest(url: Self.endpoint)
             http.httpMethod = "POST"
             http.setValue("Bearer \(configuration.apiKey)", forHTTPHeaderField: "Authorization")
@@ -195,10 +198,39 @@ struct JevAnswer: Codable, Sendable {
     let trainingUse = AIProviderTrainingUse.notUsed
     private let parsing: (any AIBackend)?
     private let other: (any AIBackend)?
-    init(parsing: (any AIBackend)?, other: (any AIBackend)?) { self.parsing = parsing; self.other = other }
+    // 从并行开始起最多等待 15 秒，小于百炼既有 45s 请求 / 60s 资源超时。
+    // 仅本组合解析使用此期限；百炼独立模式、建议及能力解析不变。
+    static let movementTimeout: Duration = .seconds(15)
+    private let timeout: Duration
+    init(parsing: (any AIBackend)?, other: (any AIBackend)?, timeout: Duration = movementTimeout) {
+        self.parsing = parsing; self.other = other; self.timeout = timeout
+    }
     func parse(_ request: WorkoutParseRequest) async throws -> Data {
         guard let parsing else { throw AIGatewayFailure.missingConfiguration }
-        return try await parsing.parse(request)
+        try Task.checkCancellation()
+        async let movementData = optionalMovements(request)
+        let grouping = try await parsing.parse(request)
+        do { _ = try WorkoutParseValidator.validate(grouping, request: request) }
+        catch { throw AIGatewayFailure.invalidResponse }
+        let movements = await movementData
+        try Task.checkCancellation()
+        return try JevParseAssembler.merge(groups: grouping, movements: movements, request: request)
+    }
+    private func parseMovements(_ request: WorkoutParseRequest) async -> Data? {
+        guard let other, !Task.isCancelled else { return nil }
+        return try? await other.parse(request)
+    }
+    private func optionalMovements(_ request: WorkoutParseRequest) async -> Data? {
+        guard other != nil, !Task.isCancelled else { return nil }
+        return await withTaskGroup(of: Data?.self) { group in
+            group.addTask { [self] in await parseMovements(request) }
+            group.addTask { [timeout] in
+                try? await Task.sleep(for: timeout)
+                return nil
+            }
+            defer { group.cancelAll() }
+            return await group.next() ?? nil
+        }
     }
     func recommend(_ request: AdviceRequest) async throws -> Data {
         guard let other else { throw AIGatewayFailure.missingConfiguration }

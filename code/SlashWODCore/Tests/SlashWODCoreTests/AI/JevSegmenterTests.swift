@@ -47,7 +47,6 @@ struct JevSegmenterTests {
             // 即使模型将纯标题判为 keep，本地仍会省略，且标题代表的段边界不丢失。
             answers["omit_\(i)"] = .init(type: "choice", choice: "keep")
             answers["bilingual_dup_\(i)"] = .init(type: "noul", noul: 0)
-            answers["movement_\(i)"] = .init(type: "choice", probabilities: ["none": 1])
         }
         let data = try JevParseAssembler.assemble(request: request, answers: answers, segmenter: segmenter)
         let output = try JSONDecoder().decode(JevParseAssembler.Output.self, from: data)

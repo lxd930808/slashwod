@@ -7,7 +7,7 @@ public struct AIServiceIdentity: Equatable, Sendable {
     public init(service: String, scopeVersion: Int) {
         self.service = service; self.scopeVersion = scopeVersion
     }
-    public static let jev = AIServiceIdentity(service: "openrouter-jev-1.13-api", scopeVersion: 1)
+    public static let jev = AIServiceIdentity(service: "openrouter-jev-1.13-api", scopeVersion: 2)
     public static let bailian = bailian(model: "qwen3.8-flash")
     public static func bailian(model: String) -> AIServiceIdentity {
         AIServiceIdentity(service: "bailian-beijing-\(model)-api", scopeVersion: 1)
@@ -142,7 +142,7 @@ enum AIProviderTrainingUse: Sendable { case notUsed, requiresSeparateConsent, un
     func updateConsent(_ grant: AIConsentGrant, recommendationRevocation: AIRecommendationRevocationHandling) {
         let revoked = self.grant.consent.abilityRecommendations && !grant.consent.abilityRecommendations
         if self.grant.service != grant.service { invalidate(Array(pending.keys)) }
-        // 053 多批课表调用：撤回解析授权立即停止后续批次，并丢弃在途结果。
+        // 053 并行课表调用：撤回解析授权立即取消两路及后续批次，并丢弃在途结果。
         // 默认百炼的既有单次请求行为保持不变。
         if backend.service == .jev && self.grant.consent.courseParsing && !grant.consent.courseParsing {
             invalidate(pending.filter { $0.value.purpose == .parseWorkout }.map(\.key))

@@ -2,10 +2,6 @@ import Foundation
 
 /// 纯函数：只选择来源引用，正文与单位始终交给既有 validator 从本机输入重建。
 enum JevParseAssembler {
-    // 053 虚构集校准结果；切换模型或模板版本必须重新评估。
-    static let top1Threshold = 0.90
-    static let candidateThreshold = 0.04
-    static let minimumLead = 0.30
     static let bilingualThreshold = 0.80
 
     struct Output: Codable {
@@ -19,19 +15,6 @@ enum JevParseAssembler {
         let decision: String
     }
     struct Movement: Codable { let sourceID: String; let movementIDs: [String] }
-
-    static func movementIDs(_ answer: JevAnswer) -> [String] {
-        let ranked = (answer.probabilities ?? [:]).sorted {
-            $0.value == $1.value ? $0.key < $1.key : $0.value > $1.value
-        }
-        guard let first = ranked.first, first.key != "none",
-              first.value > (answer.probabilities?["none"] ?? 0) else { return [] }
-        let second = ranked.dropFirst().first?.value ?? 0
-        if first.value >= top1Threshold && first.value - second >= minimumLead { return [first.key] }
-        let candidates = ranked.filter { $0.key != "none" && $0.value + 1e-9 >= candidateThreshold }.map(\.key).sorted()
-        // 中低置信单项不伪装为明确预填。
-        return candidates.count > 1 ? candidates : []
-    }
 
     static func assemble(request: WorkoutParseRequest, answers: [String: JevAnswer], segmenter: JevSegmenter) throws -> Data {
         let segments = segmenter.segments(request.sources.map(\.text))
@@ -64,10 +47,6 @@ enum JevParseAssembler {
                 let duplicate = sources.allSatisfy { $0.text == source.text && $0.unitStatus == source.unitStatus }
                 if duplicate, try indices.allSatisfy({ try answer("bilingual_dup", $0).noul ?? 0 >= bilingualThreshold }) { continue }
                 output.groups.append(Group(part: part, sourceIDs: sources.map(\.id), decision: duplicate ? "duplicate" : "candidates"))
-                if duplicate {
-                    let ids = movementIDs(try answer("movement", index))
-                    if !ids.isEmpty { output.movements.append(Movement(sourceID: source.id, movementIDs: ids)) }
-                }
                 continue
             }
             if try answer("bilingual_dup", index).noul ?? 0 >= bilingualThreshold { continue }
@@ -78,8 +57,35 @@ enum JevParseAssembler {
                 output.groups.append(Group(part: part, sourceIDs: [source.id], decision: "keep"))
             }
             lastKeptSegment = segment
-            let ids = movementIDs(try answer("movement", index))
-            if !ids.isEmpty { output.movements.append(Movement(sourceID: source.id, movementIDs: ids)) }
+        }
+        return try JSONEncoder().encode(output)
+    }
+
+    /// 纯合并：qwen 整份返回须先通过原校验，再取其有效动作引用；绝不采纳其分组。
+    /// 仅 Jev 的 keep 行可预填，duplicate / candidates 都留给用户核对。
+    /// qwen 解码或校验失败只清空动作，Jev 自身失败仍由调用方及最终 validator 报错。
+    static func merge(groups: Data, movements: Data?, request: WorkoutParseRequest) throws -> Data {
+        var output = try JSONDecoder().decode(Output.self, from: groups)
+        output.movements = []
+        if let movements,
+           let qwen = try? JSONDecoder().decode(Output.self, from: movements),
+           (try? WorkoutParseValidator.validate(movements, request: request)) != nil {
+            let keep = Set(output.groups.filter { $0.decision == "keep" }.flatMap(\.sourceIDs))
+            let qwenKept = Set(qwen.groups.flatMap { group -> [String] in
+                switch group.decision {
+                case "keep": return group.sourceIDs
+                case "duplicate": return Array(group.sourceIDs.prefix(1))
+                default: return []
+                }
+            })
+            let allowed = Set(request.movements.map(\.id))
+            let bySource = Dictionary(grouping: qwen.movements, by: \.sourceID)
+            output.movements = request.sources.compactMap { source in
+                let ids = Set(bySource[source.id, default: []].flatMap(\.movementIDs))
+                guard keep.contains(source.id), qwenKept.contains(source.id),
+                      !ids.isEmpty, ids.isSubset(of: allowed) else { return nil }
+                return Movement(sourceID: source.id, movementIDs: ids.sorted())
+            }
         }
         return try JSONEncoder().encode(output)
     }

@@ -10,7 +10,8 @@ struct JevReplayTests {
     }
     private struct Recorded: Decodable {
         let answers: [String: JevAnswer]?
-        let output: JevParseAssembler.Output
+        let output: JevParseAssembler.Output?
+        let qwenWithinDeadline: Bool?
         let validatorAccepted: Bool
         let effectiveOutput: Effective
         struct Effective: Decodable { let movements: [JevParseAssembler.Movement] }
@@ -22,7 +23,7 @@ struct JevReplayTests {
     @Test func swiftMatchesEvaluationAssemblerAndValidatorForBothProviders() throws {
         let decoder = JSONDecoder()
         let cases = try decoder.decode([Fixture].self, from: Data(contentsOf: directory.appendingPathComponent("cases.json")))
-        let records = try decoder.decode([String: [String: Recorded]].self, from: Data(contentsOf: directory.appendingPathComponent("round2/results.json")))
+        let records = try decoder.decode([String: [String: Recorded]].self, from: Data(contentsOf: directory.appendingPathComponent("round3/results.json")))
         let template = try JevQuestionTemplate(prompts: .init(directory: aiCodeURL.appendingPathComponent("Prompts")))
         for fixture in cases {
             let request = try WorkoutParseRequest(sources: fixture.sources, aiEnabled: true, consent: aiConsent)
@@ -33,7 +34,10 @@ struct JevReplayTests {
                     let answers = try #require(record.answers)
                     let questions = try template.questions(for: request, indices: request.sources.indices, segments: try segmenter.segments(request.sources.map(\.text)))
                     for (key, question) in questions { try #require(answers[key]).validate(for: question) }
-                    data = try JevParseAssembler.assemble(request: request, answers: answers, segmenter: try segmenter)
+                    let grouping = try JevParseAssembler.assemble(request: request, answers: answers, segmenter: try segmenter)
+                    data = try JevParseAssembler.merge(groups: grouping,
+                        movements: record.qwenWithinDeadline == true
+                        ? records[fixture.id]?["qwen"].flatMap { try? JSONEncoder().encode($0.output) } : nil, request: request)
                     let expected = try JSONSerialization.jsonObject(with: JSONEncoder().encode(record.output)) as? NSDictionary
                     let actual = try JSONSerialization.jsonObject(with: data) as? NSDictionary
                     #expect(actual == expected, "Swift/Python assembly: \(fixture.id)")
@@ -58,7 +62,7 @@ struct JevReplayTests {
 
     @Test(.enabled(if: ProcessInfo.processInfo.environment["SLASHWOD_JEV_REAL_REPLAY"] == "1"))
     func realBackupReplayUsesOnlyIgnoredLocalArtifacts() throws {
-        let folder = aiCodeURL.deletingLastPathComponent().appendingPathComponent("手机导出数据/eval-053")
+        let folder = aiCodeURL.deletingLastPathComponent().appendingPathComponent("手机导出数据/eval-053/round3")
         let decoder = JSONDecoder()
         let fixtures = try decoder.decode([Fixture].self, from: Data(contentsOf: folder.appendingPathComponent("plans.json")))
         let records = try decoder.decode([String: [String: Recorded]].self,
@@ -71,7 +75,10 @@ struct JevReplayTests {
             let questions = try template.questions(for: request, indices: request.sources.indices,
                 segments: try segmenter.segments(request.sources.map(\.text)))
             for (key, question) in questions { try #require(answers[key]).validate(for: question) }
-            let data = try JevParseAssembler.assemble(request: request, answers: answers, segmenter: try segmenter)
+            let grouping = try JevParseAssembler.assemble(request: request, answers: answers, segmenter: try segmenter)
+            let data = try JevParseAssembler.merge(groups: grouping,
+                movements: record.qwenWithinDeadline == true
+                        ? records[fixture.id]?["qwen"].flatMap { try? JSONEncoder().encode($0.output) } : nil, request: request)
             let expected = try JSONSerialization.jsonObject(with: JSONEncoder().encode(record.output)) as? NSDictionary
             let actual = try JSONSerialization.jsonObject(with: data) as? NSDictionary
             // 断言只显示布尔值/数字，不把真实课表或响应扩展进测试日志。
@@ -132,7 +139,10 @@ struct JevReplayTests {
     let trainingUse = AIProviderTrainingUse.notUsed
     var calls: [String] = []
     init(service: AIServiceIdentity) { self.service = service }
-    func parse(_ request: WorkoutParseRequest) async throws -> Data { calls.append("parse"); return Data() }
+    func parse(_ request: WorkoutParseRequest) async throws -> Data {
+        calls.append("parse")
+        return try JSONEncoder().encode(JevParseAssembler.Output(groups: [.init(part: .wod, sourceIDs: request.sources.map(\.id), decision: "keep")]))
+    }
     func recommend(_ request: AdviceRequest) async throws -> Data { calls.append("advice"); return Data() }
     func parseAbilities(_ request: AbilityParseRequest) async throws -> Data { calls.append("abilities"); return Data() }
 }
@@ -149,10 +159,10 @@ struct JevRoutingTests {
         _ = try await router.parse(parse)
         _ = try await router.recommend(advice)
         _ = try await router.parseAbilities(ability)
-        #expect(jev.calls == ["parse"] && bailian.calls == ["advice", "abilities"])
+        #expect(jev.calls == ["parse"] && bailian.calls == ["parse", "advice", "abilities"])
         let missing = JevParseRoutingBackend(parsing: nil, other: bailian)
         await #expect(throws: AIGatewayFailure.missingConfiguration) { try await missing.parse(parse) }
         _ = try await missing.recommend(advice)
-        #expect(bailian.calls == ["advice", "abilities", "advice"])
+        #expect(bailian.calls == ["parse", "advice", "abilities", "advice"])
     }
 }
