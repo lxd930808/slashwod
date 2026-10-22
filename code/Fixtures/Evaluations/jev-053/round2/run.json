@@ -1,0 +1,34 @@
+{
+  "date": "2026-10-22T01:18:52.150640+00:00",
+  "model": "typesafe/jev-1.13",
+  "qwen": "第1轮同输入响应，不重新调用",
+  "rows_per_batch": 8,
+  "thresholds": {
+    "T1": 0.9,
+    "T2": 0.04,
+    "lead": 0.3,
+    "bilingual": 0.8
+  },
+  "sha256": {
+    "Fixtures/Evaluations/jev-053/cases.json": "3d1d8af22331ac7d74f1ef1c9b06660f820322999adf9c6c5281f451f829366e",
+    "Fixtures/Evaluations/jev-053/evaluate.py": "47bdbab99109c730803aae9b05f7e02f6bd56cfd835712574186463a08ae34f3",
+    "Fixtures/Evaluations/jev-053/segments.py": "e0efab0ffd580a4c4ae92a7eaa090c96a258c1ebecb2ee6ce574a9d3bf958d6b",
+    "Fixtures/Evaluations/jev-053/probe.py": "38947a932e56256b5b64877d06c9352de1b8233800230adc04b59a0ff8133e41",
+    "SlashWODCore/Sources/SlashWODCore/Abilities/Resources/movements.json": "f74e4190bc5d9bebb4add55005bc6637b01f6c433c903d10a36fee7ff6606b48",
+    "Prompts/jev-parse-workout.zh.json": "3ea81585841ae6f73a61ad19d2f63bd95095f2554f3ac5457a323e2e6b89d861",
+    "Prompts/segment-rules.zh.json": "aa5571277cad6c9320f99fcc2bdeb21a05870d253653d6962199cf342b60319a"
+  },
+  "reportMaintenance": {
+    "note": "请求完成后修复报告目录变量遮蔽，补充真实省略原因汇总及入口脚本hash；未改输入、问题、规则、阈值、响应或拼装。原调用时sha256保留。",
+    "currentSHA256": {
+      "Fixtures/Evaluations/jev-053/cases.json": "3d1d8af22331ac7d74f1ef1c9b06660f820322999adf9c6c5281f451f829366e",
+      "Fixtures/Evaluations/jev-053/evaluate.py": "b80aa03aca7767148980f78b00deb5512f684bc5eda9ee65e8a9f7474fc7d702",
+      "Fixtures/Evaluations/jev-053/evaluate-real.py": "277a49a46deae157bac2a4f85391d5e4ae527233c56aec0b6df5fb3d4fcbcb01",
+      "Fixtures/Evaluations/jev-053/segments.py": "e0efab0ffd580a4c4ae92a7eaa090c96a258c1ebecb2ee6ce574a9d3bf958d6b",
+      "Fixtures/Evaluations/jev-053/probe.py": "38947a932e56256b5b64877d06c9352de1b8233800230adc04b59a0ff8133e41",
+      "SlashWODCore/Sources/SlashWODCore/Abilities/Resources/movements.json": "f74e4190bc5d9bebb4add55005bc6637b01f6c433c903d10a36fee7ff6606b48",
+      "Prompts/jev-parse-workout.zh.json": "3ea81585841ae6f73a61ad19d2f63bd95095f2554f3ac5457a323e2e6b89d861",
+      "Prompts/segment-rules.zh.json": "aa5571277cad6c9320f99fcc2bdeb21a05870d253653d6962199cf342b60319a"
+    }
+  }
+}

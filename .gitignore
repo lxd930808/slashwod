@@ -40,3 +40,6 @@ node_modules/
 *.swp
 *.swo
 *~
+
+# Local phone backups and real-workout evaluation outputs
+手机导出数据/

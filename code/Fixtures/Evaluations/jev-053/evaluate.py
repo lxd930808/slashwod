@@ -1,22 +1,30 @@
 #!/usr/bin/env python3
-"""只调用同目录固定的虚构样例；--live 显式运行，两供应商同输入；默认离线重算报告。"""
+"""第 2 轮固定虚构集；--live 重跑 Jev，qwen 复用第 1 轮同输入响应。默认离线报告。"""
 import argparse
 import hashlib
 import json
 import statistics
 from datetime import datetime, timezone
+import math
+from segments import segment_indices, state_segments, is_title
 from probe import CODE, HERE, ENDPOINT, MODEL, catalog, post
 
 ROWS_PER_BATCH = 8
 T1, T2, LEAD = .90, .04, .30
-DUP, SEGMENT = .80, .50
+DUP = .80
+ROUND2 = HERE / "round2"
 
 
 def questions(sources, indices):
     template = json.loads((CODE / 'Prompts/jev-parse-workout.zh.json').read_text())
     result = {}
+    for i, rows in enumerate(segment_indices(sources)):
+        if rows[0] in indices:
+            q = dict(template['segment'])
+            q['instructions'] = q['instructions'].replace('{{SEGMENT_ID}}', str(i))
+            result[f'segment_{i}'] = q
     for i in indices:
-        for name in ['part', 'movement', 'bilingual_dup', 'new_segment']:
+        for name in ['omit', 'movement', 'bilingual_dup']:
             q = dict(template[name])
             q['instructions'] = q['instructions'].replace('{{SOURCE_ID}}', json.dumps(sources[i]['id'], ensure_ascii=False))
             q['criteria'] = dict(q['criteria'])
@@ -39,12 +47,15 @@ def movement_ids(answer, t1=T1, t2=T2, lead=LEAD):
 
 def assemble(sources, answers, t1=T1, t2=T2, lead=LEAD):
     groups, movements, seen = [], [], set()
+    by_row = {row: i for i, rows in enumerate(segment_indices(sources)) for row in rows}
+    last_kept_segment = None
     for i, source in enumerate(sources):
         if source['occurrence'] in seen:
             continue
         seen.add(source['occurrence'])
         indices = [j for j, s in enumerate(sources) if s['occurrence'] == source['occurrence']]
-        parts = [answers[f'part_{j}']['choice'] for j in indices]
+        parts = ['omit' if is_title(sources[j]['text']) or answers[f'omit_{j}']['choice'] == 'omit'
+                 else answers[f'segment_{by_row[j]}']['choice'] for j in indices]
         part = next((p for p in parts if p != 'omit'), None)
         if not part:
             continue
@@ -59,15 +70,32 @@ def assemble(sources, answers, t1=T1, t2=T2, lead=LEAD):
         else:
             if answers[f'bilingual_dup_{i}']['noul'] >= DUP:
                 continue
-            new = answers[f'new_segment_{i}']['noul'] >= SEGMENT
-            if groups and not new and groups[-1]['part'] == part and groups[-1]['decision'] == 'keep':
+            if groups and last_kept_segment == by_row[i] and groups[-1]['part'] == part and groups[-1]['decision'] == 'keep':
                 groups[-1]['sourceIDs'].append(source['id'])
             else:
                 groups.append(dict(part=part, sourceIDs=[source['id']], decision='keep'))
+            last_kept_segment = by_row[i]
         ids = movement_ids(answers[f'movement_{i}'], t1, t2, lead)
         if ids:
             movements.append(dict(sourceID=source['id'], movementIDs=ids))
     return dict(version=1, groups=groups, movements=movements)
+
+
+def validate_answers(answers, batch):
+    # 与 Swift 同样严格检查回答，不能把缺题/非法概率当作成功。
+    assert set(answers) == set(batch)
+    def probability(value):
+        return isinstance(value, (int, float)) and math.isfinite(value) and 0 <= value <= 1
+    for key, q in batch.items():
+        a = answers[key]
+        assert a['type'] == q['type']
+        if q['type'] == 'noul':
+            assert probability(a['noul'])
+        else:
+            ps = a['probabilities']
+            assert set(ps) == set(q['criteria']) and all(probability(v) for v in ps.values())
+            assert probability(a['confidence']) and abs(sum(ps.values()) - 1) <= .02
+            assert ps[a['choice']] == max(ps.values())
 
 
 def live(case, provider):
@@ -75,13 +103,18 @@ def live(case, provider):
     if provider == 'jev':
         calls, answers = [], {}
         for start in range(0, len(sources), ROWS_PER_BATCH):
+            batch = questions(sources, range(start, min(start+ROWS_PER_BATCH, len(sources))))
             result = post(ENDPOINT, 'SLASHWOD_OPENROUTER_API_KEY', dict(model=MODEL,
-                state={'sources': [{k: s[k] for k in ['id', 'occurrence', 'text']} for s in sources]},
-                questions=questions(sources, range(start, min(start+ROWS_PER_BATCH, len(sources))))))
+                state={'sources': [{k: s[k] for k in ['id', 'occurrence', 'text']} for s in sources],
+                       'segments': state_segments(sources)}, questions=batch))
             calls.append(result)
             if result['status'] != 200:
                 return dict(calls=calls, failure=True)
-            batch_answers = result['response'].pop('answers')
+            batch_answers = result['response'].pop('answers', {})
+            try:
+                validate_answers(batch_answers, batch)
+            except (AssertionError, KeyError, TypeError, ValueError):
+                return dict(calls=calls, failure=True, reason='invalid_response')
             result['question_names'] = sorted(batch_answers)
             answers.update(batch_answers)
         return dict(calls=calls, answers=answers, output=assemble(sources, answers))
@@ -136,9 +169,9 @@ def included(output):
     return {s: g['part'] for g in output['groups'] for s in g['sourceIDs']}
 
 
-def report(cases, records):
+def report(cases, records, output_directory=ROUND2):
     summary = {}
-    lines = ['# 053 虚构集对比', '', '只评价固定虚构课表；单轮调用，阈值在 calibration 子集选择，holdout 独立列出。', '',
+    lines = ['# 053 虚构集对比', '', '第 2 轮按段分类；Jev 新调用，qwen 复用第 1 轮响应；所有第 1 轮阈值保持不变。', '',
              '| 指标 | Jev 1.13 | qwen3.8-max |', '| --- | --- | --- |']
     for provider in ['jev', 'qwen']:
         counts = {k: [0, 0] for k in ['classification', 'bilingual', 'segments', 'top1', 'none_recall', 'candidate_exact']}
@@ -234,36 +267,18 @@ def report(cases, records):
                     top += ms.get(sid, []) == ids
                     top_total += 1
         lines.append(f'- {provider}: 分类 {hit}/{total}；明确动作唯一关联 {top}/{top_total}。')
-    (HERE/'summary.json').write_text(json.dumps(summary, ensure_ascii=False, indent=2)+'\n')
-    (HERE/'comparison.md').write_text('\n'.join(lines)+'\n')
-    (HERE/'results.json').write_text(json.dumps(records, ensure_ascii=False, indent=2)+'\n')
+    (output_directory/'summary.json').write_text(json.dumps(summary, ensure_ascii=False, indent=2)+'\n')
+    (output_directory/'comparison.md').write_text('\n'.join(lines)+'\n')
+    (output_directory/'results.json').write_text(json.dumps(records, ensure_ascii=False, indent=2)+'\n')
     print('\n'.join(lines[:16]))
 
 
-def calibrate(cases, records):
-    table = []
-    for t1 in [.70, .80, .85, .90, .95]:
-        for t2 in [.02, .04, .05, .10, .15, .20]:
-            for lead in [.20, .30, .40]:
-                wrong_single, exact, total, extra_candidates, recovered = 0, 0, 0, 0, 0
-                for case in cases:
-                    if case['split'] != 'calibration':
-                        continue
-                    record = records[case['id']]['jev']
-                    if 'answers' not in record:
-                        continue
-                    output = assemble(case['sources'], record['answers'], t1, t2, lead)
-                    predictions = {m['sourceID']: m['movementIDs'] for m in output['movements']}
-                    for sid, truth in case['movementTruth'].items():
-                        predicted = predictions.get(sid, [])
-                        total += 1
-                        exact += set(predicted) == set(truth)
-                        wrong_single += len(predicted) == 1 and predicted != truth
-                        if len(predicted) > 1:
-                            extra_candidates += len(set(predicted)-set(truth))
-                            recovered += len(set(predicted)&set(truth))
-                table.append(dict(T1=t1, T2=t2, lead=lead, wrong_single=wrong_single, extra_candidates=extra_candidates, recovered=recovered, exact=exact, total=total))
-    (HERE/'calibration.json').write_text(json.dumps(table, indent=2)+'\n')
+
+def input_hashes():
+    paths = [HERE/'cases.json', HERE/'evaluate.py', HERE/'evaluate-real.py', HERE/'segments.py', HERE/'probe.py',
+             CODE/'SlashWODCore/Sources/SlashWODCore/Abilities/Resources/movements.json',
+             CODE/'Prompts/jev-parse-workout.zh.json', CODE/'Prompts/segment-rules.zh.json']
+    return {str(p.relative_to(CODE)): hashlib.sha256(p.read_bytes()).hexdigest() for p in paths}
 
 
 if __name__ == '__main__':
@@ -271,18 +286,17 @@ if __name__ == '__main__':
     parser.add_argument('--live', action='store_true')
     args = parser.parse_args()
     cases = json.loads((HERE/'cases.json').read_text())
-    path = HERE/'results.json'
+    ROUND2.mkdir(exist_ok=True)
+    path = ROUND2/'results.json'
     records = {} if args.live else json.loads(path.read_text())
     if args.live:
+        baseline = json.loads((HERE/'results.json').read_text())
         for case in cases:
-            records[case['id']] = {}
-            for provider in ['jev', 'qwen']:
-                result = live(case, provider)
-                records[case['id']][provider] = result
-                path.write_text(json.dumps(records, ensure_ascii=False, indent=2)+'\n')
-                print(case['id'], provider, 'failed' if result.get('failure') else 'ok', flush=True)
-        hashes = {str(p.relative_to(CODE)): hashlib.sha256(p.read_bytes()).hexdigest() for p in
-                  [HERE/'cases.json', HERE/'evaluate.py', HERE/'probe.py', CODE/'SlashWODCore/Sources/SlashWODCore/Abilities/Resources/movements.json', CODE/'Prompts/jev-parse-workout.zh.json', CODE/'Prompts/parse-workout.zh.txt', CODE/'Prompts/Schemas/parse-workout.schema.json']}
-        (HERE/'run.json').write_text(json.dumps(dict(date=datetime.now(timezone.utc).isoformat(), models=[MODEL, 'qwen3.8-max'], rows_per_batch=ROWS_PER_BATCH, sha256=hashes), indent=2)+'\n')
-    calibrate(cases, records)
+            result = live(case, 'jev')
+            records[case['id']] = dict(jev=result, qwen=baseline[case['id']]['qwen'])
+            path.write_text(json.dumps(records, ensure_ascii=False, indent=2)+'\n')
+            print(case['id'], 'jev', 'failed' if result.get('failure') else 'ok', flush=True)
+        (ROUND2/'run.json').write_text(json.dumps(dict(date=datetime.now(timezone.utc).isoformat(),
+            model=MODEL, qwen='第1轮同输入响应，不重新调用', rows_per_batch=ROWS_PER_BATCH,
+            thresholds=dict(T1=T1, T2=T2, lead=LEAD, bilingual=DUP), sha256=input_hashes()), indent=2)+'\n')
     report(cases, records)
