@@ -33,15 +33,39 @@ public struct LocalStrengthLogParser: Sendable {
     public let catalog: MovementCatalog
     public init(catalog: MovementCatalog) { self.catalog = catalog }
 
+    private struct AliasMatcher: Sendable {
+        let movement: MovementID
+        let regex: NSRegularExpression
+    }
+
+    /// 内置目录不可替换；所有 parser 共用只编译一次的力量动作匹配器。
+    /// Result 保留目录或正则加载失败的抛错语义，不静默漏掉动作。
+    private static let aliasMatchers: Result<[AliasMatcher], any Error> = Result {
+        try MovementCatalog().movements.filter { $0.capability == .strength }.flatMap { movement in
+            try (movement.aliases + [movement.chineseName, movement.englishName]).map { alias in
+                let escaped = NSRegularExpression.escapedPattern(for: alias)
+                let bounded = alias.first?.isASCII == true ? "(?<![a-z])" + escaped + "(?![a-z])" : escaped
+                return AliasMatcher(movement: movement.id,
+                    regex: try NSRegularExpression(pattern: bounded, options: .caseInsensitive))
+            }
+        }
+    }
+
+    // 模式均为代码内常量；只在首次使用时编译，不在逐行解析时构造。
+    private static let setsPattern = try! NSRegularExpression(pattern: #"(\d+)\s*(?:组\s*[x×*]?|[x×*]|sets?\s+of)\s*(\d+)\s*次?"#, options: .caseInsensitive)
+    private static let ladderPattern = try! NSRegularExpression(pattern: #"\d+(?:\s*-\s*\d+)+"#, options: .caseInsensitive)
+    private static let percentPattern = try! NSRegularExpression(pattern: #"(?:@\s*)?(?<![\d.])(\d+(?:\.\d+)?)\s*%"#, options: .caseInsensitive)
+    private static let unitWeightPattern = try! NSRegularExpression(pattern: #"(?:@\s*)?(\d+(?:\.\d+)?)\s*(kg|lb|公斤|千克|磅)"#, options: .caseInsensitive)
+    private static let markedWeightPattern = try! NSRegularExpression(pattern: #"@\s*(\d+(?:\.\d+)?)(?![\d.%])"#, options: .caseInsensitive)
+    private static let bareWeightPattern = try! NSRegularExpression(pattern: #"(?<![\d.])(\d+(?:\.\d+)?)(?![\d.%])"#, options: .caseInsensitive)
+
     public func parse(_ section: TrainingSection, profile: AbilityProfile) throws -> [StrengthLogDraftRow] {
-        try section.text.components(separatedBy: .newlines).flatMap { line -> [StrengthLogDraftRow] in
-            let matches = catalog.movements.filter { $0.capability == .strength }.flatMap { movement in
-                (movement.aliases + [movement.chineseName, movement.englishName]).compactMap { alias -> (MovementID, NSRange)? in
-                    let escaped = NSRegularExpression.escapedPattern(for: alias)
-                    let bounded = alias.first?.isASCII == true ? "(?<![a-z])" + escaped + "(?![a-z])" : escaped
-                    guard let range = line.range(of: bounded, options: [.regularExpression, .caseInsensitive]) else { return nil }
-                    return (movement.id, NSRange(range, in: line))
-                }
+        let matchers = try Self.aliasMatchers.get()
+        return try section.text.components(separatedBy: .newlines).flatMap { line -> [StrengthLogDraftRow] in
+            let range = NSRange(line.startIndex..., in: line)
+            let matches = matchers.compactMap { matcher -> (MovementID, NSRange)? in
+                guard let match = matcher.regex.firstMatch(in: line, range: range) else { return nil }
+                return (matcher.movement, match.range)
             }
             // “高翻”内的“翻”不另算动作；不同位置的多个动作或同名歧义必须让用户选择。
             let candidates = Set(matches.filter { match in
@@ -53,10 +77,10 @@ public struct LocalStrengthLogParser: Sendable {
             let movement = candidates.count == 1 ? candidates.first : nil
             var remaining = line
             var counts: [(Int, Int)] = []
-            if let match = capture(#"(\d+)\s*(?:组\s*[x×*]?|[x×*]|sets?\s+of)\s*(\d+)\s*次?"#, in: line),
+            if let match = capture(Self.setsPattern, in: line),
                let sets = Int(match[1]), let reps = Int(match[2]), sets > 0, reps > 0 {
                 counts = [(reps, sets)]; remaining = remaining.replacingOccurrences(of: match[0], with: "")
-            } else if let match = capture(#"\d+(?:\s*-\s*\d+)+"#, in: line) {
+            } else if let match = capture(Self.ladderPattern, in: line) {
                 let reps = match[0].split(separator: "-").compactMap { Int($0.trimmingCharacters(in: .whitespaces)) }
                 guard reps.allSatisfy({ $0 > 0 }) else { return [] }
                 // 相同次数合并，按首次出现顺序排列。
@@ -70,7 +94,7 @@ public struct LocalStrengthLogParser: Sendable {
             var amount = ""
             var unit: WeightUnit?
             var notice: String?
-            if let percent = capture(#"(?:@\s*)?(?<![\d.])(\d+(?:\.\d+)?)\s*%"#, in: remaining),
+            if let percent = capture(Self.percentPattern, in: remaining),
                let value = Decimal(string: percent[1]), value > 0 {
                 if let movement, let reference = try OneRepMaxResolver.resolve(movement, profile: profile) {
                     var weight = reference.weight.value * value / 100
@@ -79,9 +103,9 @@ public struct LocalStrengthLogParser: Sendable {
                     amount = NSDecimalNumber(decimal: rounded).stringValue; unit = reference.weight.unit
                     notice = "按百分比换算，请核对"
                 }
-            } else if let weight = capture(#"(?:@\s*)?(\d+(?:\.\d+)?)\s*(kg|lb|公斤|千克|磅)"#, in: remaining)
-                        ?? capture(#"@\s*(\d+(?:\.\d+)?)(?![\d.%])"#, in: remaining)
-                        ?? capture(#"(?<![\d.])(\d+(?:\.\d+)?)(?![\d.%])"#, in: remaining) {
+            } else if let weight = capture(Self.unitWeightPattern, in: remaining)
+                        ?? capture(Self.markedWeightPattern, in: remaining)
+                        ?? capture(Self.bareWeightPattern, in: remaining) {
                 amount = weight[1]
                 // 只把这一处数字及其单位交给 051 规则，不传播同段其他单位。
                 unit = section.weightUnit(forWeightText: weight[0])
@@ -91,9 +115,8 @@ public struct LocalStrengthLogParser: Sendable {
         }
     }
 
-    private func capture(_ pattern: String, in text: String) -> [String]? {
-        guard let regex = try? NSRegularExpression(pattern: pattern, options: .caseInsensitive),
-              let match = regex.firstMatch(in: text, range: NSRange(text.startIndex..., in: text)) else { return nil }
+    private func capture(_ regex: NSRegularExpression, in text: String) -> [String]? {
+        guard let match = regex.firstMatch(in: text, range: NSRange(text.startIndex..., in: text)) else { return nil }
         return (0..<match.numberOfRanges).map { Range(match.range(at: $0), in: text).map { String(text[$0]) } ?? "" }
     }
 }
