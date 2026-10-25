@@ -178,9 +178,9 @@ public final class SyncReceiver {
         }
         let staged = try record.deliveryCopy(localSave: .notSaved, phoneSync: .acknowledged)
         // 若训练库已提交但回执账本提交失败，允许核对持久事实后完成回执。
-        // 只忽略手机可编辑的补记；其余字段必须与收到的快照一致。
+        // 忽略手机可编辑的补记和力量核对；其余字段必须与收到的快照一致。
         if let durable = try repository.durableRecord(id: record.id), durable.localSave == .saved,
-           try durable.deliveryCopy(localSave: .notSaved, phoneSync: .acknowledged, notes: record.notes) == staged {
+           try durable.deliveryCopy(localSave: .notSaved, phoneSync: .acknowledged, notes: record.notes, strengthLog: .some(record.strengthLog)) == staged {
             _ = try repository.stage(durable.deliveryCopy(localSave: .notSaved, phoneSync: .acknowledged))
         } else {
             _ = try repository.stage(staged)
