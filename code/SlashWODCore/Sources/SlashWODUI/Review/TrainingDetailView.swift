@@ -11,6 +11,10 @@ public struct TrainingDetailView: View {
     @Environment(\.colorScheme) private var scheme
     @State private var confirmingDelete = false
     @State private var deleting = false
+    @State private var editingStrength = false
+    @State private var clearingStrength = false
+    @State private var strengthIssue: String?
+    private let strengthRepository: (any TrainingReviewRepository)?
     @State private var deletionIssue: String?
     #if os(iOS)
     @State private var shareImage: DetailShareImage?
@@ -19,14 +23,19 @@ public struct TrainingDetailView: View {
     private let onDelete: ((TrainingRecord) async throws -> Void)?
     private let initialRecord: TrainingRecord
     private let currentRecord: ((SessionID) -> TrainingRecord?)?
-    private var record: TrainingRecord { currentRecord?(initialRecord.id) ?? initialRecord }
+    private var record: TrainingRecord {
+        currentRecord?(initialRecord.id)
+            ?? strengthRepository?.snapshot().contents.trainings.first { $0.id == initialRecord.id }
+            ?? initialRecord
+    }
     private let calendar: Calendar
     private let catalog: MovementCatalog?
     private let onNotes: (TrainingRecord) -> Void
 
-    public init(record: TrainingRecord, calendar: Calendar, catalog: MovementCatalog?, currentRecord: ((SessionID) -> TrainingRecord?)? = nil, onDelete: ((TrainingRecord) async throws -> Void)? = nil, onNotes: @escaping (TrainingRecord) -> Void) {
+    public init(record: TrainingRecord, calendar: Calendar, catalog: MovementCatalog?, strengthRepository: (any TrainingReviewRepository)? = nil, currentRecord: ((SessionID) -> TrainingRecord?)? = nil, onDelete: ((TrainingRecord) async throws -> Void)? = nil, onNotes: @escaping (TrainingRecord) -> Void) {
         self.initialRecord = record; self.currentRecord = currentRecord; self.calendar = calendar
         self.catalog = catalog; self.onNotes = onNotes; self.onDelete = onDelete
+        self.strengthRepository = strengthRepository
     }
 
     public var body: some View {
@@ -51,6 +60,17 @@ public struct TrainingDetailView: View {
                 Button("知道了", role: .cancel) {}
             } message: { Text("请稍后重试。训练记录没有改变。") }
             #endif
+            .sheet(isPresented: $editingStrength) {
+                if let strengthRepository, let catalog {
+                    StrengthLogEditorView(record: record, repository: strengthRepository, catalog: catalog)
+                }
+            }
+            .confirmationDialog("清除实际完成核对？", isPresented: $clearingStrength, titleVisibility: .visible) {
+                Button("清除核对", role: .destructive) {
+                    do { _ = try strengthRepository?.saveStrengthLog(nil, for: record.id, expecting: record.strengthLog) }
+                    catch { strengthIssue = "清除失败，请重新打开详情后重试。" }
+                }
+            } message: { Text("清除后，这次训练不再计入相对容量。") }
             .confirmationDialog("删除这次训练？", isPresented: $confirmingDelete, titleVisibility: .visible) {
                 Button("删除训练", role: .destructive) {
                     deleting = true
@@ -95,6 +115,22 @@ public struct TrainingDetailView: View {
                 Text("\(record.startedAt.formatted(date: .omitted, time: .shortened)) – \(record.conclusion.recordedThrough.formatted(date: .omitted, time: .shortened))").font(.headline)
                 TrainingRecordStatusView(record)
                 ReviewNotice("统计暂不可用，原始记录仍保留。未用 0 替代缺失结果。")
+            }
+            if !exporting, record.localSave == .saved,
+               !record.startSnapshot.content.strengthAndSkill.text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
+                ReviewCard {
+                    Text("力量／技巧 · 相对容量").font(.headline)
+                    if let log = record.strengthLog {
+                        StrengthVolumeSummary(log: log, catalog: catalog)
+                        if strengthRepository != nil {
+                            Button("编辑核对") { editingStrength = true }
+                            Button("清除核对", role: .destructive) { clearingStrength = true }
+                        }
+                    } else if strengthRepository != nil {
+                        Button("核对实际完成") { editingStrength = true }
+                    }
+                    if let strengthIssue { ReviewNotice(strengthIssue) }
+                }.id("strength-volume")
             }
             partReviews(record, review: try? result.get(), exporting: exporting)
             ReviewCard { TrainingHealthStatusView(record.conclusion) }

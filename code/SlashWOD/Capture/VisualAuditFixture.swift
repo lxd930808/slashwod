@@ -86,6 +86,39 @@ import SlashWODWorkout
                 notes: TrainingNotes(strengthAndSkill: "前蹲 60 kg × 5 次，硬拉降到 90 kg", wod: nil, conditioning: nil),
                 localSave: failed ? .failed(.explained("视觉核对：模拟保存失败")) : .saved, phoneSync: .notRequested)
         }
+        if scenario.hasPrefix("strength-") {
+            let catalog = try MovementCatalog()
+            let back = catalog.movements.first { $0.chineseName == "后蹲" }!.id
+            let front = catalog.movements.first { $0.chineseName == "前蹲" }!.id
+            let deadlift = catalog.movements.first { $0.chineseName == "硬拉" }!.id
+            let backAbility = try AbilityRecord(id: AbilityRecordID(UUID()), movement: catalog.movement(id: back)!.definition,
+                performance: .strength(.oneRepMax(weight: Weight(value: 100, unit: .kg))), performedOn: nil, enteredOn: day)
+            let frontAbility = try AbilityRecord(id: AbilityRecordID(UUID()), movement: catalog.movement(id: front)!.definition,
+                performance: .strength(.repetitions(weight: Weight(value: 70, unit: .kg), count: RepetitionCount(5))), performedOn: nil, enteredOn: day)
+            let profile = try AbilityProfile(records: [backAbility, frontAbility], selections: [backAbility, frontAbility].map {
+                AbilitySelection(key: $0.key, current: .selected($0.id))
+            }, deletedRecordIDs: [])
+            let content = TrainingContent(strengthAndSkill: TrainingSection(text: "后蹲 5x5 @80kg\n前蹲 3x3 @75%\n硬拉 3x5 @90kg", unitStatus: .explicitInText, defaultWeightUnit: .kg),
+                                          wod: plan.content.wod, conditioning: plan.content.conditioning)
+            let entries = try [(back, 80, 5, 5), (front, 85, 3, 3), (deadlift, 90, 5, 3)].map {
+                try StrengthLogEntry(movement: $0.0, weight: Weight(value: Decimal($0.1), unit: .kg), repetitions: RepetitionCount($0.2), sets: $0.3)
+            }
+            let log = try StrengthLog.confirm(entries: entries, profile: profile, previous: nil, at: Date())
+            let trainings = try (0..<6).map { offset in
+                let start = calendar.date(byAdding: .month, value: -offset, to: calendar.startOfDay(for: Date()))!
+                return try TrainingRecord(id: SessionID(UUID()), startedAt: start,
+                    conclusion: .ended(at: start.addingTimeInterval(1800), health: .notRequested),
+                    segments: [TimedSegment(part: .strengthAndSkill, interval: RecordedInterval(start: start, end: start.addingTimeInterval(1800)))],
+                    pauses: [], heartRate: HeartRateSeries(samples: [], gaps: []), activeEnergy: EstimatedActiveEnergy(kilocalories: nil, completeness: .missingSamples),
+                    startSnapshot: TrainingStartSnapshot(planID: plan.id, planVersion: plan.version, enteredOn: day, content: content, recommendations: recommendations),
+                    notes: TrainingNotes(strengthAndSkill: nil, wod: nil, conditioning: nil), localSave: .saved, phoneSync: .notRequested,
+                    strengthLog: scenario == "strength-editor" ? nil : log)
+            }
+            return LocalData(trainings: trainings, deletedTrainings: [], abilities: profile,
+                personalProfile: PersonalProfile(nickname: "视觉核对", birthMonth: nil, sex: nil, height: nil, bodyWeight: nil),
+                preparation: TrainingPreparation(draft: nil, pendingPlan: nil), retiredPlans: [], aiConsent: SettingsCoordinator.noConsent,
+                displayPreferences: DisplayPreferences(weightUnit: .kg))
+        }
         return try LocalData(trainings: scenario == "empty" ? [] : scenario == "energy" ? [record(hour: 9)] : [record(hour: 9), record(hour: 19, interrupted: true), record(hour: 12, failed: true)],
             deletedTrainings: [], abilities: scenario == "empty" ? AbilityProfile(records: [], selections: [], deletedRecordIDs: []) : abilities,
             personalProfile: PersonalProfile(nickname: scenario == "empty" ? nil : "视觉核对", birthMonth: nil, sex: nil, height: nil, bodyWeight: nil),

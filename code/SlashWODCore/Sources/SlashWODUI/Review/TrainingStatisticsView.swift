@@ -5,6 +5,7 @@ public struct TrainingStatisticsView: View {
     @Environment(\.dynamicTypeSize) private var size
     @Environment(\.colorScheme) private var scheme
     private let records: [TrainingRecord]
+    private let strengthRepository: (any TrainingReviewRepository)?
     private let calendar: Calendar
     private let catalog: MovementCatalog?
     private let onDelete: ((TrainingRecord) async throws -> Void)?
@@ -13,8 +14,9 @@ public struct TrainingStatisticsView: View {
     @State private var displayedMonth: Date
 
     public init(records: [TrainingRecord], calendar: Calendar, initialDate: Date,
-                catalog: MovementCatalog?, currentRecord: ((SessionID) -> TrainingRecord?)? = nil, onDelete: ((TrainingRecord) async throws -> Void)? = nil, onNotes: @escaping (TrainingRecord) -> Void) {
+                catalog: MovementCatalog?, strengthRepository: (any TrainingReviewRepository)? = nil, currentRecord: ((SessionID) -> TrainingRecord?)? = nil, onDelete: ((TrainingRecord) async throws -> Void)? = nil, onNotes: @escaping (TrainingRecord) -> Void) {
         self.records = records; self.calendar = calendar; self.catalog = catalog; self.onNotes = onNotes; self.onDelete = onDelete; self.currentRecord = currentRecord
+        self.strengthRepository = strengthRepository
         _displayedMonth = State(initialValue: initialDate)
     }
     public var body: some View {
@@ -43,6 +45,10 @@ public struct TrainingStatisticsView: View {
                         .frame(maxWidth: .infinity)
                 }
                 WODTypeCard(counts: value.wodTypeCounts)
+                if let month = try? YearMonth(year: calendar.component(.year, from: displayedMonth), month: calendar.component(.month, from: displayedMonth)) {
+                    RelativeVolumeStatisticsCard(records: records, month: month, calendar: calendar, catalog: catalog)
+                        .id("relative-volume-statistics")
+                }
             case .failure:
                 ReviewNotice("统计暂不可用，未将读取失败显示为 0。请重新打开统计页。")
             }
@@ -86,14 +92,14 @@ public struct TrainingStatisticsView: View {
            let next = calendar.date(byAdding: .month, value: offset, to: start) { displayedMonth = next }
     }
     private func detail(_ record: TrainingRecord) -> some View {
-        TrainingDetailView(record: record, calendar: calendar, catalog: catalog,
+        TrainingDetailView(record: record, calendar: calendar, catalog: catalog, strengthRepository: strengthRepository,
                            currentRecord: currentRecord, onDelete: onDelete, onNotes: onNotes)
     }
     @ViewBuilder private func dayDestination(_ day: CalendarDay, entries: [TrainingRecord]) -> some View {
         if entries.count == 1, let record = entries.first { detail(record) }
         else {
             TrainingDayListView(day: day, records: entries, calendar: calendar,
-                                catalog: catalog, currentRecord: currentRecord, onDelete: onDelete, onNotes: onNotes)
+                                catalog: catalog, strengthRepository: strengthRepository, currentRecord: currentRecord, onDelete: onDelete, onNotes: onNotes)
         }
     }
     @ViewBuilder private func calendarCard(_ value: MonthlyStatistics) -> some View {
@@ -252,14 +258,16 @@ public struct TrainingDayListView: View {
     private var visibleRecords: [TrainingRecord] { records.filter { !removed.contains($0.id) } }
     private let day: CalendarDay
     private let records: [TrainingRecord]
+    private let strengthRepository: (any TrainingReviewRepository)?
     private let calendar: Calendar
     private let catalog: MovementCatalog?
     private let onDelete: ((TrainingRecord) async throws -> Void)?
     private let onNotes: (TrainingRecord) -> Void
     private let currentRecord: ((SessionID) -> TrainingRecord?)?
     public init(day: CalendarDay, records: [TrainingRecord], calendar: Calendar,
-                catalog: MovementCatalog?, currentRecord: ((SessionID) -> TrainingRecord?)? = nil, onDelete: ((TrainingRecord) async throws -> Void)? = nil, onNotes: @escaping (TrainingRecord) -> Void) {
+                catalog: MovementCatalog?, strengthRepository: (any TrainingReviewRepository)? = nil, currentRecord: ((SessionID) -> TrainingRecord?)? = nil, onDelete: ((TrainingRecord) async throws -> Void)? = nil, onNotes: @escaping (TrainingRecord) -> Void) {
         self.day = day; self.records = records; self.calendar = calendar; self.catalog = catalog; self.onNotes = onNotes; self.onDelete = onDelete; self.currentRecord = currentRecord
+        self.strengthRepository = strengthRepository
     }
     private var dayTitle: String {
         guard let date = calendar.date(from: DateComponents(year: day.year, month: day.month, day: day.day)) else { return ReviewText.day(day) }
@@ -289,7 +297,7 @@ public struct TrainingDayListView: View {
             }
             ForEach(visibleRecords, id: \.id) { record in
                 NavigationLink {
-                    TrainingDetailView(record: record, calendar: calendar, catalog: catalog, currentRecord: currentRecord,
+                    TrainingDetailView(record: record, calendar: calendar, catalog: catalog, strengthRepository: strengthRepository, currentRecord: currentRecord,
                         onDelete: onDelete.map { action in { record in
                             try await action(record)
                             removed.insert(record.id)

@@ -70,7 +70,8 @@ import Testing
         #expect(result.movements.first { $0.movement == back }?.value == 3)
         #expect(result.exceedsReference && result.usesEstimatedReference)
         #expect(result.excludedMovements == [deadlift])
-        #expect(RelativeVolume.formatted(try #require(result.total)).hasSuffix("5"))
+        #expect(result.movements.map(\.movement) == [front, back])
+        #expect(RelativeVolume.formatted(try #require(result.total)) == Decimal(string: "27.5")!.formatted(.number.precision(.fractionLength(1))))
         #expect(try RelativeVolume.calculate(log([entry(deadlift)], empty)).total == nil)
     }
 
@@ -134,6 +135,17 @@ import Testing
         }
     }
 
+    @Test("趋势跨年保持六个月与开始月归属，有数据按动作降序")
+    func trendAcrossYear() throws {
+        let value = try log([entry(back)], profile([ability(back, 100)]))
+        let a = try StatsFixture.record(start: StatsFixture.date(30, 23, 50))
+            .deliveryCopy(localSave: .saved, phoneSync: .notRequested, strengthLog: .some(value))
+        let trend = try TrainingStatistics.relativeVolumeTrend(records: [a], through: YearMonth(year: 2027, month: 2), calendar: StatsFixture.calendar)
+        #expect(trend.map { $0.month.month } == [9, 10, 11, 12, 1, 2])
+        #expect(trend.first?.total == 20)
+        #expect(trend.dropFirst().allSatisfy { $0.total == nil })
+    }
+
     @Test("预填常见组次写法", arguments: ["5x5", "5×5", "5*5", "5 x 5", "5 sets of 5", "5-5-5-5-5"])
     func prefillSets(_ notation: String) throws {
         let rows = try parse("后蹲 \(notation) @80kg")
@@ -155,7 +167,11 @@ import Testing
         let ladder = try parse("后蹲 5-3-1 @80kg")
         #expect(ladder.map(\.repetitions) == ["5", "3", "1"] && ladder.allSatisfy { $0.sets == "1" })
         #expect(try parse("深蹲 5x5 @80kg").first?.movement == nil)
+        #expect(try parse("后蹲 + 硬拉 5x5 @80kg").first?.movement == nil)
+        #expect(try parse("后蹲 5-3-5 @80kg").map(\.sets) == ["2", "1"])
         #expect(try parse("后蹲 5x5 80", unit: nil).first?.unit == nil)
+        let mixed = try parse("后蹲 5x5 80lb\n前蹲 5x5 80", unit: .kg)
+        #expect(mixed.map(\.unit) == [.lb, .kg])
         #expect(try parse("后蹲 5x5 @75%").first?.amount == "")
         let row = try #require(parse("后蹲 5x5 @75%", p: profile([ability(back, 100)])).first)
         #expect(row.amount == "75" && row.unit == .kg && row.notice == "按百分比换算，请核对")

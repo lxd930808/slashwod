@@ -24,7 +24,7 @@ import SlashWODWorkout
     static var visualAuditScenario: String? {
         #if DEBUG && targetEnvironment(simulator)
         let value = ProcessInfo.processInfo.environment["SLASHWOD_VISUAL_AUDIT"]
-        return ["empty", "populated", "pending", "capture", "abilities", "abilities-ai", "energy", "live", "live-paused", "advice-failed", "parsing"].contains(value ?? "") ? value : nil
+        return ["empty", "populated", "pending", "capture", "abilities", "abilities-ai", "energy", "live", "live-paused", "advice-failed", "parsing", "strength-detail", "strength-editor", "strength-statistics"].contains(value ?? "") ? value : nil
         #else
         return nil
         #endif

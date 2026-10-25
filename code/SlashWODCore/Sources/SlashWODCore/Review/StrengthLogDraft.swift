@@ -35,17 +35,22 @@ public struct LocalStrengthLogParser: Sendable {
 
     public func parse(_ section: TrainingSection, profile: AbilityProfile) throws -> [StrengthLogDraftRow] {
         try section.text.components(separatedBy: .newlines).flatMap { line -> [StrengthLogDraftRow] in
-            let matches = catalog.movements.filter { $0.capability == .strength }.compactMap { movement -> (CatalogMovement, Int)? in
-                let length = (movement.aliases + [movement.chineseName, movement.englishName]).filter { alias in
+            let matches = catalog.movements.filter { $0.capability == .strength }.flatMap { movement in
+                (movement.aliases + [movement.chineseName, movement.englishName]).compactMap { alias -> (MovementID, NSRange)? in
                     let escaped = NSRegularExpression.escapedPattern(for: alias)
                     let bounded = alias.first?.isASCII == true ? "(?<![a-z])" + escaped + "(?![a-z])" : escaped
-                    return line.range(of: bounded, options: [.regularExpression, .caseInsensitive]) != nil
-                }.map(\.count).max()
-                return length.map { (movement, $0) }
+                    guard let range = line.range(of: bounded, options: [.regularExpression, .caseInsensitive]) else { return nil }
+                    return (movement.id, NSRange(range, in: line))
+                }
             }
-            guard let longest = matches.map({ $0.1 }).max() else { return [] }
-            let candidates = matches.filter { $0.1 == longest }
-            let movement = candidates.count == 1 ? candidates[0].0.id : nil
+            // “高翻”内的“翻”不另算动作；不同位置的多个动作或同名歧义必须让用户选择。
+            let candidates = Set(matches.filter { match in
+                !matches.contains { other in
+                    other.1.length > match.1.length && NSIntersectionRange(other.1, match.1) == match.1
+                }
+            }.map { $0.0 })
+            guard !candidates.isEmpty else { return [] }
+            let movement = candidates.count == 1 ? candidates.first : nil
             var remaining = line
             var counts: [(Int, Int)] = []
             if let match = capture(#"(\d+)\s*(?:[x×*]|sets?\s+of)\s*(\d+)"#, in: line),

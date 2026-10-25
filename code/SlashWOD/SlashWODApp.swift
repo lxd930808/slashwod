@@ -36,38 +36,15 @@ private struct RootView: View {
     var body: some View {
         Group {
             if let services, let catalog {
-                TabView(selection: $selectedTab) {
-                    Tab("今日", systemImage: "bolt", value: AppTab.today) {
-                        NavigationStack {
-                            CaptureEntryView(services: services, catalog: catalog, calendar: calendar)
-                                .safeAreaInset(edge: .bottom) { designTabs }
-                        }.toolbar(.hidden, for: .tabBar)
-                    }
-                    Tab("统计", systemImage: "calendar", value: AppTab.statistics) {
-                        NavigationStack {
-                            TrainingStatisticsView(records: services.repository.snapshot().contents.trainings.filter { $0.localSave == .saved },
-                                calendar: calendar, initialDate: Date(), catalog: catalog,
-                                currentRecord: { id in services.repository.snapshot().contents.trainings.first { $0.id == id } },
-                                onDelete: { record in
-                                    do { try await services.health.deleteTraining(record.id) }
-                                    catch {
-                                        // 本地已删但健康状态提交失败时，离开详情，墓碑仍显示待处理。
-                                        if services.repository.snapshot().contents.trainings.contains(where: { $0.id == record.id }) { throw error }
-                                    }
-                                    deletionResult = DeletionResultRoute(id: record.id)
-                                }) { record in
-                                    notesRoute = NotesRoute(record: record, services: services, catalog: catalog, enteredOn: today)
-                                }
-                                .safeAreaInset(edge: .bottom) { designTabs }
-                        }.toolbar(.hidden, for: .tabBar)
-                    }
-                    Tab("我的", systemImage: "person", value: AppTab.profile) {
-                        NavigationStack {
-                            AbilityProfileView(services: services, catalog: catalog, enteredOn: today)
-                                .safeAreaInset(edge: .bottom) { designTabs }
-                        }.toolbar(.hidden, for: .tabBar)
-                    }
+                #if DEBUG && targetEnvironment(simulator)
+                if let scenario = CaptureServices.visualAuditScenario, scenario.hasPrefix("strength-") {
+                    strengthAudit(scenario, services: services, catalog: catalog)
+                } else {
+                    mainTabs(services: services, catalog: catalog)
                 }
+                #else
+                mainTabs(services: services, catalog: catalog)
+                #endif
             } else {
                 ReviewPage {
                     if let failure { ReviewNotice(failure); Button("重试打开") { load() } }
@@ -97,6 +74,67 @@ private struct RootView: View {
                 }
         }
     }
+    private func mainTabs(services: CaptureServices, catalog: MovementCatalog) -> some View {
+                TabView(selection: $selectedTab) {
+                    Tab("今日", systemImage: "bolt", value: AppTab.today) {
+                        NavigationStack {
+                            CaptureEntryView(services: services, catalog: catalog, calendar: calendar)
+                                .safeAreaInset(edge: .bottom) { designTabs }
+                        }.toolbar(.hidden, for: .tabBar)
+                    }
+                    Tab("统计", systemImage: "calendar", value: AppTab.statistics) {
+                        NavigationStack {
+                            TrainingStatisticsView(records: services.repository.snapshot().contents.trainings.filter { $0.localSave == .saved },
+                                calendar: calendar, initialDate: Date(), catalog: catalog, strengthRepository: services.repository,
+                                currentRecord: { id in services.repository.snapshot().contents.trainings.first { $0.id == id } },
+                                onDelete: { record in
+                                    do { try await services.health.deleteTraining(record.id) }
+                                    catch {
+                                        // 本地已删但健康状态提交失败时，离开详情，墓碑仍显示待处理。
+                                        if services.repository.snapshot().contents.trainings.contains(where: { $0.id == record.id }) { throw error }
+                                    }
+                                    deletionResult = DeletionResultRoute(id: record.id)
+                                }) { record in
+                                    notesRoute = NotesRoute(record: record, services: services, catalog: catalog, enteredOn: today)
+                                }
+                                .safeAreaInset(edge: .bottom) { designTabs }
+                        }.toolbar(.hidden, for: .tabBar)
+                    }
+                    Tab("我的", systemImage: "person", value: AppTab.profile) {
+                        NavigationStack {
+                            AbilityProfileView(services: services, catalog: catalog, enteredOn: today)
+                                .safeAreaInset(edge: .bottom) { designTabs }
+                        }.toolbar(.hidden, for: .tabBar)
+                    }
+                }
+    }
+    #if DEBUG && targetEnvironment(simulator)
+    @ViewBuilder private func strengthAudit(_ scenario: String, services: CaptureServices, catalog: MovementCatalog) -> some View {
+        let records = services.repository.snapshot().contents.trainings
+        if let record = records.first {
+            switch scenario {
+            case "strength-editor":
+                StrengthLogEditorView(record: record, repository: services.repository, catalog: catalog)
+            case "strength-detail":
+                NavigationStack {
+                    ScrollViewReader { proxy in
+                        TrainingDetailView(record: record, calendar: calendar, catalog: catalog, strengthRepository: services.repository,
+                            currentRecord: { id in services.repository.snapshot().contents.trainings.first { $0.id == id } }, onNotes: { _ in })
+                            .task { proxy.scrollTo("strength-volume", anchor: .top) }
+                    }
+                }
+            default:
+                NavigationStack {
+                    ScrollViewReader { proxy in
+                        TrainingStatisticsView(records: records, calendar: calendar, initialDate: Date(), catalog: catalog,
+                            strengthRepository: services.repository, onNotes: { _ in })
+                            .task { proxy.scrollTo("relative-volume-statistics", anchor: .top) }
+                    }
+                }
+            }
+        }
+    }
+    #endif
     private var designTabs: some View {
         HStack(spacing: 0) {
             tab("今日", icon: "bolt", value: .today)

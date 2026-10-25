@@ -57,7 +57,10 @@ import Testing
     func backupAndDeletion() throws {
         let repository = try PFixture.repository(PFixture.fake())
         try repository.stage(PFixture.record())
-        let value = try log()
+        let base = try log()
+        let front = try #require(MovementCatalog().movements.first { $0.chineseName == "前蹲" })
+        let missing = try StrengthLogEntry(movement: front.id, weight: Weight(value: 100, unit: .lb), repetitions: RepetitionCount(5), sets: 3)
+        let value = try StrengthLog(entries: base.entries + [missing], references: base.references, confirmedAt: base.confirmedAt)
         #expect(throws: PersistenceError.invalidSaveState) { try repository.saveStrengthLog(value, for: PFixture.id, expecting: nil) }
         try repository.retry(id: PFixture.id)
         let saved = try repository.saveStrengthLog(value, for: PFixture.id, expecting: nil)
