@@ -53,7 +53,7 @@ public struct LocalStrengthLogParser: Sendable {
             let movement = candidates.count == 1 ? candidates.first : nil
             var remaining = line
             var counts: [(Int, Int)] = []
-            if let match = capture(#"(\d+)\s*(?:[x×*]|sets?\s+of)\s*(\d+)"#, in: line),
+            if let match = capture(#"(\d+)\s*(?:组\s*[x×*]?|[x×*]|sets?\s+of)\s*(\d+)\s*次?"#, in: line),
                let sets = Int(match[1]), let reps = Int(match[2]), sets > 0, reps > 0 {
                 counts = [(reps, sets)]; remaining = remaining.replacingOccurrences(of: match[0], with: "")
             } else if let match = capture(#"\d+(?:\s*-\s*\d+)+"#, in: line) {
@@ -70,7 +70,7 @@ public struct LocalStrengthLogParser: Sendable {
             var amount = ""
             var unit: WeightUnit?
             var notice: String?
-            if let percent = capture(#"@\s*(\d+(?:\.\d+)?)\s*%"#, in: remaining),
+            if let percent = capture(#"(?:@\s*)?(?<![\d.])(\d+(?:\.\d+)?)\s*%"#, in: remaining),
                let value = Decimal(string: percent[1]), value > 0 {
                 if let movement, let reference = try OneRepMaxResolver.resolve(movement, profile: profile) {
                     var weight = reference.weight.value * value / 100

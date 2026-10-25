@@ -30,9 +30,9 @@ enum PFixture {
 
     static func record(id: SessionID = id, status: LocalSaveStatus = .notSaved,
                        conclusion: TrainingConclusion = .ended(at: end, health: .retryPending(.unknown)),
-                       rounds: [TrainingRound]? = nil) throws -> TrainingRecord {
+                       rounds: [TrainingRound]? = nil, part: TrainingPart = .wod) throws -> TrainingRecord {
         try TrainingRecord(id: id, startedAt: start, conclusion: conclusion,
-            segments: [TimedSegment(part: .wod, interval: RecordedInterval(start: start, end: conclusion.recordedThrough))],
+            segments: [TimedSegment(part: part, interval: RecordedInterval(start: start, end: conclusion.recordedThrough))],
             pauses: [ActivePause(interval: RecordedInterval(start: start.addingTimeInterval(20), end: start.addingTimeInterval(50)))],
             heartRate: HeartRateSeries(samples: [HeartRateSample(timestamp: start, beatsPerMinute: 120)],
                 gaps: [HeartRateGap(interval: RecordedInterval(start: start.addingTimeInterval(50), end: start.addingTimeInterval(60)))]),

@@ -112,7 +112,7 @@ import Observation
     public func saveStrengthLog(_ log: StrengthLog?, for id: SessionID, expecting: StrengthLog?) throws -> TrainingRecord {
         let original = try find(id)
         guard original.localSave == .saved,
-              !original.startSnapshot.content.strengthAndSkill.text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else {
+              original.hasStrengthAndSkillSegment else {
             throw PersistenceError.invalidSaveState
         }
         guard original.strengthLog == expecting else { throw PersistenceError.concurrentModification }

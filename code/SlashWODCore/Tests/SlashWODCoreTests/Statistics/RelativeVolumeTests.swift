@@ -113,9 +113,15 @@ import Testing
         let snapshot = TrainingStartSnapshot(planID: Fixture.snapshot.planID, planVersion: Fixture.snapshot.planVersion,
             enteredOn: Fixture.snapshot.enteredOn, content: content, recommendations: Fixture.snapshot.recommendations)
         let value = try log([entry(back)], profile([ability(back, 100)]))
-        let a = try StatsFixture.record(id: 51, start: StatsFixture.date(30, 23, 50), snapshot: snapshot)
+        let start = StatsFixture.date(30, 23, 50)
+        let a = try StatsFixture.record(id: 51, start: start,
+            segments: [TimedSegment(part: .strengthAndSkill, interval: StatsFixture.interval(0, 1800, base: start))], snapshot: snapshot)
             .deliveryCopy(localSave: .saved, phoneSync: .notRequested, strengthLog: .some(value))
-        let b = try StatsFixture.record(id: 52, snapshot: snapshot)
+        let b = try StatsFixture.record(id: 52,
+            segments: [TimedSegment(part: .strengthAndSkill, interval: StatsFixture.interval(0, 1800))], snapshot: snapshot)
+        let skipped = try StatsFixture.record(id: 56, snapshot: snapshot)
+        let skippedWithLog = try StatsFixture.record(id: 57, snapshot: snapshot)
+            .deliveryCopy(localSave: .saved, phoneSync: .notRequested, strengthLog: .some(value))
         let noSegments = try StatsFixture.record(id: 53, segments: [], snapshot: snapshot)
             .deliveryCopy(localSave: .saved, phoneSync: .notRequested, strengthLog: .some(value))
         // 用明确的空力量快照验证 WOD 不计入。
@@ -123,7 +129,7 @@ import Testing
         let wodSnapshot = TrainingStartSnapshot(planID: snapshot.planID, planVersion: snapshot.planVersion, enteredOn: snapshot.enteredOn,
             content: wodContent, recommendations: snapshot.recommendations)
         let onlyWod = try StatsFixture.record(id: 55, snapshot: wodSnapshot).deliveryCopy(localSave: .saved, phoneSync: .notRequested, strengthLog: .some(value))
-        let trend = try TrainingStatistics.relativeVolumeTrend(records: [a, a, b, noSegments, onlyWod], through: StatsFixture.month, calendar: StatsFixture.calendar)
+        let trend = try TrainingStatistics.relativeVolumeTrend(records: [a, a, b, noSegments, onlyWod, skipped, skippedWithLog], through: StatsFixture.month, calendar: StatsFixture.calendar)
         #expect(trend.count == 6 && trend.first?.month.month == 4)
         #expect(trend.dropLast().allSatisfy { $0.total == nil })
         #expect(trend.last?.total == 20 && trend.last?.trainingCount == 2 && trend.last?.confirmedCount == 1)
@@ -138,7 +144,9 @@ import Testing
     @Test("趋势跨年保持六个月与开始月归属，有数据按动作降序")
     func trendAcrossYear() throws {
         let value = try log([entry(back)], profile([ability(back, 100)]))
-        let a = try StatsFixture.record(start: StatsFixture.date(30, 23, 50))
+        let start = StatsFixture.date(30, 23, 50)
+        let a = try StatsFixture.record(start: start,
+            segments: [TimedSegment(part: .strengthAndSkill, interval: StatsFixture.interval(0, 1800, base: start))])
             .deliveryCopy(localSave: .saved, phoneSync: .notRequested, strengthLog: .some(value))
         let trend = try TrainingStatistics.relativeVolumeTrend(records: [a], through: YearMonth(year: 2027, month: 2), calendar: StatsFixture.calendar)
         #expect(trend.map { $0.month.month } == [9, 10, 11, 12, 1, 2])
@@ -146,7 +154,7 @@ import Testing
         #expect(trend.dropFirst().allSatisfy { $0.total == nil })
     }
 
-    @Test("预填常见组次写法", arguments: ["5x5", "5×5", "5*5", "5 x 5", "5 sets of 5", "5-5-5-5-5"])
+    @Test("预填常见组次写法", arguments: ["5x5", "5×5", "5*5", "5 x 5", "5 sets of 5", "5-5-5-5-5", "5组×5次", "5组5次", "5 组 x 5 次", "5×5次"])
     func prefillSets(_ notation: String) throws {
         let rows = try parse("后蹲 \(notation) @80kg")
         #expect(rows.count == 1)
@@ -162,6 +170,15 @@ import Testing
         #expect(row.amount == "80")
         #expect(row.unit == (["@80kg", "80 kg", "80公斤"].contains(text) ? .kg : .lb))
     }
+    @Test("百分比有无@均使用参考换算；缺参考不当成重量", arguments: ["@75%", "75%", "75 %"])
+    func prefillPercent(_ notation: String) throws {
+        let text = "后蹲 5x5 \(notation)"
+        let row = try #require(parse(text, p: profile([ability(back, 100)])).first)
+        #expect(row.amount == "75" && row.unit == .kg && row.notice == "按百分比换算，请核对")
+        let missing = try #require(parse(text).first)
+        #expect(missing.amount.isEmpty && missing.unit == nil)
+    }
+
     @Test("阶梯拆行、歧义不选动作、缺单位留空、百分比需1RM、非力量与无组次忽略")
     func prefillEdgeCases() throws {
         let ladder = try parse("后蹲 5-3-1 @80kg")

@@ -117,7 +117,7 @@ public struct TrainingDetailView: View {
                 ReviewNotice("统计暂不可用，原始记录仍保留。未用 0 替代缺失结果。")
             }
             if !exporting, record.localSave == .saved,
-               !record.startSnapshot.content.strengthAndSkill.text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
+               record.hasStrengthAndSkillSegment {
                 ReviewCard {
                     Text("力量／技巧 · 相对容量").font(.headline)
                     if let log = record.strengthLog {

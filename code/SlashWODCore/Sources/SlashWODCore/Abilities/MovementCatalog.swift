@@ -23,15 +23,21 @@ public struct MovementCatalog: Sendable {
     public let movements: [CatalogMovement]
 
     public init() throws {
+        movements = try Self.builtInMovements.get()
+    }
+
+    /// Swift 的静态初始化只执行一次；成功目录及加载失败都保留，调用方仍通过 init 抛错。
+    private static let builtInMovements: Result<[CatalogMovement], any Error> = Result {
         #if SWIFT_PACKAGE
         guard let url = Bundle.module.url(forResource: "movements", withExtension: "json") else {
             throw ContractError.invalidValue("missing built-in movement catalog")
         }
-        movements = try JSONDecoder().decode([CatalogMovement].self, from: Data(contentsOf: url))
+        let movements = try JSONDecoder().decode([CatalogMovement].self, from: Data(contentsOf: url))
         guard movements.count == 128, Set(movements.map(\.id)).count == movements.count,
               Set(movements.map(\.sourceNumber)).count == movements.count else {
             throw ContractError.invalidValue("invalid built-in movement catalog")
         }
+        return movements
         #else
         // 独立契约编译探针没有资源包；实际应用必须链接 Swift Package，禁止静默加载空库。
         throw ContractError.invalidValue("movement catalog requires Swift Package resources")

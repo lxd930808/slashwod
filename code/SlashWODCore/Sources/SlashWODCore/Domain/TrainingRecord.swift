@@ -290,6 +290,8 @@ public struct TrainingRecord: Codable, Equatable, Sendable {
             strengthLog: c.decodeIfPresent(StrengthLog.self, forKey: .strengthLog)
         )
     }
+    /// 相对容量核对与统计只针对实际记录了力量／技巧分段的训练。
+    public var hasStrengthAndSkillSegment: Bool { segments.contains { $0.part == .strengthAndSkill } }
     public var endedAt: Date? { conclusion.endedAt }
     public var recordedThrough: Date { conclusion.recordedThrough }
     public var healthWrite: HealthWriteStatus { conclusion.healthWrite }

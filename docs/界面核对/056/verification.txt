@@ -1,4 +1,18 @@
 056 验证原文摘要，2026-10-25
+
+审查修正后复验：./code/scripts/check.sh 全部通过
+Test run with 55 tests in 10 suites passed after 0.096 seconds.
+Test run with 98 tests in 13 suites passed after 13.654 seconds.
+Test run with 22 tests in 3 suites passed after 0.005 seconds.
+Test run with 140 tests in 16 suites passed after 0.245 seconds.
+Test run with 277 tests in 29 suites passed after 12.274 seconds.
+iOS：** BUILD SUCCEEDED **
+watchOS：** BUILD SUCCEEDED **
+✓ 自检全部通过：语义色检查、包测试、iOS 构建、watchOS 构建。
+合计592项（既有573 + 056新增19），056参数化场景46个。本轮未触发Jev计时失败。
+审查覆盖：静态目录缓存、实际力量分段资格/统计/详情、中文组次、无@百分比。
+
+以下为首轮交付检查历史：
 命令（仓库根）：./code/scripts/check.sh
 最终检查（源码与最后一次持久化测试补充后）：退出成功
 

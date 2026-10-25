@@ -18,7 +18,7 @@ import Testing
         let store = PFixture.fake()
         let repository = try PFixture.repository(store)
         let value = try log()
-        let record = try PFixture.record().deliveryCopy(localSave: .notSaved, phoneSync: .notRequested, strengthLog: .some(value))
+        let record = try PFixture.record(part: .strengthAndSkill).deliveryCopy(localSave: .notSaved, phoneSync: .notRequested, strengthLog: .some(value))
         try repository.stage(record)
         #expect(try repository.retry(id: record.id).strengthLog == value)
         try repository.saveNotes(TrainingNotes(strengthAndSkill: "补记", wod: nil, conditioning: nil), for: record.id, expecting: record.notes)
@@ -36,7 +36,7 @@ import Testing
     @Test("确认、乐观并发与写入失败原子性；nil清除且统计随之减少", arguments: [FaultInjectingDocumentStore.WriteOutcome.fail, .partialWrite])
     func saveAndClear(_ outcome: FaultInjectingDocumentStore.WriteOutcome) throws {
         let store = PFixture.fake(), repository = try PFixture.repository(store)
-        try repository.stage(PFixture.record()); let original = try repository.retry(id: PFixture.id)
+        try repository.stage(PFixture.record(part: .strengthAndSkill)); let original = try repository.retry(id: PFixture.id)
         let value = try log()
         store.writes = [outcome]
         #expect(throws: PersistenceError.self) { try repository.saveStrengthLog(value, for: original.id, expecting: nil) }
@@ -56,7 +56,7 @@ import Testing
     @Test("未保存的训练不能核对；备份导出恢复保留参考、缺失和原始单位，删除后不复活")
     func backupAndDeletion() throws {
         let repository = try PFixture.repository(PFixture.fake())
-        try repository.stage(PFixture.record())
+        try repository.stage(PFixture.record(part: .strengthAndSkill))
         let base = try log()
         let front = try #require(MovementCatalog().movements.first { $0.chineseName == "前蹲" })
         let missing = try StrengthLogEntry(movement: front.id, weight: Weight(value: 100, unit: .lb), repetitions: RepetitionCount(5), sets: 3)
@@ -74,12 +74,25 @@ import Testing
         #expect(target.snapshot().contents.trainings.isEmpty)
     }
 
+    @Test("跳过力量的训练即使课表有力量文字也不能核对", arguments: [TrainingPart.wod, .conditioning])
+    func skippedStrengthCannotBeConfirmed(_ part: TrainingPart) throws {
+        let repository = try PFixture.repository(PFixture.fake())
+        try repository.stage(PFixture.record(part: part))
+        let record = try repository.retry(id: PFixture.id)
+        #expect(!record.hasStrengthAndSkillSegment)
+        #expect(!record.startSnapshot.content.strengthAndSkill.text.isEmpty)
+        #expect(throws: PersistenceError.invalidSaveState) {
+            try repository.saveStrengthLog(log(), for: record.id, expecting: nil)
+        }
+        #expect(try repository.durableRecord(id: record.id)?.strengthLog == nil)
+    }
+
     @Test("Watch重交付与回执账本提交失败后恢复都保留手机核对；清除后不从Watch复活", arguments: [false, true])
     func redelivery(_ failReceipt: Bool) async throws {
         let repository = try PFixture.repository(PFixture.fake())
         let inbox = PFixture.fake()
         let receiver = try SyncReceiver(channel: .preparation, sessionID: PFixture.id, planVersion: PFixture.version, store: inbox)
-        let record = try PFixture.record(status: .saved)
+        let record = try PFixture.record(status: .saved, part: .strengthAndSkill)
         func packet() throws -> SyncPacket {
             SyncPacket(channel: .preparation, sequence: 1, message: try DeviceMessage(id: MessageID(UUID()), sessionID: record.id,
                 planVersion: PFixture.version, payload: .record(record)))

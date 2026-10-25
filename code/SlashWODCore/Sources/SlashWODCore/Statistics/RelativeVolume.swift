@@ -65,7 +65,7 @@ extension TrainingStatistics {
         // 沿用现有去重、冲突和有效分段口径。
         let source = try monthly(records: records, month: month, calendar: calendar)
         let included = source.recordsByDay.values.joined().filter {
-            !$0.segments.isEmpty && !$0.startSnapshot.content.strengthAndSkill.text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+            $0.hasStrengthAndSkillSegment
         }
         var values: [MovementID: Decimal] = [:]
         var excluded: Set<MovementID> = []
