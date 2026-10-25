@@ -1,0 +1,30 @@
+#!/bin/bash
+set -euo pipefail
+
+# 打包 iOS App（内嵌 watchOS App）并上传 App Store Connect，供 TestFlight 内部测试。
+# 依赖本机 Xcode 已登录的账号和钥匙串中的 Apple Distribution 证书；不提交外部 Beta 审核。
+# 构建号按时间生成，两端一致；不修改 project.yml 中的版本。
+CODE_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
+cd "$CODE_DIR"
+BUILD_NUMBER="${SLASHWOD_BUILD_NUMBER:-$(date +%Y%m%d%H%M)}"
+OUT_DIR="$CODE_DIR/DerivedData/testflight/$BUILD_NUMBER"
+ARCHIVE="$OUT_DIR/SlashWOD.xcarchive"
+mkdir -p "$OUT_DIR"
+
+printf '▶ 构建号 %s\n' "$BUILD_NUMBER"
+xcodegen generate > "$OUT_DIR/xcodegen.log"
+
+printf '▶ Archive（Release）\n'
+xcodebuild -project SlashWOD.xcodeproj -scheme SlashWOD -configuration Release \
+    -destination 'generic/platform=iOS' -archivePath "$ARCHIVE" \
+    -derivedDataPath DerivedData/testflight/build -allowProvisioningUpdates \
+    CURRENT_PROJECT_VERSION="$BUILD_NUMBER" archive > "$OUT_DIR/archive.log" 2>&1 \
+    || { tail -n 40 "$OUT_DIR/archive.log" >&2; exit 1; }
+
+printf '▶ 上传 App Store Connect\n'
+xcodebuild -exportArchive -archivePath "$ARCHIVE" -exportOptionsPlist Config/ExportOptions.plist \
+    -exportPath "$OUT_DIR/export" -allowProvisioningUpdates > "$OUT_DIR/upload.log" 2>&1 \
+    || { tail -n 40 "$OUT_DIR/upload.log" >&2; exit 1; }
+
+printf '✓ 已上传构建 %s（版本 %s）\n日志：%s\n' "$BUILD_NUMBER" \
+    "$(/usr/libexec/PlistBuddy -c 'Print :ApplicationProperties:CFBundleShortVersionString' "$ARCHIVE/Info.plist")" "$OUT_DIR"
