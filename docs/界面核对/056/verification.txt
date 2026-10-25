@@ -1,0 +1,38 @@
+056 验证原文摘要，2026-10-25
+命令（仓库根）：./code/scripts/check.sh
+最终检查（源码与最后一次持久化测试补充后）：退出成功
+
+▶ 1/4：语义色源码检查
+✓ 1/4：语义色源码检查
+▶ 2/4：macOS 核心包与组件单元测试
+✓ 2/4：macOS 核心包与组件单元测试
+Test run with 55 tests in 10 suites passed after 0.314 seconds.
+Test run with 97 tests in 13 suites passed after 13.106 seconds.
+Test run with 22 tests in 3 suites passed after 0.005 seconds.
+Test run with 139 tests in 16 suites passed after 0.609 seconds.
+Test run with 276 tests in 29 suites passed after 11.989 seconds.
+▶ 生成 Xcode 工程
+✓ 生成 Xcode 工程
+▶ 3/4：iOS App 构建
+✓ 3/4：iOS App 构建
+** BUILD SUCCEEDED **
+▶ 4/4：watchOS App 构建
+✓ 4/4：watchOS App 构建
+** BUILD SUCCEEDED **
+✓ 自检全部通过：语义色检查、包测试、iOS 构建、watchOS 构建。
+
+合计 589 项（既有573 + 新增16）；新增参数化实际场景34个。
+完整日志：code/DerivedData/check-logs/（被Git忽略；此处仅保留不含配置凭证的摘要）
+
+曾发生的既有 flaky：
+一次中间全量检查：
+Test bothStartBeforeEitherFinishesAndUseSameSources() failed after 1.003 seconds with 1 issue.
+Suite "053 第3轮并行、合并及降级" failed after 1.010 seconds with 1 issue.
+随后单独重跑：swift test --package-path code/SlashWODCore --filter JevHybridTests
+Test bothStartBeforeEitherFinishesAndUseSameSources() passed after 0.152 seconds.
+Suite "053 第3轮并行、合并及降级" passed after 0.152 seconds.
+Test run with 10 tests in 1 suite passed after 0.152 seconds.
+之后两次完整 check.sh 均通过，未改动无关 Jev 测试。
+
+iPhone 17 Pro / iOS 26.5 模拟器：已运行三个视觉入口，保存12张浅深色/大字号截图。
+未执行真实设备与真实同步/健康数据检查、完整UI点按交互/VoiceOver、TestFlight。
