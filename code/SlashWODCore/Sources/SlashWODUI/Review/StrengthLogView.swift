@@ -96,6 +96,8 @@ public struct StrengthLogEditorView: View {
                 ToolbarItem(placement: .confirmationAction) { Button("确认保存", action: save).disabled(prefill.rows.isEmpty) }
             }
         }
+        // 已授权时状态区起初为空，Form 不渲染空 Section，故自动识别由页面而非状态区触发。
+        .onAppear { if let settings { prefill.appear(authorized: StrengthLogAIStatus.authorized(settings)) } }
         .onDisappear { prefill.cancel() }
     }
 
@@ -130,9 +132,10 @@ private struct StrengthLogAIStatus: View {
     let prefill: StrengthLogPrefillCoordinator
     @ObservedObject var settings: SettingsCoordinator
     @State private var consentIssue: String?
-    private var authorized: Bool {
+    static func authorized(_ settings: SettingsCoordinator) -> Bool {
         settings.isEnabled && settings.consent.abilityParsing && !settings.needsServiceConfirmation
     }
+    private var authorized: Bool { Self.authorized(settings) }
     var body: some View {
         Section {
             if prefill.parsing { ProgressView("正在按补记识别…") }
@@ -164,7 +167,6 @@ private struct StrengthLogAIStatus: View {
             }
             if let consentIssue { Text(consentIssue) }
         }
-        .onAppear { prefill.appear(authorized: authorized) }
         .onChange(of: settings.isEnabled) { _, value in if !value { prefill.cancel() } }
         .onChange(of: settings.consent.abilityParsing) { _, value in if !value { prefill.cancel() } }
         .onChange(of: settings.needsServiceConfirmation) { _, value in if value { prefill.cancel() } }
