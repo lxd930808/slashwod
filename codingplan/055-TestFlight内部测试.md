@@ -49,3 +49,4 @@
 - 风险：百炼 API Key 在包内可被提取，只限内部测试员；对外分发前须改为网关方式（P-06、D-01）。053 有一项计时测试在高负载下偶发失败，建议另开小任务加宽时间窗口。
 - 下一步：内部测试员安装，按 054 记录验收 Apple 运动类型拆分。以后发新构建，在仓库根目录运行 `./code/scripts/testflight.sh`。
 - 相关提交：`release/055-testflight`，已合并本地 main，未推送。
+- 2026-10-26：两端 Info.plist 新增 `ITSAppUsesNonExemptEncryption = NO`（project.yml 维护）。依据：App 仅经系统 URLSession 使用 HTTPS，源码无 CryptoKit/CommonCrypto/Security 自有加密，无第三方运行期依赖；与用户在 App Store Connect 选择“不属于上述任意一种算法”一致。之后上传不再需要回答出口合规问题；若引入自有加密需重新评估。
