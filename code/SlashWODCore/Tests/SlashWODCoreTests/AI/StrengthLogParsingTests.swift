@@ -4,7 +4,7 @@ import Testing
 
 private let strengthConsent = AIConsent(courseParsing: false, abilityRecommendations: false, bodyInformation: false, providerModelTraining: false, abilityParsing: true)
 private let strengthNotes = "后蹲用了 70kg，最后一组只做了 3 个；硬拉降到 90"
-private let strengthCourse = "后蹲 5x5 @80kg\n硬拉 3x5 @100kg"
+private let strengthCourse = "后蹲 5x5 @80kg；硬拉 3x5 @100kg"
 private let strengthSection = TrainingSection(text: strengthCourse, unitStatus: .explicitInText, defaultWeightUnit: .kg)
 private func strengthInput() -> StrengthLogParseInput { .init(notes: strengthNotes, section: strengthSection) }
 private func strengthRequest() throws -> StrengthLogParseRequest { try .init(strengthInput(), aiEnabled: true, consent: strengthConsent) }

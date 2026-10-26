@@ -62,7 +62,7 @@ public struct LocalStrengthLogParser: Sendable {
 
     public func parse(_ section: TrainingSection, profile: AbilityProfile) throws -> [StrengthLogDraftRow] {
         let matchers = try Self.aliasMatchers.get()
-        return try section.text.components(separatedBy: .newlines).flatMap { line -> [StrengthLogDraftRow] in
+        return try section.text.components(separatedBy: CharacterSet.newlines.union(CharacterSet(charactersIn: ";；"))).flatMap { line -> [StrengthLogDraftRow] in
             let range = NSRange(line.startIndex..., in: line)
             let matches = matchers.compactMap { matcher -> (MovementID, NSRange)? in
                 guard let match = matcher.regex.firstMatch(in: line, range: range) else { return nil }
