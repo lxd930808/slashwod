@@ -74,7 +74,7 @@ public enum StrengthLogParseValidator {
         guard data.count <= 1_048_576,
               let root = try JSONSerialization.jsonObject(with: data) as? [String: Any],
               Set(root.keys) == ["rows"], let rows = root["rows"] as? [[String: Any]],
-              !rows.isEmpty, rows.count <= 100,
+              rows.count <= 100,
               rows.allSatisfy({ Set($0.keys) == ["movementIDs", "weight", "unit", "percent", "repetitions", "sets", "source", "quote"] }) else {
             throw AIOutputError.invalid("strength output fields")
         }

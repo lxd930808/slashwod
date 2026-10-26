@@ -8,6 +8,34 @@ import SlashWODWorkout
 /// Explicit simulator-only fixture; never reads the user's store or enables Watch/Health delivery.
 /// abilities-ai alone permits production AI after explicit in-app consent, using synthetic text.
 @MainActor enum VisualAuditFixture {
+    static func strengthGateway(scenario: String, grant: AIConsentGrant) -> (any AIGateway)? {
+        guard scenario.hasPrefix("strength-ai-") else { return nil }
+        let fake = FakeAIGateway(enabled: false, grant: grant, service: grant.service)
+        Task { @MainActor in
+            // Bounded, low-cost polling is only for the synthetic screenshot fixture.
+            for _ in 0..<300 {
+                if fake.sentCount > 0 { break }
+                try? await Task.sleep(for: .milliseconds(100))
+            }
+            guard fake.sentCount > 0 else { return }
+            if scenario == "strength-ai-loading" { try? await Task.sleep(for: .seconds(120)) }
+            if scenario != "strength-ai-result" { fake.complete(0, with: .failure(.offline)); return }
+            do {
+                let catalog = try MovementCatalog()
+                let back = catalog.movements.first { $0.chineseName == "后蹲" }!.id.rawValue
+                let front = catalog.movements.first { $0.chineseName == "前蹲" }!.id.rawValue
+                let rows: [[String: Any]] = [
+                    ["movementIDs": [back], "weight": 70, "unit": "kg", "percent": NSNull(), "repetitions": 5, "sets": 4,
+                     "source": "notes", "quote": "后蹲用了70kg，4组5次"],
+                    ["movementIDs": [front], "weight": NSNull(), "unit": NSNull(), "percent": 75, "repetitions": 3, "sets": 3,
+                     "source": "course", "quote": "前蹲 3x3 @75%"]
+                ]
+                fake.complete(0, with: .success(try JSONSerialization.data(withJSONObject: ["rows": rows])))
+            } catch { fake.complete(0, with: .failure(.invalidResponse)) }
+        }
+        return fake.gateway
+    }
+
     static func prepareLive(_ model: PhoneLiveWorkout, scenario: String, root: URL) throws {
         let fixture = try data(scenario: "pending")
         guard let pending = fixture.preparation.pendingPlan else { return }
@@ -111,8 +139,8 @@ import SlashWODWorkout
                     segments: [TimedSegment(part: .strengthAndSkill, interval: RecordedInterval(start: start, end: start.addingTimeInterval(1800)))],
                     pauses: [], heartRate: HeartRateSeries(samples: [], gaps: []), activeEnergy: EstimatedActiveEnergy(kilocalories: nil, completeness: .missingSamples),
                     startSnapshot: TrainingStartSnapshot(planID: plan.id, planVersion: plan.version, enteredOn: day, content: content, recommendations: recommendations),
-                    notes: TrainingNotes(strengthAndSkill: nil, wod: nil, conditioning: nil), localSave: .saved, phoneSync: .notRequested,
-                    strengthLog: scenario == "strength-editor" ? nil : log)
+                    notes: TrainingNotes(strengthAndSkill: scenario.hasPrefix("strength-ai-") ? "后蹲用了70kg，4组5次" : nil, wod: nil, conditioning: nil), localSave: .saved, phoneSync: .notRequested,
+                    strengthLog: scenario == "strength-editor" || scenario.hasPrefix("strength-ai-") ? nil : log)
             }
             return LocalData(trainings: trainings, deletedTrainings: [], abilities: profile,
                 personalProfile: PersonalProfile(nickname: "视觉核对", birthMonth: nil, sex: nil, height: nil, bodyWeight: nil),

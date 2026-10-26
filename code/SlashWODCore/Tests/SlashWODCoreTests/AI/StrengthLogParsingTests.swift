@@ -89,7 +89,13 @@ private func strengthRecord(notes: String? = strengthNotes) throws -> TrainingRe
         }
         var row = try strengthRow(); row.removeValue(forKey: "unit")
         #expect(throws: (any Error).self) { try StrengthLogParseValidator.validate(aiJSON(["rows": [row]]), request: strengthRequest()) }
-        #expect(throws: (any Error).self) { try StrengthLogParseValidator.validate(aiJSON(["rows": []]), request: strengthRequest()) }
+        #expect(try StrengthLogParseValidator.validate(aiJSON(["rows": []]), request: strengthRequest()).isEmpty)
+    }
+    @Test func notesOnlyChangeCountsAndCourseSuppliesWeight() throws {
+        let request = try StrengthLogParseRequest(.init(notes: "后蹲只做3组", section: strengthSection), aiEnabled: true, consent: strengthConsent)
+        let row = try strengthRow(weight: 80, sets: 3, quote: "后蹲只做3组")
+        let parsed = try StrengthLogParseValidator.validate(aiJSON(["rows": [row]]), request: request)
+        #expect(parsed[0].weight == 80 && parsed[0].source == .notes)
     }
     @Test func courseSourceAndAdjacentUnits() throws {
         var row = try strengthRow(weight: 100, unit: "kg", quote: "硬拉 3x5 @100kg")
@@ -102,12 +108,49 @@ private func strengthRecord(notes: String? = strengthNotes) throws -> TrainingRe
     }
 }
 
+@MainActor private final class IgnoringCancelStrengthGateway: AIGateway {
+    var isEnabled = true
+    var callbacks: [(Result<[ParsedStrengthLogRow], AIGatewayFailure>) -> Void] = []
+    var cancelled: [AIRequestID] = []
+    func setEnabled(_ enabled: Bool) { isEnabled = enabled }
+    func updateConsent(_ grant: AIConsentGrant, recommendationRevocation: AIRecommendationRevocationHandling) {}
+    func cancel(_ id: AIRequestID) { cancelled.append(id) }
+    func parseStrengthLog(_ input: StrengthLogParseInput, receive: @escaping @MainActor (Result<[ParsedStrengthLogRow], AIGatewayFailure>) -> Void) -> AIRequestID {
+        callbacks.append(receive); return AIRequestID()
+    }
+    func parse(sources: [WorkoutSource], receive: @escaping @MainActor (Result<WorkoutParseReview, AIGatewayFailure>) -> Void) -> AIRequestID { AIRequestID() }
+    func parseAbilities(sources: [AbilityTextSource], receive: @escaping @MainActor (Result<[AbilityTextCandidate], AIGatewayFailure>) -> Void) -> AIRequestID { AIRequestID() }
+    func recommend(_ input: AIAdviceInput, receive: @escaping @MainActor (Result<ValidatedAdvice, AIGatewayFailure>) -> Void) -> AIRequestID { AIRequestID() }
+}
+
 @Suite("AI 057 自动预填与取消") @MainActor struct AIStrengthLogCoordinatorTests {
+    // Do not add more yield-spin loops to the shared main actor (053 has a 100ms window).
+    // Conditions, not timing, are the assertion; sleeping yields CPU while waiting for delivery.
+    private func gatewayEventually(_ predicate: () -> Bool) async {
+        for _ in 0..<200 {
+            if predicate() { return }
+            try? await Task.sleep(for: .milliseconds(5))
+        }
+        Issue.record("Strength gateway did not reach expected boundary")
+    }
     func fake(enabled: Bool = true, consent: AIConsent = strengthConsent, service: AIServiceIdentity = .bailian) -> FakeAIGateway {
         .init(enabled: enabled, grant: .init(service: service, consent: consent))
     }
     func coordinator(_ fake: FakeAIGateway, record: TrainingRecord? = nil) throws -> StrengthLogPrefillCoordinator {
         try .init(record: record ?? strengthRecord(), profile: RelativeVolumeTests().empty, catalog: MovementCatalog(), gateway: fake.gateway)
+    }
+    @Test func viewGenerationDiscardsEvenNonCooperativeGateway() throws {
+        let gateway = IgnoringCancelStrengthGateway()
+        let model = try StrengthLogPrefillCoordinator(record: strengthRecord(), profile: RelativeVolumeTests().empty, catalog: MovementCatalog(), gateway: gateway)
+        let original = model.rows
+        model.appear(authorized: true); model.cancel()
+        #expect(gateway.cancelled.count == 1 && !model.parsing)
+        model.start(authorized: true)
+        let result = try StrengthLogParseValidator.validate(strengthOutput(), request: strengthRequest())
+        gateway.callbacks[0](.success(result))
+        #expect(model.rows == original && model.parsing && !model.completed)
+        gateway.callbacks[1](.success(result))
+        #expect(model.completed && model.rows.count == 3 && !model.parsing)
     }
     @Test func automaticSuccessAndMinimalRecordRequest() async throws {
         let fake = fake(), model = try coordinator(fake)

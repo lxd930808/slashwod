@@ -151,7 +151,9 @@ private struct StrengthLogAIStatus: View {
                 Text("可开启补记解析授权，按补记预填；当前使用本机课表预填。")
                 Text("仅发送力量／技巧补记、该部分课表、默认重量单位及公开力量动作目录，不发送能力档案或健康数据。")
                     .font(.footnote).foregroundStyle(.secondary)
+                #if os(iOS) || os(macOS)
                 NavigationLink("数据用途与留存详情") { AIDataDisclosureView() }
+                #endif
                 Button(settings.isEnabled ? "同意并识别" : "开启 AI 并同意识别") {
                     do {
                         try settings.setConsent(.abilityParsing, to: true)

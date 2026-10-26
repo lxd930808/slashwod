@@ -114,7 +114,7 @@ private struct RootView: View {
         let records = services.repository.snapshot().contents.trainings
         if let record = records.first {
             switch scenario {
-            case "strength-editor":
+            case "strength-editor", "strength-ai-loading", "strength-ai-result", "strength-ai-failure":
                 StrengthLogEditorView(record: record, repository: services.repository, catalog: catalog,
                     gateway: services.abilityGateway, settings: services.settings)
             case "strength-detail":
