@@ -146,6 +146,8 @@ swift test --disable-sandbox --package-path code/SlashWODCore
 
 ## T10 提示词与输出校验
 
+057 补充：[parse-strength-log.zh.txt](Prompts/parse-strength-log.zh.txt) / 独立 Schema 按力量补记优先、课表补齐生成实际完成草稿，仍复用下述唯一占位符与独立 user JSON 规则。沿用 abilityParsing，不改 scopeVersion；只上传力量部分的补记、课表、默认单位与力量目录，百分比/1RM仅本机计算。详情首次打开核对页时自动识别，已编辑内容不被晚到结果覆盖；失败或无授权保留本机预填。评估见 [057](Fixtures/Evaluations/strength-log-057/README.md)，Debug模拟器场景及未执行截图说明见 [视觉核对](../docs/界面核对/057/README.md)。
+
 实现位于 [Core/AI](SlashWODCore/Sources/SlashWODCore/AI)，沿用 T02 的 `TrainingSection`、`CourseUnitStatus`、`UsedMaterial`、`RecommendationBasis` 与 `RecommendationSet`，没有另一套依据校验或本地重量公式。两个独立提示词是 [parse-workout.zh.txt](Prompts/parse-workout.zh.txt) 与 [advice.zh.txt](Prompts/advice.zh.txt)，当前均为 v1.0.0；能力描述解析未在本任务新增。输出 schema v1 与领域持久化 v1 是不同协议，不更改领域 Codable 兼容性。
 
 ### 文件加载和变量注入（定稿）
