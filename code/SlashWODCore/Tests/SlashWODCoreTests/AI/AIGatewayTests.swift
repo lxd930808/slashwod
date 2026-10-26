@@ -46,7 +46,7 @@ struct AIGatewayTests {
                 let payload = try #require(JSONSerialization.jsonObject(with: JSONEncoder().encode(request)) as? [String: Any])
                 #expect(Set(payload.keys) == ["sources", "movements"])
                 fake.complete(index, with: .success(try aiJSON(try #require(raw["parseOutput"]))))
-            case .abilities: Issue.record("Unexpected ability request")
+            case .abilities, .strengthLog: Issue.record("Unexpected text parsing request")
             case .advice(let request):
                 #expect(consent.abilityRecommendations)
                 #expect(request.body.isEmpty == !consent.bodyInformation)
@@ -116,7 +116,7 @@ struct AIGatewayTests {
         #expect(fake.sentCount == 2) // 重开只改变开关，不恢复旧任务、不上传草稿。
         for (i, request) in fake.requests.enumerated() {
             switch request {
-            case .abilities: Issue.record("Unexpected ability request")
+            case .abilities, .strengthLog: Issue.record("Unexpected text parsing request")
             case .advice: fake.complete(i, with: .success(try aiJSON(output)))
             case .parse: fake.complete(i, with: .success(try aiJSON(try #require(raw["parseOutput"]))))
             }

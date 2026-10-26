@@ -145,6 +145,7 @@ struct JevReplayTests {
     }
     func recommend(_ request: AdviceRequest) async throws -> Data { calls.append("advice"); return Data() }
     func parseAbilities(_ request: AbilityParseRequest) async throws -> Data { calls.append("abilities"); return Data() }
+    func parseStrengthLog(_ request: StrengthLogParseRequest) async throws -> Data { calls.append("strengthLog"); return Data() }
 }
 @Suite("053 用途路由") @MainActor
 struct JevRoutingTests {

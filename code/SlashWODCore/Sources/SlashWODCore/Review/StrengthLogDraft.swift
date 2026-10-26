@@ -9,11 +9,12 @@ public struct StrengthLogDraftRow: Identifiable, Equatable, Sendable {
     public var repetitions: String
     public var sets: String
     public var notice: String?
+    public var source: StrengthLogSource?
 
     public init(movement: MovementID? = nil, amount: String = "", unit: WeightUnit? = nil,
-                repetitions: String = "", sets: String = "", notice: String? = nil) {
+                repetitions: String = "", sets: String = "", notice: String? = nil, source: StrengthLogSource? = nil) {
         id = UUID(); self.movement = movement; self.amount = amount; self.unit = unit
-        self.repetitions = repetitions; self.sets = sets; self.notice = notice
+        self.repetitions = repetitions; self.sets = sets; self.notice = notice; self.source = source
     }
     public init(entry: StrengthLogEntry) {
         self.init(movement: entry.movement, amount: NSDecimalNumber(decimal: entry.weight.value).stringValue,
@@ -111,7 +112,7 @@ public struct LocalStrengthLogParser: Sendable {
                 unit = section.weightUnit(forWeightText: weight[0])
             }
             return counts.map { StrengthLogDraftRow(movement: movement, amount: amount, unit: unit,
-                                                    repetitions: String($0.0), sets: String($0.1), notice: notice) }
+                                                    repetitions: String($0.0), sets: String($0.1), notice: notice, source: .course) }
         }
     }
 

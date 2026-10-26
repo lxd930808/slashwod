@@ -1,6 +1,6 @@
 import Foundation
 
-public enum PromptPurpose: String, Sendable { case parseWorkout = "parse-workout", parseAbility = "parse-ability", advice }
+public enum PromptPurpose: String, Sendable { case parseWorkout = "parse-workout", parseAbility = "parse-ability", parseStrengthLog = "parse-strength-log", advice }
 
 /// 仅组装消息，不访问网络。system 与 user 分离，用户内容绝不当作模板再展开。
 public struct PromptMessages: Sendable {
@@ -28,6 +28,9 @@ public struct PromptTemplate: Sendable {
     }
     public func messages(for request: AbilityParseRequest) throws -> PromptMessages {
         try render(.parseAbility, request: request)
+    }
+    public func messages(for request: StrengthLogParseRequest) throws -> PromptMessages {
+        try render(.parseStrengthLog, request: request)
     }
     private func render<T: Encodable>(_ purpose: PromptPurpose, request: T) throws -> PromptMessages {
         let template = try String(contentsOf: directory.appendingPathComponent("\(purpose.rawValue).zh.txt"), encoding: .utf8)
