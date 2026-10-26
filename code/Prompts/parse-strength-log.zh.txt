@@ -6,6 +6,6 @@ SlashWOD 力量实际完成草稿解析 v1.0.0
 movementIDs 只能从输入 movements 的力量动作 id 中选；明确一个填一个，有多个合理候选时全部列出，无法匹配填空数组，不武断消歧。
 weight 仅返回原文数值，不换算。unit 仅在该数值紧随 kg／公斤／千克或 lb／lbs／磅时填 kg 或 lb，否则 null；不得传播课表或同段其他数字的单位，不使用 defaultWeightUnit 填 unit。defaultWeightUnit 由本机应用。
 百分比填 percent，weight 与 unit 填 null；不要估算 1RM 或转换百分比。weight 与 percent 不可同时非空。
-source 为 notes 或 course：补记修订过的行标 notes，完全沿用课表的行标 course。quote 必须是对应来源内连续原文子串，包含该行重量或百分比（如有）；不能改写、拼接或凭空生成。次数、组数可依据另一来源补齐，但重量必须在 quote 中。
+source 为 notes 或 course：补记修订过的行标 notes，完全沿用课表的行标 course。quote 必须是对应来源内连续原文子串，优先包含该行重量或百分比（如有）；不能改写、拼接或凭空生成。补记只改次数或组数而未提重量时，重量／百分比及紧随单位可取同动作课表原文，quote 仍引用补记；不得自行计算或猜测重量。
 例：course 后蹲 5x5 @80kg；硬拉 3x5 @100kg，notes 后蹲用了 70kg，最后一组只做了 3 个；硬拉降到 90。生成后蹲70/kg/5次/4组、后蹲70/kg/3次/1组、硬拉90/null/5次/3组，全部 source notes，前两行 quote 可共用后蹲补记子串。切勿同时保留被补记替代的80或100重量。
 缺项留 null，所有非空数值必须为正，次数和组数为整数。只生成待用户核对的草稿，不宣称保存成功，不添加建议。

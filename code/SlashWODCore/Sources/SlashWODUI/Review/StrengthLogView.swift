@@ -2,20 +2,32 @@ import SlashWODCore
 import SwiftUI
 import Charts
 
+public struct StrengthLogAIServices {
+    public let gateway: any AIGateway
+    public let settings: SettingsCoordinator
+    public init(gateway: any AIGateway, settings: SettingsCoordinator) {
+        self.gateway = gateway; self.settings = settings
+    }
+}
+public extension EnvironmentValues {
+    @Entry var strengthLogAI: StrengthLogAIServices? = nil
+}
+
 public struct StrengthLogEditorView: View {
     @Environment(\.dismiss) private var dismiss
     @Environment(\.colorScheme) private var scheme
-    @State private var rows: [StrengthLogDraftRow]
+    @State private var prefill: StrengthLogPrefillCoordinator
+    private let settings: SettingsCoordinator?
     @State private var issue: String?
     private let record: TrainingRecord
     private let repository: any TrainingReviewRepository
     private let catalog: MovementCatalog
 
-    public init(record: TrainingRecord, repository: any TrainingReviewRepository, catalog: MovementCatalog) {
-        self.record = record; self.repository = repository; self.catalog = catalog
-        _rows = State(initialValue: record.strengthLog?.entries.map(StrengthLogDraftRow.init(entry:))
-            ?? ((try? LocalStrengthLogParser(catalog: catalog).parse(record.startSnapshot.content.strengthAndSkill,
-                    profile: repository.snapshot().contents.abilities)) ?? []))
+    public init(record: TrainingRecord, repository: any TrainingReviewRepository, catalog: MovementCatalog,
+                gateway: (any AIGateway)? = nil, settings: SettingsCoordinator? = nil) {
+        self.record = record; self.repository = repository; self.catalog = catalog; self.settings = settings
+        _prefill = State(initialValue: StrengthLogPrefillCoordinator(record: record,
+            profile: repository.snapshot().contents.abilities, catalog: catalog, gateway: gateway))
     }
 
     public var body: some View {
@@ -25,8 +37,12 @@ public struct StrengthLogEditorView: View {
                     Text("按实际完成修改，确认后计入相对容量。仅记录负重力量动作。")
                         .foregroundStyle(.secondary)
                 }
-                ForEach($rows) { $row in
+                if let settings, prefill.eligible {
+                    StrengthLogAIStatus(prefill: prefill, settings: settings)
+                }
+                ForEach($prefill.rows) { $row in
                     Section {
+                        if let source = row.source { Text(source.label).font(.caption).foregroundStyle(.secondary) }
                         Picker("动作", selection: $row.movement) {
                             Text("选择动作").tag(Optional<MovementID>.none)
                             ForEach(catalog.movements.filter { $0.capability == .strength }, id: \.id) { movement in
@@ -61,11 +77,11 @@ public struct StrengthLogEditorView: View {
                                 .fixedSize(horizontal: false, vertical: true)
                         }
                         if let notice = row.notice { Text(notice).font(.footnote).foregroundStyle(.secondary) }
-                        Button("删除此行", role: .destructive) { rows.removeAll { $0.id == row.id } }
+                        Button("删除此行", role: .destructive) { prefill.rows.removeAll { $0.id == row.id } }
                     }
                 }
                 Section {
-                    Button("添加动作") { rows.append(StrengthLogDraftRow(unit: record.startSnapshot.content.strengthAndSkill.defaultWeightUnit)) }
+                    Button("添加动作") { prefill.rows.append(StrengthLogDraftRow(unit: record.startSnapshot.content.strengthAndSkill.defaultWeightUnit)) }
                     if let issue { ReviewNotice(issue) }
                 }
             }
@@ -77,9 +93,10 @@ public struct StrengthLogEditorView: View {
             #endif
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) { Button("取消") { dismiss() } }
-                ToolbarItem(placement: .confirmationAction) { Button("确认保存", action: save).disabled(rows.isEmpty) }
+                ToolbarItem(placement: .confirmationAction) { Button("确认保存", action: save).disabled(prefill.rows.isEmpty) }
             }
         }
+        .onDisappear { prefill.cancel() }
     }
 
     private func referenceText(_ movement: MovementID) -> String {
@@ -96,7 +113,7 @@ public struct StrengthLogEditorView: View {
     }
     private func save() {
         do {
-            let entries = try rows.map { try $0.entry() }
+            let entries = try prefill.rows.map { try $0.entry() }
             let log = try StrengthLog.confirm(entries: entries, profile: repository.snapshot().contents.abilities,
                                                previous: record.strengthLog, at: Date())
             _ = try repository.saveStrengthLog(log, for: record.id, expecting: record.strengthLog)
@@ -106,6 +123,49 @@ public struct StrengthLogEditorView: View {
         } catch {
             issue = "请检查每行的动作、重量、单位、次数与组数；保存失败可重试。"
         }
+    }
+}
+
+private struct StrengthLogAIStatus: View {
+    let prefill: StrengthLogPrefillCoordinator
+    @ObservedObject var settings: SettingsCoordinator
+    @State private var consentIssue: String?
+    private var authorized: Bool {
+        settings.isEnabled && settings.consent.abilityParsing && !settings.needsServiceConfirmation
+    }
+    var body: some View {
+        Section {
+            if prefill.parsing { ProgressView("正在按补记识别…") }
+            if prefill.completed {
+                Text("补记识别完成")
+                if prefill.recognized != nil { Button("使用识别结果") { prefill.useRecognized() } }
+            }
+            if let failure = prefill.failure {
+                Text("补记识别失败，已按课表预填").font(.footnote)
+                Text(failure.message).font(.caption).foregroundStyle(.secondary)
+                if failure.offersManualRetry {
+                    Button("重试") { prefill.start(authorized: authorized) }.disabled(!authorized)
+                }
+            }
+            if !authorized {
+                Text("可开启补记解析授权，按补记预填；当前使用本机课表预填。")
+                Text("仅发送力量／技巧补记、该部分课表、默认重量单位及公开力量动作目录，不发送能力档案或健康数据。")
+                    .font(.footnote).foregroundStyle(.secondary)
+                NavigationLink("数据用途与留存详情") { AIDataDisclosureView() }
+                Button(settings.isEnabled ? "同意并识别" : "开启 AI 并同意识别") {
+                    do {
+                        try settings.setConsent(.abilityParsing, to: true)
+                        if !settings.isEnabled { try settings.setEnabled(true) }
+                        prefill.start(authorized: authorized)
+                    } catch { consentIssue = "授权选择未能保存，尚未发送文字。" }
+                }
+            }
+            if let consentIssue { Text(consentIssue) }
+        }
+        .onAppear { prefill.appear(authorized: authorized) }
+        .onChange(of: settings.isEnabled) { _, value in if !value { prefill.cancel() } }
+        .onChange(of: settings.consent.abilityParsing) { _, value in if !value { prefill.cancel() } }
+        .onChange(of: settings.needsServiceConfirmation) { _, value in if value { prefill.cancel() } }
     }
 }
 

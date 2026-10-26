@@ -55,6 +55,7 @@ private struct RootView: View {
         .fullScreenCover(isPresented: Binding(get: { !welcomeCompleted && CaptureServices.visualAuditScenario == nil }, set: { _ in })) {
             WelcomeView { welcomeCompleted = true }
         }
+        .environment(\.strengthLogAI, services.map { StrengthLogAIServices(gateway: $0.abilityGateway, settings: $0.settings) })
         .tint(SlashWODColor.accent.color(for: colorScheme))
         .buttonStyle(AccessibleButtonStyle())
         .monospacedDigit()
@@ -114,7 +115,8 @@ private struct RootView: View {
         if let record = records.first {
             switch scenario {
             case "strength-editor":
-                StrengthLogEditorView(record: record, repository: services.repository, catalog: catalog)
+                StrengthLogEditorView(record: record, repository: services.repository, catalog: catalog,
+                    gateway: services.abilityGateway, settings: services.settings)
             case "strength-detail":
                 NavigationStack {
                     ScrollViewReader { proxy in

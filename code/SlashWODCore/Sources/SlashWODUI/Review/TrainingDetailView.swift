@@ -6,6 +6,7 @@ import UIKit
 
 public struct TrainingDetailView: View {
     @Environment(\.dismiss) private var dismiss
+    @Environment(\.strengthLogAI) private var strengthAI
     @Environment(\.displayScale) private var displayScale
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
     @Environment(\.colorScheme) private var scheme
@@ -62,7 +63,8 @@ public struct TrainingDetailView: View {
             #endif
             .sheet(isPresented: $editingStrength) {
                 if let strengthRepository, let catalog {
-                    StrengthLogEditorView(record: record, repository: strengthRepository, catalog: catalog)
+                    StrengthLogEditorView(record: record, repository: strengthRepository, catalog: catalog,
+                        gateway: strengthAI?.gateway, settings: strengthAI?.settings)
                 }
             }
             .confirmationDialog("清除实际完成核对？", isPresented: $clearingStrength, titleVisibility: .visible) {
