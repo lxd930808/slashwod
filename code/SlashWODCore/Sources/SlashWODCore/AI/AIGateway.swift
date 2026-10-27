@@ -99,7 +99,7 @@ public enum AIGatewayFailure: Error, Equatable, Sendable {
     func updateConsent(_ grant: AIConsentGrant, recommendationRevocation: AIRecommendationRevocationHandling)
     @discardableResult func parse(sources: [WorkoutSource], receive: @escaping @MainActor (Result<WorkoutParseReview, AIGatewayFailure>) -> Void) -> AIRequestID
     @discardableResult func recommend(_ input: AIAdviceInput, receive: @escaping @MainActor (Result<ValidatedAdvice, AIGatewayFailure>) -> Void) -> AIRequestID
-    @discardableResult func parseAbilities(sources: [AbilityTextSource], receive: @escaping @MainActor (Result<[AbilityTextCandidate], AIGatewayFailure>) -> Void) -> AIRequestID
+    @discardableResult func parseAbilities(sources: [AbilityTextSource], receive: @escaping @MainActor (Result<AbilityParseResult, AIGatewayFailure>) -> Void) -> AIRequestID
     @discardableResult func parseStrengthLog(_ input: StrengthLogParseInput, receive: @escaping @MainActor (Result<[ParsedStrengthLogRow], AIGatewayFailure>) -> Void) -> AIRequestID
     func cancel(_ id: AIRequestID)
 }
@@ -193,7 +193,7 @@ enum AIProviderTrainingUse: Sendable { case notUsed, requiresSeparateConsent, un
             }
         }
     }
-    @discardableResult func parseAbilities(sources: [AbilityTextSource], receive: @escaping @MainActor (Result<[AbilityTextCandidate], AIGatewayFailure>) -> Void) -> AIRequestID {
+    @discardableResult func parseAbilities(sources: [AbilityTextSource], receive: @escaping @MainActor (Result<AbilityParseResult, AIGatewayFailure>) -> Void) -> AIRequestID {
         start(purpose: .parseAbility, receive: receive) { [self] in
             let request = try AbilityParseRequest(sources: sources, aiEnabled: true, consent: consentForSending())
             return { [backend] in

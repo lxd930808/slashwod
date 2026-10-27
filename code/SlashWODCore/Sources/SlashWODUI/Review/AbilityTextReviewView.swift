@@ -10,6 +10,7 @@ public struct AbilityTextReviewView: View {
     private let enteredOn: CalendarDay
     private let fromNotes: Bool
     private let usedAI: Bool
+    private let omittedCount: Int
     private let save: (AbilityProfile) throws -> Void
     private let skip: () -> Void
     @State private var drafts: [AbilityTextDraft]
@@ -19,10 +20,10 @@ public struct AbilityTextReviewView: View {
     @Environment(\.colorScheme) private var scheme
 
     public init(sources: [AbilityTextSource], candidates: [AbilityTextCandidate], catalog: MovementCatalog,
-                original: AbilityProfile, enteredOn: CalendarDay, fromNotes: Bool = false, usedAI: Bool = false,
+                original: AbilityProfile, enteredOn: CalendarDay, fromNotes: Bool = false, usedAI: Bool = false, omittedCount: Int = 0,
                 save: @escaping (AbilityProfile) throws -> Void, skip: @escaping () -> Void) {
         self.sources = sources; self.catalog = catalog; self.original = original; self.enteredOn = enteredOn
-        self.usedAI = usedAI; self.fromNotes = fromNotes; self.save = save; self.skip = skip
+        self.usedAI = usedAI; self.omittedCount = omittedCount; self.fromNotes = fromNotes; self.save = save; self.skip = skip
         _drafts = State(initialValue: AbilityTextReview.resolvingCurrentConflicts(drafts: candidates.map { candidate in
             var draft = AbilityTextDraft(candidate: candidate)
             draft.selected = !fromNotes || (try? draft.review(catalog: catalog, enteredOn: enteredOn)) != nil
@@ -42,6 +43,7 @@ public struct AbilityTextReviewView: View {
                 Text(fromNotes ? "本次选中的补记原文" : "你输入的描述").font(.caption.bold()).foregroundStyle(.secondary)
                 ForEach(sources, id: \.id) { Text("「\($0.text)」").font(.subheadline) }
             }
+            if omittedCount > 0 { ReviewNotice("另有 \(omittedCount) 项 AI 未能可靠识别，已略去，可在下方手动补充。") }
             if drafts.isEmpty { ReviewNotice("未提取到能力项目。可返回修改描述，或在下方手动补充。") }
             ForEach($drafts) { $draft in
                 candidateCard($draft)

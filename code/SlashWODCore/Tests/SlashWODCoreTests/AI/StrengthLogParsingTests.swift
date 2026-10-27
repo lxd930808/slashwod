@@ -119,7 +119,7 @@ private func strengthRecord(notes: String? = strengthNotes) throws -> TrainingRe
         callbacks.append(receive); return AIRequestID()
     }
     func parse(sources: [WorkoutSource], receive: @escaping @MainActor (Result<WorkoutParseReview, AIGatewayFailure>) -> Void) -> AIRequestID { AIRequestID() }
-    func parseAbilities(sources: [AbilityTextSource], receive: @escaping @MainActor (Result<[AbilityTextCandidate], AIGatewayFailure>) -> Void) -> AIRequestID { AIRequestID() }
+    func parseAbilities(sources: [AbilityTextSource], receive: @escaping @MainActor (Result<AbilityParseResult, AIGatewayFailure>) -> Void) -> AIRequestID { AIRequestID() }
     func recommend(_ input: AIAdviceInput, receive: @escaping @MainActor (Result<ValidatedAdvice, AIGatewayFailure>) -> Void) -> AIRequestID { AIRequestID() }
 }
 

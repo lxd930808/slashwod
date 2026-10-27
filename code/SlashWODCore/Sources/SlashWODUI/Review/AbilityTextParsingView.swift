@@ -20,6 +20,7 @@ public struct AbilityTextParsingView: View {
     @State private var parsing = false
     @State private var failure: String?
     @State private var candidates: [AbilityTextCandidate]?
+    @State private var omittedCount = 0
     @State private var usedLocal = false
 
     public init(sources: [AbilityTextSource], catalog: MovementCatalog, original: AbilityProfile,
@@ -65,9 +66,9 @@ public struct AbilityTextParsingView: View {
                 }
                 if !settings.isEnabled { ReviewNotice("AI 已暂停，可用本机提取或手动填写。") }
                 Button("仅在本机提取") {
-                    cancel(); usedLocal = true; candidates = LocalAbilityTextParser(catalog: catalog).parse(sources)
+                    cancel(); usedLocal = true; omittedCount = 0; candidates = LocalAbilityTextParser(catalog: catalog).parse(sources)
                 }.buttonStyle(DesignButtonStyle(primary: false)).disabled(sources.isEmpty)
-                Button("手动填写") { cancel(); usedLocal = true; candidates = [] }.frame(minHeight: 44)
+                Button("手动填写") { cancel(); usedLocal = true; omittedCount = 0; candidates = [] }.frame(minHeight: 44)
             }
             Text("核对确认后才会写入能力档案。").font(.footnote).foregroundStyle(.secondary)
         }
@@ -88,7 +89,7 @@ public struct AbilityTextParsingView: View {
         .navigationDestination(isPresented: Binding(get: { candidates != nil }, set: { if !$0 { candidates = nil } })) {
             if let candidates {
                 AbilityTextReviewView(sources: sources, candidates: candidates, catalog: catalog,
-                    original: original, enteredOn: enteredOn, fromNotes: fromNotes, usedAI: !usedLocal,
+                    original: original, enteredOn: enteredOn, fromNotes: fromNotes, usedAI: !usedLocal, omittedCount: omittedCount,
                     save: save, skip: skip)
             }
         }
@@ -101,7 +102,7 @@ public struct AbilityTextParsingView: View {
             guard generation == token else { return }
             parsing = false; generation = nil; requestID = nil
             switch result {
-            case .success(let value): candidates = value
+            case .success(let value): omittedCount = value.omittedCount; candidates = value.candidates
             case .failure(let reason): failure = reason.message + "。文字已保留，可重试或手动核对。"
             }
         }

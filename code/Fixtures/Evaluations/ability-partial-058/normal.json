@@ -1,0 +1,61 @@
+{
+  "fixture": "fictional-only",
+  "date": "2026-10-27T08:26:56.303640+00:00",
+  "model": "qwen3.8-max",
+  "finishReason": "stop",
+  "sources": [
+    {
+      "id": "description",
+      "text": "前蹲70kg做5次，严格引体连续8个，严格单杠双力臂还不会"
+    }
+  ],
+  "output": {
+    "version": 1,
+    "candidates": [
+      {
+        "sourceID": "description",
+        "quote": "前蹲70kg做5次",
+        "movementIDs": [
+          "795f6b61-c8a0-5e83-9720-96b3788cc52c"
+        ],
+        "fields": {
+          "amount": 70,
+          "weightUnit": "kg",
+          "repetitions": 5
+        }
+      },
+      {
+        "sourceID": "description",
+        "quote": "严格引体连续8个",
+        "movementIDs": [
+          "0ce5a091-63c2-5c8a-b6fe-f77bb1830088"
+        ],
+        "fields": {
+          "mastery": "can",
+          "repetitions": 8
+        }
+      },
+      {
+        "sourceID": "description",
+        "quote": "严格单杠双力臂还不会",
+        "movementIDs": [
+          "b0626f01-270c-507f-a01e-5918f959bbb5"
+        ],
+        "fields": {
+          "mastery": "cannot"
+        }
+      }
+    ]
+  },
+  "usage": {
+    "completion_tokens": 204,
+    "prompt_tokens": 12049,
+    "prompt_tokens_details": {
+      "cached_tokens": 11904,
+      "text_tokens": 12049
+    },
+    "total_tokens": 12253
+  },
+  "promptSHA256": "cc33fbcd5185ecafedca179684ce365ae5bfd427657b9b8d5930419efb5ab496",
+  "schemaSHA256": "8ff9cb5a62aafbd6da9f09601e86ce5b2ae0b4b352e1d62eaf8f57c97dbbe71f"
+}

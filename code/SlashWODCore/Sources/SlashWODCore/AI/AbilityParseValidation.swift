@@ -26,58 +26,92 @@ public struct AbilityParseRequest: Encodable, Sendable {
     }
 }
 
-private struct AbilityParseOutput: Decodable {
-    let version: Int
-    let candidates: [Candidate]
-    struct Candidate: Decodable {
-        let sourceID: String
-        let quote: String
-        let movementIDs: [String]
-        let fields: AbilityFormPrefill
+private struct AbilityParseCandidate: Decodable {
+    let sourceID: String
+    let quote: String
+    let movementIDs: [String]
+    let fields: AbilityFormPrefill
+}
+
+/// omittedCount 只计未通过逐项校验而丢弃的项；被丢弃项的原文与数值不可信，不向界面透出。
+public struct AbilityParseResult: Equatable, Sendable {
+    public let candidates: [AbilityTextCandidate]
+    public let omittedCount: Int
+    public init(candidates: [AbilityTextCandidate], omittedCount: Int = 0) {
+        self.candidates = candidates; self.omittedCount = omittedCount
     }
 }
 
 public enum AbilityParseValidator {
-    public static func validate(_ data: Data, request: AbilityParseRequest) throws -> [AbilityTextCandidate] {
-        // 先拒绝未知字段；允许 fields 缺项或 null，但绝不容纳模型自由建议或自动保存指令。
+    /// 058：整体结构异常仍整份拒绝；单项不合格只丢弃该项，全部丢弃才算失败。重复项静默去重。
+    public static func validate(_ data: Data, request: AbilityParseRequest) throws -> AbilityParseResult {
         guard data.count <= 1_048_576,
               let root = try JSONSerialization.jsonObject(with: data) as? [String: Any],
-              Set(root.keys) == ["version", "candidates"],
+              Set(root.keys) == ["version", "candidates"], root["version"] as? Int == 1,
               let rows = root["candidates"] as? [[String: Any]], rows.count <= 60 else {
             throw AIOutputError.invalid("ability output shape")
         }
-        let fieldNames: Set<String> = ["amount", "weightUnit", "distanceUnit", "repetitions", "seconds", "mastery", "oneRepMax", "machineCalories", "machineModel", "performedOn"]
-        for row in rows {
-            guard Set(row.keys) == ["sourceID", "quote", "movementIDs", "fields"],
-                  let fields = row["fields"] as? [String: Any], Set(fields.keys).isSubset(of: fieldNames) else {
-                throw AIOutputError.invalid("ability candidate fields")
-            }
-            if let day = fields["performedOn"], !(day is NSNull) {
-                guard let day = day as? [String: Any], Set(day.keys) == ["year", "month", "day"] else {
-                    throw AIOutputError.invalid("ability date fields")
-                }
-            }
-        }
-        let output = try decodeAI(AbilityParseOutput.self, data: data)
-        guard output.version == 1 else { throw AIOutputError.invalid("ability output version") }
         let sources = Dictionary(uniqueKeysWithValues: request.sources.map { ($0.id, $0.text) })
-        let allowed = Set(request.movements.map(\.id))
         var seen = Set<String>()
-        return try output.candidates.map { candidate in
+        var accepted: [AbilityTextCandidate] = []
+        var omitted = 0
+        for row in rows {
+            guard let candidate = try? candidate(row, sources: sources, request: request) else { omitted += 1; continue }
             let encoder = JSONEncoder(); encoder.outputFormatting = [.sortedKeys]
-            let fingerprint = candidate.sourceID + "\u{0}" + candidate.quote + "\u{0}" + candidate.movementIDs.sorted().joined(separator: ",") + String(decoding: try encoder.encode(candidate.fields), as: UTF8.self)
-            guard let text = sources[candidate.sourceID], !candidate.quote.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty,
-                  text.contains(candidate.quote), candidate.movementIDs.count <= 8,
-                  Set(candidate.movementIDs).count == candidate.movementIDs.count,
-                  Set(candidate.movementIDs).isSubset(of: allowed),
-                  seen.insert(fingerprint).inserted else {
-                throw AIOutputError.invalid("ability source or movement")
-            }
-            try validate(candidate.fields, quote: candidate.quote,
-                         movements: request.movements.filter { candidate.movementIDs.contains($0.id) })
-            return AbilityTextCandidate(sourceID: candidate.sourceID, quote: candidate.quote,
-                movementIDs: candidate.movementIDs.map { MovementID(rawValue: $0) }, fields: candidate.fields)
+            let fields = (try? encoder.encode(candidate.fields)).map { String(decoding: $0, as: UTF8.self) } ?? ""
+            let fingerprint = [candidate.sourceID, candidate.quote, candidate.movementIDs.map(\.rawValue).sorted().joined(separator: ","), fields].joined(separator: "\u{0}")
+            if seen.insert(fingerprint).inserted { accepted.append(candidate) }
         }
+        guard !(accepted.isEmpty && omitted > 0) else { throw AIOutputError.invalid("no valid ability candidate") }
+        return AbilityParseResult(candidates: accepted, omittedCount: omitted)
+    }
+
+    // 拒绝未知字段；允许 fields 缺项或 null，但绝不容纳模型自由建议或自动保存指令。
+    private static func candidate(_ row: [String: Any], sources: [String: String], request: AbilityParseRequest) throws -> AbilityTextCandidate {
+        let fieldNames: Set<String> = ["amount", "weightUnit", "distanceUnit", "repetitions", "seconds", "mastery", "oneRepMax", "machineCalories", "machineModel", "performedOn"]
+        guard Set(row.keys) == ["sourceID", "quote", "movementIDs", "fields"],
+              let fields = row["fields"] as? [String: Any], Set(fields.keys).isSubset(of: fieldNames) else {
+            throw AIOutputError.invalid("ability candidate fields")
+        }
+        if let day = fields["performedOn"], !(day is NSNull) {
+            guard let day = day as? [String: Any], Set(day.keys) == ["year", "month", "day"] else {
+                throw AIOutputError.invalid("ability date fields")
+            }
+        }
+        let candidate = try decodeAI(AbilityParseCandidate.self, data: JSONSerialization.data(withJSONObject: row))
+        guard let text = sources[candidate.sourceID],
+              let quote = sourceQuote(candidate.quote, in: text), candidate.movementIDs.count <= 8,
+              Set(candidate.movementIDs).count == candidate.movementIDs.count else {
+            throw AIOutputError.invalid("ability source or movement")
+        }
+        // 模型抄错的目录外 id（实测会错一位）只剔除该 id，不就近纠正；剔空则交用户选动作，换动作时指标清空。
+        // 原为多个候选、剔除后只剩一个时也清空，避免核对页把歧义项自动定成某个变式。
+        let allowed = Set(request.movements.map(\.id))
+        var movementIDs = candidate.movementIDs.filter(allowed.contains)
+        if candidate.movementIDs.count > 1 && movementIDs.count == 1 { movementIDs = [] }
+        try validate(candidate.fields, quote: quote,
+                     movements: request.movements.filter { movementIDs.contains($0.id) })
+        return AbilityTextCandidate(sourceID: candidate.sourceID, quote: quote,
+            movementIDs: movementIDs.map { MovementID(rawValue: $0) }, fields: candidate.fields)
+    }
+
+    /// 摘录须是原文连续片段。模型用省略号缩写（如「尚未掌握...双力臂」）时，
+    /// 仅当各段按顺序出现在原文中，才还原为原文对应的完整区间；否则不可信。
+    static func sourceQuote(_ quote: String, in text: String) -> String? {
+        guard !quote.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else { return nil }
+        if text.contains(quote) { return quote }
+        let parts = quote.components(separatedBy: "…").flatMap { $0.components(separatedBy: "...") }
+            .map { $0.trimmingCharacters(in: .whitespacesAndNewlines.union(CharacterSet(charactersIn: "."))) }
+        let segments = parts.filter { !$0.isEmpty }
+        guard parts.count > 1, segments.count > 1 else { return nil }
+        var lower: String.Index?
+        var cursor = text.startIndex
+        for segment in segments {
+            guard let range = text.range(of: segment, range: cursor..<text.endIndex) else { return nil }
+            if lower == nil { lower = range.lowerBound }
+            cursor = range.upperBound
+        }
+        return lower.map { String(text[$0..<cursor]) }
     }
 
     private static func validate(_ f: AbilityFormPrefill, quote: String, movements: [AbilityParseRequest.MovementOption]) throws {

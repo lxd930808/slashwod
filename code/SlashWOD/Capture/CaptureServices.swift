@@ -237,7 +237,7 @@ import SlashWODWorkout
     func parse(sources: [WorkoutSource], receive: @escaping @MainActor (Result<WorkoutParseReview, AIGatewayFailure>) -> Void) -> AIRequestID {
         base.parse(sources: sources) { [weak self] value in receive(value); self?.didDeliver?() }
     }
-    func parseAbilities(sources: [AbilityTextSource], receive: @escaping @MainActor (Result<[AbilityTextCandidate], AIGatewayFailure>) -> Void) -> AIRequestID {
+    func parseAbilities(sources: [AbilityTextSource], receive: @escaping @MainActor (Result<AbilityParseResult, AIGatewayFailure>) -> Void) -> AIRequestID {
         base.parseAbilities(sources: sources) { [weak self] value in receive(value); self?.didDeliver?() }
     }
     func parseStrengthLog(_ input: StrengthLogParseInput, receive: @escaping @MainActor (Result<[ParsedStrengthLogRow], AIGatewayFailure>) -> Void) -> AIRequestID {
@@ -295,7 +295,7 @@ actor CaptureTextRecognition {
         fake.gateway.cancel(id)
         receive(.failure(.missingConfiguration)); return id
     }
-    func parseAbilities(sources: [AbilityTextSource], receive: @escaping @MainActor (Result<[AbilityTextCandidate], AIGatewayFailure>) -> Void) -> AIRequestID {
+    func parseAbilities(sources: [AbilityTextSource], receive: @escaping @MainActor (Result<AbilityParseResult, AIGatewayFailure>) -> Void) -> AIRequestID {
         let id = fake.gateway.parseAbilities(sources: sources) { _ in }
         fake.gateway.cancel(id)
         receive(.failure(.missingConfiguration)); return id

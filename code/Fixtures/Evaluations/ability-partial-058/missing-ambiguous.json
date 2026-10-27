@@ -1,0 +1,58 @@
+{
+  "fixture": "fictional-only",
+  "date": "2026-10-27T08:27:00.655998+00:00",
+  "model": "qwen3.8-max",
+  "finishReason": "stop",
+  "sources": [
+    {
+      "id": "description",
+      "text": "前蹲70做5次，单杠双力臂还不会，陌生动作20次"
+    }
+  ],
+  "output": {
+    "version": 1,
+    "candidates": [
+      {
+        "sourceID": "description",
+        "quote": "前蹲70做5次",
+        "movementIDs": [
+          "795f6b61-c8a0-5e83-9720-96b3788cc52c"
+        ],
+        "fields": {
+          "amount": 70,
+          "repetitions": 5
+        }
+      },
+      {
+        "sourceID": "description",
+        "quote": "单杠双力臂还不会",
+        "movementIDs": [
+          "b4bfd757-3ff7-5377-bcc6-5aceb4e24203",
+          "b0626f01-270c-507f-a01e-5918f959bbb5"
+        ],
+        "fields": {
+          "mastery": "cannot"
+        }
+      },
+      {
+        "sourceID": "description",
+        "quote": "陌生动作20次",
+        "movementIDs": [],
+        "fields": {
+          "repetitions": 20
+        }
+      }
+    ]
+  },
+  "usage": {
+    "completion_tokens": 191,
+    "prompt_tokens": 12046,
+    "prompt_tokens_details": {
+      "cached_tokens": 11904,
+      "text_tokens": 12046
+    },
+    "total_tokens": 12237
+  },
+  "promptSHA256": "cc33fbcd5185ecafedca179684ce365ae5bfd427657b9b8d5930419efb5ab496",
+  "schemaSHA256": "8ff9cb5a62aafbd6da9f09601e86ce5b2ae0b4b352e1d62eaf8f57c97dbbe71f"
+}

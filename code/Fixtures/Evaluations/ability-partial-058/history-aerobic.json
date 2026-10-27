@@ -1,0 +1,81 @@
+{
+  "fixture": "fictional-only",
+  "date": "2026-10-27T08:27:07.218162+00:00",
+  "model": "qwen3.8-max",
+  "finishReason": "stop",
+  "sources": [
+    {
+      "id": "description",
+      "text": "2025-09-01 后蹲1RM 100lb。划船机500m用了2分10秒。划船机20cal用了1分20秒。前蹲60kg做5组，每组3次。"
+    }
+  ],
+  "output": {
+    "version": 1,
+    "candidates": [
+      {
+        "sourceID": "description",
+        "quote": "2025-09-01 后蹲1RM 100lb",
+        "movementIDs": [
+          "f5f45527-497d-5561-a0d6-a9566f91728b"
+        ],
+        "fields": {
+          "amount": 100,
+          "weightUnit": "lb",
+          "oneRepMax": true,
+          "performedOn": {
+            "year": 2025,
+            "month": 9,
+            "day": 1
+          }
+        }
+      },
+      {
+        "sourceID": "description",
+        "quote": "划船机500m用了2分10秒",
+        "movementIDs": [
+          "72c81ff5-982e-5395-a87d-a477f4c17071"
+        ],
+        "fields": {
+          "amount": 500,
+          "distanceUnit": "m",
+          "seconds": 130
+        }
+      },
+      {
+        "sourceID": "description",
+        "quote": "划船机20cal用了1分20秒",
+        "movementIDs": [
+          "72c81ff5-982e-5395-a87d-a477f4c17071"
+        ],
+        "fields": {
+          "amount": 20,
+          "machineCalories": true,
+          "seconds": 80
+        }
+      },
+      {
+        "sourceID": "description",
+        "quote": "前蹲60kg做5组，每组3次",
+        "movementIDs": [
+          "795f6b61-c8a0-5e83-9720-96b3788cc52c"
+        ],
+        "fields": {
+          "amount": 60,
+          "weightUnit": "kg",
+          "repetitions": 3
+        }
+      }
+    ]
+  },
+  "usage": {
+    "completion_tokens": 343,
+    "prompt_tokens": 12086,
+    "prompt_tokens_details": {
+      "cached_tokens": 11904,
+      "text_tokens": 12086
+    },
+    "total_tokens": 12429
+  },
+  "promptSHA256": "cc33fbcd5185ecafedca179684ce365ae5bfd427657b9b8d5930419efb5ab496",
+  "schemaSHA256": "8ff9cb5a62aafbd6da9f09601e86ce5b2ae0b4b352e1d62eaf8f57c97dbbe71f"
+}
