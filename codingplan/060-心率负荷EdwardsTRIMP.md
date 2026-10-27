@@ -1,6 +1,6 @@
 # 060：心率负荷（Edwards TRIMP）
 
-- 状态：进行中
+- 状态：待验收
 - 负责人 / agent：开发 Codex；review 与 TestFlight 发布 Claude Code
 - 分支：`feat/060-heart-rate-load`（基于 main 84ff9b8），worktree `../slashwod-060`
 - 最后更新：2026-10-27
@@ -47,12 +47,20 @@
 - 新训练在 iPhone 首次完整接收时，与首个本地恢复点一并原子冻结最大心率及结果（stage，早于保存成功和成功回执）。采用接收时已保存的个人设置、训练开始年月计算年龄，可靠峰值仅看开始时间不晚于本次的已有记录（包括本次）。离线期间若用户先修改设置再同步，使用首次接收时设置；不读取／改变 Watch 采集。
 - TrainingRecord.heartRateLoad 为可选快照：保存 hrMaxUsed（数值和来源）、algorithmVersion 与全部区间时长结果；缺依据也冻结为未计算。之后个人资料、手动值、补记、健康状态和同步更新不重算。手动设置存 PersonalProfile.manualMaximumHeartRate，不进入 AI 请求白名单。
 - 旧训练选择“未计算”，不以今天的设置反推过去依据；新字段缺省 nil，原v1文档与备份兼容，不主动迁移旧训练。导入保留冻结结果；无快照旧记录继续显示未计算。缺依据的新记录不因后补资料自动改写，资料提示明确用于后续训练。
-- 月度及6个月趋势沿用现有训练统计的去重、冲突、归开始月份和有效记录口径；无结果为未计算，已测低于50%为0，显示计入次数及已计算训练的覆盖率。
+- 月度及6个月趋势沿用现有训练统计的去重、冲突、归开始月份和有效记录口径（无分段待定记录不纳入）；无结果为未计算，已测低于50%为0，显示计入次数及已计算训练的覆盖率。
 
 ## 验证记录
 
-（待开发后填写）
+- 执行实际入口 code/scripts/check.sh：627项测试（55 + 98 + 22 + 145 + 307），语义色检查、iOS Simulator构建、watchOS Simulator构建。最终日志见 code/DerivedData/check-logs/（swift-test.log、ios-build.log、watchos-build.log）。
+- 新增14个测试方法（9个领域、5个持久化，含参数化样例）：分档边界及不先舍入、阶梯跳变、非等间隔、乱序／重复／冲突、显式缺失与长间隔、暂停穿越／并集、全缺失与低于50%、超限、可靠持续峰值、年龄、公历及调用方时区口径、无出生年月、冻结不变、复制／重启／备份、损坏数组、失败原子性、旧身份／删除后重复交付、AI请求不含最大心率。
+- Standards / Spec 双轴 review 已执行，修复三项：冻结与首次保存的原子性、旧nil身份重交付不能补算、删除后重交付不能阻断成功回执；增量复核均无遗留发现。
+- 最终检查曾两次被既有 JevHybridTests.bothStartBeforeEitherFinishesAndUseSameSources 的100ms计时断言阻断（MainActor调度可能晚于两个请求完成）；改用现有hold/continuation显式屏障验证两请求同时在途，不修改AI生产逻辑，修复后全量通过。
+- 独立虚构10/15秒候选演算脚本及9张模拟器截图见 [验证材料](../code/Fixtures/Evaluations/heart-rate-load-060/README.md)。截图覆盖详情／统计／个人资料，明暗和最大辅助字号；iPhone17 Pro／iOS26.5。
+- 未执行：Watch真机训练、真实传感器及胸带对照、医学／生理效度验证（未提供设备训练与实验）；未执行TestFlight（按分工留给Claude Code）。
 
 ## 交接
 
-（待填写）
+- 用户入口：设置 → 个人资料 → 心率负荷·最大心率（手动可清空）；新训练同步后详情查看AU、区间、覆盖率；统计月历下方查看月度与6个月柱图及数字列表。
+- 旧训练明确保留未计算，不按当前资料回算。新训练缺依据同样冻结未计算，后补资料用于后续训练；首次接收以前修改设置将影响这次首次接收的依据，已冻结后保持不变。
+- 主要文件：Statistics/HeartRateLoad.swift、Domain/TrainingRecord.swift及Primitives.swift、LocalTrainingRepository.swift、SyncReceiver.swift及TrainingRecordDelivery.swift、PersonalProfileDraft.swift、ProfileInfoView.swift、HeartRateLoadViews.swift及详情／统计接线；测试为HeartRateLoadTests.swift与HeartRateLoadPersistenceTests.swift。
+- 分支保持 feat/060-heart-rate-load；不合并main、不推送、不运行testflight.sh。Claude Code接续review、真机验收与发布；开发完成不等于产品验收。
