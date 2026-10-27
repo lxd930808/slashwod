@@ -27,6 +27,7 @@ import Testing
     }
     func recommend(_ request: AdviceRequest) async throws -> Data { throw AIGatewayFailure.serviceUseNotAllowed }
     func parseAbilities(_ request: AbilityParseRequest) async throws -> Data { throw AIGatewayFailure.serviceUseNotAllowed }
+    func parseStrengthLog(_ request: StrengthLogParseRequest) async throws -> Data { throw AIGatewayFailure.serviceUseNotAllowed }
 }
 
 @Suite("053 第3轮并行、合并及降级") @MainActor

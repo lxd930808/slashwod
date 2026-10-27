@@ -1,0 +1,513 @@
+{
+  "notes": "前蹲实际用了 65lb，做了4组，每组4次",
+  "course": "前蹲 5x5 @70kg\n硬拉 3x5 @90",
+  "defaultWeightUnit": "kg",
+  "movements": [
+    {
+      "id": "795f6b61-c8a0-5e83-9720-96b3788cc52c",
+      "chineseName": "前蹲",
+      "englishName": "Front Squat",
+      "aliases": [
+        "前蹲",
+        "Front Squat"
+      ]
+    },
+    {
+      "id": "c5f01833-cb03-50d5-b03a-5ddb0cdc2a93",
+      "chineseName": "过头蹲",
+      "englishName": "Overhead Squat",
+      "aliases": [
+        "过头蹲",
+        "Overhead Squat"
+      ]
+    },
+    {
+      "id": "111ae2e3-a387-558a-a0b0-c68f57c4d95d",
+      "chineseName": "实力推",
+      "englishName": "Shoulder Press",
+      "aliases": [
+        "实力推",
+        "Shoulder Press",
+        "Strict Press"
+      ]
+    },
+    {
+      "id": "b64c1fc4-2e4c-51e2-8184-10ddccf5c0c8",
+      "chineseName": "借力推",
+      "englishName": "Push Press",
+      "aliases": [
+        "借力推",
+        "Push Press"
+      ]
+    },
+    {
+      "id": "36a44d70-6699-5656-a730-452198b27855",
+      "chineseName": "半挺",
+      "englishName": "Push Jerk",
+      "aliases": [
+        "半挺",
+        "Push Jerk",
+        "Power Jerk"
+      ]
+    },
+    {
+      "id": "5f1c2342-5fdf-50f8-95a4-66dd890a8e2d",
+      "chineseName": "硬拉",
+      "englishName": "Deadlift",
+      "aliases": [
+        "硬拉",
+        "Deadlift"
+      ]
+    },
+    {
+      "id": "5acd0395-d5f6-599f-b06e-1c79a16573ca",
+      "chineseName": "相扑硬拉高拉",
+      "englishName": "Sumo Deadlift High Pull",
+      "aliases": [
+        "相扑硬拉高拉",
+        "Sumo Deadlift High Pull"
+      ]
+    },
+    {
+      "id": "f5f45527-497d-5561-a0d6-a9566f91728b",
+      "chineseName": "后蹲",
+      "englishName": "Back Squat",
+      "aliases": [
+        "后蹲",
+        "Back Squat"
+      ]
+    },
+    {
+      "id": "8c47557e-fc1e-54a2-9aa3-882c75f32c76",
+      "chineseName": "杠铃前架弓步",
+      "englishName": "Barbell Front-rack Lunge",
+      "aliases": [
+        "杠铃前架弓步",
+        "Barbell Front-rack Lunge"
+      ]
+    },
+    {
+      "id": "3907012a-6941-5490-b16c-0ef4ad326f74",
+      "chineseName": "卧推",
+      "englishName": "Bench Press",
+      "aliases": [
+        "卧推",
+        "Bench Press"
+      ]
+    },
+    {
+      "id": "b4a5ccff-3b09-5f1c-8238-83bdc6b5e7d6",
+      "chineseName": "翻站（Clean）",
+      "englishName": "Clean",
+      "aliases": [
+        "翻站（Clean）",
+        "Clean"
+      ]
+    },
+    {
+      "id": "5a5ef85a-7afb-51b2-8192-fdc3b1afdf9f",
+      "chineseName": "挺举（翻站＋上挺）",
+      "englishName": "Clean and Jerk",
+      "aliases": [
+        "挺举（翻站＋上挺）",
+        "Clean and Jerk"
+      ]
+    },
+    {
+      "id": "4b83994b-fb05-5101-9a11-8d38d5750a8f",
+      "chineseName": "翻站接半挺",
+      "englishName": "Clean and Push Jerk",
+      "aliases": [
+        "翻站接半挺",
+        "Clean and Push Jerk"
+      ]
+    },
+    {
+      "id": "1797a87d-6967-5282-b51e-0cd7af63c054",
+      "chineseName": "早安式",
+      "englishName": "Good Morning",
+      "aliases": [
+        "早安式",
+        "Good Morning"
+      ]
+    },
+    {
+      "id": "1ff2e229-5816-57f5-9340-59a064aad80d",
+      "chineseName": "悬垂翻站",
+      "englishName": "Hang Clean",
+      "aliases": [
+        "悬垂翻站",
+        "Hang Clean"
+      ]
+    },
+    {
+      "id": "2de9a7b0-f117-5a28-a825-d918fce8cf35",
+      "chineseName": "悬垂翻站接半挺",
+      "englishName": "Hang Clean and Push Jerk",
+      "aliases": [
+        "悬垂翻站接半挺",
+        "Hang Clean and Push Jerk"
+      ]
+    },
+    {
+      "id": "de76395c-7262-597c-adf0-df3626a2bb99",
+      "chineseName": "悬垂高翻",
+      "englishName": "Hang Power Clean",
+      "aliases": [
+        "悬垂高翻",
+        "Hang Power Clean"
+      ]
+    },
+    {
+      "id": "86307309-c2e3-5f30-8aaa-41b1192714cb",
+      "chineseName": "悬垂高抓",
+      "englishName": "Hang Power Snatch",
+      "aliases": [
+        "悬垂高抓",
+        "Hang Power Snatch"
+      ]
+    },
+    {
+      "id": "8eba939f-dc8d-5d53-96fc-821476f6e893",
+      "chineseName": "悬垂抓举",
+      "englishName": "Hang Snatch",
+      "aliases": [
+        "悬垂抓举",
+        "Hang Snatch"
+      ]
+    },
+    {
+      "id": "d98a1ad6-aa17-5e32-9c16-ab63bc0e23c8",
+      "chineseName": "实力抓",
+      "englishName": "Muscle Snatch",
+      "aliases": [
+        "实力抓",
+        "Muscle Snatch"
+      ]
+    },
+    {
+      "id": "512990ba-ecdd-5f0f-ad31-c118231e8401",
+      "chineseName": "高翻",
+      "englishName": "Power Clean",
+      "aliases": [
+        "高翻",
+        "Power Clean"
+      ]
+    },
+    {
+      "id": "09adc699-ed29-52ea-98ea-382ae0ae513b",
+      "chineseName": "高翻接分腿挺",
+      "englishName": "Power Clean and Split Jerk",
+      "aliases": [
+        "高翻接分腿挺",
+        "Power Clean and Split Jerk"
+      ]
+    },
+    {
+      "id": "b066ed46-2a27-5335-8ad0-72d47e52e1e0",
+      "chineseName": "高抓",
+      "englishName": "Power Snatch",
+      "aliases": [
+        "高抓",
+        "Power Snatch"
+      ]
+    },
+    {
+      "id": "26886f66-abb7-561e-a73e-24c093041dee",
+      "chineseName": "抓举（Snatch）",
+      "englishName": "Snatch",
+      "aliases": [
+        "抓举（Snatch）",
+        "Snatch"
+      ]
+    },
+    {
+      "id": "7c60347f-0961-5e27-89e0-f79d3be6cc85",
+      "chineseName": "抓举平衡（Snatch Balance）",
+      "englishName": "Snatch Balance",
+      "aliases": [
+        "抓举平衡（Snatch Balance）",
+        "Snatch Balance"
+      ]
+    },
+    {
+      "id": "5183f82c-9237-5bbf-ab0d-2e4d540fa62d",
+      "chineseName": "深蹲位推举（Sots Press）",
+      "englishName": "Sots Press",
+      "aliases": [
+        "深蹲位推举（Sots Press）",
+        "Sots Press"
+      ]
+    },
+    {
+      "id": "b68a2c38-a4ab-5aa9-a78d-9a0111347e7e",
+      "chineseName": "分腿翻站",
+      "englishName": "Split Clean",
+      "aliases": [
+        "分腿翻站",
+        "Split Clean"
+      ]
+    },
+    {
+      "id": "d93e88ff-0698-5583-8c08-420a2aae144e",
+      "chineseName": "分腿挺",
+      "englishName": "Split Jerk",
+      "aliases": [
+        "分腿挺",
+        "Split Jerk"
+      ]
+    },
+    {
+      "id": "53a34d31-6b8f-5e45-b3a4-0b44b48040af",
+      "chineseName": "分腿抓举",
+      "englishName": "Split Snatch",
+      "aliases": [
+        "分腿抓举",
+        "Split Snatch"
+      ]
+    },
+    {
+      "id": "7df8291c-5a77-5a9b-8ed2-8eb20c5abd4e",
+      "chineseName": "相扑硬拉",
+      "englishName": "Sumo Deadlift",
+      "aliases": [
+        "相扑硬拉",
+        "Sumo Deadlift"
+      ]
+    },
+    {
+      "id": "8c602104-36d4-51ab-bf45-11156c689700",
+      "chineseName": "深蹲推举（Thruster）",
+      "englishName": "Thruster",
+      "aliases": [
+        "深蹲推举（Thruster）",
+        "Thruster"
+      ]
+    },
+    {
+      "id": "a1fe314c-c4ba-569e-a16c-ed48d82e4ccc",
+      "chineseName": "泽奇深蹲",
+      "englishName": "Zercher Squat",
+      "aliases": [
+        "泽奇深蹲",
+        "Zercher Squat"
+      ]
+    },
+    {
+      "id": "5bfddbc2-98fc-5d75-ade7-72a011b3e9ae",
+      "chineseName": "哑铃翻站",
+      "englishName": "Dumbbell Clean",
+      "aliases": [
+        "哑铃翻站",
+        "Dumbbell Clean"
+      ]
+    },
+    {
+      "id": "f3fb8099-51b7-59f3-ac46-09d6542a964a",
+      "chineseName": "哑铃硬拉",
+      "englishName": "Dumbbell Deadlift",
+      "aliases": [
+        "哑铃硬拉",
+        "Dumbbell Deadlift"
+      ]
+    },
+    {
+      "id": "04cbf5d3-8a9a-5412-9b35-2dce9e194a2c",
+      "chineseName": "哑铃农夫行走",
+      "englishName": "Dumbbell Farmers Carry",
+      "aliases": [
+        "哑铃农夫行走",
+        "Dumbbell Farmers Carry"
+      ]
+    },
+    {
+      "id": "76ae3c87-b991-54c7-a129-fb5d75f3bfd3",
+      "chineseName": "哑铃前架弓步",
+      "englishName": "Dumbbell Front-rack Lunge",
+      "aliases": [
+        "哑铃前架弓步",
+        "Dumbbell Front-rack Lunge"
+      ]
+    },
+    {
+      "id": "36732e66-dcc6-5579-b65a-1ffd456f64f8",
+      "chineseName": "哑铃前蹲",
+      "englishName": "Dumbbell Front Squat",
+      "aliases": [
+        "哑铃前蹲",
+        "Dumbbell Front Squat"
+      ]
+    },
+    {
+      "id": "de147f96-ea91-5171-b395-f8f8bef8e4d1",
+      "chineseName": "哑铃悬垂翻站",
+      "englishName": "Dumbbell Hang Clean",
+      "aliases": [
+        "哑铃悬垂翻站",
+        "Dumbbell Hang Clean"
+      ]
+    },
+    {
+      "id": "96eead15-cdf7-5cd7-b3ec-eeeae8028dea",
+      "chineseName": "哑铃悬垂高翻",
+      "englishName": "Dumbbell Hang Power Clean",
+      "aliases": [
+        "哑铃悬垂高翻",
+        "Dumbbell Hang Power Clean"
+      ]
+    },
+    {
+      "id": "9518dc0f-3913-5cea-ae98-9b0821ec9045",
+      "chineseName": "哑铃过头蹲",
+      "englishName": "Dumbbell Overhead Squat",
+      "aliases": [
+        "哑铃过头蹲",
+        "Dumbbell Overhead Squat"
+      ]
+    },
+    {
+      "id": "c6a27b87-2373-5732-b125-c997ff5f4e53",
+      "chineseName": "哑铃过头行走弓步",
+      "englishName": "Dumbbell Overhead Walking Lunge",
+      "aliases": [
+        "哑铃过头行走弓步",
+        "Dumbbell Overhead Walking Lunge"
+      ]
+    },
+    {
+      "id": "2f93db8e-2d85-5ed1-80fc-73d89c81289e",
+      "chineseName": "哑铃高翻",
+      "englishName": "Dumbbell Power Clean",
+      "aliases": [
+        "哑铃高翻",
+        "Dumbbell Power Clean"
+      ]
+    },
+    {
+      "id": "5383bc5c-d830-5ded-9541-df6bc32441a6",
+      "chineseName": "哑铃高抓",
+      "englishName": "Dumbbell Power Snatch",
+      "aliases": [
+        "哑铃高抓",
+        "Dumbbell Power Snatch"
+      ]
+    },
+    {
+      "id": "3b0b2e94-fa86-5b01-b0b2-d7afca2ae161",
+      "chineseName": "哑铃半挺",
+      "englishName": "Dumbbell Push Jerk",
+      "aliases": [
+        "哑铃半挺",
+        "Dumbbell Push Jerk"
+      ]
+    },
+    {
+      "id": "7626786b-fe71-5bb6-9467-98f8e0774d5e",
+      "chineseName": "哑铃借力推",
+      "englishName": "Dumbbell Push Press",
+      "aliases": [
+        "哑铃借力推",
+        "Dumbbell Push Press"
+      ]
+    },
+    {
+      "id": "1494b24c-132f-5886-95b0-43fc84fc383d",
+      "chineseName": "哑铃下蹲抓",
+      "englishName": "Dumbbell Squat Snatch",
+      "aliases": [
+        "哑铃下蹲抓",
+        "Dumbbell Squat Snatch"
+      ]
+    },
+    {
+      "id": "eb8a5983-cfaa-5bb4-b2de-8a7312517888",
+      "chineseName": "哑铃深蹲推举",
+      "englishName": "Dumbbell Thruster",
+      "aliases": [
+        "哑铃深蹲推举",
+        "Dumbbell Thruster"
+      ]
+    },
+    {
+      "id": "863eda1a-0d7d-5da4-ae4a-6f0c15ec48d8",
+      "chineseName": "哑铃土耳其起立",
+      "englishName": "Dumbbell Turkish Get-up",
+      "aliases": [
+        "哑铃土耳其起立",
+        "Dumbbell Turkish Get-up"
+      ]
+    },
+    {
+      "id": "f97e9419-3ab4-593b-905d-3ebd11d72eb1",
+      "chineseName": "药球翻站",
+      "englishName": "Medicine-ball Clean",
+      "aliases": [
+        "药球翻站",
+        "Medicine-ball Clean"
+      ]
+    },
+    {
+      "id": "dd5c38d1-fc3f-5dd3-bb96-2893382a276d",
+      "chineseName": "壶铃抓举",
+      "englishName": "Kettlebell Snatch",
+      "aliases": [
+        "壶铃抓举",
+        "Kettlebell Snatch"
+      ]
+    },
+    {
+      "id": "86ece3d4-4746-59cb-bcf2-3a2d50682388",
+      "chineseName": "壶铃摆动",
+      "englishName": "Kettlebell Swing",
+      "aliases": [
+        "壶铃摆动",
+        "Kettlebell Swing"
+      ]
+    },
+    {
+      "id": "91e4e61e-9f92-5e13-ba0c-24750a591ffb",
+      "chineseName": "砸球",
+      "englishName": "Slam Ball",
+      "aliases": [
+        "砸球",
+        "Slam Ball"
+      ]
+    },
+    {
+      "id": "cb4ca660-3f9f-5f2c-94f9-503df1d70b9e",
+      "chineseName": "墙球",
+      "englishName": "Wall-ball Shot",
+      "aliases": [
+        "墙球",
+        "Wall-ball Shot"
+      ]
+    },
+    {
+      "id": "f9037b61-227d-53c8-a96b-801982801bcf",
+      "chineseName": "下蹲翻",
+      "englishName": "Squat Clean",
+      "aliases": [
+        "下蹲翻",
+        "Squat Clean"
+      ]
+    },
+    {
+      "id": "5a0b1358-5e67-5b24-a19a-c4839e7e2777",
+      "chineseName": "下蹲抓",
+      "englishName": "Squat Snatch",
+      "aliases": [
+        "下蹲抓",
+        "Squat Snatch"
+      ]
+    },
+    {
+      "id": "bdebf2d3-1663-537e-8134-90e827e558ef",
+      "chineseName": "下蹲挺",
+      "englishName": "Squat Jerk",
+      "aliases": [
+        "下蹲挺",
+        "Squat Jerk"
+      ]
+    }
+  ]
+}

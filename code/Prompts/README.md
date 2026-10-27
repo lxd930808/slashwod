@@ -1,5 +1,7 @@
 # AI 提示词
 
+- [parse-strength-log.zh.txt](parse-strength-log.zh.txt)：057 力量补记优先、课表补齐的实际完成草稿（v1.0.0）；独立 Schema，沿用 abilityParsing 授权，只发该部分文字、默认单位和力量目录。百分比与 1RM 在本机处理，必须核对保存。
+
 - [parse-workout.zh.txt](parse-workout.zh.txt)：课表来源归类、双语合并与截图杂字过滤、多行段落整理、保留缺单位原文及冲突核对、内置动作自动预填与歧义候选（v1.3.0）。
 - [parse-ability.zh.txt](parse-ability.zh.txt)：能力描述／选中补记提取、动作歧义、缺单位、历史日期与器械指标（v1.0.3），只返回待确认候选；035 补充技巧 preset 到契约字段的映射，兼容 max 模型。
 - [advice.zh.txt](advice.zh.txt)：按有内容的部分各写一段自然语言建议，须含可执行的具体数值（v3.2.0）；资料不足时给一般说明，保留授权边界。

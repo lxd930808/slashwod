@@ -1,0 +1,52 @@
+057 最终连续两轮检查（2026-10-26）
+源码：0015b2c（运行时尚未提交；两轮之间无源码修改）
+命令：从仓库根目录 ./code/scripts/check.sh
+两轮退出码均 0；均606项 = 55+98+22+140+291；未跳过、未串行化、未修改053计时断言。
+
+第1轮原文摘录：
+􁁛  Test run with 55 tests in 10 suites passed after 0.095 seconds.
+􁁛  Test run with 98 tests in 13 suites passed after 13.421 seconds.
+􁁛  Test run with 22 tests in 3 suites passed after 0.005 seconds.
+􁁛  Test run with 140 tests in 16 suites passed after 0.255 seconds.
+􁁛  Test bothStartBeforeEitherFinishesAndUseSameSources() passed after 0.892 seconds.
+􁁛  Test run with 291 tests in 31 suites passed after 12.562 seconds.
+✓ 3/4：iOS App 构建
+** BUILD SUCCEEDED **
+✓ 4/4：watchOS App 构建
+** BUILD SUCCEEDED **
+✓ 自检全部通过：语义色检查、包测试、iOS 构建、watchOS 构建。
+
+第2轮原文摘录：
+􁁛  Test run with 55 tests in 10 suites passed after 0.100 seconds.
+􁁛  Test run with 98 tests in 13 suites passed after 13.551 seconds.
+􁁛  Test run with 22 tests in 3 suites passed after 0.008 seconds.
+􁁛  Test run with 140 tests in 16 suites passed after 0.271 seconds.
+􁁛  Test bothStartBeforeEitherFinishesAndUseSameSources() passed after 0.964 seconds.
+􁁛  Test run with 291 tests in 31 suites passed after 12.399 seconds.
+✓ 3/4：iOS App 构建
+** BUILD SUCCEEDED **
+✓ 4/4：watchOS App 构建
+** BUILD SUCCEEDED **
+✓ 自检全部通过：语义色检查、包测试、iOS 构建、watchOS 构建。
+
+完整本机日志：/tmp/057-final-exact-{1,2}.log
+逐轮详细日志：/tmp/057-final-exact-{1,2}-details/
+最新脚本日志：code/DerivedData/check-logs/
+
+历史失败与处理（不删失败记录、不冒充首次通过）：
+1. 首次完整检查包测试通过；内嵌watchOS编译报 StrengthLogView.swift: cannot find 'AIDataDisclosureView' in scope。
+   原因：该告知页仅 iOS/macOS 编译，新链接缺少相同条件。补条件后完整check.sh通过。
+2. 随后的首次最终检查失败于 JevHybridTests.swift:84: Expectation failed: !jev.stopped && !qwen.stopped。
+   原因层次：观察任务在100ms窗口结束后才检查（不是传输未并行或解析错误）。新测试复用Task.yield忙轮询，加重MainActor调度竞争。
+   定向057+Jev共24项通过（0.123秒）；未改源码全量复跑606项通过，说明此失败受全套并发调度影响，不能声称证明了唯一根因或永久消除该计时脆弱性。
+   仅为057新增测试改用5ms休眠、最多1秒的条件等待，减少本任务引入的CPU/调度负担；没有修改共享等待器或053测试。
+   后续连续两轮原样check.sh均通过（上述证据）。失败本机日志 /tmp/057-check-1-details/swift-test.log。
+
+最终离线提示词评估：
+命令：./code/scripts/evaluate-prompts.sh code/Fixtures/Evaluations/strength-log-057/offline-exact-final
+退出码：0
+􁁛  Test run with 63 tests in 12 suites passed after 0.050 seconds.
+实际报告、完整输出、SHA-256：code/Fixtures/Evaluations/strength-log-057/offline-exact-final/
+最终增加分号分行后重新连续运行两轮（本文件摘要）；之前的两轮通过日志仍保留 /tmp/057-final-check-{1,2}.log。
+
+未执行：真实百炼调用与模拟器安装/截图（工具审批超时，非模型/构建失败）；真机、VoiceOver、Claude验收、TestFlight。

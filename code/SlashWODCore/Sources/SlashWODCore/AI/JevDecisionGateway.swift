@@ -190,6 +190,7 @@ struct JevAnswer: Codable, Sendable {
     }
     func recommend(_ request: AdviceRequest) async throws -> Data { throw AIGatewayFailure.serviceUseNotAllowed }
     func parseAbilities(_ request: AbilityParseRequest) async throws -> Data { throw AIGatewayFailure.serviceUseNotAllowed }
+    func parseStrengthLog(_ request: StrengthLogParseRequest) async throws -> Data { throw AIGatewayFailure.serviceUseNotAllowed }
 }
 
 /// 不共享请求体；不存在把 AdviceRequest / AbilityParseRequest 转换成 Jev state 的路径。
@@ -235,6 +236,10 @@ struct JevAnswer: Codable, Sendable {
     func recommend(_ request: AdviceRequest) async throws -> Data {
         guard let other else { throw AIGatewayFailure.missingConfiguration }
         return try await other.recommend(request)
+    }
+    func parseStrengthLog(_ request: StrengthLogParseRequest) async throws -> Data {
+        guard let other else { throw AIGatewayFailure.missingConfiguration }
+        return try await other.parseStrengthLog(request)
     }
     func parseAbilities(_ request: AbilityParseRequest) async throws -> Data {
         guard let other else { throw AIGatewayFailure.missingConfiguration }
