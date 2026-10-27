@@ -73,6 +73,8 @@ import Testing
         #expect(HeartRateLoad.maximum(profile: try profile(), records: [record], at: at, calendar: StatsFixture.calendar) == nil)
         let formula = HeartRateLoad.maximum(profile: try profile(birth), records: [], at: at, calendar: StatsFixture.calendar)
         #expect(formula?.value.value == 187.7 && formula?.source == .tanaka)
+        var buddhist = Calendar(identifier: .buddhist); buddhist.timeZone = StatsFixture.calendar.timeZone
+        #expect(HeartRateLoad.maximum(profile: try profile(birth), records: [], at: at, calendar: buddhist) == formula)
         #expect(HeartRateLoad.maximum(profile: try profile(birth), records: [record], at: at, calendar: StatsFixture.calendar)?.source == .sustainedPeak)
         let manual = HeartRateLoad.maximum(profile: try profile(birth, manual: 180), records: [record], at: at, calendar: StatsFixture.calendar)
         #expect(manual?.value.value == 180 && manual?.source == .manual)
@@ -100,6 +102,11 @@ import Testing
         #expect(try JSONDecoder().decode(TrainingRecord.self, from: JSONEncoder().encode(frozen)) == frozen)
         let monthly = try TrainingStatistics.heartRateLoad(records: [frozen, frozen], month: StatsFixture.month, calendar: StatsFixture.calendar)
         #expect(monthly.total == 2.5 && monthly.calculatedCount == 1 && monthly.trainingCount == 1)
+        let undecided = try StatsFixture.record(id: 2, seconds: 30, segments: [])
+        let undecidedFrozen = try undecided.deliveryCopy(localSave: .saved, phoneSync: .acknowledged,
+            heartRateLoad: .some(HeartRateLoadSnapshot(record: undecided, reference: reference)))
+        let withUndecided = try TrainingStatistics.heartRateLoad(records: [frozen, undecidedFrozen], month: StatsFixture.month, calendar: StatsFixture.calendar)
+        #expect(withUndecided == monthly)
         let trend = try TrainingStatistics.heartRateLoadTrend(records: [frozen], through: StatsFixture.month, calendar: StatsFixture.calendar)
         #expect(trend.count == 6 && trend.first?.month.month == 4 && trend.last?.total == 2.5)
         #expect(trend.dropLast().allSatisfy { $0.total == nil })

@@ -139,7 +139,10 @@ public struct HeartRateLoad: Codable, Equatable, Sendable {
     public static func maximum(profile: PersonalProfile, records: [TrainingRecord], at date: Date, calendar: Calendar) -> MaximumHeartRateReference? {
         if let manual = profile.manualMaximumHeartRate { return MaximumHeartRateReference(value: manual, source: .manual) }
         guard let birth = profile.birthMonth else { return nil }
-        let current = calendar.dateComponents([.year, .month], from: date)
+        // 出生年月采用公历；保留调用方时区，不受系统佛历等日历偏好影响。
+        var gregorian = Calendar(identifier: .gregorian)
+        gregorian.timeZone = calendar.timeZone
+        let current = gregorian.dateComponents([.year, .month], from: date)
         guard let year = current.year, let month = current.month else { return nil }
         let age = year - birth.year - (month < birth.month ? 1 : 0)
         guard age >= 0, let formula = try? HeartRateValue(208 - 0.7 * Double(age)) else { return nil }
@@ -162,7 +165,7 @@ public struct MonthlyHeartRateLoad: Equatable, Sendable {
 extension TrainingStatistics {
     public static func heartRateLoad(records: [TrainingRecord], month: YearMonth, calendar: Calendar) throws -> MonthlyHeartRateLoad {
         let monthly = try monthly(records: records, month: month, calendar: calendar)
-        let included = Array(monthly.recordsByDay.values.joined())
+        let included = monthly.recordsByDay.values.joined().filter { !$0.segments.isEmpty }
         let results = included.compactMap { $0.heartRateLoad?.result }
         let totals = results.compactMap { $0.total }
         return MonthlyHeartRateLoad(month: month, total: totals.isEmpty ? nil : totals.reduce(0, +),

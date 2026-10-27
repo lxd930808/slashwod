@@ -126,7 +126,7 @@ public final class TrainingRecordDelivery: ObservableObject {
     }
 }
 
-/// 交付投影只调整存储/同步事实，冻结的 T02 模型和编码保持不变。
+/// 复制保留冻结依据；手机维护的补记、力量核对、心率负荷可显式替换。
 extension TrainingRecord {
     public func deliveryCopy(localSave: LocalSaveStatus, phoneSync: WatchToPhoneSyncStatus,
                              notes: TrainingNotes? = nil, strengthLog: StrengthLog?? = nil, heartRateLoad: HeartRateLoadSnapshot?? = nil) throws -> TrainingRecord {
