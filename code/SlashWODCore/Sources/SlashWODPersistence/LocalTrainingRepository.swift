@@ -103,7 +103,20 @@ import Observation
         let updated = try TrainingRecord(id: original.id, startedAt: original.startedAt,
             conclusion: original.conclusion, segments: original.segments, pauses: original.pauses,
             heartRate: original.heartRate, activeEnergy: original.activeEnergy, startSnapshot: original.startSnapshot,
-            notes: notes, localSave: original.localSave, phoneSync: original.phoneSync, rounds: original.rounds)
+            notes: notes, localSave: original.localSave, phoneSync: original.phoneSync, rounds: original.rounds, strengthLog: original.strengthLog)
+        try persist(document.replacing(updated))
+        return updated
+    }
+
+    @discardableResult
+    public func saveStrengthLog(_ log: StrengthLog?, for id: SessionID, expecting: StrengthLog?) throws -> TrainingRecord {
+        let original = try find(id)
+        guard original.localSave == .saved,
+              original.hasStrengthAndSkillSegment else {
+            throw PersistenceError.invalidSaveState
+        }
+        guard original.strengthLog == expecting else { throw PersistenceError.concurrentModification }
+        let updated = try original.deliveryCopy(localSave: original.localSave, phoneSync: original.phoneSync, strengthLog: .some(log))
         try persist(document.replacing(updated))
         return updated
     }
@@ -128,7 +141,7 @@ import Observation
         let updated = try TrainingRecord(id: original.id, startedAt: original.startedAt,
             conclusion: .ended(at: end, health: status), segments: original.segments, pauses: original.pauses,
             heartRate: original.heartRate, activeEnergy: original.activeEnergy, startSnapshot: original.startSnapshot,
-            notes: original.notes, localSave: original.localSave, phoneSync: original.phoneSync, rounds: original.rounds)
+            notes: original.notes, localSave: original.localSave, phoneSync: original.phoneSync, rounds: original.rounds, strengthLog: original.strengthLog)
         try persist(document.replacing(updated))
     }
 

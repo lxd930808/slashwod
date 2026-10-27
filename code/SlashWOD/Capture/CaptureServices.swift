@@ -24,7 +24,7 @@ import SlashWODWorkout
     static var visualAuditScenario: String? {
         #if DEBUG && targetEnvironment(simulator)
         let value = ProcessInfo.processInfo.environment["SLASHWOD_VISUAL_AUDIT"]
-        return ["empty", "populated", "pending", "capture", "abilities", "abilities-ai", "energy", "live", "live-paused", "advice-failed", "parsing"].contains(value ?? "") ? value : nil
+        return ["empty", "populated", "pending", "capture", "abilities", "abilities-ai", "energy", "live", "live-paused", "advice-failed", "parsing", "strength-detail", "strength-editor", "strength-statistics", "strength-ai-loading", "strength-ai-result", "strength-ai-failure"].contains(value ?? "") ? value : nil
         #else
         return nil
         #endif
@@ -66,7 +66,15 @@ import SlashWODWorkout
         let service = provider == .jev ? AIServiceIdentity.jev : bailianService
         let grant = AIConsentGrant(service: service, consent: initial.aiConsent)
         let base: any AIGateway
-        if (Self.visualAuditScenario == nil || Self.visualAuditScenario == "abilities-ai"),
+        let simulatedGateway: (any AIGateway)?
+        #if DEBUG && targetEnvironment(simulator)
+        simulatedGateway = VisualAuditFixture.strengthGateway(scenario: Self.visualAuditScenario ?? "", grant: grant)
+        #else
+        simulatedGateway = nil
+        #endif
+        if let simulatedGateway {
+            base = simulatedGateway; configurationNotice = nil
+        } else if (Self.visualAuditScenario == nil || Self.visualAuditScenario == "abilities-ai"),
            let provider, let prompts = try? PromptTemplate.bundled() {
             let bailian = try? BailianLocalConfiguration.bundled()
             if provider == .jev {
@@ -113,6 +121,7 @@ import SlashWODWorkout
             didImport: restoreConnection)
         #if DEBUG && targetEnvironment(simulator)
         if let scenario = Self.visualAuditScenario {
+            if scenario.hasPrefix("strength-ai-") { try settings.setConsent(.abilityParsing, to: true) }
             if scenario == "capture" || scenario == "parsing" { try VisualAuditFixture.prepareImages(coordinator) }
             if scenario == "live" || scenario == "live-paused" { try VisualAuditFixture.prepareLive(liveWorkout, scenario: scenario, root: root) }
             return
@@ -228,8 +237,11 @@ import SlashWODWorkout
     func parse(sources: [WorkoutSource], receive: @escaping @MainActor (Result<WorkoutParseReview, AIGatewayFailure>) -> Void) -> AIRequestID {
         base.parse(sources: sources) { [weak self] value in receive(value); self?.didDeliver?() }
     }
-    func parseAbilities(sources: [AbilityTextSource], receive: @escaping @MainActor (Result<[AbilityTextCandidate], AIGatewayFailure>) -> Void) -> AIRequestID {
+    func parseAbilities(sources: [AbilityTextSource], receive: @escaping @MainActor (Result<AbilityParseResult, AIGatewayFailure>) -> Void) -> AIRequestID {
         base.parseAbilities(sources: sources) { [weak self] value in receive(value); self?.didDeliver?() }
+    }
+    func parseStrengthLog(_ input: StrengthLogParseInput, receive: @escaping @MainActor (Result<[ParsedStrengthLogRow], AIGatewayFailure>) -> Void) -> AIRequestID {
+        base.parseStrengthLog(input, receive: receive)
     }
     func recommend(_ input: AIAdviceInput, receive: @escaping @MainActor (Result<ValidatedAdvice, AIGatewayFailure>) -> Void) -> AIRequestID {
         base.recommend(input) { [weak self] value in receive(value); self?.didDeliver?() }
@@ -283,8 +295,13 @@ actor CaptureTextRecognition {
         fake.gateway.cancel(id)
         receive(.failure(.missingConfiguration)); return id
     }
-    func parseAbilities(sources: [AbilityTextSource], receive: @escaping @MainActor (Result<[AbilityTextCandidate], AIGatewayFailure>) -> Void) -> AIRequestID {
+    func parseAbilities(sources: [AbilityTextSource], receive: @escaping @MainActor (Result<AbilityParseResult, AIGatewayFailure>) -> Void) -> AIRequestID {
         let id = fake.gateway.parseAbilities(sources: sources) { _ in }
+        fake.gateway.cancel(id)
+        receive(.failure(.missingConfiguration)); return id
+    }
+    func parseStrengthLog(_ input: StrengthLogParseInput, receive: @escaping @MainActor (Result<[ParsedStrengthLogRow], AIGatewayFailure>) -> Void) -> AIRequestID {
+        let id = fake.gateway.parseStrengthLog(input) { _ in }
         fake.gateway.cancel(id)
         receive(.failure(.missingConfiguration)); return id
     }

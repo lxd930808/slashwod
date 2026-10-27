@@ -8,6 +8,34 @@ import SlashWODWorkout
 /// Explicit simulator-only fixture; never reads the user's store or enables Watch/Health delivery.
 /// abilities-ai alone permits production AI after explicit in-app consent, using synthetic text.
 @MainActor enum VisualAuditFixture {
+    static func strengthGateway(scenario: String, grant: AIConsentGrant) -> (any AIGateway)? {
+        guard scenario.hasPrefix("strength-ai-") else { return nil }
+        let fake = FakeAIGateway(enabled: false, grant: grant, service: grant.service)
+        Task { @MainActor in
+            // Bounded, low-cost polling is only for the synthetic screenshot fixture.
+            for _ in 0..<300 {
+                if fake.sentCount > 0 { break }
+                try? await Task.sleep(for: .milliseconds(100))
+            }
+            guard fake.sentCount > 0 else { return }
+            if scenario == "strength-ai-loading" { try? await Task.sleep(for: .seconds(120)) }
+            if scenario != "strength-ai-result" { fake.complete(0, with: .failure(.offline)); return }
+            do {
+                let catalog = try MovementCatalog()
+                let back = catalog.movements.first { $0.chineseName == "后蹲" }!.id.rawValue
+                let front = catalog.movements.first { $0.chineseName == "前蹲" }!.id.rawValue
+                let rows: [[String: Any]] = [
+                    ["movementIDs": [back], "weight": 70, "unit": "kg", "percent": NSNull(), "repetitions": 5, "sets": 4,
+                     "source": "notes", "quote": "后蹲用了70kg，4组5次"],
+                    ["movementIDs": [front], "weight": NSNull(), "unit": NSNull(), "percent": 75, "repetitions": 3, "sets": 3,
+                     "source": "course", "quote": "前蹲 3x3 @75%"]
+                ]
+                fake.complete(0, with: .success(try JSONSerialization.data(withJSONObject: ["rows": rows])))
+            } catch { fake.complete(0, with: .failure(.invalidResponse)) }
+        }
+        return fake.gateway
+    }
+
     static func prepareLive(_ model: PhoneLiveWorkout, scenario: String, root: URL) throws {
         let fixture = try data(scenario: "pending")
         guard let pending = fixture.preparation.pendingPlan else { return }
@@ -85,6 +113,39 @@ import SlashWODWorkout
                 startSnapshot: TrainingStartSnapshot(planID: plan.id, planVersion: plan.version, enteredOn: day, content: content, recommendations: recommendations),
                 notes: TrainingNotes(strengthAndSkill: "前蹲 60 kg × 5 次，硬拉降到 90 kg", wod: nil, conditioning: nil),
                 localSave: failed ? .failed(.explained("视觉核对：模拟保存失败")) : .saved, phoneSync: .notRequested)
+        }
+        if scenario.hasPrefix("strength-") {
+            let catalog = try MovementCatalog()
+            let back = catalog.movements.first { $0.chineseName == "后蹲" }!.id
+            let front = catalog.movements.first { $0.chineseName == "前蹲" }!.id
+            let deadlift = catalog.movements.first { $0.chineseName == "硬拉" }!.id
+            let backAbility = try AbilityRecord(id: AbilityRecordID(UUID()), movement: catalog.movement(id: back)!.definition,
+                performance: .strength(.oneRepMax(weight: Weight(value: 100, unit: .kg))), performedOn: nil, enteredOn: day)
+            let frontAbility = try AbilityRecord(id: AbilityRecordID(UUID()), movement: catalog.movement(id: front)!.definition,
+                performance: .strength(.repetitions(weight: Weight(value: 70, unit: .kg), count: RepetitionCount(5))), performedOn: nil, enteredOn: day)
+            let profile = try AbilityProfile(records: [backAbility, frontAbility], selections: [backAbility, frontAbility].map {
+                AbilitySelection(key: $0.key, current: .selected($0.id))
+            }, deletedRecordIDs: [])
+            let content = TrainingContent(strengthAndSkill: TrainingSection(text: "后蹲 5x5 @80kg\n前蹲 3x3 @75%\n硬拉 3x5 @90kg", unitStatus: .explicitInText, defaultWeightUnit: .kg),
+                                          wod: plan.content.wod, conditioning: plan.content.conditioning)
+            let entries = try [(back, 80, 5, 5), (front, 85, 3, 3), (deadlift, 90, 5, 3)].map {
+                try StrengthLogEntry(movement: $0.0, weight: Weight(value: Decimal($0.1), unit: .kg), repetitions: RepetitionCount($0.2), sets: $0.3)
+            }
+            let log = try StrengthLog.confirm(entries: entries, profile: profile, previous: nil, at: Date())
+            let trainings = try (0..<6).map { offset in
+                let start = calendar.date(byAdding: .month, value: -offset, to: calendar.startOfDay(for: Date()))!
+                return try TrainingRecord(id: SessionID(UUID()), startedAt: start,
+                    conclusion: .ended(at: start.addingTimeInterval(1800), health: .notRequested),
+                    segments: [TimedSegment(part: .strengthAndSkill, interval: RecordedInterval(start: start, end: start.addingTimeInterval(1800)))],
+                    pauses: [], heartRate: HeartRateSeries(samples: [], gaps: []), activeEnergy: EstimatedActiveEnergy(kilocalories: nil, completeness: .missingSamples),
+                    startSnapshot: TrainingStartSnapshot(planID: plan.id, planVersion: plan.version, enteredOn: day, content: content, recommendations: recommendations),
+                    notes: TrainingNotes(strengthAndSkill: scenario.hasPrefix("strength-ai-") ? "后蹲用了70kg，4组5次" : nil, wod: nil, conditioning: nil), localSave: .saved, phoneSync: .notRequested,
+                    strengthLog: scenario == "strength-editor" || scenario.hasPrefix("strength-ai-") ? nil : log)
+            }
+            return LocalData(trainings: trainings, deletedTrainings: [], abilities: profile,
+                personalProfile: PersonalProfile(nickname: "视觉核对", birthMonth: nil, sex: nil, height: nil, bodyWeight: nil),
+                preparation: TrainingPreparation(draft: nil, pendingPlan: nil), retiredPlans: [], aiConsent: SettingsCoordinator.noConsent,
+                displayPreferences: DisplayPreferences(weightUnit: .kg))
         }
         return try LocalData(trainings: scenario == "empty" ? [] : scenario == "energy" ? [record(hour: 9)] : [record(hour: 9), record(hour: 19, interrupted: true), record(hour: 12, failed: true)],
             deletedTrainings: [], abilities: scenario == "empty" ? AbilityProfile(records: [], selections: [], deletedRecordIDs: []) : abilities,

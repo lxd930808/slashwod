@@ -18,7 +18,7 @@ public struct AIDataDisclosureView: View {
                 DesignSectionTitle("同意后会发送")
                 disclosure("课表解析", detail: "选定课表识别出的文字，图片本身不上传")
                 Divider()
-                disclosure("能力文字解析", detail: "本次输入或选中的补记文字")
+                disclosure("能力文字解析", detail: "本次输入或选中的补记文字及公开动作目录。力量实际完成核对另附同一部分课表、默认重量单位，仅使用力量目录，不发送 WOD 或素质。")
                 Divider()
                 disclosure("个人建议", detail: "本次课表和相关动作的能力")
                 Divider()

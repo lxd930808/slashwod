@@ -145,6 +145,7 @@ struct JevReplayTests {
     }
     func recommend(_ request: AdviceRequest) async throws -> Data { calls.append("advice"); return Data() }
     func parseAbilities(_ request: AbilityParseRequest) async throws -> Data { calls.append("abilities"); return Data() }
+    func parseStrengthLog(_ request: StrengthLogParseRequest) async throws -> Data { calls.append("strengthLog"); return Data() }
 }
 @Suite("053 用途路由") @MainActor
 struct JevRoutingTests {
@@ -164,5 +165,12 @@ struct JevRoutingTests {
         await #expect(throws: AIGatewayFailure.missingConfiguration) { try await missing.parse(parse) }
         _ = try await missing.recommend(advice)
         #expect(bailian.calls == ["parse", "advice", "abilities", "advice"])
+        let strength = try StrengthLogParseRequest(.init(notes: "前蹲50kg", section: Fixture.content.strengthAndSkill), aiEnabled: true,
+            consent: .init(courseParsing: false, abilityRecommendations: false, bodyInformation: false, providerModelTraining: false, abilityParsing: true))
+        _ = try await router.parseStrengthLog(strength)
+        #expect(jev.calls == ["parse"] && bailian.calls.last == "strengthLog")
+        await #expect(throws: AIGatewayFailure.missingConfiguration) {
+            try await JevParseRoutingBackend(parsing: jev, other: nil).parseStrengthLog(strength)
+        }
     }
 }

@@ -99,7 +99,8 @@ public enum AIGatewayFailure: Error, Equatable, Sendable {
     func updateConsent(_ grant: AIConsentGrant, recommendationRevocation: AIRecommendationRevocationHandling)
     @discardableResult func parse(sources: [WorkoutSource], receive: @escaping @MainActor (Result<WorkoutParseReview, AIGatewayFailure>) -> Void) -> AIRequestID
     @discardableResult func recommend(_ input: AIAdviceInput, receive: @escaping @MainActor (Result<ValidatedAdvice, AIGatewayFailure>) -> Void) -> AIRequestID
-    @discardableResult func parseAbilities(sources: [AbilityTextSource], receive: @escaping @MainActor (Result<[AbilityTextCandidate], AIGatewayFailure>) -> Void) -> AIRequestID
+    @discardableResult func parseAbilities(sources: [AbilityTextSource], receive: @escaping @MainActor (Result<AbilityParseResult, AIGatewayFailure>) -> Void) -> AIRequestID
+    @discardableResult func parseStrengthLog(_ input: StrengthLogParseInput, receive: @escaping @MainActor (Result<[ParsedStrengthLogRow], AIGatewayFailure>) -> Void) -> AIRequestID
     func cancel(_ id: AIRequestID)
 }
 
@@ -120,6 +121,7 @@ enum AIProviderTrainingUse: Sendable { case notUsed, requiresSeparateConsent, un
     func parse(_ request: WorkoutParseRequest) async throws -> Data
     func recommend(_ request: AdviceRequest) async throws -> Data
     func parseAbilities(_ request: AbilityParseRequest) async throws -> Data
+    func parseStrengthLog(_ request: StrengthLogParseRequest) async throws -> Data
 }
 
 @MainActor final class ConsentAIGateway: AIGateway {
@@ -148,7 +150,7 @@ enum AIProviderTrainingUse: Sendable { case notUsed, requiresSeparateConsent, un
             invalidate(pending.filter { $0.value.purpose == .parseWorkout }.map(\.key))
         }
         if self.grant.consent.abilityParsing && !grant.consent.abilityParsing {
-            invalidate(pending.filter { $0.value.purpose == .parseAbility }.map(\.key))
+            invalidate(pending.filter { ($0.value.purpose == .parseAbility || $0.value.purpose == .parseStrengthLog) }.map(\.key))
         }
         self.grant = grant
         if revoked && recommendationRevocation == .discardInFlight {
@@ -191,12 +193,22 @@ enum AIProviderTrainingUse: Sendable { case notUsed, requiresSeparateConsent, un
             }
         }
     }
-    @discardableResult func parseAbilities(sources: [AbilityTextSource], receive: @escaping @MainActor (Result<[AbilityTextCandidate], AIGatewayFailure>) -> Void) -> AIRequestID {
+    @discardableResult func parseAbilities(sources: [AbilityTextSource], receive: @escaping @MainActor (Result<AbilityParseResult, AIGatewayFailure>) -> Void) -> AIRequestID {
         start(purpose: .parseAbility, receive: receive) { [self] in
             let request = try AbilityParseRequest(sources: sources, aiEnabled: true, consent: consentForSending())
             return { [backend] in
                 let data = try await backend.parseAbilities(request)
                 do { return try AbilityParseValidator.validate(data, request: request) }
+                catch { throw AIGatewayFailure.invalidResponse }
+            }
+        }
+    }
+    @discardableResult func parseStrengthLog(_ input: StrengthLogParseInput, receive: @escaping @MainActor (Result<[ParsedStrengthLogRow], AIGatewayFailure>) -> Void) -> AIRequestID {
+        start(purpose: .parseStrengthLog, receive: receive) { [self] in
+            let request = try StrengthLogParseRequest(input, aiEnabled: true, consent: consentForSending())
+            return { [backend] in
+                let data = try await backend.parseStrengthLog(request)
+                do { return try StrengthLogParseValidator.validate(data, request: request) }
                 catch { throw AIGatewayFailure.invalidResponse }
             }
         }

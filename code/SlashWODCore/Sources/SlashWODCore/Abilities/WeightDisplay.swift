@@ -29,7 +29,7 @@ public enum WeightDisplay {
         return NSDecimalCompare(&left, &right)
     }
 
-    private static func convertedValue(_ weight: Weight, to unit: WeightUnit) throws -> Decimal {
+    public static func convertedValue(_ weight: Weight, to unit: WeightUnit) throws -> Decimal {
         guard weight.unit != unit else { return weight.value }
         var input = weight.value
         var factor = kilogramsPerPound
