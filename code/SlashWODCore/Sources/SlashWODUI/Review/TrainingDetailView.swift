@@ -118,6 +118,7 @@ public struct TrainingDetailView: View {
                 TrainingRecordStatusView(record)
                 ReviewNotice("统计暂不可用，原始记录仍保留。未用 0 替代缺失结果。")
             }
+            HeartRateLoadCard(snapshot: record.heartRateLoad).id("heart-rate-load")
             if !exporting, record.localSave == .saved,
                record.hasStrengthAndSkillSegment {
                 ReviewCard {

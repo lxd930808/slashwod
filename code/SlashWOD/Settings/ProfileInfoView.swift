@@ -40,6 +40,20 @@ struct ProfileInfoView: View {
                     }
                 }
             }
+            ReviewCard {
+                Text("心率负荷 · 最大心率").font(.headline)
+                field("手动值（bpm）", text: binding(\.manualMaximumHeartRate), numeric: true)
+                Text("手动值优先；清空后恢复自动取值。只用于本机心率负荷估算，不发送给 AI。已有训练数值不变。").font(.footnote)
+                if let profile = try? draft?.confirmed(),
+                   let reference = HeartRateLoad.maximum(profile: profile,
+                        records: services.repository.snapshot().contents.trainings, at: Date(), calendar: .current) {
+                    Text("当前生效：\(reference.value.value.formatted(.number.precision(.fractionLength(1)))) bpm · \(reference.source.label)")
+                        .font(.subheadline)
+                } else {
+                    Text("请补全出生年月或手动填写最大心率。").font(.footnote)
+                }
+            }
+            .id("maximum-heart-rate-settings")
             Text("全部可留空；留空的项目不会被推测。").font(.footnote)
             Text("AI 建议").font(.headline)
             ReviewCard {

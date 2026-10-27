@@ -24,7 +24,7 @@ import SlashWODWorkout
     static var visualAuditScenario: String? {
         #if DEBUG && targetEnvironment(simulator)
         let value = ProcessInfo.processInfo.environment["SLASHWOD_VISUAL_AUDIT"]
-        return ["empty", "populated", "pending", "capture", "abilities", "abilities-ai", "energy", "live", "live-paused", "advice-failed", "parsing", "strength-detail", "strength-editor", "strength-statistics", "strength-ai-loading", "strength-ai-result", "strength-ai-failure"].contains(value ?? "") ? value : nil
+        return ["empty", "populated", "pending", "capture", "abilities", "abilities-ai", "energy", "live", "live-paused", "advice-failed", "parsing", "heart-load-detail", "heart-load-statistics", "heart-load-settings", "strength-detail", "strength-editor", "strength-statistics", "strength-ai-loading", "strength-ai-result", "strength-ai-failure"].contains(value ?? "") ? value : nil
         #else
         return nil
         #endif
@@ -142,6 +142,9 @@ import SlashWODWorkout
                 recordReceivers[record.id] = receiver
             }
             let reply = try receiver.receiveRecord(packet, repository: repository)
+            if let reply, case .receipt(_, .applied) = reply.message.payload {
+                try repository.freezeHeartRateLoad(for: record.id, calendar: .current)
+            }
             // 断连期间已经结束：完整记录同样证明实际开练，补上准备槽生命周期。
             if let reply, case .receipt(_, .applied) = reply.message.payload,
                self?.association.current?.session == record.id {

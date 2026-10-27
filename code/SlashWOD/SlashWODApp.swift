@@ -37,7 +37,7 @@ private struct RootView: View {
         Group {
             if let services, let catalog {
                 #if DEBUG && targetEnvironment(simulator)
-                if let scenario = CaptureServices.visualAuditScenario, scenario.hasPrefix("strength-") {
+                if let scenario = CaptureServices.visualAuditScenario, (scenario.hasPrefix("strength-") || scenario.hasPrefix("heart-load-")) {
                     strengthAudit(scenario, services: services, catalog: catalog)
                 } else {
                     mainTabs(services: services, catalog: catalog)
@@ -117,6 +117,27 @@ private struct RootView: View {
             case "strength-editor", "strength-ai-loading", "strength-ai-result", "strength-ai-failure":
                 StrengthLogEditorView(record: record, repository: services.repository, catalog: catalog,
                     gateway: services.abilityGateway, settings: services.settings)
+            case "heart-load-settings":
+                NavigationStack {
+                    ScrollViewReader { proxy in
+                        ProfileInfoView(services: services)
+                            .task { proxy.scrollTo("maximum-heart-rate-settings", anchor: .top) }
+                    }
+                }
+            case "heart-load-detail":
+                NavigationStack {
+                    ScrollViewReader { proxy in
+                        TrainingDetailView(record: record, calendar: calendar, catalog: catalog, strengthRepository: services.repository, onNotes: { _ in })
+                            .task { proxy.scrollTo("heart-rate-load", anchor: .top) }
+                    }
+                }
+            case "heart-load-statistics":
+                NavigationStack {
+                    ScrollViewReader { proxy in
+                        TrainingStatisticsView(records: records, calendar: calendar, initialDate: Date(), catalog: catalog, strengthRepository: services.repository, onNotes: { _ in })
+                            .task { proxy.scrollTo("heart-rate-load-statistics", anchor: .top) }
+                    }
+                }
             case "strength-detail":
                 NavigationStack {
                     ScrollViewReader { proxy in
