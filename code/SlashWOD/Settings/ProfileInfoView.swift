@@ -47,7 +47,7 @@ struct ProfileInfoView: View {
                 if let profile = try? draft?.confirmed(),
                    let reference = HeartRateLoad.maximum(profile: profile,
                         records: services.repository.snapshot().contents.trainings, at: Date(), calendar: .current) {
-                    Text("当前生效：\(reference.value.value.formatted(.number.precision(.fractionLength(1)))) bpm · \(reference.source.label)")
+                    Text("当前生效：\(reference.value.value.formatted(.number.precision(.fractionLength(0...1)))) bpm · \(reference.source.label)")
                         .font(.subheadline)
                 } else {
                     Text("请补全出生年月或手动填写最大心率。").font(.footnote)

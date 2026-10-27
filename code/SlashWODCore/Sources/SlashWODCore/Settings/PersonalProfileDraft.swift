@@ -16,7 +16,7 @@ public struct PersonalProfileDraft {
         original = profile; weightUnit = preferences.weightUnit
         nickname = profile.nickname ?? ""
         birthMonth = profile.birthMonth.map { String(format: "%04d-%02d", $0.year, $0.month) } ?? ""
-        manualMaximumHeartRate = profile.manualMaximumHeartRate.map { String($0.value) } ?? ""
+        manualMaximumHeartRate = profile.manualMaximumHeartRate.map { NSDecimalNumber(value: $0.value).stringValue } ?? ""
         sex = profile.sex
         height = profile.height.map { NSDecimalNumber(decimal: $0.centimetres).stringValue } ?? ""
         bodyWeight = try profile.bodyWeight.map {

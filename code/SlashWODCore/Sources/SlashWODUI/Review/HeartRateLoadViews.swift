@@ -26,7 +26,7 @@ public struct HeartRateLoadCard: View {
                     if result.aboveMaximumSeconds > 0 {
                         ReviewNotice("超过本次最大心率 \(minutes(result.aboveMaximumSeconds))，最大心率可能需要核对。")
                     }
-                    Text("本次最大心率 \(number(reference.value.value)) bpm · \(reference.source.label)").font(.caption)
+                    Text("本次最大心率 \(reference.value.value.formatted(.number.precision(.fractionLength(0...1)))) bpm · \(reference.source.label)").font(.caption)
                     Text("Edwards TRIMP · \(snapshot.algorithmVersion)").font(.caption).foregroundStyle(.secondary)
                     Text("缺失不补算，主动暂停不计；AU 不代表疲劳度或热量。")
                         .font(.footnote).foregroundStyle(.secondary)
@@ -35,7 +35,7 @@ public struct HeartRateLoadCard: View {
                         .font(.subheadline)
                 }
             } else {
-                Text("历史记录未计算心率负荷，保留原记录。请在设置的个人资料中补全出生年月或手动填写最大心率，用于后续训练。")
+                Text("这条训练早于心率负荷功能，未计算。")
                     .font(.subheadline)
             }
         }

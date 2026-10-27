@@ -64,3 +64,10 @@
 - 旧训练明确保留未计算，不按当前资料回算。新训练缺依据同样冻结未计算，后补资料用于后续训练；首次接收以前修改设置将影响这次首次接收的依据，已冻结后保持不变。
 - 主要文件：Statistics/HeartRateLoad.swift、Domain/TrainingRecord.swift及Primitives.swift、LocalTrainingRepository.swift、SyncReceiver.swift及TrainingRecordDelivery.swift、PersonalProfileDraft.swift、ProfileInfoView.swift、HeartRateLoadViews.swift及详情／统计接线；测试为HeartRateLoadTests.swift与HeartRateLoadPersistenceTests.swift。
 - 分支保持 feat/060-heart-rate-load；不合并main、不推送、不运行testflight.sh。Claude Code接续review、真机验收与发布；开发完成不等于产品验收。
+
+
+## Review 后展示修正（2026-10-27）
+
+- 按 Claude Code review：旧记录缺少快照时只提示「这条训练早于心率负荷功能，未计算。」，不再引导补资料；新训练缺依据的补资料提示保持。
+- 详情与设置的最大心率整数不显示小数，非整数最多显示1位小数；设置输入框的整数也去掉 .0，保留非整数原始输入精度。
+- 静态 review 无遗留问题；重新执行 code/scripts/check.sh 全部通过：627项测试、语义色检查、iOS及watchOS Simulator构建。原9张截图为本次文案／小数修正之前的界面，未重新截图。
