@@ -52,7 +52,7 @@ import SlashWODWorkout
             try documentStore.replace(with: DocumentCodec.encode(PersistenceDocument(contents: VisualAuditFixture.data(scenario: scenario))), expecting: nil)
         }
         #endif
-        repository = try LocalTrainingRepository(store: documentStore, initialData: initial)
+        repository = try LocalTrainingRepository(store: documentStore, initialData: initial, heartRateLoadCalendar: .current)
         transport = WatchConnectivityPlanTransport()
         let confirmationOrder = try PhonePlanConfirmationOrder(
             store: WorkoutFileStore(url: root.appendingPathComponent("plan-confirmation-order.json")))
@@ -142,9 +142,6 @@ import SlashWODWorkout
                 recordReceivers[record.id] = receiver
             }
             let reply = try receiver.receiveRecord(packet, repository: repository)
-            if let reply, case .receipt(_, .applied) = reply.message.payload {
-                try repository.freezeHeartRateLoad(for: record.id, calendar: .current)
-            }
             // 断连期间已经结束：完整记录同样证明实际开练，补上准备槽生命周期。
             if let reply, case .receipt(_, .applied) = reply.message.payload,
                self?.association.current?.session == record.id {

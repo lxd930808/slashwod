@@ -121,7 +121,10 @@ private struct RootView: View {
                 NavigationStack {
                     ScrollViewReader { proxy in
                         ProfileInfoView(services: services)
-                            .task { proxy.scrollTo("maximum-heart-rate-settings", anchor: .top) }
+                            .task {
+                                try? await Task.sleep(for: .milliseconds(300))
+                                proxy.scrollTo("maximum-heart-rate-settings", anchor: .top)
+                            }
                     }
                 }
             case "heart-load-detail":
