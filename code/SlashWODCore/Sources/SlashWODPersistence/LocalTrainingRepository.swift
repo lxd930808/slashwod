@@ -91,6 +91,18 @@ import Observation
         }
     }
 
+    /// 手机首次接收完成记录后冻结；历史无快照记录不主动迁移。
+    public func freezeHeartRateLoad(for id: SessionID, calendar: Calendar) throws {
+        let record = try find(id)
+        guard record.localSave == .saved, record.heartRateLoad == nil else { return }
+        let reference = HeartRateLoad.maximum(profile: document.contents.personalProfile,
+            records: document.contents.trainings.filter { $0.startedAt <= record.startedAt },
+            at: record.startedAt, calendar: calendar)
+        let snapshot = HeartRateLoadSnapshot(record: record, reference: reference)
+        try persist(document.replacing(record.deliveryCopy(localSave: record.localSave,
+            phoneSync: record.phoneSync, heartRateLoad: .some(snapshot))))
+    }
+
     public func savePreparation(_ preparation: TrainingPreparation, retiredPlans: [RetiredPlan]) throws {
         try persist(document.replacing(preparation: preparation, retiredPlans: retiredPlans))
     }
@@ -103,7 +115,7 @@ import Observation
         let updated = try TrainingRecord(id: original.id, startedAt: original.startedAt,
             conclusion: original.conclusion, segments: original.segments, pauses: original.pauses,
             heartRate: original.heartRate, activeEnergy: original.activeEnergy, startSnapshot: original.startSnapshot,
-            notes: notes, localSave: original.localSave, phoneSync: original.phoneSync, rounds: original.rounds, strengthLog: original.strengthLog)
+            notes: notes, localSave: original.localSave, phoneSync: original.phoneSync, rounds: original.rounds, strengthLog: original.strengthLog, heartRateLoad: original.heartRateLoad)
         try persist(document.replacing(updated))
         return updated
     }
@@ -141,7 +153,7 @@ import Observation
         let updated = try TrainingRecord(id: original.id, startedAt: original.startedAt,
             conclusion: .ended(at: end, health: status), segments: original.segments, pauses: original.pauses,
             heartRate: original.heartRate, activeEnergy: original.activeEnergy, startSnapshot: original.startSnapshot,
-            notes: original.notes, localSave: original.localSave, phoneSync: original.phoneSync, rounds: original.rounds, strengthLog: original.strengthLog)
+            notes: original.notes, localSave: original.localSave, phoneSync: original.phoneSync, rounds: original.rounds, strengthLog: original.strengthLog, heartRateLoad: original.heartRateLoad)
         try persist(document.replacing(updated))
     }
 

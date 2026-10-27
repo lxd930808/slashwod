@@ -222,8 +222,9 @@ public struct TrainingRecord: Codable, Equatable, Sendable {
     /// 旧记录缺省为 nil，不迁移，也不展示零轮。
     public let rounds: [TrainingRound]?
     public let strengthLog: StrengthLog?
+    public let heartRateLoad: HeartRateLoadSnapshot?
 
-    public init(id: SessionID, startedAt: Date, conclusion: TrainingConclusion, segments: [TimedSegment], pauses: [ActivePause], heartRate: HeartRateSeries, activeEnergy: EstimatedActiveEnergy, startSnapshot: TrainingStartSnapshot, notes: TrainingNotes, localSave: LocalSaveStatus, phoneSync: WatchToPhoneSyncStatus, rounds: [TrainingRound]? = nil, strengthLog: StrengthLog? = nil) throws {
+    public init(id: SessionID, startedAt: Date, conclusion: TrainingConclusion, segments: [TimedSegment], pauses: [ActivePause], heartRate: HeartRateSeries, activeEnergy: EstimatedActiveEnergy, startSnapshot: TrainingStartSnapshot, notes: TrainingNotes, localSave: LocalSaveStatus, phoneSync: WatchToPhoneSyncStatus, rounds: [TrainingRound]? = nil, strengthLog: StrengthLog? = nil, heartRateLoad: HeartRateLoadSnapshot? = nil) throws {
         guard startedAt.timeIntervalSinceReferenceDate.isFinite, conclusion.recordedThrough.timeIntervalSinceReferenceDate.isFinite, conclusion.recordedThrough >= startedAt else { throw ContractError.invalidValue("record end precedes start") }
         var previousEnd = startedAt
         var previousPart = -1
@@ -257,6 +258,7 @@ public struct TrainingRecord: Codable, Equatable, Sendable {
             previousRoundAt = round.timestamp
         }
         self.strengthLog = strengthLog
+        self.heartRateLoad = heartRateLoad
         self.rounds = rounds?.isEmpty == false ? rounds : nil
         self.id = id
         self.startedAt = startedAt
@@ -271,7 +273,7 @@ public struct TrainingRecord: Codable, Equatable, Sendable {
         self.phoneSync = phoneSync
     }
 
-    private enum CodingKeys: String, CodingKey { case id, startedAt, conclusion, segments, pauses, heartRate, activeEnergy, startSnapshot, notes, localSave, phoneSync, rounds, strengthLog }
+    private enum CodingKeys: String, CodingKey { case id, startedAt, conclusion, segments, pauses, heartRate, activeEnergy, startSnapshot, notes, localSave, phoneSync, rounds, strengthLog, heartRateLoad }
     public init(from decoder: any Decoder) throws {
         let c = try decoder.container(keyedBy: CodingKeys.self)
         try self.init(
@@ -287,7 +289,8 @@ public struct TrainingRecord: Codable, Equatable, Sendable {
             localSave: c.decode(LocalSaveStatus.self, forKey: .localSave),
             phoneSync: c.decode(WatchToPhoneSyncStatus.self, forKey: .phoneSync),
             rounds: c.decodeIfPresent([TrainingRound].self, forKey: .rounds),
-            strengthLog: c.decodeIfPresent(StrengthLog.self, forKey: .strengthLog)
+            strengthLog: c.decodeIfPresent(StrengthLog.self, forKey: .strengthLog),
+            heartRateLoad: c.decodeIfPresent(HeartRateLoadSnapshot.self, forKey: .heartRateLoad)
         )
     }
     /// 相对容量核对与统计只针对实际记录了力量／技巧分段的训练。

@@ -165,13 +165,15 @@ public struct PersonalProfile: Codable, Equatable, Sendable {
     public let sex: KnownSex?
     public let height: Height?
     public let bodyWeight: Weight?
+    public let manualMaximumHeartRate: HeartRateValue?
 
-    public init(nickname: String?, birthMonth: YearMonth?, sex: KnownSex?, height: Height?, bodyWeight: Weight?) {
+    public init(nickname: String?, birthMonth: YearMonth?, sex: KnownSex?, height: Height?, bodyWeight: Weight?, manualMaximumHeartRate: HeartRateValue? = nil) {
         self.nickname = nickname
         self.birthMonth = birthMonth
         self.sex = sex
         self.height = height
         self.bodyWeight = bodyWeight
+        self.manualMaximumHeartRate = manualMaximumHeartRate
     }
 }
 
