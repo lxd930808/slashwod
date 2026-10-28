@@ -114,6 +114,29 @@ import SlashWODWorkout
                 notes: TrainingNotes(strengthAndSkill: "前蹲 60 kg × 5 次，硬拉降到 90 kg", wod: nil, conditioning: nil),
                 localSave: failed ? .failed(.explained("视觉核对：模拟保存失败")) : .saved, phoneSync: .notRequested)
         }
+        if scenario.hasPrefix("heart-load-") {
+            let trainings = try (0..<6).map { offset in
+                let start = calendar.date(byAdding: .month, value: -offset, to: calendar.startOfDay(for: Date()))!
+                let end = start.addingTimeInterval(600)
+                let record = try TrainingRecord(id: SessionID(UUID()), startedAt: start,
+                    conclusion: .ended(at: end, health: .notRequested),
+                    segments: [TimedSegment(part: .wod, interval: RecordedInterval(start: start, end: end))],
+                    pauses: [ActivePause(interval: RecordedInterval(start: start.addingTimeInterval(200), end: start.addingTimeInterval(220)))],
+                    heartRate: HeartRateSeries(samples: stride(from: 0, through: 600, by: 5).map { second in
+                        try HeartRateSample(timestamp: start.addingTimeInterval(Double(second)), beatsPerMinute: Double(100 + (second / 100) * 20 + offset))
+                    }, gaps: [HeartRateGap(interval: RecordedInterval(start: start.addingTimeInterval(400), end: start.addingTimeInterval(450)))]),
+                    activeEnergy: EstimatedActiveEnergy(kilocalories: 100, completeness: .complete),
+                    startSnapshot: TrainingStartSnapshot(planID: plan.id, planVersion: plan.version, enteredOn: day, content: content, recommendations: recommendations),
+                    notes: TrainingNotes(strengthAndSkill: nil, wod: nil, conditioning: nil), localSave: .saved, phoneSync: .acknowledged)
+                let reference = MaximumHeartRateReference(value: try HeartRateValue(190), source: .manual)
+                return try record.deliveryCopy(localSave: .saved, phoneSync: .acknowledged,
+                    heartRateLoad: .some(HeartRateLoadSnapshot(record: record, reference: reference)))
+            }
+            return LocalData(trainings: trainings, deletedTrainings: [], abilities: abilities,
+                personalProfile: PersonalProfile(nickname: "虚构核对", birthMonth: try YearMonth(year: 1995, month: 4), sex: nil, height: nil, bodyWeight: nil, manualMaximumHeartRate: try HeartRateValue(190)),
+                preparation: TrainingPreparation(draft: nil, pendingPlan: nil), retiredPlans: [], aiConsent: SettingsCoordinator.noConsent,
+                displayPreferences: DisplayPreferences(weightUnit: .kg))
+        }
         if scenario.hasPrefix("strength-") {
             let catalog = try MovementCatalog()
             let back = catalog.movements.first { $0.chineseName == "后蹲" }!.id

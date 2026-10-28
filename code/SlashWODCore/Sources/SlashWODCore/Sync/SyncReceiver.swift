@@ -180,7 +180,7 @@ public final class SyncReceiver {
         // 若训练库已提交但回执账本提交失败，允许核对持久事实后完成回执。
         // 忽略手机可编辑的补记和力量核对；其余字段必须与收到的快照一致。
         if let durable = try repository.durableRecord(id: record.id), durable.localSave == .saved,
-           try durable.deliveryCopy(localSave: .notSaved, phoneSync: .acknowledged, notes: record.notes, strengthLog: .some(record.strengthLog)) == staged {
+           try durable.deliveryCopy(localSave: .notSaved, phoneSync: .acknowledged, notes: record.notes, strengthLog: .some(record.strengthLog), heartRateLoad: .some(record.heartRateLoad)) == staged {
             _ = try repository.stage(durable.deliveryCopy(localSave: .notSaved, phoneSync: .acknowledged))
         } else {
             _ = try repository.stage(staged)

@@ -40,7 +40,7 @@ extension TrainingRecord {
     func withLocalSave(_ status: LocalSaveStatus) throws -> TrainingRecord {
         try TrainingRecord(id: id, startedAt: startedAt, conclusion: conclusion, segments: segments,
             pauses: pauses, heartRate: heartRate, activeEnergy: activeEnergy, startSnapshot: startSnapshot,
-            notes: notes, localSave: status, phoneSync: phoneSync, rounds: rounds, strengthLog: strengthLog)
+            notes: notes, localSave: status, phoneSync: phoneSync, rounds: rounds, strengthLog: strengthLog, heartRateLoad: heartRateLoad)
     }
 }
 

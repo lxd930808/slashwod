@@ -76,12 +76,16 @@ struct JevHybridTests {
     }
     @Test func bothStartBeforeEitherFinishesAndUseSameSources() async throws {
         let (jev, qwen) = try pair()
-        jev.delay = .milliseconds(100); qwen.delay = .milliseconds(100)
+        // 用显式屏障验证并行，不依赖整包测试负载下100ms内能重新调度本测试。
+        jev.hold = true; qwen.hold = true
         let request = try request()
         let router = JevParseRoutingBackend(parsing: jev, other: qwen)
         let task = Task { try await router.parse(request) }
-        await gatewayEventually { jev.started && qwen.started }
-        #expect(!jev.stopped && !qwen.stopped)
+        await gatewayEventually { jev.continuation != nil && qwen.continuation != nil }
+        #expect(jev.started && qwen.started && !jev.stopped && !qwen.stopped)
+        // 即使并行性回归导致第二个请求尚未进入，也允许失败路径继续结束。
+        jev.hold = false; qwen.hold = false
+        jev.continuation?.resume(); qwen.continuation?.resume()
         let review = try WorkoutParseValidator.validate(await task.value, request: request)
         #expect(review.subjects.count == 1 && review.subjects[0].part == .wod)
         #expect(jev.receivedSources == request.sources && qwen.receivedSources == request.sources)

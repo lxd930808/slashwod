@@ -46,6 +46,7 @@ public struct TrainingStatisticsView: View {
                 }
                 WODTypeCard(counts: value.wodTypeCounts)
                 if let month = try? YearMonth(year: calendar.component(.year, from: displayedMonth), month: calendar.component(.month, from: displayedMonth)) {
+                    HeartRateLoadStatisticsCard(records: records, month: month, calendar: calendar).id("heart-rate-load-statistics")
                     RelativeVolumeStatisticsCard(records: records, month: month, calendar: calendar, catalog: catalog)
                         .id("relative-volume-statistics")
                 }

@@ -24,7 +24,7 @@ import SlashWODWorkout
     static var visualAuditScenario: String? {
         #if DEBUG && targetEnvironment(simulator)
         let value = ProcessInfo.processInfo.environment["SLASHWOD_VISUAL_AUDIT"]
-        return ["empty", "populated", "pending", "capture", "abilities", "abilities-ai", "energy", "live", "live-paused", "advice-failed", "parsing", "strength-detail", "strength-editor", "strength-statistics", "strength-ai-loading", "strength-ai-result", "strength-ai-failure"].contains(value ?? "") ? value : nil
+        return ["empty", "populated", "pending", "capture", "abilities", "abilities-ai", "energy", "live", "live-paused", "advice-failed", "parsing", "heart-load-detail", "heart-load-statistics", "heart-load-settings", "strength-detail", "strength-editor", "strength-statistics", "strength-ai-loading", "strength-ai-result", "strength-ai-failure"].contains(value ?? "") ? value : nil
         #else
         return nil
         #endif
@@ -52,7 +52,7 @@ import SlashWODWorkout
             try documentStore.replace(with: DocumentCodec.encode(PersistenceDocument(contents: VisualAuditFixture.data(scenario: scenario))), expecting: nil)
         }
         #endif
-        repository = try LocalTrainingRepository(store: documentStore, initialData: initial)
+        repository = try LocalTrainingRepository(store: documentStore, initialData: initial, heartRateLoadCalendar: .current)
         transport = WatchConnectivityPlanTransport()
         let confirmationOrder = try PhonePlanConfirmationOrder(
             store: WorkoutFileStore(url: root.appendingPathComponent("plan-confirmation-order.json")))

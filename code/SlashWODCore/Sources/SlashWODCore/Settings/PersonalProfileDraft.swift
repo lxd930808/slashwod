@@ -6,6 +6,7 @@ public struct PersonalProfileDraft {
     public var birthMonth: String
     public var sex: KnownSex?
     public var height: String
+    public var manualMaximumHeartRate: String
     public var bodyWeight: String
     public let original: PersonalProfile
     public let weightUnit: WeightUnit
@@ -15,6 +16,7 @@ public struct PersonalProfileDraft {
         original = profile; weightUnit = preferences.weightUnit
         nickname = profile.nickname ?? ""
         birthMonth = profile.birthMonth.map { String(format: "%04d-%02d", $0.year, $0.month) } ?? ""
+        manualMaximumHeartRate = profile.manualMaximumHeartRate.map { NSDecimalNumber(value: $0.value).stringValue } ?? ""
         sex = profile.sex
         height = profile.height.map { NSDecimalNumber(decimal: $0.centimetres).stringValue } ?? ""
         bodyWeight = try profile.bodyWeight.map {
@@ -40,7 +42,8 @@ public struct PersonalProfileDraft {
         else { weight = try decimal(bodyWeight, field: "体重").map { try Weight(value: $0, unit: weightUnit) } }
         let name = nickname.trimmingCharacters(in: .whitespacesAndNewlines)
         return try PersonalProfile(nickname: name.isEmpty ? nil : name, birthMonth: month, sex: sex,
-            height: heightValue.map { try Height(centimetres: $0) }, bodyWeight: weight)
+            height: heightValue.map { try Height(centimetres: $0) }, bodyWeight: weight,
+            manualMaximumHeartRate: decimal(manualMaximumHeartRate, field: "最大心率").map { try HeartRateValue(NSDecimalNumber(decimal: $0).doubleValue) })
     }
     private func decimal(_ input: String, field: String) throws -> Decimal? {
         let text = input.trimmingCharacters(in: .whitespacesAndNewlines)
