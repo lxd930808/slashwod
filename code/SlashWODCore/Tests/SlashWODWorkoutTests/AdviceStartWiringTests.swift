@@ -333,7 +333,9 @@ import SlashWODSyncTestSupport
             #expect(phone.contains(hook))
         }
         #expect(watch.contains("try controller.updatePreparedPlan(plan)"))
-        #expect(watch.contains("self.controller?.canUpdatePreparedPlan == true"))
+        #expect(watch.contains("guard self.canReceiveBackgroundPlan else"))
+        #expect(watch.contains("controller?.canUpdatePreparedPlan == true"))
+        #expect(watch.contains("controller?.isPerformingOperation != true"))
     }
 
     @Test("建议到达后 Watch 日志安装失败，保留原课表可开练；主动重试后安装最新建议")

@@ -16,6 +16,7 @@ public final class SyncCoordinator {
     public private(set) var remoteState: TrainingSessionState?
     public private(set) var lastTransportIssue: OperationFailure?
 
+    private let planDelivery: PlanDeliveryLedger?
     private let preparation: any DeviceSyncTransport
     private var mirror: (any DeviceSyncTransport)?
     private var mirrorInstances: Set<UUID> = []
@@ -26,6 +27,7 @@ public final class SyncCoordinator {
         let channel: SyncChannel
         let sequence: UInt64
         let version: PlanVersionID
+        let planID: PlanID
         let generation: UInt64
         let isPlan: Bool
         let preserveCourseSync: Bool
@@ -33,12 +35,32 @@ public final class SyncCoordinator {
     }
     private var pending: [MessageID: Pending] = [:]
 
-    public init(plan: ConfirmedPlan, sessionID: SessionID, preparation: any DeviceSyncTransport) throws {
+    public init(plan: ConfirmedPlan, sessionID: SessionID, preparation: any DeviceSyncTransport, planDelivery: PlanDeliveryLedger? = nil) throws {
         guard preparation.channel == .preparation else { throw SyncError.wrongChannel }
         // 不将备份或传入值上的历史 acknowledged 当成本次同步证据。
         self.plan = try plan.withSyncStatus(.notRequested)
         self.sessionID = sessionID
         self.preparation = preparation
+        self.planDelivery = planDelivery
+        for entry in planDelivery?.entries(for: plan, session: sessionID) ?? [] {
+            let packet = entry.packet, id = packet.message.id
+            usedIDs.insert(id); sequence = max(sequence, packet.sequence); latestPlanMessage = id
+            let request = Pending(channel: .preparation, sequence: packet.sequence, version: plan.version, planID: plan.id,
+                generation: generation, isPlan: true, preserveCourseSync: entry.preserveCourseSync, watchInstruction: nil)
+            switch entry.status {
+            case .acknowledged:
+                deliveries[id] = .confirmed(replyTo: id, receipt: .applied)
+            case .failed(let failure): deliveries[id] = .failed(failure)
+            default:
+                pending[id] = request
+                deliveries[id] = .awaitingAcknowledgement(id)
+            }
+            recommendationsSync = entry.status
+            if !entry.preserveCourseSync && self.plan.watchSync != .acknowledged(version: plan.version) {
+                self.plan = try self.plan.withSyncStatus(entry.status)
+            }
+            if case .acknowledged = entry.status { self.plan = try self.plan.withSyncStatus(entry.status) }
+        }
     }
 
     public func replacePlan(_ plan: ConfirmedPlan) throws {
@@ -152,7 +174,7 @@ public final class SyncCoordinator {
         try consume(id)
         let keepAcknowledgement = preserveCourseSync && plan.watchSync == .acknowledged(version: plan.version)
         if isPlan { latestPlanMessage = id }
-        guard transport.isReachable else {
+        guard transport.isReachable || (isPlan && transport.supportsBackgroundPlans) else {
             let failure = OperationFailure.explained(watchInstruction ?? "请在手表上操作")
             deliveries[id] = .failed(failure)
             if isPlan {
@@ -165,7 +187,8 @@ public final class SyncCoordinator {
         sequence += 1
         let message = try DeviceMessage(id: id, sessionID: sessionID, planVersion: plan.version, payload: payload)
         let packet = SyncPacket(channel: transport.channel, sequence: sequence, message: message)
-        pending[id] = Pending(channel: packet.channel, sequence: sequence, version: plan.version,
+        if isPlan { try planDelivery?.retain(packet, preserveCourseSync: keepAcknowledgement) }
+        pending[id] = Pending(channel: packet.channel, sequence: sequence, version: plan.version, planID: plan.id,
                               generation: generation, isPlan: isPlan, preserveCourseSync: keepAcknowledgement, watchInstruction: watchInstruction)
         deliveries[id] = .awaitingAcknowledgement(id)
         if isPlan {
@@ -186,10 +209,15 @@ public final class SyncCoordinator {
         }
         defer { if let delivery = deliveries[id] { onDeliveryChange?(id, delivery) } }
         switch result {
+        case .backgroundQueued:
+            guard request.isPlan else { return }
+            guard persist(.backgroundPending(id), id: id, request: request) else { return }
+            updatePlanStatus(.backgroundPending(id), request: request, id: id)
         case .unconfirmed(let issue):
             lastTransportIssue = issue // 保持 awaiting；连错误也不能证明请求未执行。
         case .notSent(let failure):
             let reported: OperationFailure = request.watchInstruction.map(OperationFailure.explained) ?? failure
+            guard persist(.failed(reported), id: id, request: request) else { return }
             deliveries[id] = .failed(reported)
             updatePlanStatus(.failed(reported), request: request, id: id)
             pending[id] = nil
@@ -197,6 +225,12 @@ public final class SyncCoordinator {
             guard packet.channel == request.channel, packet.sequence == request.sequence,
                   packet.message.sessionID == sessionID, packet.message.planVersion == request.version,
                   case .receipt(let replyTo, let receipt) = packet.message.payload, replyTo == id else { return }
+            let status: PlanSyncStatus
+            switch receipt {
+            case .applied: status = .acknowledged(version: request.version)
+            case .rejected(let failure): status = .failed(failure)
+            }
+            guard persist(status, id: id, request: request) else { return }
             deliveries[id] = .confirmed(replyTo: id, receipt: receipt)
             switch receipt {
             case .applied: updatePlanStatus(.acknowledged(version: request.version), request: request, id: id)
@@ -206,8 +240,22 @@ public final class SyncCoordinator {
         }
     }
 
+    /// 后台回执和重启后的回执也必须走同一关联校验。
+    public func receivePlanReceipt(_ packet: SyncPacket) {
+        guard case .receipt(let id, _) = packet.message.payload, pending[id]?.isPlan == true else { return }
+        receive(.reply(packet), for: id, generation: generation)
+    }
+
+    private func persist(_ status: PlanSyncStatus, id: MessageID, request: Pending) -> Bool {
+        guard request.isPlan else { return true }
+        // 已替换的课表不能修改当前账本；其迟到回调不再有副作用。
+        guard request.version == plan.version, request.planID == plan.id else { return false }
+        do { try planDelivery?.setStatus(status, id: id); return true }
+        catch { lastTransportIssue = .explained("课表回执尚未保存，请重试同步"); return false }
+    }
+
     private func updatePlanStatus(_ status: PlanSyncStatus, request: Pending, id: MessageID) {
-        guard request.isPlan, plan.version == request.version else { return }
+        guard request.isPlan, plan.version == request.version, plan.id == request.planID else { return }
         if latestPlanMessage == id { recommendationsSync = status }
         // 首包回执可能晚于附件更新请求，但仍证明这个内容版本已经送达。
         // 它只确认课表，不把最新版附件冒充为已确认。
@@ -217,7 +265,7 @@ public final class SyncCoordinator {
             return
         }
         guard !request.preserveCourseSync,
-              plan.watchSync == .awaitingAcknowledgement(id) else { return }
+              (plan.watchSync == .awaitingAcknowledgement(id) || plan.watchSync == .backgroundPending(id)) else { return }
         // 仍走 T02 的版本校验；这里的版本已由关联检查证明相等。
         do { plan = try plan.withSyncStatus(status) }
         catch { lastTransportIssue = .explained("课表回执版本校验失败") }
