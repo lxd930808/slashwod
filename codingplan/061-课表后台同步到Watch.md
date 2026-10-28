@@ -70,6 +70,12 @@
 - 复跑 `./code/scripts/check.sh`（非受限环境）退出 0：645 项测试全部通过，iOS／watchOS 构建成功。
 - 产品与真机验收：**未执行**，按下方清单进行。
 
+### TestFlight（2026-10-28）
+
+- 产品经理要求直接发 TestFlight；从 `feat/061-plan-background-sync`（8d0ffb7，未合并 main）执行 `code/scripts/testflight.sh`：`ARCHIVE SUCCEEDED`、`EXPORT SUCCEEDED`、`Upload succeeded`。
+- 版本 `0.1.0`，构建号 `202610281301`，iPhone 与 Watch 一致。课表解析供应商按仓库默认 `bailian`（与 059/060 相同；主目录本地未提交的 `jev` 改动未带入）。
+- 未执行：App Store Connect 处理状态与设备安装，需产品经理确认。
+
 ### 真机验收清单（待产品经理／Claude Code 接续）
 
 两端覆盖安装保留数据，使用 iPhone 15／Ultra 2，记录实际 OS 版本：
