@@ -3,7 +3,7 @@
 - 状态：待验收
 - 负责人 / agent：开发 Codex；review 与 TestFlight 发布 Claude Code
 - 分支：`feat/060-heart-rate-load`（基于 main 84ff9b8），worktree `../slashwod-060`
-- 最后更新：2026-10-27
+- 最后更新：2026-10-28
 
 ## 用户目标
 
@@ -71,3 +71,9 @@
 - 按 Claude Code review：旧记录缺少快照时只提示「这条训练早于心率负荷功能，未计算。」，不再引导补资料；新训练缺依据的补资料提示保持。
 - 详情与设置的最大心率整数不显示小数，非整数最多显示1位小数；设置输入框的整数也去掉 .0，保留非整数原始输入精度。
 - 静态 review 无遗留问题；重新执行 code/scripts/check.sh 全部通过：627项测试、语义色检查、iOS及watchOS Simulator构建。原9张截图为本次文案／小数修正之前的界面，未重新截图。
+
+## Claude Code review 与 TestFlight（2026-10-28）
+
+- Review：算法、最大心率取值与冻结、旧记录与备份兼容、文案符合已确认决定；两处展示问题已由 2fa8db8 修正。Claude Code 重跑 `code/Scripts/check.sh` 通过：627 项测试，iOS 与 watchOS 构建成功。
+- TestFlight：2026-10-27 首次上传因 Xcode 账号需重新登录失败；产品经理重新登录后上传成功。版本 `0.1.0`，构建号 `202610280905`，iPhone 与 Watch 一致；包内课表解析 `bailian`，`ITSAppUsesNonExemptEncryption = false`。
+- 待办：内部测试员安装后在真机按「验收」各项体验；Watch 真机心率与胸带对照仍未执行。
