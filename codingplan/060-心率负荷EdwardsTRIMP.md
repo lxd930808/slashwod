@@ -1,6 +1,6 @@
 # 060：心率负荷（Edwards TRIMP）
 
-- 状态：待验收
+- 状态：验收通过（真机；Watch 心率与胸带对照未执行）
 - 负责人 / agent：开发 Codex；review 与 TestFlight 发布 Claude Code
 - 分支：`feat/060-heart-rate-load`（基于 main 84ff9b8），worktree `../slashwod-060`
 - 最后更新：2026-10-28
@@ -77,3 +77,7 @@
 - Review：算法、最大心率取值与冻结、旧记录与备份兼容、文案符合已确认决定；两处展示问题已由 2fa8db8 修正。Claude Code 重跑 `code/Scripts/check.sh` 通过：627 项测试，iOS 与 watchOS 构建成功。
 - TestFlight：2026-10-27 首次上传因 Xcode 账号需重新登录失败；产品经理重新登录后上传成功。版本 `0.1.0`，构建号 `202610280905`，iPhone 与 Watch 一致；包内课表解析 `bailian`，`ITSAppUsesNonExemptEncryption = false`。
 - 待办：内部测试员安装后在真机按「验收」各项体验；Watch 真机心率与胸带对照仍未执行。
+
+## 产品验收
+
+- 2026-10-28 产品经理在 TestFlight 构建 202610280905（含 056–060）真机测试通过。
