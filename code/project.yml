@@ -18,7 +18,7 @@ targets:
   SlashWOD:
     configFiles:
       Debug: Config/AI.xcconfig
-      Release: Config/AI.xcconfig
+      Release: Config/AI-Release.xcconfig
     info:
       path: SlashWOD/Info.plist
       properties:

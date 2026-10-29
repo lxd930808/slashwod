@@ -309,7 +309,7 @@ Watch 启动、回到前台或手机恢复可达时，自动重试已保存但�
 
 默认 `Config/AI.xcconfig` 中 `SLASHWOD_PARSE_PROVIDER = bailian`，现有百炼行为保持。仅试验时将其改为 `jev` 后重新 Build；「录入训练」解析及核对页「AI 关联动作」并行使用 OpenRouter `typesafe/jev-1.13` 分类、百炼关联动作，个人建议、能力文字解析继续百炼。未知 provider 明确配置失败，不自动切供应商。
 
-OpenRouter 密钥只填写在本机、被 Git 忽略的 `Config/Secrets.xcconfig` 的 `SLASHWOD_OPENROUTER_API_KEY`，由 iPhone Info.plist 注入；Watch 不注入密钥。不要把密钥放到共享配置或命令行。`project.yml` 已配置资源与占位符，重新生成沿用 `Signing.xcconfig` / 忽略的 `Signing.local.xcconfig`，不改变签名方式。
+OpenRouter 密钥只填写在本机、被 Git 忽略的 `Config/Secrets.xcconfig` 的 `SLASHWOD_OPENROUTER_API_KEY`，仅在 Debug 构建由 iPhone Info.plist 注入；Watch 不注入密钥。Release（Archive／TestFlight）使用 `Config/AI-Release.xcconfig`：固定 `bailian` 并清空 OpenRouter 密钥，本机切到 `jev` 也不会进入发布包；`scripts/testflight.sh` 上传前再核对包内 provider 与密钥，不符即停止。不要把密钥放到共享配置或命令行。`project.yml` 已配置资源与占位符，重新生成沿用 `Signing.xcconfig` / 忽略的 `Signing.local.xcconfig`，不改变签名方式。
 
 切换后必须重新确认 AI 用途；服务身份为 `openrouter-jev-1.13-api`、scopeVersion 2（旧 Jev 同意也需重新确认），收据同时记录用于动作关联及建议/能力解析的百炼模型身份。授权页面只切换供应商说明文字，录入/核对交互和三类文本框保持。恢复 bailian 并 Build 同样重新比对收据，不删除既有课表/建议。
 

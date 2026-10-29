@@ -21,6 +21,15 @@ xcodebuild -project SlashWOD.xcodeproj -scheme SlashWOD -configuration Release \
     CURRENT_PROJECT_VERSION="$BUILD_NUMBER" archive > "$OUT_DIR/archive.log" 2>&1 \
     || { tail -n 40 "$OUT_DIR/archive.log" >&2; exit 1; }
 
+# 发布包只允许百炼且不含 OpenRouter 密钥（Release 使用 Config/AI-Release.xcconfig）。
+APP_PLIST="$ARCHIVE/Products/Applications/SlashWOD.app/Info.plist"
+PROVIDER="$(/usr/libexec/PlistBuddy -c 'Print :SlashWODParseProvider' "$APP_PLIST")"
+OPENROUTER_KEY="$(/usr/libexec/PlistBuddy -c 'Print :SlashWODOpenRouterAPIKey' "$APP_PLIST" 2>/dev/null || true)"
+if [ "$PROVIDER" != "bailian" ] || [ -n "$OPENROUTER_KEY" ]; then
+    printf '✗ 发布包须为 bailian 且不含 OpenRouter 密钥（当前 provider=%s），已停止上传。\n' "$PROVIDER" >&2
+    exit 1
+fi
+
 printf '▶ 上传 App Store Connect\n'
 xcodebuild -exportArchive -archivePath "$ARCHIVE" -exportOptionsPlist Config/ExportOptions.plist \
     -exportPath "$OUT_DIR/export" -allowProvisioningUpdates > "$OUT_DIR/upload.log" 2>&1 \
