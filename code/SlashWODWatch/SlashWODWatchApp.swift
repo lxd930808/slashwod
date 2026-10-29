@@ -21,7 +21,7 @@ struct SlashWODWatchApp: App {
                                     else { try await workout.perform(command) }
                                 }
                             },
-                            start: { run { try await workout.start() } },
+                            start: { run(category: .start) { try await workout.start() } },
                             checkSync: workout.checkSync,
                             continueInterrupted: { run { try workout.continueInterrupted() } },
                             retrySave: workout.retryLocalSave,
@@ -45,7 +45,12 @@ struct SlashWODWatchApp: App {
                                 }
                             }.accessibilityIdentifier("Watch.pendingSave")
                         }
-                        if let issue = workout.issue ?? workout.controller?.lastIssue { ReviewNotice(issue) }
+                        ForEach(Array(workout.feedback.notices.enumerated()), id: \.offset) { _, notice in
+                            ReviewNotice(notice)
+                        }
+                        if let issue = WatchWorkoutError.controllerNotice(workout.controller?.lastIssue) {
+                            ReviewNotice(issue)
+                        }
                         if let delivery = workout.continuationDelivery {
                             ContinuationDeliveryView(delivery: delivery, retry: workout.retryContinuationDelivery)
                         }
@@ -74,10 +79,10 @@ struct SlashWODWatchApp: App {
             }
         }
     }
-    private func run(_ action: @escaping @MainActor () async throws -> Void) {
+    private func run(category: WatchWorkoutFeedback.Category = .operation, _ action: @escaping @MainActor () async throws -> Void) {
         Task { @MainActor in
             do { try await action() }
-            catch { workout.report(error) }
+            catch { workout.report(error, category: category) }
         }
     }
 }

@@ -13,7 +13,7 @@ import WatchKit
 final class WatchWorkoutRuntime {
     static let shared = WatchWorkoutRuntime()
     private(set) var controller: WorkoutController?
-    private(set) var issue: String?
+    let feedback = WatchWorkoutFeedback()
     private(set) var revision = 0
     private(set) var finishedReview: TrainingReview?
     private var finishedReviewID: SessionID?
@@ -53,7 +53,7 @@ final class WatchWorkoutRuntime {
                 startID = slot?.id ?? controller?.state.id
             } else if slot != nil { throw WorkoutDeviceError.invalidJournal }
             storageReady = true
-        } catch { issue = "无法读取训练恢复资料：\(error)" }
+        } catch { feedback[.recovery] = "无法读取训练恢复资料：\(WatchWorkoutError.message(error))" }
         do {
             let root = directory
             pendingPreparation = try WatchPlanPreparation(
@@ -62,7 +62,7 @@ final class WatchWorkoutRuntime {
                     try WorkoutFileStore(url: root.appending(path: "preparation-\(transfer.source)-\(transfer.revision).json"))
                 })
             preparationReceiver = pendingPreparation?.receiver
-        } catch { issue = "无法读取当前待练身份，不能开始：\(error)" }
+        } catch { feedback[.recovery] = "无法读取当前待练身份，不能开始：\(WatchWorkoutError.message(error))" }
         preparation.canReceivePlan = { [weak self] in self?.canReceiveBackgroundPlan == true }
         preparation.receivePlan = { [weak self] transfer in
             guard let self, self.storageReady, let pendingPreparation = self.pendingPreparation else { throw SyncError.invalidInbox }
@@ -79,10 +79,12 @@ final class WatchWorkoutRuntime {
             if let controller = self.controller, controller.state.phase != .ready, let version = controller.state.plan?.version {
                 try pendingPreparation.markConsumed(version)
             }
-            guard let receipt = try await pendingPreparation.receive(transfer) else { return nil }
-            guard let receiver = pendingPreparation.receiver else { throw SyncError.invalidInbox }
-            try self.prepare(from: receiver)
-            return receipt
+            return try await self.feedback.synchronize {
+                guard let receipt = try await pendingPreparation.receive(transfer) else { return nil }
+                guard let receiver = pendingPreparation.receiver else { throw SyncError.invalidInbox }
+                try self.prepare(from: receiver)
+                return receipt
+            }
         }
         preparation.receiveHealthDeletion = { [weak self] id, expected in
             guard let self, let health = self.health, let repository = self.repository else {
@@ -91,7 +93,7 @@ final class WatchWorkoutRuntime {
             try await health.deleteTraining(id, expected: expected)
             return repository.snapshot().contents.deletedTrainings.first { $0.id == id }?.healthDeletion ?? .awaitingConfirmation(workout: expected)
         }
-        preparation.reportIssue = { [weak self] _ in self?.issue = "消息接收或持久化失败，未确认同步。" }
+        preparation.reportIssue = { [weak self] _ in self?.feedback[.preparation] = "消息接收或持久化失败，未确认同步。请点“检查同步”重试。" }
         retryContinuationDelivery()
         preparation.activate()
         device.onMirrorChannel = { [weak self] channel in self?.bindMirror(channel) }
@@ -162,7 +164,12 @@ final class WatchWorkoutRuntime {
             && preparedFromSessionID != nil
             && preparedFromSessionID == pendingPreparation?.current?.packet.message.sessionID
             && pendingPreparation?.confirmsCourse(controller?.state.plan) == true
-            && preparationReceiver?.context.sessionID == preparedFromSessionID)
+            && preparationReceiver?.context.sessionID == preparedFromSessionID,
+            isSynchronizing: feedback.isSynchronizing,
+            hasNewerPreparation: storageReady && WatchWorkoutPresentation.hasNewerPreparation(
+                currentSession: pendingPreparation?.current?.packet.message.sessionID,
+                preparedSession: preparedFromSessionID),
+            preparationFailed: feedback.preparationFailed)
     }
     var completionDisposition: WatchCompletionDisposition {
         guard let controller, controller.state.phase == .finished, let id = controller.state.id else { return .unresolved }
@@ -179,7 +186,7 @@ final class WatchWorkoutRuntime {
             finishedReview = try controller.completedRecord().flatMap { try TrainingStatistics.review(for: $0, calendar: .current) }
         } catch {
             finishedReview = nil
-            issue = "完成摘要暂不可用；训练保存状态请查看下方提示。"
+            feedback[.storage] = "完成摘要暂不可用；训练保存状态请查看下方提示。"
         }
     }
     private var canReceiveBackgroundPlan: Bool {
@@ -200,17 +207,20 @@ final class WatchWorkoutRuntime {
             if controller.state.plan == plan, startID != nil,
                preparedFromSessionID == receiver.context.sessionID {
                 preparationReceiver = receiver
+                feedback.preparationSucceeded()
                 return
             }
             if controller.state.phase == .ready, controller.state.plan?.id == plan.id,
                controller.state.plan?.version == plan.version, preparedFromSessionID == receiver.context.sessionID {
                 try controller.updatePreparedPlan(plan)
                 preparationReceiver = receiver
+                feedback.preparationSucceeded()
                 return
             }
             if controller.state.phase == .finished {
                 guard let repository else { throw PersistenceError.storageUnavailable }
-                try WatchCompletionReplacement.prepare(controller, repository: repository)
+                do { try WatchCompletionReplacement.prepare(controller, repository: repository) }
+                catch { feedback.report(error, category: .storage); throw error }
             }
         }
         // 续练 Slot 已提交但控制器安装失败时仍恢复新日志，不能退回中断来源。
@@ -224,6 +234,7 @@ final class WatchWorkoutRuntime {
         preparedFromSessionID = receiver.context.sessionID
         try install(plan: plan, store: store)
         preparationReceiver = receiver
+        feedback.preparationSucceeded()
     }
     private func install(plan: ConfirmedPlan, store: WorkoutJournalStore) throws {
         if repository == nil { try openHealthRepository() }
@@ -232,7 +243,7 @@ final class WatchWorkoutRuntime {
         next.onLocalCompletion = { [weak self] id in
             self?.retainCompletedRecords() // 本地已保存即可交付，不等待健康写入或完成页按钮。
             do { try await self?.health?.localTrainingEnded(id) }
-            catch { self?.issue = "App 记录已保留，健康保存尚未确认：\(error)" }
+            catch { self?.feedback[.health] = "App 记录已保留，健康保存尚未确认：\(WatchWorkoutError.message(error))" }
             self?.retainCompletedRecords()
         }
         next.onChange = { [weak self] in
@@ -261,7 +272,7 @@ final class WatchWorkoutRuntime {
                 try await health?.localTrainingEnded(id)
             }
             try await health?.retryRecoverableWrites()
-        } catch { issue = "健康保存尚未确认：\(error)" }
+        } catch { feedback[.health] = "健康保存尚未确认：\(WatchWorkoutError.message(error))" }
         retainCompletedRecords()
     }
     private func retainCompletedRecords() {
@@ -269,22 +280,22 @@ final class WatchWorkoutRuntime {
         do {
             // 重启也从所有本地已保存记录补齐入账，不能只保留最新一次 journal。
             try recordDelivery.retryPending(retaining: repository.snapshot().contents.trainings)
-        } catch { issue = "训练记录仍保留，未同步到手机：\(error)" }
+        } catch { feedback[.delivery] = "训练记录仍保留，未同步到手机：\(WatchWorkoutError.message(error))" }
         do {
             for record in repository.snapshot().contents.trainings where record.localSave == .saved {
                 try healthDelivery?.retain(record)
             }
             Task { [weak self] in await self?.healthDelivery?.retry() }
-        } catch { issue = "训练记录仍保留，未同步到手机：\(error)" }
+        } catch { feedback[.delivery] = "训练记录仍保留，未同步到手机：\(WatchWorkoutError.message(error))" }
     }
     func retryRecordDelivery(_ id: SessionID) {
         do { try recordDelivery?.retry(id) }
-        catch { issue = "记录交付仍待确认，稍后可重试：\(error)" }
+        catch { feedback[.delivery] = "记录交付仍待确认，稍后可重试：\(WatchWorkoutError.message(error))" }
     }
     var pendingSaves: [TrainingRecord] { repository?.pendingTrainings() ?? [] }
     func deferLocalSave() {
-        do { try controller?.deferCompletion(); issue = "已移入待处理保存，可在下方入口重试。" }
-        catch { issue = "稍后处理未能持久保存，请保留此页并重试；训练已停止。" }
+        do { try controller?.deferCompletion(); feedback[.storage] = "已移入待处理保存，可在下方入口重试。" }
+        catch { feedback[.storage] = "稍后处理未能持久保存，请保留此页并重试；训练已停止。" }
         revision += 1
     }
     func retryPendingSave(_ id: SessionID) {
@@ -304,7 +315,7 @@ final class WatchWorkoutRuntime {
             if let id = controller?.state.id { retryPendingSave(id) }
             retainCompletedRecords()
         }
-        catch { issue = "本地保存尚未完成，训练恢复资料仍保留：\(error)" }
+        catch { feedback[.storage] = "本地保存尚未完成，训练恢复资料仍保留：\(WatchWorkoutError.message(error))" }
         revision += 1
     }
     private func bindMirror(_ channel: HealthKitMirrorChannel) {
@@ -314,19 +325,22 @@ final class WatchWorkoutRuntime {
     }
     func start() async throws {
         guard !presentation.isProcessing else { return }
-        guard let startID else { throw SessionRejection.planNotConfirmed }
-        try await presentation.start(id: startID, at: Date())
+        try await feedback.start {
+            guard let startID else { throw SessionRejection.planNotConfirmed }
+            try await presentation.start(id: startID, at: Date())
+        }
         startHeartbeat()
         do { try await NextTrainingPartIntent().donate() }
-        catch { issue = "Action 按钮暂不可用，请使用屏幕切换。" }
+        catch { feedback[.operation] = "Action 按钮暂不可用，请使用屏幕切换。" }
     }
     func switchPart() async throws {
         try await perform(.switchPart)
     }
     func perform(_ command: WatchWorkoutCommand) async throws {
         guard let controller else { throw SessionRejection.notStarted }
-        try await command.perform(on: controller, at: Date())
-        if (command == .countRound || command == .undoLastRound), issue == "轮次保存失败，请重试。" { issue = nil }
+        try await feedback.perform { try await command.perform(on: controller, at: Date()) }
+        if command == .countRound || command == .undoLastRound { feedback[.round] = nil }
+        feedback.clearResolvedAuthorization(controller.authorization)
         revision += 1
         mirror?.publishWatchSnapshot()
     }
@@ -336,7 +350,7 @@ final class WatchWorkoutRuntime {
         defer { requestingAuthorization = false }
         guard let controller else { throw SessionRejection.planNotConfirmed }
         let result = try await controller.requestAuthorization()
-        issue = result.guidance; revision += 1
+        feedback[.authorization] = result.guidance; revision += 1
     }
     func checkSync() {
         retainCompletedRecords()
@@ -348,20 +362,23 @@ final class WatchWorkoutRuntime {
         guard canReceiveBackgroundPlan else { return }
         do {
             guard let pendingPreparation, let current = pendingPreparation.current else {
-                issue = "等待 iPhone 课表；已发出的课表将在连接恢复后送达。"; return
+                feedback[.preparation] = "等待 iPhone 课表；已发出的课表将在连接恢复后送达。"; return
             }
-            // 身份已落盘而 T06 收件箱尚未提交时，从持久当前版本完成幂等接收。
-            if pendingPreparation.acceptedPlan == nil { _ = try await pendingPreparation.receive(current) }
-            guard let receiver = pendingPreparation.receiver else { throw SyncError.invalidInbox }
-            try prepare(from: receiver)
-            issue = nil; revision += 1
-        } catch { report(error) }
+            try await feedback.synchronize {
+                // 身份已落盘而 T06 收件箱尚未提交时，从持久当前版本完成幂等接收。
+                if pendingPreparation.acceptedPlan == nil { _ = try await pendingPreparation.receive(current) }
+                guard let receiver = pendingPreparation.receiver else { throw SyncError.invalidInbox }
+                try prepare(from: receiver)
+            }
+            revision += 1
+        } catch { revision += 1 } // synchronize 已按类别记录失败，并退出等待状态。
     }
     func ordinaryLaunch() async {
         retainCompletedRecords() // 启动／回到前台均补发，包括已有新课表的情况。
         revision += 1 // 从系统设置返回时重读权限；不自动开始。
+        feedback.clearResolvedAuthorization(device.authorization())
         if recoveryDispatch.ordinaryLaunch(controller) == .awaitingSystemEvidence {
-            issue = "训练状态待核对：尚未收到系统恢复结果，不能判定训练已中断。"
+            feedback[.recovery] = "训练状态待核对：尚未收到系统恢复结果，不能判定训练已中断。"
         } else { await preparation.retryReceivedPlanContext(); await restorePreparation() }
     }
     func continueInterrupted() throws {
@@ -388,7 +405,7 @@ final class WatchWorkoutRuntime {
             throw error // 已提交的 Slot 保留新身份；检查同步／重启从同一日志恢复。
         }
         preparationReceiver = verifiedReceiver
-        issue = "将开始新的独立记录，原中断记录已保留。"
+        feedback[.continuation] = "将开始新的独立记录，原中断记录已保留。"
         retryContinuationDelivery()
     }
     func retryContinuationDelivery() {
@@ -396,23 +413,23 @@ final class WatchWorkoutRuntime {
             // Slot 是创建事实来源；若创建后出站账本写入失败，重启仍可补齐同一身份。
             for notice in continuations { try continuationDelivery?.retain(notice) }
             try continuationDelivery?.retry()
-        } catch { issue = "续练身份尚未同步到手机，已保留，请重试：\(error)" }
+        } catch { feedback[.continuation] = "续练身份尚未同步到手机，已保留，请重试：\(WatchWorkoutError.message(error))" }
     }
     func recoverFromSystemCallback() async {
         do {
             guard let controller else {
                 // 仍调用系统恢复接口；没有本地身份时不能宣称恢复成功。
                 _ = try await device.recover(matching: TrainingSessionState(), at: Date())
-                device.abandon(); issue = "缺少本地会话关联，不能确认恢复。"; return
+                device.abandon(); feedback[.recovery] = "缺少本地会话关联，不能确认恢复。"; return
             }
             try await recoveryDispatch.systemCallback(controller, at: Date())
-            issue = nil
+            feedback[.recovery] = nil
             if controller.state.phase == .active {
                 startHeartbeat()
                 do { try await NextTrainingPartIntent().donate() }
-                catch { issue = "训练已恢复；Action 按钮暂不可用，请使用屏幕切换。" }
+                catch { feedback[.operation] = "训练已恢复；Action 按钮暂不可用，请使用屏幕切换。" }
             }
-        } catch { issue = "训练恢复未确认：\(error)" }
+        } catch { feedback[.recovery] = "训练恢复未确认：\(WatchWorkoutError.message(error))" }
     }
     private func startHeartbeat() {
         heartbeat?.cancel()
@@ -421,15 +438,13 @@ final class WatchWorkoutRuntime {
                 do { try await Task.sleep(for: .seconds(1)) } catch { return }
                 guard let self, let controller, controller.state.phase == .active else { return }
                 do { try controller.checkpoint(at: Date()) }
-                catch { self.issue = "训练计时证据尚未确认：\(self.device.timingEvidenceIssue ?? String(describing: error))" }
+                catch { self.feedback[.recovery] = "训练计时证据尚未确认：\(self.device.timingEvidenceIssue ?? WatchWorkoutError.message(error))" }
                 self.mirror?.publishWatchSnapshot()
             }
         }
     }
-    func report(_ error: any Error) {
-        if case WorkoutDeviceError.authorization(let status) = error { issue = status.guidance }
-        else if error as? WorkoutDeviceError == .roundSaveFailed { issue = "轮次保存失败，请重试。" }
-        else { issue = String(describing: error) }
+    func report(_ error: any Error, category: WatchWorkoutFeedback.Category = .operation) {
+        feedback.report(error, category: category)
     }
 }
 

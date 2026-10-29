@@ -49,6 +49,11 @@ public struct WatchWorkoutView: View, Equatable {
         VStack(alignment: .leading, spacing: 12) {
             switch showsUnsyncedHome ? .blocked : presentation.screen {
             case .blocked: blocked
+            case .syncing:
+                WatchNotice("正在同步最新训练内容…", symbol: "arrow.triangle.2.circlepath", color: .attention)
+                Text("同步完成后可选择起始部分并开始。")
+                    .accessibilityIdentifier("WSyncing")
+                Button("检查同步", action: checkSync).disabled(presentation.isSynchronizing)
             case .start: startPage
             case .live, .paused: livePage
             case .switched:
@@ -143,6 +148,7 @@ public struct WatchWorkoutView: View, Equatable {
             }
                 .buttonStyle(WatchTrainingButtonStyle(primary: true))
                 .accessibilityHint("从所选部分开始记录训练")
+            if presentation.preparationFailed { Button("检查同步", action: checkSync) }
         }.accessibilityIdentifier("WStart")
     }
 
