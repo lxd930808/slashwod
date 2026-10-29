@@ -93,3 +93,10 @@
 - 测试：两侧新增测试全部保留；错误映射测试纳入四个新错误，新增“轮次保存失败不被其他操作清除”测试。
 
 - 验证：`./code/scripts/check.sh`（非受限环境）退出 0——语义色检查、**662 项具名测试全部通过**（55 + 125 + 29 + 146 + 307）、`SlashWOD` iOS 与 `SlashWODWatch` watchOS Simulator 构建 `BUILD SUCCEEDED`。首轮因 049 新增拒绝原因未映射编译失败，补齐后通过。合并后的代码未重新真机验证；产品经理此前验收的是合并前分支。
+
+## TestFlight（2026-10-29）
+
+- 从 main `ae53b62`（含 061、062，已推送 origin）的临时干净 worktree 执行 `code/scripts/testflight.sh`：`ARCHIVE SUCCEEDED`、`EXPORT SUCCEEDED`、`Upload succeeded`。
+- 版本 `0.1.0`，构建号 `202610291007`，iPhone 与 Watch 一致；包内课表解析 `bailian`（主目录本地未提交的 `jev` 改动未带入）。
+- 待真机复验合并后的改动：同步中点开始的提示与自动恢复、暂停时计轮次的提示、轮次保存失败提示不被其他操作清除。App Store Connect 处理状态与设备安装未执行。
+
