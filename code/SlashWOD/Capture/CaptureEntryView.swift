@@ -112,6 +112,7 @@ struct CaptureEntryView: View {
         switch plan.watchSync {
         case .acknowledged: StatusBadge(state: .success(.synced))
         case .notRequested: StatusBadge(state: .unconfirmed); Text("尚未同步到 Watch").font(.footnote)
+        case .backgroundPending: StatusBadge(state: .unconfirmed); Text("已发出，打开手表即可查看").font(.footnote)
         case .awaitingAcknowledgement: StatusBadge(state: .unconfirmed); Text("等待 Watch 确认同步").font(.footnote)
         case .failed(let reason): StatusBadge(state: .failure); Text("同步失败：\(ReviewText.failure(reason))").font(.footnote)
         }

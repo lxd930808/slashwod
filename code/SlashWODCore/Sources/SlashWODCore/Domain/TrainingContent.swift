@@ -91,6 +91,7 @@ public enum ConfirmationStatus: String, Codable, Sendable { case draft, confirme
 public enum PlanSyncStatus: Codable, Equatable, Sendable {
     case notRequested
     case awaitingAcknowledgement(MessageID)
+    case backgroundPending(MessageID)
     case acknowledged(version: PlanVersionID)
     case failed(OperationFailure)
 }

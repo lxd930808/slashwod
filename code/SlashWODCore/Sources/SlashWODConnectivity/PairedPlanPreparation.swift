@@ -95,6 +95,7 @@ public final class WatchPlanPreparation {
         var format = 1
         var current: ConfirmedPlanTransfer
         var retiredVersions: Set<PlanVersionID> = []
+        var consumedVersions: Set<PlanVersionID>?
     }
     private let store: any PersistenceDocumentStore
     private let inboxStore: (ConfirmedPlanTransfer) throws -> any PersistenceDocumentStore
@@ -134,8 +135,26 @@ public final class WatchPlanPreparation {
         return acceptedPlan == plan
     }
 
+    public func isObsolete(_ transfer: ConfirmedPlanTransfer) -> Bool {
+        guard let document, transfer.source == document.current.source else { return false }
+        return transfer.revision < document.current.revision
+            || document.retiredVersions.contains(transfer.packet.message.planVersion)
+            || document.consumedVersions?.contains(transfer.packet.message.planVersion) == true
+    }
+
+    /// 开练日志已持久化后冻结课表；旧上下文／晚到建议不能重新变成待练内容。
+    public func markConsumed(_ version: PlanVersionID) throws {
+        guard var next = document, next.current.packet.message.planVersion == version,
+              next.consumedVersions?.contains(version) != true else { return }
+        next.consumedVersions = (next.consumedVersions ?? []).union([version])
+        let data = try JSONEncoder().encode(next)
+        try store.replace(with: data, expecting: raw)
+        raw = data; document = next
+    }
+
     public func receive(_ transfer: ConfirmedPlanTransfer) async throws -> SyncPacket? {
         guard let plan = transfer.plan else { throw SyncError.identityMismatch }
+        if document?.consumedVersions?.contains(plan.version) == true { return nil }
         if let document {
             let current = document.current
             // 不认识的手机安装账本不能覆盖已建立的来源；更换来源须另行明确迁移。
@@ -151,7 +170,7 @@ public final class WatchPlanPreparation {
             }
         }
         if document?.current.revision != transfer.revision {
-            var next = Document(current: transfer, retiredVersions: document?.retiredVersions ?? [])
+            var next = Document(current: transfer, retiredVersions: document?.retiredVersions ?? [], consumedVersions: document?.consumedVersions)
             if let old = document?.current.plan, old.version != plan.version { next.retiredVersions.insert(old.version) }
             let data = try JSONEncoder().encode(next)
             try store.replace(with: data, expecting: raw)

@@ -440,3 +440,62 @@ extension CaptureTests {
         #expect(r.flow.draft?.content.strengthAndSkill.text == "后蹲 40kg")
     }
 }
+
+@MainActor private final class BackgroundCaptureTransport: DeviceSyncTransport {
+    let channel = SyncChannel.preparation
+    let isReachable = false
+    let supportsBackgroundPlans = true
+    var sent: [SyncPacket] = []
+    func send(_ packet: SyncPacket, completion: @escaping @MainActor @Sendable (SyncTransportResult) -> Void) {
+        sent.append(packet); completion(.backgroundQueued)
+    }
+}
+
+@MainActor struct CaptureBackgroundReceiptTests {
+    @Test("手机业务仓库重启后迟到回执正确落盘，移除／替换待练槽时忽略", arguments: ["current", "used", "replaced"])
+    func durableReceiptUpdatesOnlyCurrentSlot(mode: String) throws {
+        let r = try CaptureRig(old: PFixture.plan); defer { r.cleanup() }
+        let disk = FaultInjectingDocumentStore.Disk()
+        let transport = BackgroundCaptureTransport()
+        func reopen() throws -> CaptureCoordinator {
+            let repo = try PFixture.repository(FaultInjectingDocumentStore(disk: r.store.disk))
+            let grant = AIConsentGrant(service: .bailian, consent: AIConsent(courseParsing: false, abilityRecommendations: false,
+                bodyInformation: false, providerModelTraining: false))
+            let advice = AdviceCoordinator(gateway: r.ai.gateway, grant: grant, recommendationRevocation: .discardInFlight,
+                abilities: PFixture.initial.abilities, profile: PFixture.initial.personalProfile)
+            let flow = CaptureCoordinator(repository: repo, files: r.files, gateway: r.ai.gateway, transport: transport, advice: advice,
+                planDelivery: try PlanDeliveryLedger(store: FaultInjectingDocumentStore(disk: disk)))
+            try flow.restorePendingConnection()
+            return flow
+        }
+        var flow = try reopen()
+        try flow.retrySync()
+        let p = try #require(transport.sent.last)
+        let reply = SyncPacket(channel: p.channel, sequence: p.sequence,
+            message: try DeviceMessage(id: p.message.id, sessionID: p.message.sessionID, planVersion: p.message.planVersion,
+                payload: .receipt(replyTo: p.message.id, result: .applied)))
+        #expect(flow.pendingPlan?.watchSync == .backgroundPending(p.message.id))
+        flow = try reopen()
+        #expect(flow.pendingPlan?.watchSync == .backgroundPending(p.message.id))
+        if mode == "used" {
+            let plan = try #require(flow.pendingPlan)
+            try flow.trainingDidStart(TrainingStartSnapshot(planID: plan.id, planVersion: plan.version,
+                enteredOn: plan.enteredOn, content: plan.content, recommendations: plan.recommendations))
+        } else if mode == "replaced" {
+            try flow.begin(on: PFixture.day)
+            try flow.edit(.wod, text: "完全虚构新课表：AMRAP 10 min，5 次俯卧撑，10 次深蹲")
+            _ = try flow.confirm()
+        }
+        let before = flow.pendingPlan
+        flow.receivePlanReceipt(reply)
+        if mode == "current" {
+            #expect(flow.pendingPlan?.watchSync == .acknowledged(version: p.message.planVersion))
+            flow = try reopen()
+            #expect(flow.pendingPlan?.watchSync == .acknowledged(version: p.message.planVersion))
+        } else {
+            #expect(flow.pendingPlan == before)
+            if mode == "used" { #expect(flow.pendingPlan == nil) }
+            else { #expect(flow.pendingPlan?.version != p.message.planVersion) }
+        }
+    }
+}

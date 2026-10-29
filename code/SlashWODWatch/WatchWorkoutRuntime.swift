@@ -63,11 +63,12 @@ final class WatchWorkoutRuntime {
                 })
             preparationReceiver = pendingPreparation?.receiver
         } catch { issue = "无法读取当前待练身份，不能开始：\(error)" }
+        preparation.canReceivePlan = { [weak self] in self?.canReceiveBackgroundPlan == true }
         preparation.receivePlan = { [weak self] transfer in
             guard let self, self.storageReady, let pendingPreparation = self.pendingPreparation else { throw SyncError.invalidInbox }
+            if pendingPreparation.isObsolete(transfer) { return nil }
             defer { self.revision += 1 }
-            guard self.controller?.requiresRecovery != true,
-                  self.controller == nil || self.controller?.canUpdatePreparedPlan == true || self.controller?.state.phase == .finished else {
+            guard self.canReceiveBackgroundPlan else {
                 throw WorkoutDeviceError.busy
             }
             if let controller = self.controller, controller.state.phase == .finished,
@@ -75,7 +76,10 @@ final class WatchWorkoutRuntime {
                transfer.packet.message.sessionID != self.preparationReceiver?.context.sessionID {
                 throw SessionRejection.planNotConfirmed
             }
-            let receipt = try await pendingPreparation.receive(transfer)
+            if let controller = self.controller, controller.state.phase != .ready, let version = controller.state.plan?.version {
+                try pendingPreparation.markConsumed(version)
+            }
+            guard let receipt = try await pendingPreparation.receive(transfer) else { return nil }
             guard let receiver = pendingPreparation.receiver else { throw SyncError.invalidInbox }
             try self.prepare(from: receiver)
             return receipt
@@ -118,7 +122,7 @@ final class WatchWorkoutRuntime {
         preparation.onReachable = { [weak self] in
             self?.retryContinuationDelivery()
             self?.retainCompletedRecords()
-            Task { await self?.healthDelivery?.retry() }
+            Task { await self?.healthDelivery?.retry(); await self?.preparation.retryReceivedPlanContext() }
         }
         recordDelivery = delivery
         let health = try HealthCoordinator(repository: repository, service: HealthKitHealthService(),
@@ -178,6 +182,10 @@ final class WatchWorkoutRuntime {
             issue = "完成摘要暂不可用；训练保存状态请查看下方提示。"
         }
     }
+    private var canReceiveBackgroundPlan: Bool {
+        storageReady && controller?.requiresRecovery != true && controller?.isPerformingOperation != true
+            && (controller == nil || controller?.canUpdatePreparedPlan == true || controller?.state.phase == .finished)
+    }
     /// T11 仅在课表回执持久化后，使用当前准备接收器调用。
     func prepare(from receiver: SyncReceiver) throws {
         guard receiver.channel == .preparation, let plan = receiver.acceptedPlan,
@@ -186,7 +194,8 @@ final class WatchWorkoutRuntime {
             throw SessionRejection.planNotConfirmed
         }
         if let controller {
-            guard (controller.state.phase == .ready || controller.state.phase == .finished), !controller.requiresRecovery else { throw WorkoutDeviceError.busy }
+            guard (controller.state.phase == .ready || controller.state.phase == .finished),
+                  !controller.requiresRecovery, !controller.isPerformingOperation else { throw WorkoutDeviceError.busy }
             // 重启或重复收包不能把显式续练的新 journal 指针退回原中断会话。
             if controller.state.plan == plan, startID != nil,
                preparedFromSessionID == receiver.context.sessionID {
@@ -229,6 +238,9 @@ final class WatchWorkoutRuntime {
         next.onChange = { [weak self] in
             self?.refreshFinishedReview()
             self?.revision += 1
+            if let self, self.canReceiveBackgroundPlan {
+                Task { [weak self] in await self?.preparation.retryReceivedPlanContext() }
+            }
             // 中断路径不一定调用 completeEnd；本地保存后同样进入交付入口。
             if self?.controller?.state.completion?.conclusion.isInterrupted == true { self?.retainCompletedRecords() }
         }
@@ -330,14 +342,13 @@ final class WatchWorkoutRuntime {
         retainCompletedRecords()
         retryContinuationDelivery()
         preparation.activate()
-        Task { [weak self] in await self?.restorePreparation() }
+        Task { [weak self] in await self?.preparation.retryReceivedPlanContext(); await self?.restorePreparation() }
     }
     private func restorePreparation() async {
-        guard storageReady, controller?.requiresRecovery != true,
-              controller == nil || controller?.state.phase == .ready || controller?.state.phase == .finished else { return }
+        guard canReceiveBackgroundPlan else { return }
         do {
             guard let pendingPreparation, let current = pendingPreparation.current else {
-                issue = "训练内容未同步，请在 iPhone 核对当前课表并重新同步。"; return
+                issue = "等待 iPhone 课表；已发出的课表将在连接恢复后送达。"; return
             }
             // 身份已落盘而 T06 收件箱尚未提交时，从持久当前版本完成幂等接收。
             if pendingPreparation.acceptedPlan == nil { _ = try await pendingPreparation.receive(current) }
@@ -351,7 +362,7 @@ final class WatchWorkoutRuntime {
         revision += 1 // 从系统设置返回时重读权限；不自动开始。
         if recoveryDispatch.ordinaryLaunch(controller) == .awaitingSystemEvidence {
             issue = "训练状态待核对：尚未收到系统恢复结果，不能判定训练已中断。"
-        } else { await restorePreparation() }
+        } else { await preparation.retryReceivedPlanContext(); await restorePreparation() }
     }
     func continueInterrupted() throws {
         guard let previous = controller else { throw SessionRejection.noInterruptedSession }

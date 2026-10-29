@@ -292,6 +292,9 @@ struct CaptureFlowView: View {
             case .acknowledged:
                 Text("课表内容已同步到 Watch")
                 RecommendationSyncView(model: model)
+            case .backgroundPending:
+                StatusBadge(state: .unconfirmed)
+                Text("已发出，打开手表即可查看")
             case .failed:
                 StatusBadge(state: .failure)
                 Text("Watch 尚未收到本版课表，不能开始训练。")

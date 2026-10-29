@@ -96,3 +96,13 @@ SDK 核对：Xcode 27 `WCSession.h` 的发送／回执失败均可进入 errorHa
 已核查 [Apple WCSession](https://developer.apple.com/documentation/watchconnectivity/wcsession) 及本机 WatchOS SDK `WCSession.h`：`sendMessageData` 要求当前可达；`transferUserInfo` 可排队后台交付，但交付时刻由系统调度，其发送完成不代表 App 仓储已提交，仍须独立应用回执。
 
 本次保留现有持久出站箱与直达回执通道，未采用 `transferUserInfo`。采用它还需要跨进程回执队列、在途去重／过期队列清理及完整记录体量验证；用排队成功冒充落盘成功不可接受。本次已实现用户指定的生命周期和可达事件补发，训练控制仍不排队。应用被终止／挂起且未获运行机会时不保证立即补发；启动／回到前台会再次扫描。长训练消息体上限沿用既有未验证限制，若拒绝则保留记录及手动入口，不删数据、不谎报同步。配对设备的后台行为、10/4 旧记录实际体量须按 [047](../../codingplan/047-Watch训练记录补同步.md) 验收。
+
+## 061 课表后台上下文（2026-10-28）
+
+课表现在可在不可达时交给 `updateApplicationContext`，只保留最新快照；可达仍即时请求／回执，同时更新上下文以覆盖此前未送达版本。激活前不调用传输 API。系统提交成功只记 `backgroundPending`，文案“已发出，打开手表即可查看”，有匹配领域回执才记 acknowledged。超限等实际提交错误仍失败，不截断。
+
+手机独立 `PlanDeliveryLedger` 保存完整请求及状态，恢复 session、sequence 和回执匹配证据；此证据不来自备份。上文“新 sender 总是重置／未决不跨重启”的旧说明对课表由此替代，对镜像控制仍成立。`resumePreparation` 只用于没有新账本证据的旧数据迁移；已有账本沿用序号。内容与建议回执分别核对，旧版本／旧附件回执不能确认新版本／新附件。
+
+Watch 启动、激活、收到上下文及结束忙碌后读取 `receivedApplicationContext`，调用原 `receivePlan`；持久 source/revision、sequence、消息去重及已使用版本冻结阻止旧内容复活。回执可达时 sendMessageData，失败或不可达时 transferUserInfo；只扩展课表回执，047 的完整记录、续练与健康通道不变。
+
+系统后台调度没有时限保证。Apple 文档未给出可依赖的固定大小上限，真实 payload 错误必须显示；Simulator 不支持 transferUserInfo／didReceiveUserInfo。fixture 尺寸、官方依据和配对真机清单见 [061](../../codingplan/061-课表后台同步到Watch.md)。

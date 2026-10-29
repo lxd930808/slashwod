@@ -16,6 +16,16 @@ public final class WatchConnectivityPlanTransport: NSObject, DeviceSyncTransport
     public var receivePlan: (@MainActor (ConfirmedPlanTransfer) async throws -> SyncPacket?)?
     public var preparePlanTransfer: (@MainActor (SyncPacket) throws -> ConfirmedPlanTransfer)?
     public var reportIssue: (@MainActor (OperationFailure) -> Void)?
+    public var receivePlanReceipt: (@MainActor (SyncPacket) -> Void)?
+    public var canReceivePlan: @MainActor () -> Bool = { true }
+    public var supportsBackgroundPlans: Bool { true }
+    private lazy var backgroundPlans: BackgroundPlanChannel = {
+        let value = BackgroundPlanChannel(session: WCPlanSession(session))
+        value.receivePlan = { [weak self] transfer in try await self?.receivePlan?(transfer) }
+        value.canReceivePlan = { [weak self] in self?.canReceivePlan() == true }
+        value.reportIssue = { [weak self] issue in self?.reportIssue?(issue) }
+        return value
+    }()
     private let session: WCSession
 
     public init(session: WCSession = .default) {
@@ -39,16 +49,21 @@ public final class WatchConnectivityPlanTransport: NSObject, DeviceSyncTransport
             completion(.notSent(.explained("WatchConnectivity 只传输课表、续练身份和完成记录")))
             return
         }
+        if case .plan = packet.message.payload {
+            guard WCSession.isSupported() else { completion(.notSent(.explained("此设备不支持 WatchConnectivity"))); return }
+            do {
+                guard let preparePlanTransfer else { throw SyncError.identityMismatch }
+                backgroundPlans.send(try preparePlanTransfer(packet), completion: completion)
+            } catch { completion(.notSent(.explained("课表发送准备或持久化失败"))) }
+            return
+        }
         guard isReachable else {
             completion(.notSent(.explained("请在手表上操作")))
             return
         }
         let data: Data
         do {
-            if case .plan = packet.message.payload {
-                guard let preparePlanTransfer else { throw SyncError.identityMismatch }
-                data = try JSONEncoder().encode(preparePlanTransfer(packet))
-            } else { data = try JSONEncoder().encode(packet) }
+            data = try JSONEncoder().encode(packet)
         }
         catch { completion(.notSent(.explained("同步消息编码失败"))); return }
         session.sendMessageData(data, replyHandler: { @Sendable data in
@@ -129,6 +144,11 @@ public final class WatchConnectivityPlanTransport: NSObject, DeviceSyncTransport
                 }
                 let packet = try JSONDecoder().decode(SyncPacket.self, from: messageData)
                 guard packet.channel == .preparation else { throw SyncError.wrongChannel }
+                if case .receipt = packet.message.payload {
+                    receivePlanReceipt?(packet)
+                    reply.call(messageData)
+                    return
+                }
                 if case .continuation = packet.message.payload {
                     if let receipt = try receiveContinuation?(packet) { reply.call(try JSONEncoder().encode(receipt)) }
                     return
@@ -147,10 +167,29 @@ public final class WatchConnectivityPlanTransport: NSObject, DeviceSyncTransport
                                     activationDidCompleteWith activationState: WCSessionActivationState,
                                     error: (any Error)?) {
         if error == nil {
-            Task { @MainActor [weak self] in if self?.isReachable == true { self?.onReachable?() } }
+            Task { @MainActor [weak self] in
+                guard let self else { return }
+                await self.backgroundPlans.activationCompleted()
+                if self.isReachable { self.onReachable?() }
+            }
             return
         }
-        Task { @MainActor [weak self] in self?.reportIssue?(.explained("WatchConnectivity 激活失败")) }
+        Task { @MainActor [weak self] in self?.backgroundPlans.activationFailed(); self?.reportIssue?(.explained("WatchConnectivity 激活失败")) }
+    }
+
+    public func retryReceivedPlanContext() async { await backgroundPlans.retryReceivedContext() }
+
+    nonisolated public func session(_ session: WCSession, didReceiveApplicationContext applicationContext: [String: Any]) {
+        guard let data = applicationContext["slashwod.plan.v1"] as? Data else { return }
+        Task { @MainActor [weak self] in await self?.backgroundPlans.receiveContext(data) }
+    }
+    nonisolated public func session(_ session: WCSession, didReceiveUserInfo userInfo: [String: Any]) {
+        guard let data = userInfo["slashwod.plan-receipt.v1"] as? Data else { return }
+        Task { @MainActor [weak self] in
+            guard let packet = try? JSONDecoder().decode(SyncPacket.self, from: data),
+                  packet.channel == .preparation, case .receipt = packet.message.payload else { return }
+            self?.receivePlanReceipt?(packet)
+        }
     }
 
     #if os(iOS)
@@ -159,6 +198,46 @@ public final class WatchConnectivityPlanTransport: NSObject, DeviceSyncTransport
         Task { @MainActor [weak self] in self?.activate() } // 只注册新配对会话，不发送历史请求
     }
     #endif
+}
+
+/// 单独持有 WCSession，避免 transport → channel → transport 的引用环。
+@MainActor private final class WCPlanSession: PlanConnectivitySession {
+    private let session: WCSession
+    private static let planKey = "slashwod.plan.v1"
+    private static let receiptKey = "slashwod.plan-receipt.v1"
+    init(_ session: WCSession) { self.session = session }
+    var isReachable: Bool { isActivated && session.isReachable }
+    var isActivated: Bool { WCSession.isSupported() && session.activationState == .activated }
+    var planAvailabilityIssue: String? {
+        #if os(iOS)
+        if !session.isPaired { return "尚未配对 Apple Watch" }
+        if !session.isWatchAppInstalled { return "请先在 Apple Watch 安装 SlashWOD" }
+        #endif
+        return nil
+    }
+    var receivedPlanContext: Data? { session.receivedApplicationContext[Self.planKey] as? Data }
+    func updatePlanContext(_ data: Data) throws {
+        var context = session.applicationContext
+        context[Self.planKey] = data
+        try session.updateApplicationContext(context)
+    }
+    func sendPlanData(_ data: Data, completion: @escaping @MainActor @Sendable (Result<Data, Error>) -> Void) {
+        session.sendMessageData(data, replyHandler: { @Sendable data in
+            Task { @MainActor in completion(.success(data)) }
+        }, errorHandler: { @Sendable error in
+            Task { @MainActor in completion(.failure(error)) }
+        })
+    }
+    func enqueuePlanReceipt(_ data: Data) {
+        guard isActivated else { return }
+        // 重复启动／重复上下文不无限重复入队；队列成功也不替代手机领域核对。
+        let receipt = try? JSONDecoder().decode(SyncPacket.self, from: data)
+        guard !session.outstandingUserInfoTransfers.contains(where: {
+            guard let bytes = $0.userInfo[Self.receiptKey] as? Data else { return false }
+            return (try? JSONDecoder().decode(SyncPacket.self, from: bytes)) == receipt
+        }) else { return }
+        session.transferUserInfo([Self.receiptKey: data])
+    }
 }
 
 /// ObjC delegate 的 reply block 无 Sendable 注解；不可变封装只跨到 MainActor 调用一次。

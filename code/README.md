@@ -316,3 +316,7 @@ OpenRouter 密钥只填写在本机、被 Git 忽略的 `Config/Secrets.xcconfig
 Jev 输入只有完整课表的 id/occurrence/text 与本地切段，不含动作目录。每段一题 segment、每行 omit / bilingual_dup 两题，按实际题数每批最多 2048 题（已实测预算，非 API 硬上限）；通常一次请求完成。分组始终来自 Jev，任一 Jev 批次失败整次失败。并行百炼使用原提示词和请求，整份校验通过后只取动作；仅保留 Jev keep 行、且 ID 属于本次公开目录的关联。百炼失败或 15 秒内未完成，照常交付 Jev 分组、动作留空；默认百炼独立模式超时和行为不变。暂停、撤权、取消或服务变化同时取消两路，不交付半份或晚到结果。
 
 模板为独立的 [jev-parse-workout.zh.json](Prompts/jev-parse-workout.zh.json) v3.0.1；切段词表 v2.0.0、双语省略阈值 0.80。纯拼装与合并后照常经过 `WorkoutParseValidator`；occurrence 重复/冲突规则、原文及单位保持。评估、真实备份只读入口及离线回放见 [053 评估](Fixtures/Evaluations/jev-053/README.md)。这是实验配置，地域/留存/用途核查未完成，不改变正式百炼选择。真机体验由产品经理验收。
+
+### 061 课表后台同步
+
+不可达时课表通过 WatchConnectivity 最新上下文投递，手机显示“已发出，打开手表即可查看”；只有 Watch 持久接收回执才显示已同步。手机重启可核对迟到回执，Watch 训练结束后补处理最新课表。实现、Apple 依据及真机清单见 [061](../codingplan/061-课表后台同步到Watch.md)。受限环境仍运行 `SLASHWOD_CONSTRAINED_BUILD=1 ./code/scripts/check.sh`；编译契约测试的 swiftc 子进程也沿用该开关（仅关闭工具嵌套沙箱，不改变宿主权限或签名）。

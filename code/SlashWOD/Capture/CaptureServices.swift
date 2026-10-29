@@ -54,6 +54,7 @@ import SlashWODWorkout
         #endif
         repository = try LocalTrainingRepository(store: documentStore, initialData: initial, heartRateLoadCalendar: .current)
         transport = WatchConnectivityPlanTransport()
+        let planDelivery = try PlanDeliveryLedger(store: WorkoutFileStore(url: root.appendingPathComponent("plan-delivery.json")))
         let confirmationOrder = try PhonePlanConfirmationOrder(
             store: WorkoutFileStore(url: root.appendingPathComponent("plan-confirmation-order.json")))
 
@@ -101,7 +102,7 @@ import SlashWODWorkout
             abilities: local.abilities, profile: local.personalProfile)
         let events = CaptureTransportEvents(transport)
         coordinator = CaptureCoordinator(repository: repository, files: try LocalDraftFiles(root: root.appendingPathComponent("Drafts")),
-            gateway: gateway, transport: events, advice: advice)
+            gateway: gateway, transport: events, advice: advice, planDelivery: planDelivery)
         gateway.didDeliver = { [weak coordinator] in coordinator?.refreshConfirmedEffects() }
         events.didDeliver = { [weak coordinator] in coordinator?.refreshConfirmedEffects() }
         let association = self.association
@@ -110,7 +111,7 @@ import SlashWODWorkout
                   coordinator.advice.pendingPlan?.id != plan.id || coordinator.advice.pendingPlan?.version != plan.version else { return }
             if let current = association.current, current.plan.id == plan.id, current.plan.version == plan.version,
                current.plan.content == plan.content, current.plan.enteredOn == plan.enteredOn {
-                try confirmationOrder.resumePreparation(session: current.session, version: plan.version)
+                if planDelivery.session(for: plan) == nil { try confirmationOrder.resumePreparation(session: current.session, version: plan.version) }
                 try coordinator.restorePendingConnection(sessionID: current.session)
             } else { try coordinator.restorePendingConnection() }
         }
@@ -181,18 +182,32 @@ import SlashWODWorkout
         }
         transport.preparePlanTransfer = { [weak self, repository] packet in
             guard let self, case .plan(let plan) = packet.message.payload else { throw SyncError.identityMismatch }
-            if self.liveWorkout.isActive, self.mirrorContext?.session != packet.message.sessionID {
-                throw WorkoutDeviceError.busy
-            }
             let transfer = try confirmationOrder.transfer(packet, currentPlan: repository.snapshot().contents.preparation.pendingPlan)
             let context = PhoneMirrorContext(plan: plan, session: packet.message.sessionID)
-            if self.mirrorContext?.session != context.session || self.mirrorContext?.plan.version != plan.version {
+            if !self.liveWorkout.isActive && (self.mirrorContext?.session != context.session || self.mirrorContext?.plan.version != plan.version) {
                 try association.establish(context)
                 try self.configureMirror(context, root: root)
             }
             return transfer
         }
+        events.didDeliver = { [weak self] in
+            self?.coordinator.refreshConfirmedEffects()
+            self?.configureAcknowledgedPreparation(root: root)
+        }
+        transport.receivePlanReceipt = { [weak self] packet in
+            self?.coordinator.receivePlanReceipt(packet)
+            self?.configureAcknowledgedPreparation(root: root)
+        }
         transport.activate()
+    }
+    private func configureAcknowledgedPreparation(root: URL) {
+        guard let plan = coordinator.pendingPlan, let sender = coordinator.sync,
+              sender.plan.id == plan.id, sender.plan.version == plan.version,
+              plan.watchSync == .acknowledged(version: plan.version) else { return }
+        let context = PhoneMirrorContext(plan: plan, session: sender.sessionID)
+        guard mirrorContext?.session != context.session || mirrorContext?.plan.version != plan.version else { return }
+        do { try association.establish(context); try configureMirror(context, root: root) }
+        catch { coordinator.reportPreparationIssue("课表已同步，手机训练连接准备失败，请重试同步。") }
     }
     private func receiveTrainingStart(_ snapshot: TrainingStartSnapshot, session: SessionID) throws {
         try association.trainingDidStart(snapshot, session: session) { [coordinator] snapshot in
@@ -220,6 +235,7 @@ import SlashWODWorkout
     init(_ base: any DeviceSyncTransport) { self.base = base }
     var channel: SyncChannel { base.channel }
     var isReachable: Bool { base.isReachable }
+    var supportsBackgroundPlans: Bool { base.supportsBackgroundPlans }
     func send(_ packet: SyncPacket, completion: @escaping @MainActor @Sendable (SyncTransportResult) -> Void) {
         base.send(packet) { [weak self] result in completion(result); self?.didDeliver?() }
     }

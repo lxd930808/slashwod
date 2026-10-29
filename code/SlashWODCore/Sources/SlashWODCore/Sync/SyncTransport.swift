@@ -23,6 +23,8 @@ public struct SyncPacket: Codable, Equatable, Sendable {
 
 public enum SyncTransportResult: Sendable {
     case reply(SyncPacket)
+    /// 已交给系统的最新上下文，尚无领域回执。
+    case backgroundQueued
     /// 仅当确定尚未提交传输、不会到达时使用。
     case notSent(OperationFailure)
     /// 已提交后的错误可能只是回执丢失，绝不能降格成失败。
@@ -33,7 +35,8 @@ public enum SyncTransportResult: Sendable {
 public protocol DeviceSyncTransport: AnyObject {
     var channel: SyncChannel { get }
     var isReachable: Bool { get }
-    /// 只发送本次请求；不重试、不持有离线队列、不在连接恢复时重放。
+    var supportsBackgroundPlans: Bool { get }
+    /// 控制指令只发送本次请求；课表可使用独立的最新上下文后备通道。
     /// 回调可晚到或重复；调用方必须按实例、身份及版本过滤。
     func send(_ packet: SyncPacket, completion: @escaping @MainActor @Sendable (SyncTransportResult) -> Void)
 }
@@ -53,4 +56,8 @@ extension ConfirmedPlan {
         try ConfirmedPlan(id: id, version: version, enteredOn: enteredOn, content: content,
                           watchSync: status, recommendations: recommendations, subjects: subjects)
     }
+}
+
+public extension DeviceSyncTransport {
+    var supportsBackgroundPlans: Bool { false }
 }
