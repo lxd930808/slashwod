@@ -5,20 +5,37 @@ import SlashWODUI
 extension AIConsentPurpose {
     var title: String {
         switch self {
-        case .courseParsing: "使用 AI 解析课表"
-        case .abilityParsing: "使用 AI 解析能力文字"
-        case .abilityRecommendations: "发送相关个人能力以生成建议"
-        case .bodyInformation: "发送身体资料以生成建议"
+        case .courseParsing: "用 AI 解析课表"
+        case .abilityParsing: "用 AI 解析能力文字"
+        case .abilityRecommendations: "用能力生成建议"
+        case .bodyInformation: "用身体资料生成建议"
         case .providerModelTraining: "允许供应商用于模型训练"
+        }
+    }
+    var settingsTitle: String {
+        switch self {
+        case .courseParsing: "课表解析"
+        case .abilityParsing: "能力文字解析"
+        case .providerModelTraining: "供应商模型训练"
+        default: title
         }
     }
     var disclosure: String {
         switch self {
-        case .courseParsing: "仅发送你选定课表的文字与识别候选。当前试用由设备先识别图片文字，暂不发送图片文件。不同意也可手动录入与修改课表。"
-        case .abilityParsing: AbilityParseRequest.disclosure
-        case .abilityRecommendations: "发送当前课表及本次建议所需的相关能力，不发送整份能力档案。不同意将不生成或刷新个人建议；另已同意的课表解析仍可使用。"
-        case .bodyInformation: "仅包括已填写的出生年月、性别、身高、体重，用到时会写进建议依据。留空表示未知，不推测。此项同意本身不会授权发送个人能力。不同意仍可使用另已同意的课表解析与基于动作能力的建议。"
-        case .providerModelTraining: "仅针对另已获准发送的课程内容及相关个人能力，不因打开此项增加发送内容。不同意不妨碍通过符合不训练要求的服务使用另已同意的解析与建议。打开此项不代表供应商已开始训练，也不代表用途控制已经核实。"
+        case .courseParsing: "你选定课表识别出的文字。图片在本机识别，不上传。"
+        case .abilityParsing: "本次输入或选中的文字，以及公开动作目录；不含已有档案和健康数据。"
+        case .abilityRecommendations: "本次课表和相关动作的能力，不发送整份档案。"
+        case .bodyInformation: "已填写的出生年月、性别、身高、体重；用到时会写进建议依据。"
+        case .providerModelTraining: "供应商可以用你已同意发送的课表和能力来训练模型。"
+        }
+    }
+    var alternative: String {
+        switch self {
+        case .courseParsing: "手动录入和修改课表。"
+        case .abilityParsing: "在本机提取或手动填写。"
+        case .abilityRecommendations: "不生成个人建议，照常按课表训练。"
+        case .bodyInformation: "建议只参考动作能力。"
+        case .providerModelTraining: "不会因此多发送任何内容。不同意不影响解析和建议。"
         }
     }
 }
@@ -30,9 +47,11 @@ struct ConsentChoiceLink: View {
         NavigationLink {
             AIConsentView(purpose: purpose, model: model)
         } label: {
-            VStack(alignment: .leading, spacing: 6) {
-                Text(purpose.title)
-                Text(purpose.value(in: model.consent) ? "已同意 · 查看说明并选择" : "未同意 · 查看说明并选择").font(.caption)
+            AdaptiveRow {
+                Text(purpose.settingsTitle)
+                Spacer(minLength: 4)
+                Text(purpose.value(in: model.consent) ? "已同意" : "未同意")
+                    .foregroundStyle(.secondary)
             }.frame(minHeight: 44)
         }
     }
@@ -43,32 +62,38 @@ struct AIConsentView: View {
     @ObservedObject var model: SettingsCoordinator
     var completed: ((Bool) -> Void)? = nil
     @Environment(\.dismiss) private var dismiss
-    @State private var choice = false
-    @State private var loadedChoice = false
     @State private var failure: String?
     var body: some View {
         ReviewPage {
-            Text("阿里云百炼 · \(BailianLocalConfiguration.modelName())").font(.headline)
+            Text(purpose == .courseParsing && (try? WorkoutParseProvider.bundled()) == .jev
+                 ? "OpenRouter · Jev + 百炼北京"
+                 : purpose == .providerModelTraining ? "阿里云百炼" : "阿里云百炼 · \(BailianLocalConfiguration.modelName())").font(.headline)
             ReviewCard {
-                Text("这项用途会发送什么").font(.headline)
-                Text(purpose.disclosure)
+                Text(purpose == .providerModelTraining ? "用途" : "会发送").font(.headline)
+                Text(purpose == .courseParsing && (try? WorkoutParseProvider.bundled()) == .jev
+                     ? "课表文字同时发给两家服务：Jev 分类，百炼关联动作。公开动作目录仅发百炼，图片不上传。"
+                     : purpose.disclosure)
             }
-            ReviewNotice("供应商留存范围、具体期限和删除方式尚未查明；首轮内部试用暂缓核查。")
-            NavigationLink("查看服务与完整数据说明") {
-                ReviewPage { ServiceDisclosureView() }.navigationTitle("服务与数据说明")
+            ReviewCard {
+                Text(purpose == .providerModelTraining ? "范围" : "不同意也可以").font(.headline)
+                Text(purpose.alternative)
             }
-            ReviewCard { Toggle(purpose.title, isOn: $choice) }
-            Text("只保存本页选择，不改变其他用途的同意。无建议也可按已同步课表训练。").font(.footnote)
+            if purpose == .providerModelTraining {
+                ReviewNotice("同意不代表供应商已经开始训练，用途控制仍在核实。")
+            }
+            ReviewNotice("留存期限尚未查明；撤回不会删除已发送的数据。")
+            NavigationLink("AI 数据说明") { AIDataDisclosureView() }
+            Text(purpose.value(in: model.consent) ? "当前：已同意" : "当前：未同意")
+                .font(.footnote).foregroundStyle(.secondary)
             if let failure { ReviewNotice(failure) }
-            Button("完成选择") { save(choice) }.buttonStyle(CapturePrimaryButton())
-            Button("暂不使用此用途") { save(false) }
+            Button("同意") { save(true) }
+                .buttonStyle(DesignButtonStyle(primary: purpose != .providerModelTraining))
+            Button("不同意") { save(false) }
+                .buttonStyle(DesignButtonStyle(primary: purpose == .providerModelTraining))
         }
         .navigationTitle(purpose.title)
+        .navigationBarTitleDisplayMode(.inline)
         .toolbar { ToolbarItem(placement: .cancellationAction) { Button("取消") { dismiss() } } }
-        .onAppear {
-            guard !loadedChoice else { return }
-            choice = purpose.value(in: model.consent); loadedChoice = true
-        }
     }
     private func save(_ value: Bool) {
         do {

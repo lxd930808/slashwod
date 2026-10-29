@@ -91,4 +91,6 @@ public struct MonthlyStatistics: Equatable, Sendable {
     /// 按开始日分组，保留整条独立记录；组内保持调用方顺序，不制定排序政策。
     public let recordsByDay: [CalendarDay: [TrainingRecord]]
     public let summary: MonthlySummary
+    /// 与月度训练次数采用同一去重、月份及有效分段口径；空 WOD 不计入。
+    public let wodTypeCounts: [WODType: Int]
 }

@@ -6,11 +6,13 @@ import Observation
 @MainActor
 @Observable public final class LocalTrainingRepository: TrainingReviewRepository, HealthTrainingRepository, SettingsRepository {
     private let store: any PersistenceDocumentStore
+    private let heartRateLoadCalendar: Calendar?
     private var document: PersistenceDocument
     @ObservationIgnored private var committedBytes: Data?
 
     /// initialData 只用于真正的新库；调用方显式提供资料与授权初值，不创建默认成功记录。
-    public init(store: any PersistenceDocumentStore, initialData: LocalData) throws {
+    public init(store: any PersistenceDocumentStore, initialData: LocalData, heartRateLoadCalendar: Calendar? = nil) throws {
+        self.heartRateLoadCalendar = heartRateLoadCalendar
         self.store = store
         committedBytes = try store.read()
         if let committedBytes {
@@ -41,17 +43,27 @@ import Observation
             throw PersistenceError.identityConflict(record.id)
         }
         if let existing = document.contents.trainings.first(where: { $0.id == record.id }) {
-            guard try existing.withLocalSave(.notSaved) == record else {
+            guard try existing.deliveryCopy(localSave: .notSaved, phoneSync: existing.phoneSync, heartRateLoad: .some(record.heartRateLoad)) == record else {
                 throw PersistenceError.identityConflict(record.id)
             }
             // 重复提交同一完成结果是幂等的；不会自动重试失败或倒退 saved/deferred。
             return existing
         }
+        // 仅 iPhone 组合根启用：新身份首个恢复点与冻结依据一次提交。
+        // 已有旧身份在上面的幂等分支返回，绝不按今天的设置补算。
+        let staged: TrainingRecord
+        if let calendar = heartRateLoadCalendar {
+            let reference = HeartRateLoad.maximum(profile: document.contents.personalProfile,
+                records: document.contents.trainings.filter { $0.startedAt <= record.startedAt } + [record],
+                at: record.startedAt, calendar: calendar)
+            let frozen = HeartRateLoadSnapshot(record: record, reference: reference)
+            staged = try record.deliveryCopy(localSave: record.localSave, phoneSync: record.phoneSync, heartRateLoad: .some(frozen))
+        } else { staged = record }
         do {
-            try persist(document.replacing(record))
-            return record
+            try persist(document.replacing(staged))
+            return staged
         } catch {
-            throw retainFailure(record, cause: error)
+            throw retainFailure(staged, cause: error)
         }
     }
 
@@ -103,7 +115,20 @@ import Observation
         let updated = try TrainingRecord(id: original.id, startedAt: original.startedAt,
             conclusion: original.conclusion, segments: original.segments, pauses: original.pauses,
             heartRate: original.heartRate, activeEnergy: original.activeEnergy, startSnapshot: original.startSnapshot,
-            notes: notes, localSave: original.localSave, phoneSync: original.phoneSync)
+            notes: notes, localSave: original.localSave, phoneSync: original.phoneSync, rounds: original.rounds, strengthLog: original.strengthLog, heartRateLoad: original.heartRateLoad)
+        try persist(document.replacing(updated))
+        return updated
+    }
+
+    @discardableResult
+    public func saveStrengthLog(_ log: StrengthLog?, for id: SessionID, expecting: StrengthLog?) throws -> TrainingRecord {
+        let original = try find(id)
+        guard original.localSave == .saved,
+              original.hasStrengthAndSkillSegment else {
+            throw PersistenceError.invalidSaveState
+        }
+        guard original.strengthLog == expecting else { throw PersistenceError.concurrentModification }
+        let updated = try original.deliveryCopy(localSave: original.localSave, phoneSync: original.phoneSync, strengthLog: .some(log))
         try persist(document.replacing(updated))
         return updated
     }
@@ -128,7 +153,7 @@ import Observation
         let updated = try TrainingRecord(id: original.id, startedAt: original.startedAt,
             conclusion: .ended(at: end, health: status), segments: original.segments, pauses: original.pauses,
             heartRate: original.heartRate, activeEnergy: original.activeEnergy, startSnapshot: original.startSnapshot,
-            notes: original.notes, localSave: original.localSave, phoneSync: original.phoneSync)
+            notes: original.notes, localSave: original.localSave, phoneSync: original.phoneSync, rounds: original.rounds, strengthLog: original.strengthLog, heartRateLoad: original.heartRateLoad)
         try persist(document.replacing(updated))
     }
 

@@ -1,0 +1,205 @@
+{
+  "jev": {
+    "counts": {
+      "classification": [
+        40,
+        40
+      ],
+      "bilingual": [
+        4,
+        4
+      ],
+      "segments": [
+        10,
+        10
+      ],
+      "top1": [
+        12,
+        14
+      ],
+      "none_recall": [
+        12,
+        12
+      ],
+      "candidate_exact": [
+        2,
+        2
+      ]
+    },
+    "median_seconds": 2.6070790624944493,
+    "total_seconds": 33.3828376668971,
+    "usage_cost": 0.00116004,
+    "cost_currency": "USD",
+    "estimated_CNY": null,
+    "failures": [],
+    "details": [
+      {
+        "case": "bilingual",
+        "split": "calibration",
+        "errors": []
+      },
+      {
+        "case": "english_condition",
+        "split": "holdout",
+        "errors": [
+          "movement:2"
+        ]
+      },
+      {
+        "case": "occurrence_duplicate",
+        "split": "holdout",
+        "errors": [
+          "movement:0"
+        ]
+      },
+      {
+        "case": "occurrence_conflict",
+        "split": "calibration",
+        "errors": []
+      },
+      {
+        "case": "warmup_status",
+        "split": "calibration",
+        "errors": []
+      },
+      {
+        "case": "wod1_strength",
+        "split": "calibration",
+        "errors": []
+      },
+      {
+        "case": "multi_actions",
+        "split": "calibration",
+        "errors": []
+      },
+      {
+        "case": "ambiguous",
+        "split": "calibration",
+        "errors": []
+      },
+      {
+        "case": "abbreviations",
+        "split": "holdout",
+        "errors": []
+      },
+      {
+        "case": "multi_wod",
+        "split": "holdout",
+        "errors": []
+      }
+    ]
+  },
+  "qwen": {
+    "counts": {
+      "classification": [
+        38,
+        40
+      ],
+      "bilingual": [
+        4,
+        4
+      ],
+      "segments": [
+        8,
+        10
+      ],
+      "top1": [
+        12,
+        14
+      ],
+      "none_recall": [
+        12,
+        12
+      ],
+      "candidate_exact": [
+        2,
+        2
+      ]
+    },
+    "median_seconds": 2.604108833009377,
+    "total_seconds": 33.36242216604296,
+    "usage_cost": null,
+    "cost_currency": null,
+    "estimated_CNY": 0.223536,
+    "failures": [
+      "occurrence_duplicate"
+    ],
+    "details": [
+      {
+        "case": "bilingual",
+        "split": "calibration",
+        "errors": []
+      },
+      {
+        "case": "english_condition",
+        "split": "holdout",
+        "errors": [
+          "movement:2"
+        ]
+      },
+      {
+        "case": "occurrence_duplicate",
+        "split": "holdout",
+        "errors": [
+          "classification:0",
+          "classification:1",
+          "segments",
+          "movement:0"
+        ]
+      },
+      {
+        "case": "occurrence_conflict",
+        "split": "calibration",
+        "errors": []
+      },
+      {
+        "case": "warmup_status",
+        "split": "calibration",
+        "errors": []
+      },
+      {
+        "case": "wod1_strength",
+        "split": "calibration",
+        "errors": []
+      },
+      {
+        "case": "multi_actions",
+        "split": "calibration",
+        "errors": []
+      },
+      {
+        "case": "ambiguous",
+        "split": "calibration",
+        "errors": []
+      },
+      {
+        "case": "abbreviations",
+        "split": "holdout",
+        "errors": []
+      },
+      {
+        "case": "multi_wod",
+        "split": "holdout",
+        "errors": [
+          "segments"
+        ]
+      }
+    ]
+  },
+  "hybrid": {
+    "associationAgreement": {
+      "matched": 14,
+      "total": 14
+    },
+    "keepAssociationAgreement": {
+      "matched": 14,
+      "total": 14
+    },
+    "droppedByJevOmission": 0,
+    "droppedByNonKeep": 0,
+    "qwenDegradedPlans": 1,
+    "parallelMedianSeconds": 2.6070790624944493,
+    "jevCostUSD": 0.00116004,
+    "qwenEstimatedCNY": 0.223536
+  }
+}

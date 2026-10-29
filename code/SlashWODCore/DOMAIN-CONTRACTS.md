@@ -18,7 +18,7 @@
 
 ## 后续工作线必须保留的语义
 
-- 三个部分顺序由 `TrainingPart.allCases` 固定；空文字由展示层隐藏。每段是自由文本；`CourseUnitStatus` 的 `.unspecified` 表示该段存在单位未明确的内容，`.explicitInText` 不假定整段只有一种单位。没有热身条目或逐动作字段。单位偏好只作用于显示，不能写回 `Weight`。
+- 三个部分顺序由 `TrainingPart.allCases` 固定；空文字由展示层隐藏。每段是自由文本；`CourseUnitStatus` 的 `.unspecified` 表示该段存在单位未明确的内容，`.explicitInText` 不假定整段只有一种单位。没有热身条目或逐动作字段。2026-10-13（051）新增 `TrainingSection.defaultWeightUnit: WeightUnit?`，确认时读取偏好并冻结进所有部分、同步报文、建议依据与训练快照；原文不改。数字后紧跟单位才是对应重量的证据，同段其他单位不传播。新草稿按原文证据记录状态，不进入单位待核对。缺字段／null 解码为 nil，旧 `.unspecified` 保留提示与建议限制，绝不用当前设置改写历史；旧建议 v1/v2 继续兼容，备份封装格式仍为 v1，无需迁移版本。单位偏好不能写回 `Weight`，改变设置不刷新建议。
 - `TrainingPreparation.draft` 是唯一草稿槽。`SelectedImages` 只保存本机临时副本的逻辑 ID，不把相册路径或图片字节放进正式课表。T05/T11 负责对唯一槽的持久化与确认/放弃后的清理，本任务没有全局单例存储实现。
 - `ConfirmedPlan` 没有图片和草稿入口；构造为已确认值代表调用方已经完成用户确认。旧版本的同步回执不能构造最新版已同步课表。T06 须用真实回执更新状态，显式成功枚举本身不能证明设备副作用发生。
 - 每条建议通过 `part` 绑定部分；`text` 是建议本身，`basis` 只能是结构化资料清单。`UsedMaterial` 持有实际值快照，不依赖可变能力档案；不包含昵称、心率、活动热量或完整训练历史。T12 可从清单生成一两句依据说明，不另存不可校验的自由文本依据。
@@ -59,3 +59,7 @@
 每个 payload 都在同一 `DeviceMessage` 信封内，必带消息 ID、会话 ID、课表版本；课表/记录 payload 与信封必须一致。`disposition(for:)` 仅返回 `.eligible` / `.duplicate` / `.wrongSession` / `.stalePlanVersion`，eligible 不等于已执行或成功。T06 提供当前预期会话/版本；准备同步课表时也须有拟用的会话关联，不能使用旧会话冒充。
 
 T06 将已处理 ID 与处理结果原子保留后，重复投递不得重复执行。`CommandDelivery.awaitingAcknowledgement` 明确保留“已发出、未确认”；响应要通过 `replyTo` 与请求关联。T03/T06 继续负责当前阶段/暂停状态是否合法、同版本乱序、回执关联、断连请求不排队及重启去重账本；本任务只定义纯判定契约，不实现遥控队列或训练状态机。
+
+## 049 轮次可选字段
+
+`TrainingRecord.rounds` 是可选的 `[TrainingRound]`，每项保存 `part` 与 `timestamp`，序号由部分内顺序派生；旧记录缺字段和无有效计数均不展示轮次，不迁移既有 v1 文件。构造／解码核对时间顺序及部分区间；零时长尾段仅保留截止时刻的点，不生成虚假时长。记录副本、同步、备份和身份冲突判断包含轮次。运行期计数／撤销通过原状态机及 `WorkoutJournal` 重放，手机不新增轮次命令；详情见 [049](../../codingplan/049-训练轮次计数器.md)。

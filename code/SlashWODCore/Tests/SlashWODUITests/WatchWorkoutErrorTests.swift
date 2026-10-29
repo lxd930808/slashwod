@@ -15,14 +15,15 @@ struct WatchWorkoutErrorTests {
             .samePart, .cannotMoveBackwards, .zeroLengthStage, .noSwitchToUndo,
             .alreadyPaused, .notPaused, .endAlreadyRequested, .endNotRequested,
             .recoveryNotPending, .recoveryIdentityMismatch, .recoveryTimingMismatch,
-            .noInterruptedSession, .invalidContinuationSync, .policyNotDefined(.advanceWhilePaused)
+            .noInterruptedSession, .invalidContinuationSync, .policyNotDefined(.advanceWhilePaused),
+            .roundWhilePaused, .noRoundToUndo, .phoneRoundNotEnabled
         ]
         let syncErrors: [SyncError] = [.wrongChannel, .reusedMessageID, .invalidSequence, .identityMismatch,
             .alignmentRequired, .reusedMirrorInstance, .invalidInbox, .unsupportedInboxVersion(987654)]
         let deviceErrors: [WorkoutDeviceError] = [.authorization(.available), .authorization(.healthDataUnavailable),
             .authorization(.workoutWriteNotDetermined), .authorization(.workoutWriteDenied),
             .startFailed, .anotherWorkoutStarted, .databaseLocked, .unavailable, .operationUnconfirmed,
-            .identityMismatch, .busy, .invalidJournal, .pendingSystemOperation, .noNextPart]
+            .identityMismatch, .busy, .invalidJournal, .pendingSystemOperation, .noNextPart, .roundSaveFailed]
         let id = SessionID(UUID())
         let persistenceErrors: [PersistenceError] = [.storageUnavailable, .unsupportedVersion(987654),
             .invalidDocument, .concurrentModification, .recordNotFound(id), .identityConflict(id), .invalidSaveState]
@@ -100,5 +101,15 @@ struct WatchWorkoutErrorTests {
         #expect(feedback[.storage] == WatchWorkoutError.message(PersistenceError.storageUnavailable))
         #expect(feedback[.authorization] == WorkoutAuthorization.workoutWriteDenied.guidance)
         #expect(feedback[.recovery] == WatchWorkoutError.message(WorkoutDeviceError.pendingSystemOperation))
+    }
+
+    @Test("轮次保存失败单独保留，其他操作成功不清除")
+    @MainActor func roundSaveFailureSurvivesOtherOperations() async throws {
+        let feedback = WatchWorkoutFeedback()
+        feedback.report(WorkoutDeviceError.roundSaveFailed)
+        #expect(feedback[.round] == "轮次保存失败，请重试。")
+        #expect(feedback[.operation] == nil)
+        try await feedback.perform {}
+        #expect(feedback[.round] == "轮次保存失败，请重试。")
     }
 }

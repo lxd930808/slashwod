@@ -7,6 +7,7 @@ public struct AIServiceIdentity: Equatable, Sendable {
     public init(service: String, scopeVersion: Int) {
         self.service = service; self.scopeVersion = scopeVersion
     }
+    public static let jev = AIServiceIdentity(service: "openrouter-jev-1.13-api", scopeVersion: 2)
     public static let bailian = bailian(model: "qwen3.8-flash")
     public static func bailian(model: String) -> AIServiceIdentity {
         AIServiceIdentity(service: "bailian-beijing-\(model)-api", scopeVersion: 1)
@@ -98,7 +99,8 @@ public enum AIGatewayFailure: Error, Equatable, Sendable {
     func updateConsent(_ grant: AIConsentGrant, recommendationRevocation: AIRecommendationRevocationHandling)
     @discardableResult func parse(sources: [WorkoutSource], receive: @escaping @MainActor (Result<WorkoutParseReview, AIGatewayFailure>) -> Void) -> AIRequestID
     @discardableResult func recommend(_ input: AIAdviceInput, receive: @escaping @MainActor (Result<ValidatedAdvice, AIGatewayFailure>) -> Void) -> AIRequestID
-    @discardableResult func parseAbilities(sources: [AbilityTextSource], receive: @escaping @MainActor (Result<[AbilityTextCandidate], AIGatewayFailure>) -> Void) -> AIRequestID
+    @discardableResult func parseAbilities(sources: [AbilityTextSource], receive: @escaping @MainActor (Result<AbilityParseResult, AIGatewayFailure>) -> Void) -> AIRequestID
+    @discardableResult func parseStrengthLog(_ input: StrengthLogParseInput, receive: @escaping @MainActor (Result<[ParsedStrengthLogRow], AIGatewayFailure>) -> Void) -> AIRequestID
     func cancel(_ id: AIRequestID)
 }
 
@@ -119,6 +121,7 @@ enum AIProviderTrainingUse: Sendable { case notUsed, requiresSeparateConsent, un
     func parse(_ request: WorkoutParseRequest) async throws -> Data
     func recommend(_ request: AdviceRequest) async throws -> Data
     func parseAbilities(_ request: AbilityParseRequest) async throws -> Data
+    func parseStrengthLog(_ request: StrengthLogParseRequest) async throws -> Data
 }
 
 @MainActor final class ConsentAIGateway: AIGateway {
@@ -141,8 +144,13 @@ enum AIProviderTrainingUse: Sendable { case notUsed, requiresSeparateConsent, un
     func updateConsent(_ grant: AIConsentGrant, recommendationRevocation: AIRecommendationRevocationHandling) {
         let revoked = self.grant.consent.abilityRecommendations && !grant.consent.abilityRecommendations
         if self.grant.service != grant.service { invalidate(Array(pending.keys)) }
+        // 053 并行课表调用：撤回解析授权立即取消两路及后续批次，并丢弃在途结果。
+        // 默认百炼的既有单次请求行为保持不变。
+        if backend.service == .jev && self.grant.consent.courseParsing && !grant.consent.courseParsing {
+            invalidate(pending.filter { $0.value.purpose == .parseWorkout }.map(\.key))
+        }
         if self.grant.consent.abilityParsing && !grant.consent.abilityParsing {
-            invalidate(pending.filter { $0.value.purpose == .parseAbility }.map(\.key))
+            invalidate(pending.filter { ($0.value.purpose == .parseAbility || $0.value.purpose == .parseStrengthLog) }.map(\.key))
         }
         self.grant = grant
         if revoked && recommendationRevocation == .discardInFlight {
@@ -185,12 +193,22 @@ enum AIProviderTrainingUse: Sendable { case notUsed, requiresSeparateConsent, un
             }
         }
     }
-    @discardableResult func parseAbilities(sources: [AbilityTextSource], receive: @escaping @MainActor (Result<[AbilityTextCandidate], AIGatewayFailure>) -> Void) -> AIRequestID {
+    @discardableResult func parseAbilities(sources: [AbilityTextSource], receive: @escaping @MainActor (Result<AbilityParseResult, AIGatewayFailure>) -> Void) -> AIRequestID {
         start(purpose: .parseAbility, receive: receive) { [self] in
             let request = try AbilityParseRequest(sources: sources, aiEnabled: true, consent: consentForSending())
             return { [backend] in
                 let data = try await backend.parseAbilities(request)
                 do { return try AbilityParseValidator.validate(data, request: request) }
+                catch { throw AIGatewayFailure.invalidResponse }
+            }
+        }
+    }
+    @discardableResult func parseStrengthLog(_ input: StrengthLogParseInput, receive: @escaping @MainActor (Result<[ParsedStrengthLogRow], AIGatewayFailure>) -> Void) -> AIRequestID {
+        start(purpose: .parseStrengthLog, receive: receive) { [self] in
+            let request = try StrengthLogParseRequest(input, aiEnabled: true, consent: consentForSending())
+            return { [backend] in
+                let data = try await backend.parseStrengthLog(request)
+                do { return try StrengthLogParseValidator.validate(data, request: request) }
                 catch { throw AIGatewayFailure.invalidResponse }
             }
         }

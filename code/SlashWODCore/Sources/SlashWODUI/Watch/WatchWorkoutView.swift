@@ -3,7 +3,13 @@ import SlashWODWorkout
 import SwiftUI
 
 /// 七块画板是同一控制器的状态分支；NavigationStack 只管理课表浏览。
-public struct WatchWorkoutView: View {
+public struct WatchWorkoutView: View, Equatable {
+    /// 闭包无法比较且由组合根稳定提供；以显示数据判断是否需要重绘。
+    nonisolated public static func == (lhs: Self, rhs: Self) -> Bool {
+        lhs.presentation == rhs.presentation && lhs.showsUnsyncedHome == rhs.showsUnsyncedHome
+            && lhs.completionDisposition == rhs.completionDisposition && lhs.finishedReview == rhs.finishedReview
+    }
+
     @State private var showingHealthExplanation = false
     @State private var dismissedSwitchAt: Date?
     @Environment(\.dynamicTypeSize) private var typeSize
@@ -59,6 +65,15 @@ public struct WatchWorkoutView: View {
                 Text("尚未确认恢复，暂不能操作训练。系统核对后将显示原训练或中断记录。")
             case .interrupted: interruptedPage
             case .finished: finishedPage
+            }
+        }
+        .disabled(presentation.isProcessing)
+        .overlay {
+            if presentation.isProcessing {
+                ProgressView(presentation.operationLabel)
+                    .padding(12)
+                    .background(.regularMaterial, in: RoundedRectangle(cornerRadius: 12))
+                    .accessibilityIdentifier("Watch.operationProgress")
             }
         }
         .fixedSize(horizontal: false, vertical: true)
@@ -117,7 +132,7 @@ public struct WatchWorkoutView: View {
                             .font(.headline)
                         if let content = presentation.state.plan?.content {
                             Text(content[part].text).font(.caption).foregroundStyle(.secondary).lineLimit(2)
-                            if content[part].unitStatus == .unspecified { Text("单位未明确").font(.caption2) }
+                            if let unitNote = content[part].weightUnitNote { Text(unitNote).font(.caption2) }
                         }
                     }.frame(maxWidth: .infinity, alignment: .leading)
                 }
@@ -127,7 +142,7 @@ public struct WatchWorkoutView: View {
             if let authorization = presentation.controller?.authorization, authorization != .available {
                 Text(authorization.guidance ?? "").font(.footnote)
             }
-            Button("开始") {
+            Button(presentation.isProcessing ? "正在开始…" : "开始") {
                 if presentation.controller?.authorization == .available { start() }
                 else { showingHealthExplanation = true }
             }
@@ -141,6 +156,7 @@ public struct WatchWorkoutView: View {
         VStack(alignment: .leading, spacing: 10) {
             if presentation.didRecover { recoveredBanner }
             liveHeader
+            roundCounter
             if presentation.screen == .paused {
                 VStack(alignment: .leading, spacing: 5) {
                     WatchDuration(title: "已扣除暂停", value: presentation.pauseDuration)
@@ -158,6 +174,7 @@ public struct WatchWorkoutView: View {
                 Text("最近读数 \(sample.timestamp, format: .dateTime.hour().minute().second())").font(.caption2).foregroundStyle(.secondary)
             }
             if let message = presentation.activeEnergy.flatMap({ ReviewText.energyCompleteness($0.completeness) }) { ReviewNotice(message) }
+            undoRoundButton
             if let part = presentation.state.currentPart { currentPartCard(part) }
             if let next = presentation.nextPart {
                 HStack(alignment: .firstTextBaseline, spacing: 5) {
@@ -180,7 +197,7 @@ public struct WatchWorkoutView: View {
                         Button { command(.switchPart) } label: {
                             VStack(spacing: 2) {
                                 Image(systemName: "arrow.right").font(.caption.bold())
-                                Text(WatchWorkoutPresentation.title(next))
+                                Text(presentation.isProcessing ? "切换中…" : WatchWorkoutPresentation.title(next))
                                     .font(.caption.bold()).lineLimit(1).minimumScaleFactor(0.7)
                             }
                             .frame(maxWidth: .infinity)
@@ -216,6 +233,34 @@ public struct WatchWorkoutView: View {
             }
         }.accessibilityIdentifier("WLive")
     }
+    private var roundCounter: some View {
+        VStack(spacing: 6) {
+            Text("第 \(presentation.state.currentRoundCount) 轮")
+                .font(.title3.bold()).monospacedDigit()
+                .accessibilityIdentifier("Watch.roundCount")
+            Button { command(.countRound) } label: {
+                Text("+1 轮").font(.title2.bold())
+                    .frame(maxWidth: .infinity, minHeight: 52)
+            }
+                .buttonStyle(.borderedProminent)
+                .disabled(!presentation.canCountRound)
+                #if os(watchOS)
+                .handGestureShortcut(.primaryAction, isEnabled: presentation.canCountRound)
+                #endif
+                .accessibilityIdentifier("Watch.countRound")
+        }
+    }
+
+    /// 训练中页放在心率与热量下方，远离 +1 按钮，减少误触（049 用户调整）。
+    @ViewBuilder private var undoRoundButton: some View {
+        if presentation.state.canUndoLastRound {
+            Button("撤销上一轮") { command(.undoLastRound) }
+                .buttonStyle(.bordered)
+                .font(.caption)
+                .disabled(!presentation.canUndoRound)
+        }
+    }
+
     private var liveHeader: some View {
         VStack(alignment: .leading, spacing: 4) {
             if presentation.state.timing == .paused {
@@ -284,8 +329,8 @@ public struct WatchWorkoutView: View {
                     }.font(.caption)
                     Text("训练内容").font(.caption).foregroundStyle(.secondary)
                     Text(presentation.state.snapshot?.content[part].text ?? "").font(.body)
-                    if presentation.state.snapshot?.content[part].unitStatus == .unspecified {
-                        ReviewNotice("单位未明确")
+                    if let unitNote = presentation.state.snapshot?.content[part].weightUnitNote {
+                        ReviewNotice(unitNote)
                     }
                     adviceSection(part, detailed: true)
                 }.frame(maxWidth: .infinity, alignment: .leading).padding()
@@ -297,7 +342,7 @@ public struct WatchWorkoutView: View {
                     if let item = WatchPartAdvice(presentation.state.snapshot?.recommendations, part: part).items.first {
                         Text(item.text).font(.caption2).foregroundStyle(SlashWODColor.accent.color(for: .dark)).lineLimit(1)
                     }
-                    if presentation.state.snapshot?.content[part].unitStatus == .unspecified { Text("单位未明确").font(.caption2) }
+                    if let unitNote = presentation.state.snapshot?.content[part].weightUnitNote { Text(unitNote).font(.caption2) }
                 }
                 Spacer(minLength: 0)
                 Image(systemName: "chevron.right").font(.caption2).foregroundStyle(.secondary)
@@ -318,6 +363,8 @@ public struct WatchWorkoutView: View {
                 }
             }
             timer(presentation.stageDuration)
+            roundCounter
+            undoRoundButton
             VStack(alignment: .leading, spacing: 8) {
                 if let part = presentation.state.currentPart {
                     Label("已切换到 \(WatchWorkoutPresentation.title(part))", systemImage: "checkmark").font(.subheadline.bold())
@@ -470,7 +517,7 @@ public struct WatchWorkoutView: View {
     @ViewBuilder private func section(_ part: TrainingPart) -> some View {
         if let content = presentation.state.snapshot?.content ?? presentation.state.plan?.content {
             Text(content[part].text).font(.body)
-            if content[part].unitStatus == .unspecified { Text("单位未明确").font(.caption) }
+            if let unitNote = content[part].weightUnitNote { Text(unitNote).font(.caption) }
         }
         adviceSection(part, detailed: false)
     }

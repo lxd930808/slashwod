@@ -83,7 +83,7 @@ struct CaptureEntryView: View {
                         .buttonStyle(DesignButtonStyle(primary: false))
                 }.frame(maxWidth: .infinity).padding(.top, 56)
                 ReviewCard {
-                    Label("已完成的训练保存在「统计」中。每次只准备一份待练内容，不提供「再练一次」。", systemImage: "info.circle")
+                    Label("已完成的训练可在「统计」中查看", systemImage: "info.circle")
                         .font(.footnote).foregroundStyle(.secondary).lineSpacing(4)
                 }.padding(.top, 58)
             }
@@ -105,12 +105,14 @@ struct CaptureEntryView: View {
             if let failure { ReviewNotice(failure) }
         }
         .navigationTitle("今日").toolbar(.hidden, for: .navigationBar)
-        .sheet(item: $route) { route in CaptureFlowView(model: coordinator, hasExistingDraft: route.hasExistingDraft, settings: services.settings) }
+        .sheet(item: $route) { route in CaptureFlowView(model: coordinator, hasExistingDraft: route.hasExistingDraft, settings: services.settings,
+            weightUnit: services.repository.snapshot().contents.displayPreferences.weightUnit) }
     }
     @ViewBuilder private func syncStatus(_ plan: ConfirmedPlan) -> some View {
         switch plan.watchSync {
         case .acknowledged: StatusBadge(state: .success(.synced))
         case .notRequested: StatusBadge(state: .unconfirmed); Text("尚未同步到 Watch").font(.footnote)
+        case .backgroundPending: StatusBadge(state: .unconfirmed); Text("已发出，打开手表即可查看").font(.footnote)
         case .awaitingAcknowledgement: StatusBadge(state: .unconfirmed); Text("等待 Watch 确认同步").font(.footnote)
         case .failed(let reason): StatusBadge(state: .failure); Text("同步失败：\(ReviewText.failure(reason))").font(.footnote)
         }

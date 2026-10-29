@@ -146,6 +146,8 @@ swift test --disable-sandbox --package-path code/SlashWODCore
 
 ## T10 提示词与输出校验
 
+057 补充：[parse-strength-log.zh.txt](Prompts/parse-strength-log.zh.txt) / 独立 Schema 按力量补记优先、课表补齐生成实际完成草稿，仍复用下述唯一占位符与独立 user JSON 规则。沿用 abilityParsing，不改 scopeVersion；只上传力量部分的补记、课表、默认单位与力量目录，百分比/1RM仅本机计算。详情首次打开核对页时自动识别，已编辑内容不被晚到结果覆盖；失败或无授权保留本机预填。评估见 [057](Fixtures/Evaluations/strength-log-057/README.md)，Debug模拟器场景及未执行截图说明见 [视觉核对](../docs/界面核对/057/README.md)。
+
 实现位于 [Core/AI](SlashWODCore/Sources/SlashWODCore/AI)，沿用 T02 的 `TrainingSection`、`CourseUnitStatus`、`UsedMaterial`、`RecommendationBasis` 与 `RecommendationSet`，没有另一套依据校验或本地重量公式。两个独立提示词是 [parse-workout.zh.txt](Prompts/parse-workout.zh.txt) 与 [advice.zh.txt](Prompts/advice.zh.txt)，当前均为 v1.0.0；能力描述解析未在本任务新增。输出 schema v1 与领域持久化 v1 是不同协议，不更改领域 Codable 兼容性。
 
 ### 文件加载和变量注入（定稿）
@@ -177,7 +179,7 @@ let result = try AdviceValidator.validate(responseData, request: request)
 
 两个 schema 都要求模型不添加未知字段；建议的 Swift 校验仍严格拒绝未知字段。解析草稿容忍并忽略额外元数据，只解码固定结构，文字／单位完全从选中的输入来源重建，附加文字不进入页面。两类仍要求必需字段及精确枚举，并限制响应最大 1 MiB。建议成功字段只允许动作、值、单位、项目和依据引用；不允许任意建议文本、能力断言、医疗／健康风险／体成分字段。医疗语句即使换同义词或混进 ID／枚举也不能形成有效输出，不依赖关键词黑名单。
 
-`AdviceValidator.validate` 校验每个项目恰好出现一次；suggested 必须引用实际提供且同动作的能力，项目所在部分单位不能为 unspecified，数值正且有限、单位与能力类型匹配。insufficient 的处方字段必须全空、依据为空、原因是固定枚举；不能携带具体数值。没有可用项目时返回 `.insufficientInformation`，部分可用时保留其建议与其他项目不足；任何非法输出抛错，调用方进入生成失败，不能直接显示原始 JSON。原课表作为 `originalContent` 原样保留，不保存建议为成绩、不要求采纳。
+`AdviceValidator.validate` 校验每个项目恰好出现一次；suggested 必须引用实际提供且同动作的能力，旧课表没有 defaultWeightUnit 时，项目所在部分单位不能为 unspecified；新课表使用确认时冻结的 defaultWeightUnit，数值正且有限、单位与能力类型匹配。insufficient 的处方字段必须全空、依据为空、原因是固定枚举；不能携带具体数值。没有可用项目时返回 `.insufficientInformation`，部分可用时保留其建议与其他项目不足；任何非法输出抛错，调用方进入生成失败，不能直接显示原始 JSON。原课表作为 `originalContent` 原样保留，不保存建议为成绩、不要求采纳。
 
 v1 建议语言支持力量重量、单项有氧配速、已知掌握情况的技巧练习。它不开放自由长文、未验证替代动作、整体配速或整体完成时间；若模型认为单项资料仍不够，必须 insufficient。App 不计算建议值、不设本地权重；超出此结构的建议需要扩展 schema 与校验后再开放。单位状态继承 T02 的**部分级别**，同一部分存在不明单位时保守地标该部分项目不足，不对局部单位可靠性作隐含猜测。
 
@@ -232,7 +234,7 @@ v1 建议语言支持力量重量、单项有氧配速、已知掌握情况的�
 
 ## T08 + T11 录入、草稿与解析核对
 
-「今日 → 录入训练」打开 Capture；可拍照、选择最多 5 张图片或手动填写。已有草稿会提供继续／明确放弃入口；取消保留草稿。Review 由 T02 的三个 `TrainingPart` 生成三个文本框；冲突需要用户选择，缺单位可保留原文。确认成功落盘后才触发 T06 同步与 T12 建议；本任务只提供结果状态，不包含 T14 首页课表与复盘。
+「今日 → 录入训练」打开 Capture；可拍照、选择最多 5 张图片或手动填写。已有草稿会提供继续／明确放弃入口；取消保留草稿。Review 由 T02 的三个 `TrainingPart` 生成三个文本框；冲突需要用户选择，不再核对课表单位。2026-10-13（051）：无单位重量按确认时重量显示偏好冻结为 defaultWeightUnit，数字后紧跟单位才用原文单位，同段不传播；后续切换设置不改课表或建议。旧数据缺字段继续读取并保留原提示。确认成功落盘后才触发 T06 同步与 T12 建议；本任务只提供结果状态，不包含 T14 首页课表与复盘。
 
 核心入口是 [CaptureCoordinator](SlashWODCore/Sources/SlashWODCore/Capture/CaptureCoordinator.swift)，UI 和组合根在 [Capture](SlashWOD/Capture)。`DraftFiles` 的私有目录不参与备份；图片用 UUID 引用，候选／动作关联使用草稿版本的恢复文件。先写恢复文件，再由 T05 原子更新草稿指针；缺失恢复文件时阻止确认而不丢弃候选。确认／明确放弃先落盘，再清理图片；清理失败可重试，启动会清理已完成目录。移出选择的图片也在最终确认／明确放弃时统一清理，不持有相册删除接口。
 
@@ -295,3 +297,26 @@ Debug Simulator 的 `SLASHWOD_VISUAL_AUDIT=energy` 为独立虚构长小数／�
 ### 036 动漫 App 图标
 
 两端图标分别位于 `SlashWOD/Assets.xcassets/AppIcon.appiconset` 和 `SlashWODWatch/Assets.xcassets/AppIcon.appiconset`；由 `project.yml` 的 `ASSETCATALOG_COMPILER_APPICON_NAME` 指定。使用用户确认的动漫原稿缩放成1024×1024不透明PNG，系统生成各尺寸。更新后重新 Build／Run 安装到对应设备即可查看。验证记录见 `../codingplan/036-动漫图标接入.md`。
+
+## 047 Watch 待同步记录补发
+
+Watch 启动、回到前台或手机恢复可达时，自动重试已保存但尚未获手机回执的记录；新待练课表不会隐藏首页「待同步训练」入口。正常结束后无需点击完成页「完成」来提交记录。原 v1 出站箱直接兼容；查看手机统计确认实际到账，未确认期间保留原记录。传输和后台限制见 [同步说明](SlashWODCore/SYNC.md#047-后备通道评估与设备边界)及 [047 任务](../codingplan/047-Watch训练记录补同步.md)。
+
+相关回归：`swift test --package-path code/SlashWODCore --filter RecordDeliveryTests`（仓库根目录）；完整验证继续使用 `./code/scripts/check.sh`，未修改签名配置。
+
+
+### 053 Jev 课表解析试验
+
+默认 `Config/AI.xcconfig` 中 `SLASHWOD_PARSE_PROVIDER = bailian`，现有百炼行为保持。仅试验时将其改为 `jev` 后重新 Build；「录入训练」解析及核对页「AI 关联动作」并行使用 OpenRouter `typesafe/jev-1.13` 分类、百炼关联动作，个人建议、能力文字解析继续百炼。未知 provider 明确配置失败，不自动切供应商。
+
+OpenRouter 密钥只填写在本机、被 Git 忽略的 `Config/Secrets.xcconfig` 的 `SLASHWOD_OPENROUTER_API_KEY`，由 iPhone Info.plist 注入；Watch 不注入密钥。不要把密钥放到共享配置或命令行。`project.yml` 已配置资源与占位符，重新生成沿用 `Signing.xcconfig` / 忽略的 `Signing.local.xcconfig`，不改变签名方式。
+
+切换后必须重新确认 AI 用途；服务身份为 `openrouter-jev-1.13-api`、scopeVersion 2（旧 Jev 同意也需重新确认），收据同时记录用于动作关联及建议/能力解析的百炼模型身份。授权页面只切换供应商说明文字，录入/核对交互和三类文本框保持。恢复 bailian 并 Build 同样重新比对收据，不删除既有课表/建议。
+
+Jev 输入只有完整课表的 id/occurrence/text 与本地切段，不含动作目录。每段一题 segment、每行 omit / bilingual_dup 两题，按实际题数每批最多 2048 题（已实测预算，非 API 硬上限）；通常一次请求完成。分组始终来自 Jev，任一 Jev 批次失败整次失败。并行百炼使用原提示词和请求，整份校验通过后只取动作；仅保留 Jev keep 行、且 ID 属于本次公开目录的关联。百炼失败或 15 秒内未完成，照常交付 Jev 分组、动作留空；默认百炼独立模式超时和行为不变。暂停、撤权、取消或服务变化同时取消两路，不交付半份或晚到结果。
+
+模板为独立的 [jev-parse-workout.zh.json](Prompts/jev-parse-workout.zh.json) v3.0.1；切段词表 v2.0.0、双语省略阈值 0.80。纯拼装与合并后照常经过 `WorkoutParseValidator`；occurrence 重复/冲突规则、原文及单位保持。评估、真实备份只读入口及离线回放见 [053 评估](Fixtures/Evaluations/jev-053/README.md)。这是实验配置，地域/留存/用途核查未完成，不改变正式百炼选择。真机体验由产品经理验收。
+
+### 061 课表后台同步
+
+不可达时课表通过 WatchConnectivity 最新上下文投递，手机显示“已发出，打开手表即可查看”；只有 Watch 持久接收回执才显示已同步。手机重启可核对迟到回执，Watch 训练结束后补处理最新课表。实现、Apple 依据及真机清单见 [061](../codingplan/061-课表后台同步到Watch.md)。受限环境仍运行 `SLASHWOD_CONSTRAINED_BUILD=1 ./code/scripts/check.sh`；编译契约测试的 swiftc 子进程也沿用该开关（仅关闭工具嵌套沙箱，不改变宿主权限或签名）。

@@ -103,17 +103,36 @@ private func source(_ id: String, _ text: String, occurrence: String? = nil,
         let plan = try r.flow.confirm()
         #expect(plan.content.strengthAndSkill.text.isEmpty && plan.content.conditioning.text.isEmpty)
     }
-    @Test("缺单位：前蹲 60 原文确认，单位未明确传到正式课表、T06 报文与训练快照")
+    @Test("缺单位：确认时冻结默认 kg 并传到正式课表、T06 报文与训练快照")
     func missingUnitSurvivesConfirmationSyncAndSnapshot() throws {
         let r = try CaptureRig(); defer { r.cleanup() }; try r.begin()
         try r.flow.edit(.strengthAndSkill, text: "前蹲 60")
         let plan = try r.flow.confirm()
-        #expect(plan.content.strengthAndSkill == TrainingSection(text: "前蹲 60", unitStatus: .unspecified))
+        #expect(plan.content.strengthAndSkill == TrainingSection(text: "前蹲 60", unitStatus: .notApplicable, defaultWeightUnit: .kg))
         guard case .plan(let sent) = try #require(r.transport.submitted.first).message.payload else { Issue.record("未发送课表"); return }
         #expect(sent.content == plan.content)
         let snapshot = TrainingStartSnapshot(planID: sent.id, planVersion: sent.version, enteredOn: sent.enteredOn,
             content: sent.content, recommendations: sent.recommendations)
-        #expect(snapshot.content.strengthAndSkill.unitStatus == .unspecified)
+        #expect(snapshot.content.strengthAndSkill.defaultWeightUnit == .kg)
+    }
+    @Test("确认时读取最新偏好，切换设置不改变课表、快照和建议")
+    func defaultUnitFreezesAtConfirmation() throws {
+        let r = try CaptureRig(); defer { r.cleanup() }; try r.begin()
+        try r.flow.edit(.strengthAndSkill, text: "前蹲 60 kg；推举 40；硬拉 90 lb")
+        try r.repository.saveDisplayPreferences(DisplayPreferences(weightUnit: .lb))
+        let plan = try r.flow.confirm()
+        #expect(plan.content.strengthAndSkill.defaultWeightUnit == .lb)
+        #expect(plan.content.strengthAndSkill.text == "前蹲 60 kg；推举 40；硬拉 90 lb")
+        let snapshot = TrainingStartSnapshot(planID: plan.id, planVersion: plan.version, enteredOn: plan.enteredOn,
+            content: plan.content, recommendations: plan.recommendations)
+        let requests = r.ai.sentCount
+        try r.repository.saveDisplayPreferences(DisplayPreferences(weightUnit: .kg))
+        #expect(r.flow.pendingPlan?.content == plan.content)
+        #expect(snapshot.content == plan.content)
+        #expect(r.ai.sentCount == requests)
+        #expect(try r.reopen().pendingPlan?.content == plan.content)
+        let backup = try BackupService.decode(BackupService.export(r.repository.snapshot().contents))
+        #expect(backup.contents.pendingPlan?.content == plan.content)
     }
     @Test("冲突候选：50/60 不预选，未解决不能确认；候选跨重启保留，用户选择后才入文字")
     func conflictsPersistUntilUserSelects() async throws {
@@ -157,7 +176,7 @@ private func source(_ id: String, _ text: String, occurrence: String? = nil,
         try r.flow.parse(sources: [source("a", "无法识别")])
         await until { r.ai.sentCount == 1 }; r.ai.complete(0, with: .failure(.offline))
         await until { r.flow.failure != nil }
-        r.flow.useManualEntry(); try r.flow.edit(.wod, text: "手动填写 10 次波比", unitStatus: .notApplicable)
+        r.flow.useManualEntry(); try r.flow.edit(.wod, text: "手动填写 10 次波比")
         #expect(try r.flow.confirm().content.wod.text == "手动填写 10 次波比")
         #expect(r.transport.submitted.count == 1)
     }
@@ -252,7 +271,8 @@ private func source(_ id: String, _ text: String, occurrence: String? = nil,
         let value = try r.flow.confirm()
         #expect(value.id == PFixture.plan.id && value.version != PFixture.plan.version)
         #expect(value.watchSync != .acknowledged(version: value.version))
-        #expect(value.content.wod == PFixture.plan.content.wod)
+        #expect(value.content.wod.text == PFixture.plan.content.wod.text)
+        #expect(value.content.wod.defaultWeightUnit == .kg)
     }
     @Test("跨日恢复保留录入日与草稿文字，录入不产生当日训练")
     func crossDayRecoveryDoesNotExpireDraft() throws {
@@ -337,14 +357,14 @@ private func source(_ id: String, _ text: String, occurrence: String? = nil,
     @Test("用户核对的动作关联才传 T12；文本改变后旧关联失效")
     func userMovementAssociationDoesNotGuess() throws {
         let r = try CaptureRig(); defer { r.cleanup() }; try r.begin()
-        try r.flow.edit(.strengthAndSkill, text: "前蹲 60 kg", unitStatus: .explicitInText)
+        try r.flow.edit(.strengthAndSkill, text: "前蹲 60 kg")
         #expect(r.flow.review?.subjects.isEmpty == true)
         let movement = try #require(MovementCatalog().search("前蹲").first)
         try r.flow.linkMovement(movement.id, part: .strengthAndSkill, original: "前蹲 60 kg")
         #expect(r.flow.review?.subjects.first?.movement == movement.id)
         try r.flow.edit(.strengthAndSkill, text: "后蹲 50")
         #expect(r.flow.review?.subjects.isEmpty == true)
-        #expect(r.flow.draft?.content.strengthAndSkill.unitStatus == .unspecified)
+        #expect(r.flow.draft?.content.strengthAndSkill.unitStatus == .notApplicable)
     }
 
 }
@@ -372,7 +392,7 @@ extension CaptureTests {
         #expect(r.flow.pendingPlan == nil)
         let reopened = try r.reopen()
         #expect(reopened.review?.subjects.count == 1)
-        try r.flow.edit(.strengthAndSkill, text: "前蹲 4×4 50kg", unitStatus: .explicitInText)
+        try r.flow.edit(.strengthAndSkill, text: "前蹲 4×4 50kg")
         #expect(r.flow.review?.subjects.count == 1)
         let confirmed = try r.flow.confirm()
         #expect(confirmed.subjects.count == 1)
@@ -399,7 +419,7 @@ extension CaptureTests {
     @Test("已有课表单独关联不改变原文分类；手动编辑使晚到结果失效")
     func associateExistingTextAndIgnoreLateResult() async throws {
         let r = try CaptureRig(); defer { r.cleanup() }; try r.begin()
-        try r.flow.edit(.strengthAndSkill, text: "Front Squat 50kg", unitStatus: .explicitInText)
+        try r.flow.edit(.strengthAndSkill, text: "Front Squat 50kg")
         let original = try #require(r.flow.draft?.content)
         try r.flow.associateMovements()
         #expect(!r.flow.canConfirm)
@@ -418,5 +438,64 @@ extension CaptureTests {
         await Task.yield()
         #expect(r.flow.review?.subjects.isEmpty == true)
         #expect(r.flow.draft?.content.strengthAndSkill.text == "后蹲 40kg")
+    }
+}
+
+@MainActor private final class BackgroundCaptureTransport: DeviceSyncTransport {
+    let channel = SyncChannel.preparation
+    let isReachable = false
+    let supportsBackgroundPlans = true
+    var sent: [SyncPacket] = []
+    func send(_ packet: SyncPacket, completion: @escaping @MainActor @Sendable (SyncTransportResult) -> Void) {
+        sent.append(packet); completion(.backgroundQueued)
+    }
+}
+
+@MainActor struct CaptureBackgroundReceiptTests {
+    @Test("手机业务仓库重启后迟到回执正确落盘，移除／替换待练槽时忽略", arguments: ["current", "used", "replaced"])
+    func durableReceiptUpdatesOnlyCurrentSlot(mode: String) throws {
+        let r = try CaptureRig(old: PFixture.plan); defer { r.cleanup() }
+        let disk = FaultInjectingDocumentStore.Disk()
+        let transport = BackgroundCaptureTransport()
+        func reopen() throws -> CaptureCoordinator {
+            let repo = try PFixture.repository(FaultInjectingDocumentStore(disk: r.store.disk))
+            let grant = AIConsentGrant(service: .bailian, consent: AIConsent(courseParsing: false, abilityRecommendations: false,
+                bodyInformation: false, providerModelTraining: false))
+            let advice = AdviceCoordinator(gateway: r.ai.gateway, grant: grant, recommendationRevocation: .discardInFlight,
+                abilities: PFixture.initial.abilities, profile: PFixture.initial.personalProfile)
+            let flow = CaptureCoordinator(repository: repo, files: r.files, gateway: r.ai.gateway, transport: transport, advice: advice,
+                planDelivery: try PlanDeliveryLedger(store: FaultInjectingDocumentStore(disk: disk)))
+            try flow.restorePendingConnection()
+            return flow
+        }
+        var flow = try reopen()
+        try flow.retrySync()
+        let p = try #require(transport.sent.last)
+        let reply = SyncPacket(channel: p.channel, sequence: p.sequence,
+            message: try DeviceMessage(id: p.message.id, sessionID: p.message.sessionID, planVersion: p.message.planVersion,
+                payload: .receipt(replyTo: p.message.id, result: .applied)))
+        #expect(flow.pendingPlan?.watchSync == .backgroundPending(p.message.id))
+        flow = try reopen()
+        #expect(flow.pendingPlan?.watchSync == .backgroundPending(p.message.id))
+        if mode == "used" {
+            let plan = try #require(flow.pendingPlan)
+            try flow.trainingDidStart(TrainingStartSnapshot(planID: plan.id, planVersion: plan.version,
+                enteredOn: plan.enteredOn, content: plan.content, recommendations: plan.recommendations))
+        } else if mode == "replaced" {
+            try flow.begin(on: PFixture.day)
+            try flow.edit(.wod, text: "完全虚构新课表：AMRAP 10 min，5 次俯卧撑，10 次深蹲")
+            _ = try flow.confirm()
+        }
+        let before = flow.pendingPlan
+        flow.receivePlanReceipt(reply)
+        if mode == "current" {
+            #expect(flow.pendingPlan?.watchSync == .acknowledged(version: p.message.planVersion))
+            flow = try reopen()
+            #expect(flow.pendingPlan?.watchSync == .acknowledged(version: p.message.planVersion))
+        } else {
+            #expect(flow.pendingPlan == before)
+            if mode == "used" { #expect(flow.pendingPlan == nil) }
+            else { #expect(flow.pendingPlan?.version != p.message.planVersion) }
+        }
     }
 }

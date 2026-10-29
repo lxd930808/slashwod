@@ -26,6 +26,10 @@ targets:
         CFBundleVersion: $(CURRENT_PROJECT_VERSION)
         SlashWODBailianAPIKey: $(SLASHWOD_BAILIAN_API_KEY)
         SlashWODBailianModel: $(SLASHWOD_BAILIAN_MODEL)
+        SlashWODParseProvider: $(SLASHWOD_PARSE_PROVIDER)
+        SlashWODOpenRouterAPIKey: $(SLASHWOD_OPENROUTER_API_KEY)
+        # 仅经系统 URLSession 使用 HTTPS，无自有加密；免去每次上传回答出口合规问题。
+        ITSAppUsesNonExemptEncryption: false
     type: application
     platform: iOS
     sources:
@@ -87,6 +91,7 @@ targets:
         NSHealthUpdateUsageDescription: 使用体能训练会话在手表后台可靠记录，并按授权保存训练到健康。
         CFBundleShortVersionString: $(MARKETING_VERSION)
         CFBundleVersion: $(CURRENT_PROJECT_VERSION)
+        ITSAppUsesNonExemptEncryption: false
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: com.slashwod.SlashWOD.watchkitapp

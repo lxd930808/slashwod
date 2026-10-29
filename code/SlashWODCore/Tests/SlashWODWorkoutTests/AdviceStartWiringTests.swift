@@ -18,7 +18,10 @@ import SlashWODSyncTestSupport
     var didDeliver: (() -> Void)?
     func setEnabled(_ value: Bool) { isEnabled = value }
     func updateConsent(_ grant: AIConsentGrant, recommendationRevocation: AIRecommendationRevocationHandling) {}
-    func parseAbilities(sources: [AbilityTextSource], receive: @escaping @MainActor (Result<[AbilityTextCandidate], AIGatewayFailure>) -> Void) -> AIRequestID {
+    func parseAbilities(sources: [AbilityTextSource], receive: @escaping @MainActor (Result<AbilityParseResult, AIGatewayFailure>) -> Void) -> AIRequestID {
+        receive(.failure(.missingConfiguration)); return AIRequestID()
+    }
+    func parseStrengthLog(_ input: StrengthLogParseInput, receive: @escaping @MainActor (Result<[ParsedStrengthLogRow], AIGatewayFailure>) -> Void) -> AIRequestID {
         receive(.failure(.missingConfiguration)); return AIRequestID()
     }
     func cancel(_ id: AIRequestID) { cancelled.append(id) }
@@ -113,7 +116,7 @@ import SlashWODSyncTestSupport
     }
     func confirm() throws {
         try flow.begin(on: WFixture.plan().enteredOn)
-        try flow.edit(.strengthAndSkill, text: "前蹲 60 kg", unitStatus: .explicitInText)
+        try flow.edit(.strengthAndSkill, text: "前蹲 60 kg")
         try flow.edit(.wod, text: "跳绳")
         try flow.linkMovement(movement.id, part: .strengthAndSkill, original: "前蹲 60 kg")
         _ = try flow.confirm()
@@ -330,7 +333,9 @@ import SlashWODSyncTestSupport
             #expect(phone.contains(hook))
         }
         #expect(watch.contains("try controller.updatePreparedPlan(plan)"))
-        #expect(watch.contains("self.controller?.canUpdatePreparedPlan == true"))
+        #expect(watch.contains("guard self.canReceiveBackgroundPlan else"))
+        #expect(watch.contains("controller?.canUpdatePreparedPlan == true"))
+        #expect(watch.contains("controller?.isPerformingOperation != true"))
     }
 
     @Test("建议到达后 Watch 日志安装失败，保留原课表可开练；主动重试后安装最新建议")

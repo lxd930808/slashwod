@@ -1,0 +1,108 @@
+{
+  "fictional": true,
+  "scenario": "051 无单位重量按确认时 lb 固化",
+  "version": "00000000-0000-0000-0000-000000000002",
+  "sources": [
+    {
+      "id": "image1-line1",
+      "occurrence": "location1",
+      "text": "前蹲 5×5，60",
+      "unitStatus": "unspecified"
+    }
+  ],
+  "parseOutput": {
+    "version": 1,
+    "groups": [
+      {
+        "part": "strengthAndSkill",
+        "sourceIDs": [
+          "image1-line1"
+        ],
+        "decision": "keep"
+      }
+    ]
+  },
+  "expectedContent": {
+    "strengthAndSkill": {
+      "text": "前蹲 5×5，60",
+      "unitStatus": "unspecified",
+      "defaultWeightUnit": "lb"
+    },
+    "wod": {
+      "text": "",
+      "unitStatus": "notApplicable",
+      "defaultWeightUnit": "lb"
+    },
+    "conditioning": {
+      "text": "",
+      "unitStatus": "notApplicable",
+      "defaultWeightUnit": "lb"
+    }
+  },
+  "expectedCandidates": [],
+  "advice": {
+    "subjects": [
+      {
+        "id": "squat",
+        "part": "strengthAndSkill",
+        "movement": {
+          "rawValue": "795f6b61-c8a0-5e83-9720-96b3788cc52c"
+        },
+        "original": "前蹲 5×5，60"
+      }
+    ],
+    "abilities": [
+      {
+        "id": "00000000-0000-0000-0000-000000000004",
+        "movement": {
+          "id": {
+            "rawValue": "795f6b61-c8a0-5e83-9720-96b3788cc52c"
+          },
+          "capability": {
+            "strength": {}
+          }
+        },
+        "performance": {
+          "strength": {
+            "_0": {
+              "repetitions": {
+                "weight": {
+                  "value": 80,
+                  "unit": "kg"
+                },
+                "count": 5
+              }
+            }
+          }
+        },
+        "enteredOn": {
+          "year": 2026,
+          "month": 9,
+          "day": 20
+        }
+      }
+    ],
+    "profile": {
+      "birthMonth": {
+        "year": 1995,
+        "month": 4
+      },
+      "sex": "female",
+      "height": {
+        "centimetres": 168
+      },
+      "bodyWeight": {
+        "value": 64,
+        "unit": "kg"
+      }
+    },
+    "output": {
+      "version": 3,
+      "parts": {
+        "strengthAndSkill": "参考已确认 80 kg 做 5 次的能力，前蹲可先尝试 110 lb，仅供参考。"
+      }
+    },
+    "expectedSuggested": 0,
+    "expectedInsufficient": 0
+  }
+}

@@ -10,7 +10,6 @@ struct ProfileInfoView: View {
     @State private var choosingBirthMonth = false
     var body: some View {
         ReviewPage {
-            Text("全部可留空。出生年月、性别、身高、体重获单独授权后可参与建议，用到时写进建议依据；留空表示未知，不会被推测。").font(.footnote)
             if draft != nil {
                 ReviewCard {
                     field("昵称", text: binding(\.nickname))
@@ -23,12 +22,11 @@ struct ProfileInfoView: View {
                             Image(systemName: "chevron.right")
                         }.frame(minHeight: 44)
                     }
-                    Text("只填写到月份，不需要具体日期。").font(.caption)
                     Divider()
                     AdaptiveRow {
                         Text("性别").font(.callout)
                         Picker("性别", selection: Binding(get: { draft?.sex }, set: { draft?.sex = $0 })) {
-                            Text("不填（未填写）").tag(Optional<KnownSex>.none)
+                            Text("不填").tag(Optional<KnownSex>.none)
                             Text("男").tag(Optional(KnownSex.male))
                             Text("女").tag(Optional(KnownSex.female))
                         }.labelsHidden().pickerStyle(.segmented)
@@ -37,25 +35,39 @@ struct ProfileInfoView: View {
                     field("身高（cm）", text: binding(\.height), numeric: true)
                     Divider()
                     field("体重（\(draft!.weightUnit.rawValue)）", text: binding(\.bodyWeight), numeric: true)
-                    if let original = draft?.original.bodyWeight {
-                        Text("已保存原始体重：\(ReviewText.decimal(original.value)) \(original.unit.rawValue)").font(.caption)
-                        if original.unit != draft?.weightUnit { Text("上方体重为换算显示；未编辑时保留原值。").font(.caption) }
+                    if let original = draft?.original.bodyWeight, original.unit != draft?.weightUnit {
+                        Text("原始记录 \(ReviewText.decimal(original.value)) \(original.unit.rawValue)").font(.caption)
                     }
                 }
             }
-            Text("体重显示随重量单位偏好换算。只有编辑体重并完成保存才记录新数值及当前输入单位。").font(.footnote)
+            ReviewCard {
+                Text("心率负荷 · 最大心率").font(.headline)
+                field("手动值（bpm）", text: binding(\.manualMaximumHeartRate), numeric: true)
+                Text("手动值优先；清空后恢复自动取值。只用于本机心率负荷估算，不发送给 AI。已有训练数值不变。").font(.footnote)
+                if let profile = try? draft?.confirmed(),
+                   let reference = HeartRateLoad.maximum(profile: profile,
+                        records: services.repository.snapshot().contents.trainings, at: Date(), calendar: .current) {
+                    Text("当前生效：\(reference.value.value.formatted(.number.precision(.fractionLength(0...1)))) bpm · \(reference.source.label)")
+                        .font(.subheadline)
+                } else {
+                    Text("请补全出生年月或手动填写最大心率。").font(.footnote)
+                }
+            }
+            .id("maximum-heart-rate-settings")
+            Text("全部可留空；留空的项目不会被推测。").font(.footnote)
+            Text("AI 建议").font(.headline)
             ReviewCard {
                 ConsentChoiceLink(purpose: .bodyInformation, model: services.settings)
-                Text("在独立说明页完成选择才保存授权。关闭仍可使用另已授权的课表解析与基于动作能力的建议；不会发送心率、热量或完整历史。").font(.footnote)
-                NavigationLink("查看完整服务与发送范围") { ReviewPage { ServiceDisclosureView() }.navigationTitle("AI 数据说明") }
-        .toolbar(.hidden, for: .tabBar)
+                Text("同意后，已填写的出生年月、性别、身高、体重会随建议请求发送。").font(.footnote)
             }
-            Text("资料保存在本机，随手动备份导出；无需注册登录，不做自动云备份。身体资料只有在单独同意后才会随建议请求发送给外部 AI。").font(.footnote)
+            Text("资料只保存在本机。").font(.footnote)
             if let failure { ReviewNotice(failure) }
         }
         .navigationTitle("个人资料")
         .navigationBarTitleDisplayMode(.inline)
+        .toolbar(.hidden, for: .tabBar)
         .toolbar {
+            ToolbarItem(placement: .cancellationAction) { Button("取消") { dismiss() } }
             ToolbarItem(placement: .confirmationAction) {
                 Button("完成") {
                     do {

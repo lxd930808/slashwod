@@ -1,0 +1,65 @@
+056 预填正则性能修复验证
+
+背景：验收方在 f979c7d 连续3次完整检查触发
+JevHybridTests.swift:83 !jev.stopped && !qwen.stopped。
+main 2/2通过，本分支跳过RelativeVolume通过；不能仅按偶发处理。
+修复前本机一次全量swift test通过（不否定验收证据）。
+
+修复：力量动作别名预编译为静态缓存，六类字段模式使用static let。
+正则表达式、匹配顺序、边界与捕获规则保持原样。
+未修改任何测试；未使用serialized、跳过测试、调大超时或修改调度。
+定向 RelativeVolumeTests：12项通过。
+
+从仓库根连续顺序执行 ./code/scripts/check.sh 三次，无中途源码修改。
+每次均执行语义色扫描、全量测试、工程生成及两端构建。
+测试数均为55+98+22+140+277=592，输出摘要保留如下。
+
+第1次（exit 0）：
+Test run with 55 tests in 10 suites passed after 0.091 seconds.
+Test run with 98 tests in 13 suites passed after 12.673 seconds.
+Test run with 22 tests in 3 suites passed after 0.005 seconds.
+Test run with 140 tests in 16 suites passed after 0.240 seconds.
+Test run with 277 tests in 29 suites passed after 11.382 seconds.
+✓ 3/4：iOS App 构建
+** BUILD SUCCEEDED **
+▶ 4/4：watchOS App 构建
+✓ 4/4：watchOS App 构建
+** BUILD SUCCEEDED **
+✓ 自检全部通过：语义色检查、包测试、iOS 构建、watchOS 构建。
+
+第2次（exit 0）：
+Test run with 55 tests in 10 suites passed after 0.094 seconds.
+Test run with 98 tests in 13 suites passed after 13.343 seconds.
+Test run with 22 tests in 3 suites passed after 0.004 seconds.
+Test run with 140 tests in 16 suites passed after 0.242 seconds.
+Test run with 277 tests in 29 suites passed after 11.162 seconds.
+✓ 3/4：iOS App 构建
+** BUILD SUCCEEDED **
+▶ 4/4：watchOS App 构建
+✓ 4/4：watchOS App 构建
+** BUILD SUCCEEDED **
+✓ 自检全部通过：语义色检查、包测试、iOS 构建、watchOS 构建。
+
+第3次（exit 0）：
+Test run with 55 tests in 10 suites passed after 0.088 seconds.
+Test run with 98 tests in 13 suites passed after 13.242 seconds.
+Test run with 22 tests in 3 suites passed after 0.004 seconds.
+Test run with 140 tests in 16 suites passed after 0.234 seconds.
+Test run with 277 tests in 29 suites passed after 11.125 seconds.
+✓ 3/4：iOS App 构建
+** BUILD SUCCEEDED **
+▶ 4/4：watchOS App 构建
+✓ 4/4：watchOS App 构建
+** BUILD SUCCEEDED **
+✓ 自检全部通过：语义色检查、包测试、iOS 构建、watchOS 构建。
+
+Jev bothStartBeforeEitherFinishesAndUseSameSources 三轮均通过，
+耗时分别0.879 / 0.875 / 0.884秒。
+预填边界测试全量并发耗时0.167 / 0.177 / 0.163秒；
+修复前本机全量一次观察0.474秒，负载不同，不作为严格性能基准。
+
+本机完整日志：/tmp/slashwod-056-regex-check-{1,2,3}.log
+逐轮详细日志副本：/tmp/slashwod-056-regex-check-{1,2,3}-details/
+标准日志目录 code/DerivedData/check-logs/ 对应第3次。
+三次通过满足本轮验收要求，不承诺消除所有环境下时间窗口测试的调度敏感性。
+本轮没有界面变更，沿用原有截图；真机与TestFlight未执行。

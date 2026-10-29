@@ -37,7 +37,7 @@ struct HealthDeletionQueueView: View {
     var body: some View {
         ReviewPage {
             Text("App 记录已删除并排除统计；以下健康删除尚未完成。")
-            Text("请连接原记录手表后重试。无法确认关联或删除结果时，事项会继续保留，不会恢复 App 训练。").font(.footnote)
+            Text("请连接原来的 Watch 后重试").font(.footnote)
             NavigationLink("查看系统设置步骤") { HealthPermissionHelpView() }
             ForEach(services.health.pendingDeletions, id: \.id) { deleted in
                 ReviewCard {

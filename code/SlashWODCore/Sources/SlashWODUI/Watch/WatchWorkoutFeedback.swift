@@ -6,7 +6,7 @@ import SlashWODWorkout
 @MainActor @Observable
 public final class WatchWorkoutFeedback {
     public enum Category: CaseIterable, Hashable {
-        case preparation, start, storage, health, recovery, continuation, delivery, authorization, operation
+        case preparation, start, storage, health, recovery, continuation, delivery, authorization, operation, round
     }
     private var messages: [Category: String] = [:]
     private var pendingOperations = 0
@@ -26,6 +26,8 @@ public final class WatchWorkoutFeedback {
         let target: Category
         if error is TrainingSaveError || (error is PersistenceError && category != .preparation) { target = .storage }
         else if case WorkoutDeviceError.authorization = error { target = .authorization }
+        // 只有轮次计数／撤销成功才说明已补记，其他操作成功不能清除。
+        else if error as? WorkoutDeviceError == .roundSaveFailed { target = .round }
         else if let error = error as? WorkoutDeviceError,
                 [.invalidJournal, .pendingSystemOperation, .operationUnconfirmed].contains(error) { target = .recovery }
         else if let error = error as? SessionRejection,
@@ -131,6 +133,9 @@ public enum WatchWorkoutError {
         case .endNotRequested: "请先点击结束训练，再确认结束。"
         case .noInterruptedSession: "没有可继续的中断训练。"
         case .policyNotDefined: "当前训练状态暂不支持此操作。"
+        case .roundWhilePaused: "训练已暂停，继续后再计轮次。"
+        case .noRoundToUndo: "当前没有可撤销的轮次。"
+        case .phoneRoundNotEnabled: "请在手表上计轮次。"
         }
     }
     private static func sync(_ error: SyncError) -> String {
@@ -155,6 +160,7 @@ public enum WatchWorkoutError {
         case .busy: "上一项操作尚未完成，请稍候再试。"
         case .invalidJournal: "训练恢复资料无法读取，请保留资料并重新打开 App。"
         case .noNextPart: "已经是最后一个训练部分。"
+        case .roundSaveFailed: "轮次保存失败，请重试。"
         }
     }
     private static func persistence(_ error: PersistenceError) -> String {

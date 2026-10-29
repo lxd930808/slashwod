@@ -18,9 +18,15 @@
 	<string>$(MARKETING_VERSION)</string>
 	<key>CFBundleVersion</key>
 	<string>$(CURRENT_PROJECT_VERSION)</string>
+	<key>ITSAppUsesNonExemptEncryption</key>
+	<false/>
 	<key>SlashWODBailianAPIKey</key>
 	<string>$(SLASHWOD_BAILIAN_API_KEY)</string>
 	<key>SlashWODBailianModel</key>
 	<string>$(SLASHWOD_BAILIAN_MODEL)</string>
+	<key>SlashWODOpenRouterAPIKey</key>
+	<string>$(SLASHWOD_OPENROUTER_API_KEY)</string>
+	<key>SlashWODParseProvider</key>
+	<string>$(SLASHWOD_PARSE_PROVIDER)</string>
 </dict>
 </plist>

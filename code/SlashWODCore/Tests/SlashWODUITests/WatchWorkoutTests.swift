@@ -163,6 +163,105 @@ import AppKit
         #expect(!finished.showsUnsyncedHome(completionToShow: nil, disposition: .unresolved))
     }
 
+    @Test("049 计数及撤销在同一时刻也改变视图输入，不能依赖计时刷新")
+    func roundsChangeViewInputs() async throws {
+        let r = try WatchUIRig(); try await r.start(); try r.checkpoint(10)
+        func makeView() -> WatchWorkoutView {
+            WatchWorkoutView(presentation: r.view, command: { _ in }, start: {}, checkSync: {},
+                             continueInterrupted: {}, retrySave: {}, requestAuthorization: {})
+        }
+        let before = makeView()
+        #expect(r.view.canCountRound && !r.view.canUndoRound)
+        try await r.command(.countRound, 10)
+        let counted = makeView()
+        #expect(before != counted && r.view.state.currentRoundCount == 1)
+        #expect(r.view.canUndoRound)
+        try await r.command(.countRound, 10)
+        let countedAgain = makeView()
+        #expect(counted != countedAgain && r.view.state.currentRoundCount == 2)
+        try await r.command(.undoLastRound, 10)
+        #expect(countedAgain != makeView() && r.view.state.currentRoundCount == 1)
+        #expect(!r.view.canUndoRound)
+        try await r.command(.pause, 20)
+        #expect(!r.view.canCountRound && !r.view.canUndoRound)
+    }
+
+    /// 真机日志：控制器已 active，但同一控制器引用使 SwiftUI 认为视图输入未变，开始页不刷新。
+    @Test("045 开始后视图输入必须变化，SwiftUI 才会重绘为训练中")
+    func startChangesViewInputs() async throws {
+        let r = try WatchUIRig()
+        let noop: (WatchWorkoutCommand) -> Void = { _ in }
+        func makeView() -> WatchWorkoutView {
+            WatchWorkoutView(presentation: r.view, command: noop, start: {}, checkSync: {},
+                             continueInterrupted: {}, retrySave: {}, requestAuthorization: {})
+        }
+        let before = makeView()
+        #expect(before == makeView())
+        try await r.start()
+        #expect(r.view.screen == .live)
+        #expect(before != makeView())
+    }
+
+    @Test("045 第一次开始即进入处理态，重复开始不创建会话，首个回调后开始计时")
+    func firstStartIsVisibleAndOnlyRunsOnce() async throws {
+        let r = try WatchUIRig()
+        r.device.holdNextEffect = true
+        let first = Task { try await r.view.start(id: r.id, at: WatchUIRig.date(0)) }
+        await r.device.waitForHeldEffect()
+        #expect(r.view.isProcessing)
+        #expect(r.view.operationLabel == "正在开始…")
+        #expect(r.view.screen == .start)
+        try await r.view.start(id: r.id, at: WatchUIRig.date(0))
+        r.device.completeHeldEffect()
+        try await first.value
+        #expect(!r.view.isProcessing)
+        #expect(r.controller.state.phase == .active)
+        #expect(r.device.effects.count == 1)
+        try r.checkpoint(1)
+        #expect(r.view.totalDuration == 1)
+    }
+
+    @Test("045 首次开始失败恢复可操作状态，权限初次读取不缓存且不绕过授权")
+    func startFailureAndAuthorizationRemainExplicit() async throws {
+        let r = try WatchUIRig()
+        r.device.permission = .workoutWriteNotDetermined
+        await #expect(throws: WorkoutDeviceError.authorization(.workoutWriteNotDetermined)) {
+            try await r.view.start(id: r.id, at: WatchUIRig.date(0))
+        }
+        #expect(r.device.effects.isEmpty)
+        r.device.permission = .available
+        r.device.nextFailure = .startFailed
+        await #expect(throws: WorkoutDeviceError.startFailed) {
+            try await r.view.start(id: r.id, at: WatchUIRig.date(0))
+        }
+        #expect(!r.view.isProcessing && r.view.canStart)
+        try await r.view.start(id: r.id, at: WatchUIRig.date(0))
+        #expect(r.controller.state.phase == .active)
+    }
+
+    @Test("045 首次切换等待系统时立即通知界面，重复屏幕／Action 命令不报错且只切一次")
+    func firstSwitchProvidesFeedbackAndCoalescesRepeatedInput() async throws {
+        let r = try WatchUIRig()
+        try await r.start()
+        var changes = 0
+        r.controller.onChange = { changes += 1 }
+        r.device.holdNextEffect = true
+        let first = Task { try await r.command(.switchPart, 10) }
+        await r.device.waitForHeldEffect()
+        #expect(changes > 0, "系统回调前必须通知界面显示处理中")
+        #expect(r.view.isProcessing && r.view.operationLabel == "正在切换…")
+        #expect(!r.view.canCountRound)
+        try await r.command(.countRound, 10)
+        try await r.command(.undoLastRound, 10)
+        #expect(r.controller.state.rounds.isEmpty)
+        do { try await r.command(.switchPart, 10) }
+        catch { Issue.record("重复点击不应产生错误：\(error)") }
+        r.device.completeHeldEffect()
+        try await first.value
+        #expect(r.controller.state.currentPart == .wod)
+        #expect(r.device.effects.filter { if case .advance = $0 { true } else { false } }.count == 1)
+    }
+
     @Test("未同步的所有状态均无开始入口", arguments: [PlanSyncStatus.notRequested,
         .awaitingAcknowledgement(MessageID(UUID())), .failed(.explained("虚构失败"))])
     func unsyncedNeverOffersStart(sync: PlanSyncStatus) async throws {
@@ -405,7 +504,8 @@ import AppKit
         let pending = Task { try await WatchWorkoutCommand.pause.perform(on: r.controller, at: WatchUIRig.date(10)) }
         await r.device.waitForHeldEffect()
         #expect(r.view.screen == .live)
-        await #expect(throws: WorkoutDeviceError.busy) { try await r.command(.switchPart, 10) }
+        #expect(r.view.isProcessing)
+        try await r.command(.switchPart, 10) // 045：处理中的额外输入忽略，不延迟切换。
         #expect(r.view.state.currentPart == .strengthAndSkill)
         r.device.completeHeldEffect()
         try await pending.value
@@ -470,6 +570,9 @@ import AppKit
         try await r.start(); try r.checkpoint(18)
         try render("WLive", r.view)
         try render("WLive-170pt", r.view, width: 170)
+        try await r.command(.countRound, 18)
+        try render("WLive-round", r.view)
+        try render("WLive-round-170pt", r.view, width: 170)
         let pausedStrength = try WatchUIRig()
         try await pausedStrength.start(); try await pausedStrength.command(.pause, 18)
         try render("WPausedStrength-170pt", pausedStrength.view, width: 170)

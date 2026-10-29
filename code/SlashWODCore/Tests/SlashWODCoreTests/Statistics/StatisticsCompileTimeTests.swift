@@ -19,7 +19,10 @@ func statisticsTypesRejectMachineCaloriesAndBareNumbers() throws {
         let handle = try FileHandle(forWritingTo: log)
         let process = Process()
         process.executableURL = URL(fileURLWithPath: "/usr/bin/xcrun")
-        process.arguments = ["swiftc", "-swift-version", "6", "-module-cache-path", directory.appendingPathComponent("cache").path] + arguments
+        // 与 code/scripts/check.sh 相同的受限环境开关；宏子进程也需关闭嵌套沙箱。
+        let environment = ProcessInfo.processInfo.environment
+        let constrained = environment["SLASHWOD_CONSTRAINED_BUILD"] == "1" || environment["CODEX_SANDBOX"] == "seatbelt"
+        process.arguments = ["swiftc", "-swift-version", "6", "-module-cache-path", directory.appendingPathComponent("cache").path] + (constrained ? ["-disable-sandbox"] : []) + arguments
         process.standardOutput = handle
         process.standardError = handle
         try process.run()

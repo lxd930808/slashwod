@@ -24,15 +24,34 @@ struct SettingsView: View {
 
     var body: some View {
         ReviewPage {
-            DisclosureGroup("健康权限与待处理") {
-                NavigationLink("健康删除待处理（\(services.health.pendingDeletions.count) 项）") {
-                    HealthDeletionQueueView(services: services)
-                }
-                NavigationLink("健康权限与系统设置") { HealthPermissionHelpView() }
-            }
-            Text("AI 数据处理").font(.headline)
-            Text("各项授权分别生效；每次请求仍需满足对应用途的条件。").font(.footnote)
+            Text("健康").font(.headline)
             ReviewCard {
+                NavigationLink("健康权限") { HealthPermissionHelpView() }
+                if !services.health.pendingDeletions.isEmpty {
+                    Divider()
+                    NavigationLink {
+                        HealthDeletionQueueView(services: services)
+                    } label: {
+                        AdaptiveRow {
+                            Text("健康删除待处理")
+                            Spacer(minLength: 4)
+                            Text("\(services.health.pendingDeletions.count)")
+                                .font(.caption.bold()).padding(.horizontal, 8).padding(.vertical, 4)
+                                .background(.quaternary, in: Capsule())
+                        }
+                    }
+                }
+            }
+            Text("AI").font(.headline)
+            if model.needsServiceConfirmation {
+                ReviewNotice("AI 服务已变更，请重新确认各项授权")
+            }
+            ReviewCard {
+                Toggle("启用 AI", isOn: Binding(get: { model.isEnabled }, set: { enabled in
+                    perform { try model.setEnabled(enabled) }
+                }))
+                Text("暂停后不再发起新请求，已有建议保留。").font(.footnote).foregroundStyle(.secondary)
+                Divider()
                 ConsentChoiceLink(purpose: .courseParsing, model: model)
                 Divider()
                 ConsentChoiceLink(purpose: .abilityParsing, model: model)
@@ -42,19 +61,11 @@ struct SettingsView: View {
                 ConsentChoiceLink(purpose: .bodyInformation, model: model)
                 Divider()
                 ConsentChoiceLink(purpose: .providerModelTraining, model: model)
+                Divider()
+                NavigationLink("AI 数据说明") { AIDataDisclosureView() }
             }
-            if model.needsServiceConfirmation {
-                ReviewNotice("尚未取得当前服务与发送范围的同意。请阅读下面的说明，再分别选择授权；旧服务的同意不会沿用。")
-            }
-            DisclosureGroup("服务与完整发送范围") { ServiceDisclosureView() }
-            ReviewCard {
-                Text(model.isEnabled ? "AI 按各项授权使用" : "AI 新调用已暂停").font(.headline)
-                Text("暂停不改变各项授权。旧建议与已有的「依据未更新」标识保留；暂停后的晚到结果不展示、不写回。").font(.footnote)
-                Toggle("启用 AI 解析与建议", isOn: Binding(get: { model.isEnabled }, set: { enabled in
-                    perform { try model.setEnabled(enabled) }
-                }))
-                Text("恢复后仅在条件具备时为当前缺少建议的已确认待练课表补生成，不补历史、不上传草稿。").font(.footnote)
-            }
+            Text("每项单独授权，可随时撤回。").font(.footnote).foregroundStyle(.secondary)
+            #if DEBUG
             DisclosureGroup("试用设置 · P-05 待产品裁决") {
                 VStack(alignment: .leading, spacing: 10) {
                     Text("单独关闭「能力用于推荐」后，在途建议如何处理尚未定稿。当前选择仅供试用，不是产品默认；不影响课表解析授权。").font(.footnote)
@@ -63,24 +74,26 @@ struct SettingsView: View {
                     Text("此选择只作用于之后的撤回操作；每次启动仍使用显式试用占位，待产品裁决后定稿。").font(.footnote)
                 }
             }
+            #endif
+            Text("重量单位").font(.headline)
             ReviewCard {
-                Text("重量显示单位").font(.headline)
-                Picker("重量显示单位", selection: Binding(get: { services.repository.snapshot().contents.displayPreferences.weightUnit }, set: { unit in
+                Text("显示为")
+                Picker("显示为", selection: Binding(get: { services.repository.snapshot().contents.displayPreferences.weightUnit }, set: { unit in
                     perform { try model.setWeightUnit(unit) }
                 })) {
                     Text("kg").tag(WeightUnit.kg)
                     Text("lb").tag(WeightUnit.lb)
                 }.pickerStyle(.segmented)
-                Text("默认 kg。只换算显示，不改原始体重、能力或训练记录，不重新生成建议。").font(.footnote)
+                Text("录入时未标单位的重量按此单位理解；切换只换算显示，不改原始记录。").font(.footnote)
             }
+            Text("备份").font(.headline)
             ReviewCard {
-                Text("手动备份 · 无需密码").font(.headline)
-                Text("包含已保存训练、曲线、能力、个人资料及已确认待练内容与建议；不含未确认草稿、临时图片或 AI 授权。文件无密码保护，请自行保管。不做自动云备份。").font(.footnote)
                 AdaptiveRow {
                     Button("导出备份") { beginExport() }.buttonStyle(DesignButtonStyle(primary: false)).disabled(exporting || importingMerge)
-                    Button("导入备份并合并") { failure = nil; importing = true }.buttonStyle(DesignButtonStyle(primary: false)).disabled(importingMerge || exporting)
+                    Button("导入备份") { failure = nil; importing = true }.buttonStyle(DesignButtonStyle(primary: false)).disabled(importingMerge || exporting)
                 }
             }
+            Text("备份文件未加密，请妥善保管。").font(.footnote).foregroundStyle(.secondary)
             if let notice = services.configurationNotice { ReviewNotice(notice) }
             if let failure { ReviewNotice(failure) }
         }
@@ -112,7 +125,7 @@ struct SettingsView: View {
             }
         }
         .confirmationDialog("合并此备份？", isPresented: $confirmImport, titleVisibility: .visible) {
-            Button("确认导入并合并") {
+            Button("导入并合并") {
                 guard !importingMerge, let bytes = pendingImport else { return }
                 importingMerge = true
                 do {
@@ -125,7 +138,7 @@ struct SettingsView: View {
             }
             Button("取消", role: .cancel) { pendingImport = nil }
         } message: {
-            Text("补入缺少的记录，同记录冲突保留本机。已有待练内容、可识别已删除、已使用或已替换项目按规则跳过；另一有效能力可入历史，当前选择保留本机（含主动清空）。恢复内容须重新同步 Watch，不补写健康、不自动开练。新设备仅有旧备份时，无法知道备份后未留下信息的删除或变更。")
+            Text("补入本机缺少的记录，冲突时保留本机数据。恢复的课表需要重新同步到 Watch。")
         }
     }
     private func beginExport() {
@@ -147,21 +160,6 @@ struct SettingsView: View {
     private func perform(_ action: () throws -> Void) {
         do { try action(); failure = nil }
         catch { failure = "操作未能保存，请重试；不会报告为已完成。" }
-    }
-}
-
-struct ServiceDisclosureView: View {
-    var body: some View {
-        ReviewCard {
-            Text("服务与发送范围").font(.headline)
-            Text("已选服务：阿里云百炼，模型 \(BailianLocalConfiguration.modelName())。当前接入采用北京 API 地址，不自动切换境外服务。")
-            Text("解析仅发送所选课程内容；当前实现先在设备识别图片文字，再发送识别文字与候选，不上传图片文件。推荐发送已确认的本次课表与相关当前动作能力；身体资料仅在单独同意后附带，留空字段不发送。")
-            Text(AbilityParseRequest.disclosure)
-            Text("不会发送昵称、心率曲线、活动热量、完整训练历史，以及未选中的相册内容。模型训练同意不扩大上述发送范围；当前 API 接入按不用于训练的服务方式调用，打开此项不代表已启动供应商训练。")
-            ReviewNotice("产品要求输入与结果仅在中国大陆处理和存储，但实际处理链路、供应商用途控制与配置尚待完整核查，不能仅凭北京地址认定已满足。")
-            ReviewNotice("供应商对正文、图片、缓存及备份的留存范围、具体期限和删除方式尚未查明。首轮内部试用暂缓这项核查，扩大分发前必须核实并更新说明。当前不承诺任何保存天数或处理后即删除。")
-            Text("关闭授权、暂停 AI 或清理本机图片，都不代表供应商已停止处理或删除此前发送的数据。资料在本机保存、不做自动云备份，与获得同意后向 AI 发送数据是两件事。")
-        }.font(.footnote)
     }
 }
 

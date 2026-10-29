@@ -59,6 +59,7 @@ import SlashWODSyncTestSupport
         let r = try WorkoutRig(); try await r.start()
         r.device.emit(.heartRate(try HeartRateSample(timestamp: WFixture.at(5), beatsPerMinute: 130)))
         r.prove(10); try await r.controller.advance(to: .wod, at: WFixture.at(10))
+        r.prove(20); try await r.controller.countRound(at: WFixture.at(20))
         r.prove(30); try r.controller.checkpoint(at: WFixture.at(30))
         r.now = WFixture.at(90); r.device.proof = nil
         r.device.emit(.failed(.anotherWorkoutStarted))
@@ -84,6 +85,7 @@ import SlashWODSyncTestSupport
         let next = try WorkoutController(plan: notice.plan, device: device, store: store, repository: old.repository,
             clock: { WFixture.at(120) })
         #expect(next.state.phase == .ready && next.state.id == nil)
+        #expect(next.state.rounds.isEmpty)
         #expect(next.journal.heartRate.isEmpty && next.journal.energy.isEmpty)
         #expect(next.state.closedSegments.isEmpty && next.state.pauses.isEmpty)
         #expect(device.effects.isEmpty) // 接收通知／建立关联不能自动开始。
@@ -130,6 +132,8 @@ import SlashWODSyncTestSupport
         #expect(saved.heartRate.samples.isEmpty && saved.pauses.isEmpty)
         #expect(saved.segments.count == 1 && saved.segments.first?.part == .wod)
         #expect(saved.segments.reduce(0) { $0 + $1.totalDuration(excluding: saved.pauses) } == 20)
+        #expect(previous.rounds == [TrainingRound(part: .wod, timestamp: WFixture.at(20))])
+        #expect(saved.rounds == nil)
         #expect(previous.heartRate.samples.count == 1 && previous.segments.count == 2)
         #expect(previous.recordedThrough == WFixture.at(30) && previous.conclusion.isInterrupted)
         #expect(previous.conclusion.healthWrite == .notApplicable)

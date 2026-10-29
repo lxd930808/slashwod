@@ -20,6 +20,7 @@ public enum SessionAction: Equatable, Sendable {
     case start(id: SessionID, authorization: SessionStartAuthorization)
     case advance(to: TrainingPart)
     case undoLastSwitch
+    case countRound, undoLastRound
     case pause, resume, requestEnd, cancelEnd, confirmEnd
 }
 
@@ -58,6 +59,7 @@ public enum SessionRejection: Error, Equatable, Sendable {
     case emptyPart(TrainingPart), alreadyStarted, notStarted, sessionFinished, recoveryPending
     case watchUnavailable, phoneStartNotEnabled, missingAuthorization(String), reusedSessionID
     case samePart, cannotMoveBackwards, zeroLengthStage, noSwitchToUndo
+    case roundWhilePaused, noRoundToUndo, phoneRoundNotEnabled
     case alreadyPaused, notPaused, endAlreadyRequested, endNotRequested
     case recoveryNotPending, recoveryIdentityMismatch, recoveryTimingMismatch
     case noInterruptedSession, invalidContinuationSync
@@ -78,6 +80,7 @@ public struct SessionCompletion: Equatable, Sendable {
     public let segments: [TimedSegment]
     public let pauses: [ActivePause]
     public let conclusion: TrainingConclusion
+    public let rounds: [TrainingRound]
 
     public var totalDuration: TimeInterval {
         segments.reduce(0) { $0 + $1.totalDuration(excluding: pauses) }
@@ -88,7 +91,7 @@ public struct SessionCompletion: Equatable, Sendable {
                            phoneSync: WatchToPhoneSyncStatus) throws -> TrainingRecord {
         try TrainingRecord(id: id, startedAt: startedAt, conclusion: conclusion, segments: segments,
                            pauses: pauses, heartRate: heartRate, activeEnergy: activeEnergy,
-                           startSnapshot: snapshot, notes: notes, localSave: localSave, phoneSync: phoneSync)
+                           startSnapshot: snapshot, notes: notes, localSave: localSave, phoneSync: phoneSync, rounds: rounds)
     }
 }
 

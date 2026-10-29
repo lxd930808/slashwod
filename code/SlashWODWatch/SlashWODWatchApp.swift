@@ -33,6 +33,7 @@ struct SlashWODWatchApp: App {
                                 disposition: workout.completionDisposition),
                             completionDisposition: workout.completionDisposition,
                             finishedReview: workout.finishedReview)
+                            .equatable() // 045：按训练状态快照判断重绘，控制器引用不变也能刷新。
                         ForEach(workout.pendingSaves, id: \.id) { record in
                             NavigationLink("待处理保存 · \(record.startedAt.formatted(date: .abbreviated, time: .shortened))") {
                                 ScrollView {
@@ -54,8 +55,7 @@ struct SlashWODWatchApp: App {
                             ContinuationDeliveryView(delivery: delivery, retry: workout.retryContinuationDelivery)
                         }
                         if let delivery = workout.healthDelivery { HealthStatusDeliveryView(delivery: delivery) }
-                        if workout.controller == nil || workout.controller?.state.phase == .finished,
-                           let delivery = workout.recordDelivery {
+                        if let delivery = workout.recordDelivery {
                             RecordDeliveryList(delivery: delivery, retry: workout.retryRecordDelivery)
                         }
                     }
@@ -91,8 +91,25 @@ private struct RecordDeliveryList: View {
     @ObservedObject var delivery: TrainingRecordDelivery
     let retry: (SessionID) -> Void
     var body: some View {
-        ForEach(delivery.items) { item in
-            WatchRecordDeliveryView(record: item.record, status: item.status) { retry(item.id) }
+        if !delivery.pendingItems.isEmpty {
+            NavigationLink {
+                List {
+                    if delivery.pendingItems.isEmpty { Text("训练记录已同步到手机") }
+                    ForEach(delivery.pendingItems) { item in
+                        Section {
+                            Text(item.record.startedAt, format: .dateTime.month().day().hour().minute())
+                            RecordSyncStatusLabel(item.status)
+                            Button("重试同步到手机") { retry(item.id) }
+                                .buttonStyle(.automatic)
+                        }
+                    }
+                    if let issue = delivery.issue { Text(issue) }
+                }.navigationTitle("待同步训练")
+            } label: {
+                Label("待同步训练 · \(delivery.pendingItems.count)", systemImage: "arrow.triangle.2.circlepath")
+            }
+            .buttonStyle(.automatic)
+            .accessibilityIdentifier("Watch.pendingRecordDelivery")
         }
         if let issue = delivery.issue { ReviewNotice(issue) }
     }

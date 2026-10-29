@@ -1,0 +1,2445 @@
+{
+  "bilingual": {
+    "jev": {
+      "calls": [
+        {
+          "status": 200,
+          "seconds": 1.0335024580126628,
+          "response": {
+            "model": "typesafe/jev-1.13-20260917",
+            "usage": {
+              "input_tokens": 2388,
+              "output_tokens": 266,
+              "cost": 0.000100296
+            },
+            "id": "gen-dec-1792656880-UL1g3ZIpiNOd4ZDF6wKT",
+            "provider": "TypeSafe"
+          },
+          "question_names": [
+            "bilingual_dup_0",
+            "bilingual_dup_1",
+            "bilingual_dup_2",
+            "bilingual_dup_3",
+            "omit_0",
+            "omit_1",
+            "omit_2",
+            "omit_3",
+            "segment_0"
+          ]
+        }
+      ],
+      "answers": {
+        "segment_0": {
+          "type": "choice",
+          "choice": "strengthAndSkill",
+          "probabilities": {
+            "strengthAndSkill": 1,
+            "wod": 0,
+            "conditioning": 0,
+            "omit": 0
+          },
+          "confidence": 1
+        },
+        "omit_0": {
+          "type": "choice",
+          "choice": "omit",
+          "probabilities": {
+            "keep": 0.25,
+            "omit": 0.75
+          },
+          "confidence": 0.5
+        },
+        "bilingual_dup_0": {
+          "type": "noul",
+          "noul": 0.39
+        },
+        "omit_1": {
+          "type": "choice",
+          "choice": "keep",
+          "probabilities": {
+            "keep": 1,
+            "omit": 0
+          },
+          "confidence": 1
+        },
+        "bilingual_dup_1": {
+          "type": "noul",
+          "noul": 0.91
+        },
+        "omit_2": {
+          "type": "choice",
+          "choice": "keep",
+          "probabilities": {
+            "keep": 0.99,
+            "omit": 0.01
+          },
+          "confidence": 0.98
+        },
+        "bilingual_dup_2": {
+          "type": "noul",
+          "noul": 0.68
+        },
+        "omit_3": {
+          "type": "choice",
+          "choice": "keep",
+          "probabilities": {
+            "keep": 1,
+            "omit": 0
+          },
+          "confidence": 1
+        },
+        "bilingual_dup_3": {
+          "type": "noul",
+          "noul": 0.18
+        }
+      },
+      "output": {
+        "version": 1,
+        "groups": [
+          {
+            "part": "strengthAndSkill",
+            "sourceIDs": [
+              "2",
+              "3"
+            ],
+            "decision": "keep"
+          }
+        ],
+        "movements": [
+          {
+            "sourceID": "2",
+            "movementIDs": [
+              "795f6b61-c8a0-5e83-9720-96b3788cc52c"
+            ]
+          }
+        ]
+      },
+      "parallelSeconds": 2.2558290410088375,
+      "qwenWithinDeadline": true,
+      "validatorAccepted": true,
+      "effectiveOutput": {
+        "version": 1,
+        "groups": [
+          {
+            "part": "strengthAndSkill",
+            "sourceIDs": [
+              "2",
+              "3"
+            ],
+            "decision": "keep"
+          }
+        ],
+        "movements": [
+          {
+            "sourceID": "2",
+            "movementIDs": [
+              "795f6b61-c8a0-5e83-9720-96b3788cc52c"
+            ]
+          }
+        ]
+      }
+    },
+    "qwen": {
+      "calls": [
+        {
+          "status": 200,
+          "seconds": 2.2534929160028696,
+          "response": {
+            "choices": [
+              {
+                "finish_reason": "stop",
+                "index": 0,
+                "message": {
+                  "content": "{\"version\":1,\"groups\":[{\"part\":\"strengthAndSkill\",\"sourceIDs\":[\"2\",\"3\"],\"decision\":\"keep\"}],\"movements\":[{\"sourceID\":\"2\",\"movementIDs\":[\"795f6b61-c8a0-5e83-9720-96b3788cc52c\"]}]}",
+                  "role": "assistant"
+                }
+              }
+            ],
+            "created": 1792656879,
+            "id": "chatcmpl-b9363b40-acd2-9e80-87d0-6bdcd2ad4d8a",
+            "model": "qwen3.8-max",
+            "object": "chat.completion",
+            "usage": {
+              "completion_tokens": 72,
+              "prompt_tokens": 10966,
+              "prompt_tokens_details": {
+                "cached_tokens": 0,
+                "text_tokens": 10966
+              },
+              "total_tokens": 11038
+            }
+          }
+        }
+      ],
+      "output": {
+        "version": 1,
+        "groups": [
+          {
+            "part": "strengthAndSkill",
+            "sourceIDs": [
+              "2",
+              "3"
+            ],
+            "decision": "keep"
+          }
+        ],
+        "movements": [
+          {
+            "sourceID": "2",
+            "movementIDs": [
+              "795f6b61-c8a0-5e83-9720-96b3788cc52c"
+            ]
+          }
+        ]
+      },
+      "validatorAccepted": true,
+      "effectiveOutput": {
+        "version": 1,
+        "groups": [
+          {
+            "part": "strengthAndSkill",
+            "sourceIDs": [
+              "2",
+              "3"
+            ],
+            "decision": "keep"
+          }
+        ],
+        "movements": [
+          {
+            "sourceID": "2",
+            "movementIDs": [
+              "795f6b61-c8a0-5e83-9720-96b3788cc52c"
+            ]
+          }
+        ]
+      }
+    }
+  },
+  "english_condition": {
+    "jev": {
+      "calls": [
+        {
+          "status": 200,
+          "seconds": 0.74187266593799,
+          "response": {
+            "model": "typesafe/jev-1.13-20260917",
+            "usage": {
+              "input_tokens": 2397,
+              "output_tokens": 266,
+              "cost": 0.000100674
+            },
+            "id": "gen-dec-1792656882-pqmMzjXbJ2Djpinqlgs8",
+            "provider": "TypeSafe"
+          },
+          "question_names": [
+            "bilingual_dup_0",
+            "bilingual_dup_1",
+            "bilingual_dup_2",
+            "bilingual_dup_3",
+            "omit_0",
+            "omit_1",
+            "omit_2",
+            "omit_3",
+            "segment_0"
+          ]
+        }
+      ],
+      "answers": {
+        "segment_0": {
+          "type": "choice",
+          "choice": "strengthAndSkill",
+          "probabilities": {
+            "strengthAndSkill": 1,
+            "wod": 0,
+            "conditioning": 0,
+            "omit": 0
+          },
+          "confidence": 1
+        },
+        "omit_0": {
+          "type": "choice",
+          "choice": "omit",
+          "probabilities": {
+            "keep": 0.16,
+            "omit": 0.84
+          },
+          "confidence": 0.68
+        },
+        "bilingual_dup_0": {
+          "type": "noul",
+          "noul": 0.09
+        },
+        "omit_1": {
+          "type": "choice",
+          "choice": "keep",
+          "probabilities": {
+            "keep": 1,
+            "omit": 0
+          },
+          "confidence": 1
+        },
+        "bilingual_dup_1": {
+          "type": "noul",
+          "noul": 0.1
+        },
+        "omit_2": {
+          "type": "choice",
+          "choice": "keep",
+          "probabilities": {
+            "keep": 1,
+            "omit": 0
+          },
+          "confidence": 1
+        },
+        "bilingual_dup_2": {
+          "type": "noul",
+          "noul": 0.17
+        },
+        "omit_3": {
+          "type": "choice",
+          "choice": "keep",
+          "probabilities": {
+            "keep": 1,
+            "omit": 0
+          },
+          "confidence": 1
+        },
+        "bilingual_dup_3": {
+          "type": "noul",
+          "noul": 0.1
+        }
+      },
+      "output": {
+        "version": 1,
+        "groups": [
+          {
+            "part": "strengthAndSkill",
+            "sourceIDs": [
+              "1",
+              "2",
+              "3"
+            ],
+            "decision": "keep"
+          }
+        ],
+        "movements": [
+          {
+            "sourceID": "1",
+            "movementIDs": [
+              "f5f45527-497d-5561-a0d6-a9566f91728b"
+            ]
+          },
+          {
+            "sourceID": "2",
+            "movementIDs": [
+              "f5f45527-497d-5561-a0d6-a9566f91728b"
+            ]
+          }
+        ]
+      },
+      "parallelSeconds": 3.006798458052799,
+      "qwenWithinDeadline": true,
+      "validatorAccepted": true,
+      "effectiveOutput": {
+        "version": 1,
+        "groups": [
+          {
+            "part": "strengthAndSkill",
+            "sourceIDs": [
+              "1",
+              "2",
+              "3"
+            ],
+            "decision": "keep"
+          }
+        ],
+        "movements": [
+          {
+            "sourceID": "1",
+            "movementIDs": [
+              "f5f45527-497d-5561-a0d6-a9566f91728b"
+            ]
+          },
+          {
+            "sourceID": "2",
+            "movementIDs": [
+              "f5f45527-497d-5561-a0d6-a9566f91728b"
+            ]
+          }
+        ]
+      }
+    },
+    "qwen": {
+      "calls": [
+        {
+          "status": 200,
+          "seconds": 3.004431499983184,
+          "response": {
+            "choices": [
+              {
+                "finish_reason": "stop",
+                "index": 0,
+                "message": {
+                  "content": "{\"version\":1,\"groups\":[{\"part\":\"strengthAndSkill\",\"sourceIDs\":[\"1\",\"2\",\"3\"],\"decision\":\"keep\"}],\"movements\":[{\"sourceID\":\"1\",\"movementIDs\":[\"f5f45527-497d-5561-a0d6-a9566f91728b\"]},{\"sourceID\":\"2\",\"movementIDs\":[\"f5f45527-497d-5561-a0d6-a9566f91728b\"]}]}",
+                  "role": "assistant"
+                }
+              }
+            ],
+            "created": 1792656882,
+            "id": "chatcmpl-9db8ff72-436a-937b-b24c-4d2d4f21b9ad",
+            "model": "qwen3.8-max",
+            "object": "chat.completion",
+            "usage": {
+              "completion_tokens": 118,
+              "prompt_tokens": 10976,
+              "prompt_tokens_details": {
+                "cached_tokens": 10240,
+                "text_tokens": 10976
+              },
+              "total_tokens": 11094
+            }
+          }
+        }
+      ],
+      "output": {
+        "version": 1,
+        "groups": [
+          {
+            "part": "strengthAndSkill",
+            "sourceIDs": [
+              "1",
+              "2",
+              "3"
+            ],
+            "decision": "keep"
+          }
+        ],
+        "movements": [
+          {
+            "sourceID": "1",
+            "movementIDs": [
+              "f5f45527-497d-5561-a0d6-a9566f91728b"
+            ]
+          },
+          {
+            "sourceID": "2",
+            "movementIDs": [
+              "f5f45527-497d-5561-a0d6-a9566f91728b"
+            ]
+          }
+        ]
+      },
+      "validatorAccepted": true,
+      "effectiveOutput": {
+        "version": 1,
+        "groups": [
+          {
+            "part": "strengthAndSkill",
+            "sourceIDs": [
+              "1",
+              "2",
+              "3"
+            ],
+            "decision": "keep"
+          }
+        ],
+        "movements": [
+          {
+            "sourceID": "1",
+            "movementIDs": [
+              "f5f45527-497d-5561-a0d6-a9566f91728b"
+            ]
+          },
+          {
+            "sourceID": "2",
+            "movementIDs": [
+              "f5f45527-497d-5561-a0d6-a9566f91728b"
+            ]
+          }
+        ]
+      }
+    }
+  },
+  "occurrence_duplicate": {
+    "jev": {
+      "calls": [
+        {
+          "status": 200,
+          "seconds": 0.9500996669521555,
+          "response": {
+            "model": "typesafe/jev-1.13-20260917",
+            "usage": {
+              "input_tokens": 1544,
+              "output_tokens": 164,
+              "cost": 6.4848e-05
+            },
+            "id": "gen-dec-1792656885-FVO5YKqDkpQzAo08n5iv",
+            "provider": "TypeSafe"
+          },
+          "question_names": [
+            "bilingual_dup_0",
+            "bilingual_dup_1",
+            "omit_0",
+            "omit_1",
+            "segment_0"
+          ]
+        }
+      ],
+      "answers": {
+        "segment_0": {
+          "type": "choice",
+          "choice": "strengthAndSkill",
+          "probabilities": {
+            "strengthAndSkill": 1,
+            "wod": 0,
+            "conditioning": 0,
+            "omit": 0
+          },
+          "confidence": 1
+        },
+        "omit_0": {
+          "type": "choice",
+          "choice": "keep",
+          "probabilities": {
+            "keep": 0.99,
+            "omit": 0.01
+          },
+          "confidence": 0.98
+        },
+        "bilingual_dup_0": {
+          "type": "noul",
+          "noul": 0.28
+        },
+        "omit_1": {
+          "type": "choice",
+          "choice": "keep",
+          "probabilities": {
+            "keep": 0.87,
+            "omit": 0.13
+          },
+          "confidence": 0.74
+        },
+        "bilingual_dup_1": {
+          "type": "noul",
+          "noul": 0.38
+        }
+      },
+      "output": {
+        "version": 1,
+        "groups": [
+          {
+            "part": "strengthAndSkill",
+            "sourceIDs": [
+              "0",
+              "1"
+            ],
+            "decision": "duplicate"
+          }
+        ],
+        "movements": []
+      },
+      "parallelSeconds": 3.406412541982718,
+      "qwenWithinDeadline": true,
+      "validatorAccepted": true,
+      "effectiveOutput": {
+        "version": 1,
+        "groups": [
+          {
+            "part": "strengthAndSkill",
+            "sourceIDs": [
+              "0",
+              "1"
+            ],
+            "decision": "duplicate"
+          }
+        ],
+        "movements": []
+      }
+    },
+    "qwen": {
+      "calls": [
+        {
+          "status": 200,
+          "seconds": 3.4028252500575036,
+          "response": {
+            "choices": [
+              {
+                "finish_reason": "stop",
+                "index": 0,
+                "message": {
+                  "content": "{\"version\":1,\"groups\":[{\"part\":\"strengthAndSkill\",\"sourceIDs\":[\"0\"],\"decision\":\"keep\"}],\"movements\":[{\"sourceID\":\"0\",\"movementIDs\":[\"5f1c2342-5fdf-50f8-95a4-66dd890a8e2d\"]}]}",
+                  "role": "assistant"
+                }
+              }
+            ],
+            "created": 1792656885,
+            "id": "chatcmpl-67590391-bb04-9bb2-9d1d-37a051e1ae86",
+            "model": "qwen3.8-max",
+            "object": "chat.completion",
+            "usage": {
+              "completion_tokens": 69,
+              "prompt_tokens": 10906,
+              "prompt_tokens_details": {
+                "cached_tokens": 10240,
+                "text_tokens": 10906
+              },
+              "total_tokens": 10975
+            }
+          }
+        }
+      ],
+      "output": {
+        "version": 1,
+        "groups": [
+          {
+            "part": "strengthAndSkill",
+            "sourceIDs": [
+              "0"
+            ],
+            "decision": "keep"
+          }
+        ],
+        "movements": [
+          {
+            "sourceID": "0",
+            "movementIDs": [
+              "5f1c2342-5fdf-50f8-95a4-66dd890a8e2d"
+            ]
+          }
+        ]
+      },
+      "validatorAccepted": false,
+      "effectiveOutput": {
+        "groups": [],
+        "movements": []
+      }
+    }
+  },
+  "occurrence_conflict": {
+    "jev": {
+      "calls": [
+        {
+          "status": 200,
+          "seconds": 0.7322195409797132,
+          "response": {
+            "model": "typesafe/jev-1.13-20260917",
+            "usage": {
+              "input_tokens": 1546,
+              "output_tokens": 164,
+              "cost": 6.4932e-05
+            },
+            "id": "gen-dec-1792656888-2GQC6CR5wLSCGz3ULsLS",
+            "provider": "TypeSafe"
+          },
+          "question_names": [
+            "bilingual_dup_0",
+            "bilingual_dup_1",
+            "omit_0",
+            "omit_1",
+            "segment_0"
+          ]
+        }
+      ],
+      "answers": {
+        "segment_0": {
+          "type": "choice",
+          "choice": "strengthAndSkill",
+          "probabilities": {
+            "strengthAndSkill": 1,
+            "wod": 0,
+            "conditioning": 0,
+            "omit": 0
+          },
+          "confidence": 1
+        },
+        "omit_0": {
+          "type": "choice",
+          "choice": "keep",
+          "probabilities": {
+            "keep": 0.99,
+            "omit": 0.01
+          },
+          "confidence": 0.98
+        },
+        "bilingual_dup_0": {
+          "type": "noul",
+          "noul": 0.06
+        },
+        "omit_1": {
+          "type": "choice",
+          "choice": "keep",
+          "probabilities": {
+            "keep": 0.98,
+            "omit": 0.02
+          },
+          "confidence": 0.96
+        },
+        "bilingual_dup_1": {
+          "type": "noul",
+          "noul": 0.07
+        }
+      },
+      "output": {
+        "version": 1,
+        "groups": [
+          {
+            "part": "strengthAndSkill",
+            "sourceIDs": [
+              "0",
+              "1"
+            ],
+            "decision": "candidates"
+          }
+        ],
+        "movements": []
+      },
+      "parallelSeconds": 3.078027499956079,
+      "qwenWithinDeadline": true,
+      "validatorAccepted": true,
+      "effectiveOutput": {
+        "version": 1,
+        "groups": [
+          {
+            "part": "strengthAndSkill",
+            "sourceIDs": [
+              "0",
+              "1"
+            ],
+            "decision": "candidates"
+          }
+        ],
+        "movements": []
+      }
+    },
+    "qwen": {
+      "calls": [
+        {
+          "status": 200,
+          "seconds": 3.072458541020751,
+          "response": {
+            "choices": [
+              {
+                "finish_reason": "stop",
+                "index": 0,
+                "message": {
+                  "content": "{\"version\":1,\"groups\":[{\"part\":\"strengthAndSkill\",\"sourceIDs\":[\"0\",\"1\"],\"decision\":\"candidates\"}],\"movements\":[{\"sourceID\":\"0\",\"movementIDs\":[\"795f6b61-c8a0-5e83-9720-96b3788cc52c\"]},{\"sourceID\":\"1\",\"movementIDs\":[\"795f6b61-c8a0-5e83-9720-96b3788cc52c\"]}]}",
+                  "role": "assistant"
+                }
+              }
+            ],
+            "created": 1792656888,
+            "id": "chatcmpl-f922151b-2cd0-9eb0-b0b6-b1891888aa86",
+            "model": "qwen3.8-max",
+            "object": "chat.completion",
+            "usage": {
+              "completion_tokens": 116,
+              "prompt_tokens": 10906,
+              "prompt_tokens_details": {
+                "cached_tokens": 10240,
+                "text_tokens": 10906
+              },
+              "total_tokens": 11022
+            }
+          }
+        }
+      ],
+      "output": {
+        "version": 1,
+        "groups": [
+          {
+            "part": "strengthAndSkill",
+            "sourceIDs": [
+              "0",
+              "1"
+            ],
+            "decision": "candidates"
+          }
+        ],
+        "movements": [
+          {
+            "sourceID": "0",
+            "movementIDs": [
+              "795f6b61-c8a0-5e83-9720-96b3788cc52c"
+            ]
+          },
+          {
+            "sourceID": "1",
+            "movementIDs": [
+              "795f6b61-c8a0-5e83-9720-96b3788cc52c"
+            ]
+          }
+        ]
+      },
+      "validatorAccepted": true,
+      "effectiveOutput": {
+        "version": 1,
+        "groups": [
+          {
+            "part": "strengthAndSkill",
+            "sourceIDs": [
+              "0",
+              "1"
+            ],
+            "decision": "candidates"
+          }
+        ],
+        "movements": []
+      }
+    }
+  },
+  "warmup_status": {
+    "jev": {
+      "calls": [
+        {
+          "status": 200,
+          "seconds": 0.9131731250090525,
+          "response": {
+            "model": "typesafe/jev-1.13-20260917",
+            "usage": {
+              "input_tokens": 5325,
+              "output_tokens": 626,
+              "cost": 0.00022365
+            },
+            "id": "gen-dec-1792656892-J9N1io2YJUut92i134he",
+            "provider": "TypeSafe"
+          },
+          "question_names": [
+            "bilingual_dup_0",
+            "bilingual_dup_1",
+            "bilingual_dup_2",
+            "bilingual_dup_3",
+            "bilingual_dup_4",
+            "bilingual_dup_5",
+            "bilingual_dup_6",
+            "bilingual_dup_7",
+            "bilingual_dup_8",
+            "omit_0",
+            "omit_1",
+            "omit_2",
+            "omit_3",
+            "omit_4",
+            "omit_5",
+            "omit_6",
+            "omit_7",
+            "omit_8",
+            "segment_0",
+            "segment_1",
+            "segment_2"
+          ]
+        }
+      ],
+      "answers": {
+        "segment_0": {
+          "type": "choice",
+          "choice": "omit",
+          "probabilities": {
+            "strengthAndSkill": 0,
+            "wod": 0,
+            "conditioning": 0,
+            "omit": 1
+          },
+          "confidence": 1
+        },
+        "segment_1": {
+          "type": "choice",
+          "choice": "wod",
+          "probabilities": {
+            "strengthAndSkill": 0,
+            "wod": 1,
+            "conditioning": 0,
+            "omit": 0
+          },
+          "confidence": 1
+        },
+        "segment_2": {
+          "type": "choice",
+          "choice": "conditioning",
+          "probabilities": {
+            "strengthAndSkill": 0,
+            "wod": 0,
+            "conditioning": 1,
+            "omit": 0
+          },
+          "confidence": 1
+        },
+        "omit_0": {
+          "type": "choice",
+          "choice": "omit",
+          "probabilities": {
+            "keep": 0.01,
+            "omit": 0.99
+          },
+          "confidence": 0.98
+        },
+        "bilingual_dup_0": {
+          "type": "noul",
+          "noul": 0.04
+        },
+        "omit_1": {
+          "type": "choice",
+          "choice": "omit",
+          "probabilities": {
+            "keep": 0.02,
+            "omit": 0.98
+          },
+          "confidence": 0.96
+        },
+        "bilingual_dup_1": {
+          "type": "noul",
+          "noul": 0.04
+        },
+        "omit_2": {
+          "type": "choice",
+          "choice": "omit",
+          "probabilities": {
+            "keep": 0.02,
+            "omit": 0.98
+          },
+          "confidence": 0.96
+        },
+        "bilingual_dup_2": {
+          "type": "noul",
+          "noul": 0.05
+        },
+        "omit_3": {
+          "type": "choice",
+          "choice": "omit",
+          "probabilities": {
+            "keep": 0.03,
+            "omit": 0.97
+          },
+          "confidence": 0.94
+        },
+        "bilingual_dup_3": {
+          "type": "noul",
+          "noul": 0.05
+        },
+        "omit_4": {
+          "type": "choice",
+          "choice": "keep",
+          "probabilities": {
+            "keep": 0.91,
+            "omit": 0.09
+          },
+          "confidence": 0.82
+        },
+        "bilingual_dup_4": {
+          "type": "noul",
+          "noul": 0.09
+        },
+        "omit_5": {
+          "type": "choice",
+          "choice": "keep",
+          "probabilities": {
+            "keep": 1,
+            "omit": 0
+          },
+          "confidence": 1
+        },
+        "bilingual_dup_5": {
+          "type": "noul",
+          "noul": 0.08
+        },
+        "omit_6": {
+          "type": "choice",
+          "choice": "keep",
+          "probabilities": {
+            "keep": 1,
+            "omit": 0
+          },
+          "confidence": 1
+        },
+        "bilingual_dup_6": {
+          "type": "noul",
+          "noul": 0.06
+        },
+        "omit_7": {
+          "type": "choice",
+          "choice": "omit",
+          "probabilities": {
+            "keep": 0.29,
+            "omit": 0.71
+          },
+          "confidence": 0.42
+        },
+        "bilingual_dup_7": {
+          "type": "noul",
+          "noul": 0.04
+        },
+        "omit_8": {
+          "type": "choice",
+          "choice": "keep",
+          "probabilities": {
+            "keep": 0.99,
+            "omit": 0.01
+          },
+          "confidence": 0.98
+        },
+        "bilingual_dup_8": {
+          "type": "noul",
+          "noul": 0.04
+        }
+      },
+      "output": {
+        "version": 1,
+        "groups": [
+          {
+            "part": "wod",
+            "sourceIDs": [
+              "5",
+              "6"
+            ],
+            "decision": "keep"
+          },
+          {
+            "part": "conditioning",
+            "sourceIDs": [
+              "8"
+            ],
+            "decision": "keep"
+          }
+        ],
+        "movements": [
+          {
+            "sourceID": "6",
+            "movementIDs": [
+              "7384f518-180c-5682-9324-13432348d37d"
+            ]
+          },
+          {
+            "sourceID": "8",
+            "movementIDs": [
+              "acfdb0ec-32db-5ec1-a580-05291e97b4c0"
+            ]
+          }
+        ]
+      },
+      "parallelSeconds": 3.092645208002068,
+      "qwenWithinDeadline": true,
+      "validatorAccepted": true,
+      "effectiveOutput": {
+        "version": 1,
+        "groups": [
+          {
+            "part": "wod",
+            "sourceIDs": [
+              "5",
+              "6"
+            ],
+            "decision": "keep"
+          },
+          {
+            "part": "conditioning",
+            "sourceIDs": [
+              "8"
+            ],
+            "decision": "keep"
+          }
+        ],
+        "movements": [
+          {
+            "sourceID": "6",
+            "movementIDs": [
+              "7384f518-180c-5682-9324-13432348d37d"
+            ]
+          },
+          {
+            "sourceID": "8",
+            "movementIDs": [
+              "acfdb0ec-32db-5ec1-a580-05291e97b4c0"
+            ]
+          }
+        ]
+      }
+    },
+    "qwen": {
+      "calls": [
+        {
+          "status": 200,
+          "seconds": 3.0889547920087352,
+          "response": {
+            "choices": [
+              {
+                "finish_reason": "stop",
+                "index": 0,
+                "message": {
+                  "content": "{\"version\":1,\"groups\":[{\"part\":\"wod\",\"sourceIDs\":[\"5\",\"6\"],\"decision\":\"keep\"},{\"part\":\"conditioning\",\"sourceIDs\":[\"8\"],\"decision\":\"keep\"}],\"movements\":[{\"sourceID\":\"6\",\"movementIDs\":[\"7384f518-180c-5682-9324-13432348d37d\"]},{\"sourceID\":\"8\",\"movementIDs\":[\"acfdb0ec-32db-5ec1-a580-05291e97b4c0\"]}]}",
+                  "role": "assistant"
+                }
+              }
+            ],
+            "created": 1792656891,
+            "id": "chatcmpl-6558616d-ee65-9fe5-aca6-e9eb3336957a",
+            "model": "qwen3.8-max",
+            "object": "chat.completion",
+            "usage": {
+              "completion_tokens": 125,
+              "prompt_tokens": 11112,
+              "prompt_tokens_details": {
+                "cached_tokens": 10240,
+                "text_tokens": 11112
+              },
+              "total_tokens": 11237
+            }
+          }
+        }
+      ],
+      "output": {
+        "version": 1,
+        "groups": [
+          {
+            "part": "wod",
+            "sourceIDs": [
+              "5",
+              "6"
+            ],
+            "decision": "keep"
+          },
+          {
+            "part": "conditioning",
+            "sourceIDs": [
+              "8"
+            ],
+            "decision": "keep"
+          }
+        ],
+        "movements": [
+          {
+            "sourceID": "6",
+            "movementIDs": [
+              "7384f518-180c-5682-9324-13432348d37d"
+            ]
+          },
+          {
+            "sourceID": "8",
+            "movementIDs": [
+              "acfdb0ec-32db-5ec1-a580-05291e97b4c0"
+            ]
+          }
+        ]
+      },
+      "validatorAccepted": true,
+      "effectiveOutput": {
+        "version": 1,
+        "groups": [
+          {
+            "part": "wod",
+            "sourceIDs": [
+              "5",
+              "6"
+            ],
+            "decision": "keep"
+          },
+          {
+            "part": "conditioning",
+            "sourceIDs": [
+              "8"
+            ],
+            "decision": "keep"
+          }
+        ],
+        "movements": [
+          {
+            "sourceID": "6",
+            "movementIDs": [
+              "7384f518-180c-5682-9324-13432348d37d"
+            ]
+          },
+          {
+            "sourceID": "8",
+            "movementIDs": [
+              "acfdb0ec-32db-5ec1-a580-05291e97b4c0"
+            ]
+          }
+        ]
+      }
+    }
+  },
+  "wod1_strength": {
+    "jev": {
+      "calls": [
+        {
+          "status": 200,
+          "seconds": 0.7211893340572715,
+          "response": {
+            "model": "typesafe/jev-1.13-20260917",
+            "usage": {
+              "input_tokens": 1964,
+              "output_tokens": 215,
+              "cost": 8.2488e-05
+            },
+            "id": "gen-dec-1792656895-jQt5jWPOxcKnkq7EAkOd",
+            "provider": "TypeSafe"
+          },
+          "question_names": [
+            "bilingual_dup_0",
+            "bilingual_dup_1",
+            "bilingual_dup_2",
+            "omit_0",
+            "omit_1",
+            "omit_2",
+            "segment_0"
+          ]
+        }
+      ],
+      "answers": {
+        "segment_0": {
+          "type": "choice",
+          "choice": "strengthAndSkill",
+          "probabilities": {
+            "strengthAndSkill": 1,
+            "wod": 0,
+            "conditioning": 0,
+            "omit": 0
+          },
+          "confidence": 1
+        },
+        "omit_0": {
+          "type": "choice",
+          "choice": "omit",
+          "probabilities": {
+            "keep": 0.23,
+            "omit": 0.77
+          },
+          "confidence": 0.54
+        },
+        "bilingual_dup_0": {
+          "type": "noul",
+          "noul": 0.12
+        },
+        "omit_1": {
+          "type": "choice",
+          "choice": "keep",
+          "probabilities": {
+            "keep": 1,
+            "omit": 0
+          },
+          "confidence": 1
+        },
+        "bilingual_dup_1": {
+          "type": "noul",
+          "noul": 0.07
+        },
+        "omit_2": {
+          "type": "choice",
+          "choice": "keep",
+          "probabilities": {
+            "keep": 1,
+            "omit": 0
+          },
+          "confidence": 1
+        },
+        "bilingual_dup_2": {
+          "type": "noul",
+          "noul": 0.06
+        }
+      },
+      "output": {
+        "version": 1,
+        "groups": [
+          {
+            "part": "strengthAndSkill",
+            "sourceIDs": [
+              "1",
+              "2"
+            ],
+            "decision": "keep"
+          }
+        ],
+        "movements": [
+          {
+            "sourceID": "1",
+            "movementIDs": [
+              "795f6b61-c8a0-5e83-9720-96b3788cc52c"
+            ]
+          }
+        ]
+      },
+      "parallelSeconds": 2.29608379106503,
+      "qwenWithinDeadline": true,
+      "validatorAccepted": true,
+      "effectiveOutput": {
+        "version": 1,
+        "groups": [
+          {
+            "part": "strengthAndSkill",
+            "sourceIDs": [
+              "1",
+              "2"
+            ],
+            "decision": "keep"
+          }
+        ],
+        "movements": [
+          {
+            "sourceID": "1",
+            "movementIDs": [
+              "795f6b61-c8a0-5e83-9720-96b3788cc52c"
+            ]
+          }
+        ]
+      }
+    },
+    "qwen": {
+      "calls": [
+        {
+          "status": 200,
+          "seconds": 2.2931323340162635,
+          "response": {
+            "choices": [
+              {
+                "finish_reason": "stop",
+                "index": 0,
+                "message": {
+                  "content": "{\"version\":1,\"groups\":[{\"part\":\"strengthAndSkill\",\"sourceIDs\":[\"1\",\"2\"],\"decision\":\"keep\"}],\"movements\":[{\"sourceID\":\"1\",\"movementIDs\":[\"795f6b61-c8a0-5e83-9720-96b3788cc52c\"]}]}",
+                  "role": "assistant"
+                }
+              }
+            ],
+            "created": 1792656894,
+            "id": "chatcmpl-e6ec19c8-717d-9fdd-b843-1f9ca8e82a99",
+            "model": "qwen3.8-max",
+            "object": "chat.completion",
+            "usage": {
+              "completion_tokens": 72,
+              "prompt_tokens": 10930,
+              "prompt_tokens_details": {
+                "cached_tokens": 10240,
+                "text_tokens": 10930
+              },
+              "total_tokens": 11002
+            }
+          }
+        }
+      ],
+      "output": {
+        "version": 1,
+        "groups": [
+          {
+            "part": "strengthAndSkill",
+            "sourceIDs": [
+              "1",
+              "2"
+            ],
+            "decision": "keep"
+          }
+        ],
+        "movements": [
+          {
+            "sourceID": "1",
+            "movementIDs": [
+              "795f6b61-c8a0-5e83-9720-96b3788cc52c"
+            ]
+          }
+        ]
+      },
+      "validatorAccepted": true,
+      "effectiveOutput": {
+        "version": 1,
+        "groups": [
+          {
+            "part": "strengthAndSkill",
+            "sourceIDs": [
+              "1",
+              "2"
+            ],
+            "decision": "keep"
+          }
+        ],
+        "movements": [
+          {
+            "sourceID": "1",
+            "movementIDs": [
+              "795f6b61-c8a0-5e83-9720-96b3788cc52c"
+            ]
+          }
+        ]
+      }
+    }
+  },
+  "multi_actions": {
+    "jev": {
+      "calls": [
+        {
+          "status": 200,
+          "seconds": 0.7045502080582082,
+          "response": {
+            "model": "typesafe/jev-1.13-20260917",
+            "usage": {
+              "input_tokens": 1540,
+              "output_tokens": 160,
+              "cost": 6.468e-05
+            },
+            "id": "gen-dec-1792656897-uZ2wcOTAfM2ijH7ChaGc",
+            "provider": "TypeSafe"
+          },
+          "question_names": [
+            "bilingual_dup_0",
+            "bilingual_dup_1",
+            "omit_0",
+            "omit_1",
+            "segment_0"
+          ]
+        }
+      ],
+      "answers": {
+        "segment_0": {
+          "type": "choice",
+          "choice": "wod",
+          "probabilities": {
+            "strengthAndSkill": 0,
+            "wod": 1,
+            "conditioning": 0,
+            "omit": 0
+          },
+          "confidence": 1
+        },
+        "omit_0": {
+          "type": "choice",
+          "choice": "keep",
+          "probabilities": {
+            "keep": 0.97,
+            "omit": 0.03
+          },
+          "confidence": 0.94
+        },
+        "bilingual_dup_0": {
+          "type": "noul",
+          "noul": 0.1
+        },
+        "omit_1": {
+          "type": "choice",
+          "choice": "keep",
+          "probabilities": {
+            "keep": 1,
+            "omit": 0
+          },
+          "confidence": 1
+        },
+        "bilingual_dup_1": {
+          "type": "noul",
+          "noul": 0.09
+        }
+      },
+      "output": {
+        "version": 1,
+        "groups": [
+          {
+            "part": "wod",
+            "sourceIDs": [
+              "0",
+              "1"
+            ],
+            "decision": "keep"
+          }
+        ],
+        "movements": [
+          {
+            "sourceID": "1",
+            "movementIDs": [
+              "6dfdf4bf-22f0-5c23-9b5a-941b4fec48be",
+              "7384f518-180c-5682-9324-13432348d37d"
+            ]
+          }
+        ]
+      },
+      "parallelSeconds": 2.6957990830997005,
+      "qwenWithinDeadline": true,
+      "validatorAccepted": true,
+      "effectiveOutput": {
+        "version": 1,
+        "groups": [
+          {
+            "part": "wod",
+            "sourceIDs": [
+              "0",
+              "1"
+            ],
+            "decision": "keep"
+          }
+        ],
+        "movements": [
+          {
+            "sourceID": "1",
+            "movementIDs": [
+              "6dfdf4bf-22f0-5c23-9b5a-941b4fec48be",
+              "7384f518-180c-5682-9324-13432348d37d"
+            ]
+          }
+        ]
+      }
+    },
+    "qwen": {
+      "calls": [
+        {
+          "status": 200,
+          "seconds": 2.6921704160049558,
+          "response": {
+            "choices": [
+              {
+                "finish_reason": "stop",
+                "index": 0,
+                "message": {
+                  "content": "{\"version\":1,\"groups\":[{\"part\":\"wod\",\"sourceIDs\":[\"0\",\"1\"],\"decision\":\"keep\"}],\"movements\":[{\"sourceID\":\"1\",\"movementIDs\":[\"7384f518-180c-5682-9324-13432348d37d\",\"6dfdf4bf-22f0-5c23-9b5a-941b4fec48be\"]}]}",
+                  "role": "assistant"
+                }
+              }
+            ],
+            "created": 1792656896,
+            "id": "chatcmpl-c77b56b3-53ce-9a7c-b361-9d9f3e00535b",
+            "model": "qwen3.8-max",
+            "object": "chat.completion",
+            "usage": {
+              "completion_tokens": 103,
+              "prompt_tokens": 10902,
+              "prompt_tokens_details": {
+                "cached_tokens": 10240,
+                "text_tokens": 10902
+              },
+              "total_tokens": 11005
+            }
+          }
+        }
+      ],
+      "output": {
+        "version": 1,
+        "groups": [
+          {
+            "part": "wod",
+            "sourceIDs": [
+              "0",
+              "1"
+            ],
+            "decision": "keep"
+          }
+        ],
+        "movements": [
+          {
+            "sourceID": "1",
+            "movementIDs": [
+              "7384f518-180c-5682-9324-13432348d37d",
+              "6dfdf4bf-22f0-5c23-9b5a-941b4fec48be"
+            ]
+          }
+        ]
+      },
+      "validatorAccepted": true,
+      "effectiveOutput": {
+        "version": 1,
+        "groups": [
+          {
+            "part": "wod",
+            "sourceIDs": [
+              "0",
+              "1"
+            ],
+            "decision": "keep"
+          }
+        ],
+        "movements": [
+          {
+            "sourceID": "1",
+            "movementIDs": [
+              "6dfdf4bf-22f0-5c23-9b5a-941b4fec48be",
+              "7384f518-180c-5682-9324-13432348d37d"
+            ]
+          }
+        ]
+      }
+    }
+  },
+  "ambiguous": {
+    "jev": {
+      "calls": [
+        {
+          "status": 200,
+          "seconds": 0.6884006670443341,
+          "response": {
+            "model": "typesafe/jev-1.13-20260917",
+            "usage": {
+              "input_tokens": 1958,
+              "output_tokens": 215,
+              "cost": 8.2236e-05
+            },
+            "id": "gen-dec-1792656899-L3141PjEIyRYzfWF1lBB",
+            "provider": "TypeSafe"
+          },
+          "question_names": [
+            "bilingual_dup_0",
+            "bilingual_dup_1",
+            "bilingual_dup_2",
+            "omit_0",
+            "omit_1",
+            "omit_2",
+            "segment_0"
+          ]
+        }
+      ],
+      "answers": {
+        "segment_0": {
+          "type": "choice",
+          "choice": "strengthAndSkill",
+          "probabilities": {
+            "strengthAndSkill": 1,
+            "wod": 0,
+            "conditioning": 0,
+            "omit": 0
+          },
+          "confidence": 1
+        },
+        "omit_0": {
+          "type": "choice",
+          "choice": "omit",
+          "probabilities": {
+            "keep": 0.26,
+            "omit": 0.74
+          },
+          "confidence": 0.48
+        },
+        "bilingual_dup_0": {
+          "type": "noul",
+          "noul": 0.09
+        },
+        "omit_1": {
+          "type": "choice",
+          "choice": "keep",
+          "probabilities": {
+            "keep": 1,
+            "omit": 0
+          },
+          "confidence": 1
+        },
+        "bilingual_dup_1": {
+          "type": "noul",
+          "noul": 0.06
+        },
+        "omit_2": {
+          "type": "choice",
+          "choice": "keep",
+          "probabilities": {
+            "keep": 1,
+            "omit": 0
+          },
+          "confidence": 1
+        },
+        "bilingual_dup_2": {
+          "type": "noul",
+          "noul": 0.06
+        }
+      },
+      "output": {
+        "version": 1,
+        "groups": [
+          {
+            "part": "strengthAndSkill",
+            "sourceIDs": [
+              "1",
+              "2"
+            ],
+            "decision": "keep"
+          }
+        ],
+        "movements": [
+          {
+            "sourceID": "1",
+            "movementIDs": [
+              "6fdf2923-6cbd-54c0-a2e4-e5615c4cf589",
+              "97a4ed49-1a2b-5be1-abff-35c9726a55e2",
+              "aeb6d249-29d3-5bed-9d5e-1ad7443a1e5c",
+              "cb29a407-45ed-58f5-a05c-89cf7185b99a",
+              "e7beea8b-05d8-5079-986e-10eb5b63967e"
+            ]
+          }
+        ]
+      },
+      "parallelSeconds": 5.486584291909821,
+      "qwenWithinDeadline": true,
+      "validatorAccepted": true,
+      "effectiveOutput": {
+        "version": 1,
+        "groups": [
+          {
+            "part": "strengthAndSkill",
+            "sourceIDs": [
+              "1",
+              "2"
+            ],
+            "decision": "keep"
+          }
+        ],
+        "movements": [
+          {
+            "sourceID": "1",
+            "movementIDs": [
+              "6fdf2923-6cbd-54c0-a2e4-e5615c4cf589",
+              "97a4ed49-1a2b-5be1-abff-35c9726a55e2",
+              "aeb6d249-29d3-5bed-9d5e-1ad7443a1e5c",
+              "cb29a407-45ed-58f5-a05c-89cf7185b99a",
+              "e7beea8b-05d8-5079-986e-10eb5b63967e"
+            ]
+          }
+        ]
+      }
+    },
+    "qwen": {
+      "calls": [
+        {
+          "status": 200,
+          "seconds": 5.482278125011362,
+          "response": {
+            "choices": [
+              {
+                "finish_reason": "stop",
+                "index": 0,
+                "message": {
+                  "content": "{\"version\":1,\"groups\":[{\"part\":\"strengthAndSkill\",\"sourceIDs\":[\"1\",\"2\"],\"decision\":\"keep\"}],\"movements\":[{\"sourceID\":\"1\",\"movementIDs\":[\"cb29a407-45ed-58f5-a05c-89cf7185b99a\",\"e7beea8b-05d8-5079-986e-10eb5b63967e\",\"aeb6d249-29d3-5bed-9d5e-1ad7443a1e5c\",\"97a4ed49-1a2b-5be1-abff-35c9726a55e2\",\"6fdf2923-6cbd-54c0-a2e4-e5615c4cf589\"]}]}",
+                  "role": "assistant"
+                }
+              }
+            ],
+            "created": 1792656899,
+            "id": "chatcmpl-3dfd3874-95e6-9356-ae19-aacf58b1df70",
+            "model": "qwen3.8-max",
+            "object": "chat.completion",
+            "usage": {
+              "completion_tokens": 199,
+              "prompt_tokens": 10925,
+              "prompt_tokens_details": {
+                "cached_tokens": 10240,
+                "text_tokens": 10925
+              },
+              "total_tokens": 11124
+            }
+          }
+        }
+      ],
+      "output": {
+        "version": 1,
+        "groups": [
+          {
+            "part": "strengthAndSkill",
+            "sourceIDs": [
+              "1",
+              "2"
+            ],
+            "decision": "keep"
+          }
+        ],
+        "movements": [
+          {
+            "sourceID": "1",
+            "movementIDs": [
+              "cb29a407-45ed-58f5-a05c-89cf7185b99a",
+              "e7beea8b-05d8-5079-986e-10eb5b63967e",
+              "aeb6d249-29d3-5bed-9d5e-1ad7443a1e5c",
+              "97a4ed49-1a2b-5be1-abff-35c9726a55e2",
+              "6fdf2923-6cbd-54c0-a2e4-e5615c4cf589"
+            ]
+          }
+        ]
+      },
+      "validatorAccepted": true,
+      "effectiveOutput": {
+        "version": 1,
+        "groups": [
+          {
+            "part": "strengthAndSkill",
+            "sourceIDs": [
+              "1",
+              "2"
+            ],
+            "decision": "keep"
+          }
+        ],
+        "movements": [
+          {
+            "sourceID": "1",
+            "movementIDs": [
+              "6fdf2923-6cbd-54c0-a2e4-e5615c4cf589",
+              "97a4ed49-1a2b-5be1-abff-35c9726a55e2",
+              "aeb6d249-29d3-5bed-9d5e-1ad7443a1e5c",
+              "cb29a407-45ed-58f5-a05c-89cf7185b99a",
+              "e7beea8b-05d8-5079-986e-10eb5b63967e"
+            ]
+          }
+        ]
+      }
+    }
+  },
+  "abbreviations": {
+    "jev": {
+      "calls": [
+        {
+          "status": 200,
+          "seconds": 0.7613811669871211,
+          "response": {
+            "model": "typesafe/jev-1.13-20260917",
+            "usage": {
+              "input_tokens": 2379,
+              "output_tokens": 262,
+              "cost": 9.9918e-05
+            },
+            "id": "gen-dec-1792656905-34hYjskEhaZXLyaXZitQ",
+            "provider": "TypeSafe"
+          },
+          "question_names": [
+            "bilingual_dup_0",
+            "bilingual_dup_1",
+            "bilingual_dup_2",
+            "bilingual_dup_3",
+            "omit_0",
+            "omit_1",
+            "omit_2",
+            "omit_3",
+            "segment_0"
+          ]
+        }
+      ],
+      "answers": {
+        "segment_0": {
+          "type": "choice",
+          "choice": "wod",
+          "probabilities": {
+            "strengthAndSkill": 0,
+            "wod": 1,
+            "conditioning": 0,
+            "omit": 0
+          },
+          "confidence": 1
+        },
+        "omit_0": {
+          "type": "choice",
+          "choice": "keep",
+          "probabilities": {
+            "keep": 0.99,
+            "omit": 0.01
+          },
+          "confidence": 0.98
+        },
+        "bilingual_dup_0": {
+          "type": "noul",
+          "noul": 0.07
+        },
+        "omit_1": {
+          "type": "choice",
+          "choice": "keep",
+          "probabilities": {
+            "keep": 1,
+            "omit": 0
+          },
+          "confidence": 1
+        },
+        "bilingual_dup_1": {
+          "type": "noul",
+          "noul": 0.08
+        },
+        "omit_2": {
+          "type": "choice",
+          "choice": "keep",
+          "probabilities": {
+            "keep": 1,
+            "omit": 0
+          },
+          "confidence": 1
+        },
+        "bilingual_dup_2": {
+          "type": "noul",
+          "noul": 0.06
+        },
+        "omit_3": {
+          "type": "choice",
+          "choice": "keep",
+          "probabilities": {
+            "keep": 1,
+            "omit": 0
+          },
+          "confidence": 1
+        },
+        "bilingual_dup_3": {
+          "type": "noul",
+          "noul": 0.06
+        }
+      },
+      "output": {
+        "version": 1,
+        "groups": [
+          {
+            "part": "wod",
+            "sourceIDs": [
+              "0",
+              "1",
+              "2",
+              "3"
+            ],
+            "decision": "keep"
+          }
+        ],
+        "movements": [
+          {
+            "sourceID": "1",
+            "movementIDs": [
+              "6dfdf4bf-22f0-5c23-9b5a-941b4fec48be"
+            ]
+          },
+          {
+            "sourceID": "2",
+            "movementIDs": [
+              "86ece3d4-4746-59cb-bcf2-3a2d50682388"
+            ]
+          },
+          {
+            "sourceID": "3",
+            "movementIDs": [
+              "6fdf2923-6cbd-54c0-a2e4-e5615c4cf589"
+            ]
+          }
+        ]
+      },
+      "parallelSeconds": 4.382525165914558,
+      "qwenWithinDeadline": true,
+      "validatorAccepted": true,
+      "effectiveOutput": {
+        "version": 1,
+        "groups": [
+          {
+            "part": "wod",
+            "sourceIDs": [
+              "0",
+              "1",
+              "2",
+              "3"
+            ],
+            "decision": "keep"
+          }
+        ],
+        "movements": [
+          {
+            "sourceID": "1",
+            "movementIDs": [
+              "6dfdf4bf-22f0-5c23-9b5a-941b4fec48be"
+            ]
+          },
+          {
+            "sourceID": "2",
+            "movementIDs": [
+              "86ece3d4-4746-59cb-bcf2-3a2d50682388"
+            ]
+          },
+          {
+            "sourceID": "3",
+            "movementIDs": [
+              "6fdf2923-6cbd-54c0-a2e4-e5615c4cf589"
+            ]
+          }
+        ]
+      }
+    },
+    "qwen": {
+      "calls": [
+        {
+          "status": 200,
+          "seconds": 4.374609249993227,
+          "response": {
+            "choices": [
+              {
+                "finish_reason": "stop",
+                "index": 0,
+                "message": {
+                  "content": "{\"version\":1,\"groups\":[{\"part\":\"wod\",\"sourceIDs\":[\"0\",\"1\",\"2\",\"3\"],\"decision\":\"keep\"}],\"movements\":[{\"sourceID\":\"1\",\"movementIDs\":[\"6dfdf4bf-22f0-5c23-9b5a-941b4fec48be\"]},{\"sourceID\":\"2\",\"movementIDs\":[\"86ece3d4-4746-59cb-bcf2-3a2d50682388\"]},{\"sourceID\":\"3\",\"movementIDs\":[\"6fdf2923-6cbd-54c0-a2e4-e5615c4cf589\"]}]}",
+                  "role": "assistant"
+                }
+              }
+            ],
+            "created": 1792656905,
+            "id": "chatcmpl-e8526b39-24ea-911d-ba17-8016b7349e28",
+            "model": "qwen3.8-max",
+            "object": "chat.completion",
+            "usage": {
+              "completion_tokens": 150,
+              "prompt_tokens": 10958,
+              "prompt_tokens_details": {
+                "cached_tokens": 10240,
+                "text_tokens": 10958
+              },
+              "total_tokens": 11108
+            }
+          }
+        }
+      ],
+      "output": {
+        "version": 1,
+        "groups": [
+          {
+            "part": "wod",
+            "sourceIDs": [
+              "0",
+              "1",
+              "2",
+              "3"
+            ],
+            "decision": "keep"
+          }
+        ],
+        "movements": [
+          {
+            "sourceID": "1",
+            "movementIDs": [
+              "6dfdf4bf-22f0-5c23-9b5a-941b4fec48be"
+            ]
+          },
+          {
+            "sourceID": "2",
+            "movementIDs": [
+              "86ece3d4-4746-59cb-bcf2-3a2d50682388"
+            ]
+          },
+          {
+            "sourceID": "3",
+            "movementIDs": [
+              "6fdf2923-6cbd-54c0-a2e4-e5615c4cf589"
+            ]
+          }
+        ]
+      },
+      "validatorAccepted": true,
+      "effectiveOutput": {
+        "version": 1,
+        "groups": [
+          {
+            "part": "wod",
+            "sourceIDs": [
+              "0",
+              "1",
+              "2",
+              "3"
+            ],
+            "decision": "keep"
+          }
+        ],
+        "movements": [
+          {
+            "sourceID": "1",
+            "movementIDs": [
+              "6dfdf4bf-22f0-5c23-9b5a-941b4fec48be"
+            ]
+          },
+          {
+            "sourceID": "2",
+            "movementIDs": [
+              "86ece3d4-4746-59cb-bcf2-3a2d50682388"
+            ]
+          },
+          {
+            "sourceID": "3",
+            "movementIDs": [
+              "6fdf2923-6cbd-54c0-a2e4-e5615c4cf589"
+            ]
+          }
+        ]
+      }
+    }
+  },
+  "multi_wod": {
+    "jev": {
+      "calls": [
+        {
+          "status": 200,
+          "seconds": 0.6984207500936463,
+          "response": {
+            "model": "typesafe/jev-1.13-20260917",
+            "usage": {
+              "input_tokens": 4065,
+              "output_tokens": 469,
+              "cost": 0.00017073
+            },
+            "id": "gen-dec-1792656909-64mj0ee2ToCCRAXbiwbt",
+            "provider": "TypeSafe"
+          },
+          "question_names": [
+            "bilingual_dup_0",
+            "bilingual_dup_1",
+            "bilingual_dup_2",
+            "bilingual_dup_3",
+            "bilingual_dup_4",
+            "bilingual_dup_5",
+            "bilingual_dup_6",
+            "omit_0",
+            "omit_1",
+            "omit_2",
+            "omit_3",
+            "omit_4",
+            "omit_5",
+            "omit_6",
+            "segment_0",
+            "segment_1"
+          ]
+        }
+      ],
+      "answers": {
+        "segment_0": {
+          "type": "choice",
+          "choice": "wod",
+          "probabilities": {
+            "strengthAndSkill": 0,
+            "wod": 1,
+            "conditioning": 0,
+            "omit": 0
+          },
+          "confidence": 1
+        },
+        "segment_1": {
+          "type": "choice",
+          "choice": "wod",
+          "probabilities": {
+            "strengthAndSkill": 0,
+            "wod": 1,
+            "conditioning": 0,
+            "omit": 0
+          },
+          "confidence": 1
+        },
+        "omit_0": {
+          "type": "choice",
+          "choice": "keep",
+          "probabilities": {
+            "keep": 0.83,
+            "omit": 0.17
+          },
+          "confidence": 0.66
+        },
+        "bilingual_dup_0": {
+          "type": "noul",
+          "noul": 0.05
+        },
+        "omit_1": {
+          "type": "choice",
+          "choice": "keep",
+          "probabilities": {
+            "keep": 1,
+            "omit": 0
+          },
+          "confidence": 1
+        },
+        "bilingual_dup_1": {
+          "type": "noul",
+          "noul": 0.05
+        },
+        "omit_2": {
+          "type": "choice",
+          "choice": "keep",
+          "probabilities": {
+            "keep": 1,
+            "omit": 0
+          },
+          "confidence": 1
+        },
+        "bilingual_dup_2": {
+          "type": "noul",
+          "noul": 0.05
+        },
+        "omit_3": {
+          "type": "choice",
+          "choice": "keep",
+          "probabilities": {
+            "keep": 1,
+            "omit": 0
+          },
+          "confidence": 1
+        },
+        "bilingual_dup_3": {
+          "type": "noul",
+          "noul": 0.05
+        },
+        "omit_4": {
+          "type": "choice",
+          "choice": "keep",
+          "probabilities": {
+            "keep": 0.91,
+            "omit": 0.09
+          },
+          "confidence": 0.82
+        },
+        "bilingual_dup_4": {
+          "type": "noul",
+          "noul": 0.04
+        },
+        "omit_5": {
+          "type": "choice",
+          "choice": "keep",
+          "probabilities": {
+            "keep": 1,
+            "omit": 0
+          },
+          "confidence": 1
+        },
+        "bilingual_dup_5": {
+          "type": "noul",
+          "noul": 0.04
+        },
+        "omit_6": {
+          "type": "choice",
+          "choice": "keep",
+          "probabilities": {
+            "keep": 1,
+            "omit": 0
+          },
+          "confidence": 1
+        },
+        "bilingual_dup_6": {
+          "type": "noul",
+          "noul": 0.04
+        }
+      },
+      "output": {
+        "version": 1,
+        "groups": [
+          {
+            "part": "wod",
+            "sourceIDs": [
+              "0",
+              "1",
+              "2",
+              "3"
+            ],
+            "decision": "keep"
+          },
+          {
+            "part": "wod",
+            "sourceIDs": [
+              "4",
+              "5",
+              "6"
+            ],
+            "decision": "keep"
+          }
+        ],
+        "movements": [
+          {
+            "sourceID": "1",
+            "movementIDs": [
+              "7384f518-180c-5682-9324-13432348d37d"
+            ]
+          },
+          {
+            "sourceID": "2",
+            "movementIDs": [
+              "02fbe677-ad1f-5057-9610-e9a02200edab"
+            ]
+          },
+          {
+            "sourceID": "5",
+            "movementIDs": [
+              "7384f518-180c-5682-9324-13432348d37d"
+            ]
+          },
+          {
+            "sourceID": "6",
+            "movementIDs": [
+              "4ee156aa-96e6-5ded-a965-7c52b66a47b3"
+            ]
+          }
+        ]
+      },
+      "parallelSeconds": 5.266319709015079,
+      "qwenWithinDeadline": true,
+      "validatorAccepted": true,
+      "effectiveOutput": {
+        "version": 1,
+        "groups": [
+          {
+            "part": "wod",
+            "sourceIDs": [
+              "0",
+              "1",
+              "2",
+              "3"
+            ],
+            "decision": "keep"
+          },
+          {
+            "part": "wod",
+            "sourceIDs": [
+              "4",
+              "5",
+              "6"
+            ],
+            "decision": "keep"
+          }
+        ],
+        "movements": [
+          {
+            "sourceID": "1",
+            "movementIDs": [
+              "7384f518-180c-5682-9324-13432348d37d"
+            ]
+          },
+          {
+            "sourceID": "2",
+            "movementIDs": [
+              "02fbe677-ad1f-5057-9610-e9a02200edab"
+            ]
+          },
+          {
+            "sourceID": "5",
+            "movementIDs": [
+              "7384f518-180c-5682-9324-13432348d37d"
+            ]
+          },
+          {
+            "sourceID": "6",
+            "movementIDs": [
+              "4ee156aa-96e6-5ded-a965-7c52b66a47b3"
+            ]
+          }
+        ]
+      }
+    },
+    "qwen": {
+      "calls": [
+        {
+          "status": 200,
+          "seconds": 5.264763707993552,
+          "response": {
+            "choices": [
+              {
+                "finish_reason": "stop",
+                "index": 0,
+                "message": {
+                  "content": "{\"version\":1,\"groups\":[{\"part\":\"wod\",\"sourceIDs\":[\"0\",\"1\",\"2\"],\"decision\":\"keep\"},{\"part\":\"wod\",\"sourceIDs\":[\"3\"],\"decision\":\"keep\"},{\"part\":\"wod\",\"sourceIDs\":[\"4\",\"5\",\"6\"],\"decision\":\"keep\"}],\"movements\":[{\"sourceID\":\"1\",\"movementIDs\":[\"7384f518-180c-5682-9324-13432348d37d\"]},{\"sourceID\":\"2\",\"movementIDs\":[\"02fbe677-ad1f-5057-9610-e9a02200edab\"]},{\"sourceID\":\"5\",\"movementIDs\":[\"7384f518-180c-5682-9324-13432348d37d\"]},{\"sourceID\":\"6\",\"movementIDs\":[\"4ee156aa-96e6-5ded-a965-7c52b66a47b3\"]}]}",
+                  "role": "assistant"
+                }
+              }
+            ],
+            "created": 1792656909,
+            "id": "chatcmpl-3f29a558-9153-9f0f-afd5-9678862c28b0",
+            "model": "qwen3.8-max",
+            "object": "chat.completion",
+            "usage": {
+              "completion_tokens": 230,
+              "prompt_tokens": 11057,
+              "prompt_tokens_details": {
+                "cached_tokens": 10240,
+                "text_tokens": 11057
+              },
+              "total_tokens": 11287
+            }
+          }
+        }
+      ],
+      "output": {
+        "version": 1,
+        "groups": [
+          {
+            "part": "wod",
+            "sourceIDs": [
+              "0",
+              "1",
+              "2"
+            ],
+            "decision": "keep"
+          },
+          {
+            "part": "wod",
+            "sourceIDs": [
+              "3"
+            ],
+            "decision": "keep"
+          },
+          {
+            "part": "wod",
+            "sourceIDs": [
+              "4",
+              "5",
+              "6"
+            ],
+            "decision": "keep"
+          }
+        ],
+        "movements": [
+          {
+            "sourceID": "1",
+            "movementIDs": [
+              "7384f518-180c-5682-9324-13432348d37d"
+            ]
+          },
+          {
+            "sourceID": "2",
+            "movementIDs": [
+              "02fbe677-ad1f-5057-9610-e9a02200edab"
+            ]
+          },
+          {
+            "sourceID": "5",
+            "movementIDs": [
+              "7384f518-180c-5682-9324-13432348d37d"
+            ]
+          },
+          {
+            "sourceID": "6",
+            "movementIDs": [
+              "4ee156aa-96e6-5ded-a965-7c52b66a47b3"
+            ]
+          }
+        ]
+      },
+      "validatorAccepted": true,
+      "effectiveOutput": {
+        "version": 1,
+        "groups": [
+          {
+            "part": "wod",
+            "sourceIDs": [
+              "0",
+              "1",
+              "2"
+            ],
+            "decision": "keep"
+          },
+          {
+            "part": "wod",
+            "sourceIDs": [
+              "3"
+            ],
+            "decision": "keep"
+          },
+          {
+            "part": "wod",
+            "sourceIDs": [
+              "4",
+              "5",
+              "6"
+            ],
+            "decision": "keep"
+          }
+        ],
+        "movements": [
+          {
+            "sourceID": "1",
+            "movementIDs": [
+              "7384f518-180c-5682-9324-13432348d37d"
+            ]
+          },
+          {
+            "sourceID": "2",
+            "movementIDs": [
+              "02fbe677-ad1f-5057-9610-e9a02200edab"
+            ]
+          },
+          {
+            "sourceID": "5",
+            "movementIDs": [
+              "7384f518-180c-5682-9324-13432348d37d"
+            ]
+          },
+          {
+            "sourceID": "6",
+            "movementIDs": [
+              "4ee156aa-96e6-5ded-a965-7c52b66a47b3"
+            ]
+          }
+        ]
+      }
+    }
+  }
+}

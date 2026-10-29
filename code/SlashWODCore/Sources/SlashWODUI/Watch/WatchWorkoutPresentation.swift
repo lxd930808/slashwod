@@ -39,7 +39,7 @@ public struct WatchPartAdvice {
 
 /// 每次读取控制器；不缓存、演进或持久化第二份训练状态。
 @MainActor
-public struct WatchWorkoutPresentation {
+public struct WatchWorkoutPresentation: Equatable {
     public enum Screen: Equatable { case blocked, syncing, start, live, switched, paused, end, recovering, interrupted, finished }
     public let controller: WorkoutController?
     /// 由组合根提供当前拟用身份是否已核实；旧 journal 的同步标签不足以授权开始。
@@ -49,6 +49,23 @@ public struct WatchWorkoutPresentation {
     public let hasNewerPreparation: Bool
     public let preparationFailed: Bool
 
+    /// 只作为 SwiftUI 的变化标记，读取仍走控制器。控制器是引用且不可观察，
+    /// 缺少此值时状态改变不会改变视图输入，开始后仍停留在开始页（045 真机日志）。
+    private let changeToken: ChangeToken
+    private struct ChangeToken: Equatable {
+        let controller: ObjectIdentifier?
+        let state: TrainingSessionState?
+        let processing: Bool
+        let requiresRecovery: Bool?
+        let pending: WorkoutInput?
+    }
+
+    nonisolated public static func == (lhs: Self, rhs: Self) -> Bool {
+        lhs.hasPreparedIdentity == rhs.hasPreparedIdentity && lhs.changeToken == rhs.changeToken
+            && lhs.isSynchronizing == rhs.isSynchronizing && lhs.hasNewerPreparation == rhs.hasNewerPreparation
+            && lhs.preparationFailed == rhs.preparationFailed
+    }
+
     public init(controller: WorkoutController?, hasPreparedIdentity: Bool,
                 isSynchronizing: Bool = false, hasNewerPreparation: Bool = false,
                 preparationFailed: Bool = false) {
@@ -56,6 +73,9 @@ public struct WatchWorkoutPresentation {
         self.isSynchronizing = isSynchronizing
         self.hasNewerPreparation = hasNewerPreparation
         self.preparationFailed = preparationFailed
+        changeToken = ChangeToken(controller: controller.map(ObjectIdentifier.init), state: controller?.state,
+                                  processing: controller?.isPerformingOperation == true,
+                                  requiresRecovery: controller?.requiresRecovery, pending: controller?.journal.pending?.input)
     }
     /// 两份明确的准备会话不同，才证明有新准备待安装；缺少续练绑定不代表正在同步。
     public static func hasNewerPreparation(currentSession: SessionID?, preparedSession: SessionID?) -> Bool {
@@ -63,6 +83,23 @@ public struct WatchWorkoutPresentation {
         return currentSession != preparedSession
     }
     public var state: TrainingSessionState { controller?.state ?? TrainingSessionState() }
+    public var isProcessing: Bool { controller?.isPerformingOperation == true }
+    public var operationLabel: String {
+        switch controller?.journal.pending?.input {
+        case .start: "正在开始…"
+        case .advance, .undo: "正在切换…"
+        case .pause: "正在暂停…"
+        case .resume: "正在继续…"
+        case .end: "正在结束…"
+        default: state.phase == .ready ? "正在开始…" : "正在处理…"
+        }
+    }
+    /// Watch 屏幕和 Action intent 共用，重复输入不排队、不覆盖首个操作。
+    public func start(id: SessionID, at date: Date) async throws {
+        guard !isProcessing else { return }
+        guard let controller, canStart else { throw SessionRejection.planNotConfirmed }
+        try await controller.start(id: id, at: date)
+    }
     public var canStart: Bool {
         guard let controller, hasPreparedIdentity, !isSynchronizing, !controller.requiresRecovery,
               state.phase == .ready, let plan = state.plan,
@@ -105,6 +142,11 @@ public struct WatchWorkoutPresentation {
               let index = state.availableParts.firstIndex(of: current), index + 1 < state.availableParts.count else { return nil }
         return state.availableParts[index + 1]
     }
+    public var canCountRound: Bool {
+        !isProcessing && state.phase == .active && state.timing == .running
+            && !state.endConfirmationPending && controller?.requiresRecovery == false
+    }
+    public var canUndoRound: Bool { canCountRound && state.canUndoLastRound }
     public var canUndo: Bool {
         state.canUndoLastSwitch && !state.endConfirmationPending && controller?.requiresRecovery == false
     }
@@ -141,14 +183,17 @@ public struct WatchWorkoutPresentation {
 
 /// 屏幕和 Action intent 共用的命令适配；合法性与全部训练副作用仍由 T07 决定。
 public enum WatchWorkoutCommand: Equatable, Sendable {
-    case selectStart(TrainingPart), advanceTo(TrainingPart), switchPart, undo, pause, resume, requestEnd, cancelEnd, confirmEnd
+    case selectStart(TrainingPart), advanceTo(TrainingPart), switchPart, undo, countRound, undoLastRound, pause, resume, requestEnd, cancelEnd, confirmEnd
 
     @MainActor public func perform(on controller: WorkoutController, at date: Date) async throws {
+        guard !controller.isPerformingOperation else { return }
         switch self {
         case .selectStart(let part): try await controller.selectStart(part, at: date)
         case .switchPart: try await controller.switchToNextPart(at: date)
         case .advanceTo(let part): try await controller.advance(to: part, at: date)
         case .undo: try await controller.undo(at: date)
+        case .countRound: try await controller.countRound(at: date)
+        case .undoLastRound: try await controller.undoLastRound(at: date)
         case .pause: try await controller.pause(at: date)
         case .resume: try await controller.resume(at: date)
         case .requestEnd: try await controller.requestEnd(at: date)

@@ -1,9 +1,10 @@
-# 044：Watch 开始时同步中报错
+# 062：Watch 开始时同步中报错
 
-- 状态：待验收
+- 原编号：044（与 `044-WOD类型统计` 重号，2026-10-29 合并 main 时改为 062）
+- 状态：验收通过（产品经理此前真机验收）
 - 负责人 / agent：开发 Codex；诊断与 review Claude Code
 - 分支 / worktree：`fix/watch-start-sync`，worktree `../slashwod-044`
-- 最后更新：2026-09-29
+- 最后更新：2026-10-29
 
 ## 用户问题
 
@@ -36,8 +37,9 @@
 - [x] 诊断
 - [x] Codex 实现与测试
 - [x] Claude Code 第 1 轮 review（3 项修正意见）
-- [ ] Claude Code 复审
-- [ ] 用户真机验收
+- [x] Claude Code 复审
+- [x] 用户真机验收（2026-10-29 产品经理确认此前已验收通过）
+- [x] 合并最新 main（045–061）并合入 main
 
 ## 实现说明（Codex，2026-09-29）
 
@@ -80,3 +82,14 @@
 - 第 1 轮提出 3 项（控制器中文提示被泛化、训练中操作提示常驻、“正在同步”可能永久显示），Codex 已在 d82e3c6 修正，复核通过。
 - Claude Code 在 worktree 非受限环境独立运行 `./code/scripts/check.sh`：496 项测试通过（52 + 82 + 22 + 121 + 219），iOS / watchOS 构建成功。
 - 待用户 Watch 真机验收：同步中点击开始的提示与自动恢复、开始后旧提示消失。
+
+## 合并 main（Claude Code，2026-10-29）
+
+- 分支落后 main 70 个提交（045–061），四处冲突：`WatchWorkoutPresentation`、`WatchWorkoutRuntime`、`WatchWorkoutTests`、`codingplan/README.md`。
+- `WatchWorkoutPresentation`：保留 main 的 `Equatable` 与重绘标记（045），同时把 `isSynchronizing`／`hasNewerPreparation`／`preparationFailed` 纳入相等比较，否则“正在同步”与“可开始”之间切换不会触发重绘。
+- `WatchWorkoutRuntime`：以 main 版本为底重新套用本任务改动（`issue` 改为分类 `feedback`、接收与恢复准备包在同步状态内、准备成功清除对应提示）。保留 main 的 061 行为：已作废课表直接忽略、训练中返回 busy 延后处理，这两条路径不进入“同步中”，也不显示同步失败；开始仍保留 045 的重复点击守卫。
+- 049 新增的 `roundSaveFailed`：中文映射为“轮次保存失败，请重试。”，单独归入 `round` 类别，仅在轮次计数／撤销成功后清除，保持 main 原有语义，不会因切换等其他操作成功而被误清。
+- 049 新增的三种轮次拒绝补齐中文：暂停时计轮次“训练已暂停，继续后再计轮次。”、无可撤销“当前没有可撤销的轮次。”、手机端计轮次“请在手表上计轮次。”。
+- 测试：两侧新增测试全部保留；错误映射测试纳入四个新错误，新增“轮次保存失败不被其他操作清除”测试。
+
+- 验证：`./code/scripts/check.sh`（非受限环境）退出 0——语义色检查、**662 项具名测试全部通过**（55 + 125 + 29 + 146 + 307）、`SlashWOD` iOS 与 `SlashWODWatch` watchOS Simulator 构建 `BUILD SUCCEEDED`。首轮因 049 新增拒绝原因未映射编译失败，补齐后通过。合并后的代码未重新真机验证；产品经理此前验收的是合并前分支。

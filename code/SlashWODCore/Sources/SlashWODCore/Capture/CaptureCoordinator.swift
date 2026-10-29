@@ -21,6 +21,7 @@ public enum CaptureError: Error, Equatable {
     private let repository: any TrainingRepository
     private let files: any DraftFiles
     private let gateway: any AIGateway
+    private let planDelivery: PlanDeliveryLedger?
     private let transport: any DeviceSyncTransport
     private var confirming = false
     @Published public private(set) var recommendationsSync: PlanSyncStatus = .notRequested
@@ -28,7 +29,8 @@ public enum CaptureError: Error, Equatable {
     private var requestID: AIRequestID?
 
     public init(repository: any TrainingRepository, files: any DraftFiles, gateway: any AIGateway,
-                transport: any DeviceSyncTransport, advice: AdviceCoordinator) {
+                transport: any DeviceSyncTransport, advice: AdviceCoordinator, planDelivery: PlanDeliveryLedger? = nil) {
+        self.planDelivery = planDelivery
         self.repository = repository; self.files = files; self.gateway = gateway
         self.transport = transport; self.advice = advice
         draft = repository.snapshot().contents.preparation.draft
@@ -43,11 +45,11 @@ public enum CaptureError: Error, Equatable {
     public func restorePendingConnection(sessionID: SessionID? = nil) throws {
         guard let plan = pendingPlan else { return }
         guard advice.pendingPlan?.id != plan.id || advice.pendingPlan?.version != plan.version else { return }
-        let next = try SyncCoordinator(plan: plan, sessionID: sessionID ?? SessionID(UUID()), preparation: transport)
+        let next = try SyncCoordinator(plan: plan, sessionID: planDelivery?.session(for: plan) ?? sessionID ?? SessionID(UUID()), preparation: transport, planDelivery: planDelivery)
         try repository.savePreparation(TrainingPreparation(draft: repository.snapshot().contents.preparation.draft,
             pendingPlan: next.plan), retiredPlans: repository.snapshot().contents.retiredPlans)
         advice.restore(next.plan, subjects: next.plan.subjects)
-        sync = next; confirmedPlan = next.plan
+        sync = next; confirmedPlan = next.plan; recommendationsSync = next.recommendationsSync
     }
 
     public var pendingPlan: ConfirmedPlan? { repository.snapshot().contents.preparation.pendingPlan }
@@ -108,12 +110,11 @@ public enum CaptureError: Error, Equatable {
         guard let draft else { throw CaptureError.noDraft }
         return try files.image(id: id, draft: draft.id)
     }
-    public func edit(_ part: TrainingPart, text: String, unitStatus: CourseUnitStatus? = nil) throws {
+    public func edit(_ part: TrainingPart, text: String) throws {
         guard let draft, var review else { throw CaptureError.noDraft }
         cancelParsing()
-        // 自由文本发生变化后单位需重新核对；未知保持未知，绝不默认 kg/lb。
-        let status = text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty ? .notApplicable
-            : unitStatus ?? (text == draft.content[part].text ? draft.content[part].unitStatus : .unspecified)
+        // 单位来自原文数字后的证据；无单位重量在确认时按偏好固化。
+        let status = TrainingSection.textUnitStatus(text)
         if text != draft.content[part].text {
             review.subjects.removeAll { $0.part == part }
             review.movementSuggestions?.removeAll { $0.part == part }
@@ -142,8 +143,7 @@ public enum CaptureError: Error, Equatable {
         let chosen = group.sources.filter { sourceIDs.contains($0.id) }
         let old = draft.content[group.part]
         let text = ([old.text] + chosen.map(\.text)).filter { !$0.isEmpty }.joined(separator: "\n")
-        let status: CourseUnitStatus = old.unitStatus == .unspecified || chosen.contains { $0.unitStatus == .unspecified }
-            ? .unspecified : chosen.contains { $0.unitStatus == .explicitInText } || old.unitStatus == .explicitInText ? .explicitInText : .notApplicable
+        let status = TrainingSection.textUnitStatus(text)
         review.candidates[index].resolved = true
         try commit(copy(draft, content: draft.content.replacing(group.part, with: TrainingSection(text: text, unitStatus: status))), review: review)
     }
@@ -163,7 +163,7 @@ public enum CaptureError: Error, Equatable {
                 state.candidates = result.candidates.map { CaptureCandidate(part: $0.part, sources: $0.sources) }
                 state.subjects = result.subjects; state.movementSuggestions = result.movementSuggestions; state.reviewed = true
                 do {
-                    try self.commit(self.copy(draft, content: result.content), review: state)
+                    try self.commit(self.copy(draft, content: result.content.normalizingUnitStatus()), review: state)
                     self.screen = .review
                 } catch { self.failure = "解析结果未能保存，原草稿仍在，请重试。" }
             }
@@ -233,9 +233,9 @@ public enum CaptureError: Error, Equatable {
         let old = pendingPlan
         guard old?.id == review.basePlan?.id, old?.version == review.basePlan?.version else { throw CaptureError.pendingPlanChanged }
         let plan = try ConfirmedPlan(id: review.editing ? old?.id ?? draft.id : draft.id,
-            version: PlanVersionID(UUID()), enteredOn: draft.enteredOn, content: draft.content,
+            version: PlanVersionID(UUID()), enteredOn: draft.enteredOn, content: draft.content.freezingWeightUnit(repository.snapshot().contents.displayPreferences.weightUnit),
             watchSync: .notRequested, recommendations: RecommendationSet(items: [], insufficient: [], freshness: .current, generation: .notRequested), subjects: review.subjects)
-        let nextSync = try SyncCoordinator(plan: plan, sessionID: SessionID(UUID()), preparation: transport)
+        let nextSync = try SyncCoordinator(plan: plan, sessionID: SessionID(UUID()), preparation: transport, planDelivery: planDelivery)
         var retired = repository.snapshot().contents.retiredPlans
         if let old, old.id != plan.id { retired.append(RetiredPlan(id: old.id, version: old.version, reason: .replaced)) }
         try repository.savePreparation(TrainingPreparation(draft: nil, pendingPlan: plan), retiredPlans: retired)
@@ -267,6 +267,13 @@ public enum CaptureError: Error, Equatable {
             confirmedPlan = value
             failure = nil
         } catch { failure = "课表已保存，最新同步或建议状态未能保存，请重试保存状态。" }
+    }
+    public func reportPreparationIssue(_ message: String) { failure = message }
+
+    public func receivePlanReceipt(_ packet: SyncPacket) {
+        guard let sync, let current = pendingPlan, current.id == sync.plan.id, current.version == sync.plan.version else { return }
+        sync.receivePlanReceipt(packet)
+        refreshConfirmedEffects()
     }
     public func retrySync() throws {
         guard let sync, pendingPlan?.version == sync.plan.version else { return }

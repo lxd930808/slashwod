@@ -22,7 +22,8 @@ public struct PhoneLiveWorkoutView: View {
                     Text(stageDuration(state)).font(.system(size: timerSize, weight: .bold)).minimumScaleFactor(0.65).lineLimit(1)
                         .foregroundStyle((state.timing == .paused ? SlashWODColor.textSecondary : .textPrimary).color(for: .dark))
                 }
-                if model.disconnected { ReviewNotice("手机暂时联系不上 Watch。阶段与计时停留在最近核实状态，请在手表操作暂停、继续或结束。恢复连接后不会自动执行失败操作。") }
+                if model.disconnected { ReviewNotice("与 Watch 断开，请在手表上操作")
+                    .accessibilityHint("阶段与计时停留在最近核实状态；恢复连接不会自动执行失败操作") }
                 if state.timing == .paused {
                     ReviewCard { ReviewNotice("已暂停，不计入时长、心率汇总和活动热量。") }
                 }
@@ -58,10 +59,10 @@ public struct PhoneLiveWorkoutView: View {
                             if part == state.currentPart { Text(state.timing == .paused ? "已暂停" : "进行中").font(.caption).foregroundStyle(SlashWODColor.accent.color(for: .dark)) }
                         }
                         Text(snapshot.content[part].text).lineSpacing(5)
-                        if snapshot.content[part].unitStatus == .unspecified { ReviewNotice("单位未明确") }
+                        if let unitNote = snapshot.content[part].weightUnitNote { ReviewNotice(unitNote) }
                         if let text = snapshot.recommendations.partTexts?[part] ?? snapshot.recommendations.introduction {
                             Divider()
-                            Text("个人建议（开练时版本）").font(.caption.bold()).foregroundStyle(SlashWODColor.accent.color(for: .dark))
+                            Text("个人建议").font(.caption.bold()).foregroundStyle(SlashWODColor.accent.color(for: .dark))
                             Text(text).font(.subheadline).lineSpacing(4)
                         }
                         ForEach(Array(snapshot.recommendations.items.filter { $0.part == part }.enumerated()), id: \.offset) { _, item in
@@ -72,12 +73,12 @@ public struct PhoneLiveWorkoutView: View {
                         ForEach(state.availableParts, id: \.self) { option in
                             Button(WatchWorkoutPresentation.title(option)) { browsingPart = option }
                                 .buttonStyle(DesignButtonStyle(primary: false))
+                                .accessibilityHint("浏览其他部分不会切换阶段，也不生成分段")
                                 .overlay(RoundedRectangle(cornerRadius: 17).strokeBorder(option == part ? SlashWODColor.accent.color(for: .dark) : .clear))
                         }
                     }
-                    Text("浏览其他部分不会切换阶段，也不生成分段。").font(.caption).foregroundStyle(.secondary)
                     if snapshot.recommendations.freshness == .outdated { ReviewNotice("建议依据未更新") }
-                    if !snapshot.recommendations.hasAdvice { Text("开练时暂无个人建议，按原课表训练。").font(.caption) }
+                    if !snapshot.recommendations.hasAdvice { Text("暂无个人建议").font(.caption) }
                     Text("个人建议仅供参考，保持开练时状态。").font(.caption).foregroundStyle(.secondary)
                 }
                 if let notice = model.notice { ReviewNotice(notice) }

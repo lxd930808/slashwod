@@ -51,17 +51,22 @@ public struct ReviewNotice: View {
 }
 
 public struct EnergySummaryView: View {
+    @Environment(\.dynamicTypeSize) private var size
     @State private var showingExplanation = false
     public let summary: ActiveEnergySummary
     private let showCompleteness: Bool
-    public init(_ summary: ActiveEnergySummary, showCompleteness: Bool = true) {
+    private let showsUnit: Bool
+    private let valueFont: Font
+    private let emptyMonth: Bool
+    public init(_ summary: ActiveEnergySummary, showCompleteness: Bool = true, showsUnit: Bool = false, valueFont: Font = .title3.bold(), emptyMonth: Bool = false) {
         self.summary = summary; self.showCompleteness = showCompleteness
+        self.showsUnit = showsUnit; self.valueFont = valueFont; self.emptyMonth = emptyMonth
     }
     public var body: some View {
         VStack(alignment: .leading, spacing: 6) {
             HStack(spacing: 4) {
                 Text("活动热量").font(.caption).foregroundStyle(.secondary)
-                    .lineLimit(1).minimumScaleFactor(0.75)
+                    .lineLimit(showsUnit ? nil : 1).minimumScaleFactor(showsUnit ? 1 : 0.75)
                 Button { showingExplanation = true } label: {
                     Image(systemName: "info.circle").font(.caption)
                         .frame(width: 20, height: 24)
@@ -70,18 +75,36 @@ public struct EnergySummaryView: View {
                 .contentShape(.interaction, Rectangle().inset(by: -10))
                 .accessibilityLabel("活动热量估算与忽略说明")
             }
-            switch summary {
-            case .noData: NoDataLabel()
-            case .available(let energy):
-                if let value = energy.kilocalories { Text(ReviewText.kilocalories(value)).monospacedDigit().font(.title3.bold()) }
-                else { NoDataLabel() }
+            if emptyMonth {
+                // 真正没有训练的月份按设计显示零，不构造虚假的活动能量领域值。
+                HStack(alignment: .firstTextBaseline, spacing: 3) {
+                    Text("0").font(valueFont)
+                    Text("kcal").font(.caption.bold()).foregroundStyle(.secondary)
+                }
+            } else {
+                switch summary {
+                case .noData: NoDataLabel()
+                case .available(let energy):
+                    if let value = energy.kilocalories {
+                        HStack(alignment: .firstTextBaseline, spacing: 3) {
+                            Text(ReviewText.kilocalories(value)).monospacedDigit().font(valueFont)
+                            if showsUnit { Text("kcal").font(.caption.bold()).foregroundStyle(.secondary) }
+                        }
+                        .lineLimit(showsUnit && !size.isAccessibilitySize ? 1 : nil)
+                        .minimumScaleFactor(showsUnit && !size.isAccessibilitySize ? 0.7 : 1)
+                    } else { NoDataLabel() }
+                }
             }
             if showCompleteness, let message = ReviewText.energyCompleteness(summary.completeness) { ReviewNotice(message) }
         }
         .alert("活动热量说明", isPresented: $showingExplanation) {
             Button("知道了", role: .cancel) {}
         } message: {
+            #if os(watchOS)
             Text("单位：kcal（千卡）。活动热量是估算值。主动暂停期间，以及无法可靠区分训练与暂停的热量会被忽略；缺失数据不会补算。")
+            #else
+            Text("估算值，不含暂停期间")
+            #endif
         }
     }
 }
@@ -132,7 +155,13 @@ public struct TrainingHealthStatusView: View {
             case .notRequested, .awaitingConfirmation, .needsAuthorization:
                 VStack(alignment: .leading) {
                     StatusBadge(state: .unconfirmed); Text(text)
-                    if health == .needsAuthorization { Text("请到系统设置 → 健康 → 数据访问与设备开启权限。再次请求不会重新弹出已拒绝的授权。").font(.caption) }
+                    if health == .needsAuthorization {
+                        #if os(watchOS)
+                        Text("请到系统设置 → 健康 → 数据访问与设备开启权限。再次请求不会重新弹出已拒绝的授权。").font(.caption)
+                        #else
+                        Text("健康 → 数据访问与设备 → SlashWOD").font(.caption)
+                        #endif
+                    }
                 }
             }
         }
@@ -169,7 +198,7 @@ public struct CourseAdviceView: View {
         DesignSectionTitle(ReviewText.part(part))
         Text("场馆原要求").font(.caption)
         Text(content[part].text).font(.body).lineSpacing(5)
-        if content[part].unitStatus == .unspecified { ReviewNotice("单位未明确") }
+        if let unitNote = content[part].weightUnitNote { ReviewNotice(unitNote) }
         PartAdviceView(recommendations: recommendations, part: part, catalog: catalog)
     }
 }

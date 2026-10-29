@@ -18,6 +18,30 @@ public enum ReviewText {
         // 仅格式化 T04 已计算秒数，不从时间戳推导训练时长。
         Duration.seconds(seconds).formatted(.time(pattern: seconds < 3600 ? .minuteSecond : .hourMinuteSecond))
     }
+    /// 仅显示整分钟，不向上补算尚未完成的分钟；内部秒数保持不变。
+    public static func monthDuration(_ summary: RecordedDurationSummary) -> String {
+        guard case .available(let seconds, _) = summary else { return "暂无数据" }
+        let minutes = Int(max(0, seconds) / 60)
+        return minutes < 60 ? "\(minutes) 分" : "\(minutes / 60) 小时 \(minutes % 60) 分"
+    }
+    public static func dateTitle(_ date: Date, calendar: Calendar) -> String {
+        let parts = calendar.dateComponents([.month, .day, .weekday], from: date)
+        let weekdays = ["周日", "周一", "周二", "周三", "周四", "周五", "周六"]
+        return "\(parts.month!)月\(parts.day!)日 \(weekdays[parts.weekday! - 1])"
+    }
+    public static func sortedWODTypes(_ counts: [WODType: Int]) -> [WODType] {
+        // 同次数保持内置类型顺序，防止每次刷新跳动。
+        let order = Dictionary(uniqueKeysWithValues: WODType.allCases.enumerated().map { ($1, $0) })
+        return WODType.allCases.filter { (counts[$0] ?? 0) > 0 }.sorted {
+            let (left, right) = (counts[$0] ?? 0, counts[$1] ?? 0)
+            return left != right ? left > right : order[$0]! < order[$1]!
+        }
+    }
+    public static func wodProportion(_ type: WODType, counts: [WODType: Int]) -> Double {
+        // 设计稿最长条占满，其余相对当月最多次数；不是另一套统计口径。
+        let maximum = max(0, counts.values.max() ?? 0)
+        return maximum == 0 ? 0 : Double(max(0, counts[type] ?? 0)) / Double(maximum)
+    }
     public static func energyCompleteness(_ status: EnergyCompleteness) -> String? {
         switch status {
         case .complete: nil
@@ -80,21 +104,92 @@ public struct MonthlyPresentation {
         case .countingPolicyRequired(let ids, let subtotal): totals = subtotal; pendingRecordIDs = ids
         }
     }
+    /// 空月份的 0 是展示约定；有记录但缺数据／待定时仍保留原统计状态。
+    public var durationText: String { source.recordsByDay.isEmpty ? "0 分" : ReviewText.monthDuration(totals.duration) }
+    public var isEmptyMonth: Bool { source.recordsByDay.isEmpty }
     public var heading: String { pendingRecordIDs.isEmpty ? "本月汇总" : "已明确规则记录小计（非全月总量）" }
-    public var policyNotice: String? { pendingRecordIDs.isEmpty ? nil : "计数规则待确认" }
+    public var policyNotice: String? { pendingRecordIDs.isEmpty ? nil : "有 \(pendingRecordIDs.count) 次训练暂未计入汇总" }
     /// 同一脚注消费整体、时长、热量与中断状态，不将可靠部分显示成完整总量。
     public var footnote: String? {
+        guard !source.recordsByDay.isEmpty else { return nil }
         var messages: [String] = []
         var incomplete = totals.completeness == .incomplete
         if case .available(_, .incomplete) = totals.duration { incomplete = true }
         if totals.activeEnergy.isDataIncomplete { incomplete = true }
-        if incomplete { messages.append("数据不完整") }
         if totals.includesInterruptions { messages.append("含中断记录") }
+        if incomplete { messages.append("数据不完整") }
         switch totals.activeEnergy.completeness {
         case .complete: break
         case .missingSamples: messages.append("热量缺失")
         case .cannotSeparateActivePauses: break
         }
         return messages.isEmpty ? nil : messages.joined(separator: " · ")
+    }
+}
+
+/// 日历路由和可访问文案来自同一份日期记录，空日期不会产生导航入口。
+public struct TrainingCalendarDayPresentation {
+    public enum Destination: Equatable { case none, detail, list }
+    public let day: CalendarDay
+    public let count: Int
+    public let includesInterruption: Bool
+    public let isToday: Bool
+    public let isFuture: Bool
+    public init(day: CalendarDay, records: [TrainingRecord], calendar: Calendar, now: Date) {
+        self.day = day; count = records.count
+        includesInterruption = records.contains { $0.conclusion.isInterrupted }
+        let date = calendar.date(from: DateComponents(year: day.year, month: day.month, day: day.day))!
+        isToday = calendar.isDate(date, inSameDayAs: now)
+        isFuture = calendar.startOfDay(for: date) > calendar.startOfDay(for: now)
+    }
+    public var destination: Destination { count == 0 ? .none : count == 1 ? .detail : .list }
+    public var accessibilityLabel: String {
+        [ReviewText.day(day), isToday ? "今天" : nil, isFuture ? "未来日期" : nil,
+         count == 0 ? "无训练记录" : "\(count) 次训练", includesInterruption ? "含中断记录" : nil]
+            .compactMap { $0 }.joined(separator: "，")
+    }
+}
+
+public struct TrainingDayCardPresentation {
+    public let metrics: String?
+    public let notice: String?
+    public init(record: TrainingRecord, review: TrainingReview?) {
+        var warnings: [String] = []
+        if record.conclusion.isInterrupted { warnings.append("训练中断") }
+        if let review {
+            let incompleteDuration: Bool
+            if case .available(_, .incomplete) = review.duration { incompleteDuration = true }
+            else { incompleteDuration = false }
+            if record.conclusion.isInterrupted || incompleteDuration || review.heartRate.completeness == .incomplete || review.activeEnergy.isDataIncomplete {
+                warnings.append("数据不完整")
+            }
+            let heart: String
+            switch review.heartRate.summary {
+            case .noData: heart = "平均心率暂无数据"
+            case .available(let average, _, _): heart = "平均 \(average.value.formatted(.number.precision(.fractionLength(0)))) bpm"
+            }
+            let energy: String
+            switch review.activeEnergy {
+            case .noData: energy = "活动热量暂无数据"
+            case .available(let value): energy = value.kilocalories.map { "\(ReviewText.kilocalories($0)) kcal" } ?? "活动热量暂无数据"
+            }
+            metrics = "\(heart) · \(energy)"
+            if review.countingPolicyRequired { warnings.append("本次训练暂未计入汇总") }
+        } else {
+            metrics = nil
+            warnings.append("统计暂不可用")
+        }
+        switch record.conclusion {
+        case .interrupted: warnings.append("未写入健康")
+        case .ended(_, let health):
+            switch health {
+            case .saved: break
+            case .notRequested: warnings.append("尚未保存到健康")
+            case .awaitingConfirmation: warnings.append("健康保存结果待确认")
+            case .retryPending: warnings.append("健康待补存")
+            case .needsAuthorization: warnings.append("健康保存需要授权")
+            }
+        }
+        notice = warnings.isEmpty ? nil : warnings.joined(separator: " · ")
     }
 }

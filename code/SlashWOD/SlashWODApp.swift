@@ -36,6 +36,46 @@ private struct RootView: View {
     var body: some View {
         Group {
             if let services, let catalog {
+                #if DEBUG && targetEnvironment(simulator)
+                if let scenario = CaptureServices.visualAuditScenario, (scenario.hasPrefix("strength-") || scenario.hasPrefix("heart-load-")) {
+                    strengthAudit(scenario, services: services, catalog: catalog)
+                } else {
+                    mainTabs(services: services, catalog: catalog)
+                }
+                #else
+                mainTabs(services: services, catalog: catalog)
+                #endif
+            } else {
+                ReviewPage {
+                    if let failure { ReviewNotice(failure); Button("重试打开") { load() } }
+                    else { ProgressView("正在打开本机资料") }
+                }
+            }
+        }
+        .fullScreenCover(isPresented: Binding(get: { !welcomeCompleted && CaptureServices.visualAuditScenario == nil }, set: { _ in })) {
+            WelcomeView { welcomeCompleted = true }
+        }
+        .environment(\.strengthLogAI, services.map { StrengthLogAIServices(gateway: $0.abilityGateway, settings: $0.settings) })
+        .tint(SlashWODColor.accent.color(for: colorScheme))
+        .buttonStyle(AccessibleButtonStyle())
+        .monospacedDigit()
+        .task { if catalog == nil { load() } }
+        .onChange(of: scenePhase) { _, phase in
+            if phase == .active && CaptureServices.visualAuditScenario == nil { Task { try? await services?.health.retryRecoverableWrites() } }
+        }
+        .sheet(item: $deletionResult) { result in
+            if let services { DeletionResultView(services: services, id: result.id) }
+        }
+        .sheet(item: $notesRoute) { route in
+            TrainingNotesView(record: route.record, repository: route.services.repository, catalog: route.catalog,
+                enteredOn: route.enteredOn, gateway: route.services.abilityGateway, settings: route.services.settings) {
+                    route.services.coordinator.advice.abilitiesConfirmed(route.services.repository.snapshot().contents.abilities)
+                    route.services.coordinator.refreshConfirmedEffects()
+                    selectedTab = .profile
+                }
+        }
+    }
+    private func mainTabs(services: CaptureServices, catalog: MovementCatalog) -> some View {
                 TabView(selection: $selectedTab) {
                     Tab("今日", systemImage: "bolt", value: AppTab.today) {
                         NavigationStack {
@@ -46,7 +86,7 @@ private struct RootView: View {
                     Tab("统计", systemImage: "calendar", value: AppTab.statistics) {
                         NavigationStack {
                             TrainingStatisticsView(records: services.repository.snapshot().contents.trainings.filter { $0.localSave == .saved },
-                                calendar: calendar, initialDate: Date(), catalog: catalog,
+                                calendar: calendar, initialDate: Date(), catalog: catalog, strengthRepository: services.repository,
                                 currentRecord: { id in services.repository.snapshot().contents.trainings.first { $0.id == id } },
                                 onDelete: { record in
                                     do { try await services.health.deleteTraining(record.id) }
@@ -68,35 +108,59 @@ private struct RootView: View {
                         }.toolbar(.hidden, for: .tabBar)
                     }
                 }
-            } else {
-                ReviewPage {
-                    if let failure { ReviewNotice(failure); Button("重试打开") { load() } }
-                    else { ProgressView("正在打开本机资料") }
+    }
+    #if DEBUG && targetEnvironment(simulator)
+    @ViewBuilder private func strengthAudit(_ scenario: String, services: CaptureServices, catalog: MovementCatalog) -> some View {
+        let records = services.repository.snapshot().contents.trainings
+        if let record = records.first {
+            switch scenario {
+            case "strength-editor", "strength-ai-loading", "strength-ai-result", "strength-ai-failure":
+                StrengthLogEditorView(record: record, repository: services.repository, catalog: catalog,
+                    gateway: services.abilityGateway, settings: services.settings)
+            case "heart-load-settings":
+                NavigationStack {
+                    ScrollViewReader { proxy in
+                        ProfileInfoView(services: services)
+                            .task {
+                                try? await Task.sleep(for: .milliseconds(300))
+                                proxy.scrollTo("maximum-heart-rate-settings", anchor: .top)
+                            }
+                    }
+                }
+            case "heart-load-detail":
+                NavigationStack {
+                    ScrollViewReader { proxy in
+                        TrainingDetailView(record: record, calendar: calendar, catalog: catalog, strengthRepository: services.repository, onNotes: { _ in })
+                            .task { proxy.scrollTo("heart-rate-load", anchor: .top) }
+                    }
+                }
+            case "heart-load-statistics":
+                NavigationStack {
+                    ScrollViewReader { proxy in
+                        TrainingStatisticsView(records: records, calendar: calendar, initialDate: Date(), catalog: catalog, strengthRepository: services.repository, onNotes: { _ in })
+                            .task { proxy.scrollTo("heart-rate-load-statistics", anchor: .top) }
+                    }
+                }
+            case "strength-detail":
+                NavigationStack {
+                    ScrollViewReader { proxy in
+                        TrainingDetailView(record: record, calendar: calendar, catalog: catalog, strengthRepository: services.repository,
+                            currentRecord: { id in services.repository.snapshot().contents.trainings.first { $0.id == id } }, onNotes: { _ in })
+                            .task { proxy.scrollTo("strength-volume", anchor: .top) }
+                    }
+                }
+            default:
+                NavigationStack {
+                    ScrollViewReader { proxy in
+                        TrainingStatisticsView(records: records, calendar: calendar, initialDate: Date(), catalog: catalog,
+                            strengthRepository: services.repository, onNotes: { _ in })
+                            .task { proxy.scrollTo("relative-volume-statistics", anchor: .top) }
+                    }
                 }
             }
         }
-        .fullScreenCover(isPresented: Binding(get: { !welcomeCompleted && CaptureServices.visualAuditScenario == nil }, set: { _ in })) {
-            WelcomeView { welcomeCompleted = true }
-        }
-        .tint(SlashWODColor.accent.color(for: colorScheme))
-        .buttonStyle(AccessibleButtonStyle())
-        .monospacedDigit()
-        .task { if catalog == nil { load() } }
-        .onChange(of: scenePhase) { _, phase in
-            if phase == .active && CaptureServices.visualAuditScenario == nil { Task { try? await services?.health.retryRecoverableWrites() } }
-        }
-        .sheet(item: $deletionResult) { result in
-            if let services { DeletionResultView(services: services, id: result.id) }
-        }
-        .sheet(item: $notesRoute) { route in
-            TrainingNotesView(record: route.record, repository: route.services.repository, catalog: route.catalog,
-                enteredOn: route.enteredOn, gateway: route.services.abilityGateway, settings: route.services.settings) {
-                    route.services.coordinator.advice.abilitiesConfirmed(route.services.repository.snapshot().contents.abilities)
-                    route.services.coordinator.refreshConfirmedEffects()
-                    selectedTab = .profile
-                }
-        }
     }
+    #endif
     private var designTabs: some View {
         HStack(spacing: 0) {
             tab("今日", icon: "bolt", value: .today)

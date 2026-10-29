@@ -25,17 +25,21 @@ public enum AIConsentPurpose: String, Codable, CaseIterable, Identifiable, Senda
 /// T18 的服务收据独立于冻结的 v1 训练/备份格式；备份不能转移同意。
 public struct AIConsentReceipt: Codable, Equatable, Sendable {
     public let service: String
+    /// 053 混合供应商模式下的百炼模型身份；nil 保持原收据兼容。
+    public let companionService: String?
     public let scopeVersion: Int
     public let consent: AIConsent
     public let enabled: Bool
     public let reviewedPurposes: Set<AIConsentPurpose>?
-    public init(grant: AIConsentGrant, enabled: Bool, reviewedPurposes: Set<AIConsentPurpose>? = nil) {
+    public init(grant: AIConsentGrant, enabled: Bool, reviewedPurposes: Set<AIConsentPurpose>? = nil, companionService: String? = nil) {
+        self.companionService = companionService
         self.reviewedPurposes = reviewedPurposes
         service = grant.service.service; scopeVersion = grant.service.scopeVersion
         consent = grant.consent; self.enabled = enabled
     }
-    public func matches(_ identity: AIServiceIdentity, consent: AIConsent) -> Bool {
+    public func matches(_ identity: AIServiceIdentity, consent: AIConsent, companionService: String? = nil) -> Bool {
         service == identity.service && scopeVersion == identity.scopeVersion && self.consent == consent
+            && self.companionService == companionService
     }
 }
 
@@ -61,6 +65,7 @@ public struct AIConsentReceipt: Codable, Equatable, Sendable {
     private let receiptStore: any PersistenceDocumentStore
     private var receiptBytes: Data?
     private let service: AIServiceIdentity
+    private let companionService: String?
     private let advice: AdviceCoordinator
     private let didChangeAdvice: () -> Void
     private let didImport: () throws -> Void
@@ -69,9 +74,10 @@ public struct AIConsentReceipt: Codable, Equatable, Sendable {
         bodyInformation: false, providerModelTraining: false)
 
     public init(repository: any SettingsRepository, receiptStore: any PersistenceDocumentStore,
-                service: AIServiceIdentity, advice: AdviceCoordinator,
+                service: AIServiceIdentity, companionService: String? = nil, advice: AdviceCoordinator,
                 recommendationRevocation: AIRecommendationRevocationHandling,
                 didChangeAdvice: @escaping () -> Void, didImport: @escaping () throws -> Void) throws {
+        self.companionService = companionService
         self.repository = repository; self.receiptStore = receiptStore; self.service = service
         self.advice = advice; self.recommendationRevocation = recommendationRevocation
         self.didChangeAdvice = didChangeAdvice; self.didImport = didImport
@@ -79,7 +85,7 @@ public struct AIConsentReceipt: Codable, Equatable, Sendable {
         receiptBytes = loadedBytes
         let receipt = try loadedBytes.map { try JSONDecoder().decode(AIConsentReceipt.self, from: $0) }
         let local = repository.snapshot().contents.aiConsent
-        let valid = receipt?.matches(service, consent: local) == true
+        let valid = receipt?.matches(service, consent: local, companionService: companionService) == true
         reviewedPurposes = valid ? (receipt?.reviewedPurposes ?? Set(AIConsentPurpose.allCases.filter { $0.value(in: local) })) : []
         consent = valid ? local : Self.noConsent
         isEnabled = valid ? receipt!.enabled : true
@@ -140,7 +146,7 @@ public struct AIConsentReceipt: Codable, Equatable, Sendable {
         catch { importNotices?.append("备份已合并；待练连接尚未恢复，请重新打开 App 后同步 Watch。") }
     }
     private func saveReceipt(consent: AIConsent, enabled: Bool, reviewed: Set<AIConsentPurpose>? = nil) throws {
-        let bytes = try JSONEncoder().encode(AIConsentReceipt(grant: AIConsentGrant(service: service, consent: consent), enabled: enabled, reviewedPurposes: reviewed ?? reviewedPurposes))
+        let bytes = try JSONEncoder().encode(AIConsentReceipt(grant: AIConsentGrant(service: service, consent: consent), enabled: enabled, reviewedPurposes: reviewed ?? reviewedPurposes, companionService: companionService))
         try receiptStore.replace(with: bytes, expecting: receiptBytes)
         receiptBytes = bytes
     }

@@ -8,6 +8,7 @@ struct CaptureFlowView: View {
     @ObservedObject var model: CaptureCoordinator
     let hasExistingDraft: Bool
     @ObservedObject var settings: SettingsCoordinator
+    let weightUnit: WeightUnit
     @State private var consentPurpose: AIConsentPurpose?
     @State private var consentContinuation: ConsentContinuation?
     @State private var cameraExplanation = false
@@ -24,6 +25,12 @@ struct CaptureFlowView: View {
     @State private var message: String?
     @State private var importing = false
     @State private var recognition: Task<Void, Never>?
+    @State private var progress = ParsingProgress(imageCount: 0)
+    @State private var recognizedSources: [WorkoutSource]?
+    @State private var recognizedVersion: PlanVersionID?
+    @State private var parsingAttempt: UUID?
+    @State private var showingProgress = false
+    @State private var completionDelay: Task<Void, Never>?
     @State private var preview: ImagePreview?
     private let recognizer = CaptureTextRecognition()
 
@@ -36,11 +43,13 @@ struct CaptureFlowView: View {
                         notice(warning)
                         Button("重试清理") { model.retryCleanup() }
                     }
-                    switch model.screen {
-                    case .capture: capture
-                    case .parsing: parsing
-                    case .review: CaptureReviewView(model: model, report: { message = $0 })
-                    case .completed: completed
+                    if showingProgress { parsing } else {
+                        switch model.screen {
+                        case .capture: capture
+                        case .parsing: parsing
+                        case .review: CaptureReviewView(model: model, report: { message = $0 }, weightUnit: weightUnit)
+                        case .completed: completed
+                        }
                     }
                 }
                 .padding(20)
@@ -56,7 +65,7 @@ struct CaptureFlowView: View {
                         stopRecognition(); model.cancel(); dismiss()
                     }
                 }
-                if model.screen == .review {
+                if model.screen == .review && !showingProgress {
                     ToolbarItem(placement: .secondaryAction) {
                         Button("查看本次图片") { model.showCapture() }
                     }
@@ -68,12 +77,34 @@ struct CaptureFlowView: View {
         .onAppear {
             existing = hasExistingDraft
             #if DEBUG && targetEnvironment(simulator)
-            if CaptureServices.visualAuditScenario == "parsing" { existing = false; model.showRecognitionProgress() }
+            if CaptureServices.visualAuditScenario == "parsing" {
+                existing = false
+                progress = ParsingProgress(imageCount: model.draft?.images.references.count ?? 0)
+                model.showRecognitionProgress()
+            }
             #endif
         }
         .onDisappear { stopRecognition(); model.cancel() }
         .onChange(of: scenePhase) { _, phase in
             if phase != .active { stopRecognition(); model.cancel() }
+        }
+        .onChange(of: model.screen) { _, screen in
+            guard showingProgress else { return }
+            if screen == .review {
+                progress.complete()
+                let attempt = parsingAttempt
+                completionDelay = Task { @MainActor in
+                    do { try await Task.sleep(for: .milliseconds(500)) } catch { return }
+                    guard parsingAttempt == attempt, model.screen == .review else { return }
+                    showingProgress = false
+                    parsingAttempt = nil
+                }
+            } else if screen != .parsing { stopRecognition() }
+        }
+        .onChange(of: model.failure) { _, failure in
+            if showingProgress, let failure, progress.state(.recognition) == .completed {
+                progress.receiveFailure(failure)
+            }
         }
         .onChange(of: photos) { _, value in
             guard !value.isEmpty else { return }
@@ -129,9 +160,10 @@ struct CaptureFlowView: View {
         } message: { Text("将清理草稿图片副本，保留原待练课表与相册原图。") }
     }
     private var title: String {
-        switch model.screen {
+        if showingProgress { return "录入训练" }
+        return switch model.screen {
         case .capture: "录入训练"
-        case .parsing: "解析中"
+        case .parsing: "录入训练"
         case .review: "核对训练内容"
         case .completed: "已确认训练内容"
         }
@@ -207,34 +239,62 @@ struct CaptureFlowView: View {
             Image(systemName: "sparkles").font(.system(size: 42))
                 .foregroundStyle(color(.accent)).frame(width: 96, height: 96)
                 .background(color(.accent).opacity(0.08), in: RoundedRectangle(cornerRadius: 32))
-            Text(model.failure == nil ? "正在解析 \(model.draft?.images.references.count ?? 0) 张图片" : "解析未完成")
+            Text(progress.isComplete ? "解析完成" : progress.hasFailure ? "解析未完成" : "正在解析 \(progress.imageCount) 张图片")
                 .font(.title3.bold())
-            Text("解析结果会先显示为可编辑的待核对内容，确认后才成为正式待练课表。")
+            Text(progress.isComplete ? "即将进入核对" : progress.canReuseRecognition ? "已识别的文字仍保留" : "完成后可以核对修改")
                 .foregroundStyle(color(.textSecondary)).multilineTextAlignment(.center)
-            if let failure = model.failure {
-                StatusBadge(state: .failure)
-                Text(failure)
-                Button("重试解析") { startParsing() }.buttonStyle(AccessibleButtonStyle(bordered: true))
-            } else { ProgressView().accessibilityLabel("解析中，尚未完成") }
-            VStack(alignment: .leading, spacing: 20) {
-                Label("识别本次图片中的文字", systemImage: "text.viewfinder")
-                Label("按三个分类整理，保留冲突候选", systemImage: "square.stack")
-                Label("生成可编辑的待核对结果", systemImage: "square.and.pencil")
-            }.frame(maxWidth: .infinity, alignment: .leading).padding(18)
-                .background(color(.card), in: RoundedRectangle(cornerRadius: 18))
-            Label("图片在设备上识别，仅在已同意时发送本次课程文字。心率、热量与完整训练历史不会发送给外部 AI。", systemImage: "lock")
+            TimelineView(.periodic(from: .now, by: 1)) { context in
+                ReviewCard {
+                    ForEach(ParsingProgress.Step.allCases, id: \.self) { step in
+                        HStack(alignment: .top, spacing: 12) {
+                            progressIcon(progress.state(step)).frame(width: 24)
+                            VStack(alignment: .leading, spacing: 6) {
+                                Text(step.title)
+                                    .foregroundStyle(color(progress.state(step) == .waiting ? .textSecondary : .textPrimary))
+                                if let detail = progress.detail(step, at: context.date) {
+                                    Text(detail).font(.footnote)
+                                        .foregroundStyle(color(progress.hasFailure && progress.state(step) != .completed && progress.state(step) != .waiting ? .attention : .textSecondary))
+                                }
+                                if step == .recognition, progress.state(step) == .running {
+                                    ProgressView(value: Double(progress.recognizedCount), total: Double(max(1, progress.imageCount)))
+                                        .progressViewStyle(.linear)
+                                }
+                            }
+                        }
+                        .accessibilityElement(children: .ignore)
+                        .accessibilityLabel(progress.accessibilityLabel(step, at: context.date))
+                    }
+                }
+            }
+            Label("图片在本机识别，只发送课表文字", systemImage: "lock")
                 .font(.footnote).foregroundStyle(color(.textSecondary))
-            Button("改为手动填写") { stopRecognition(); model.useManualEntry() }
-                .frame(maxWidth: .infinity, minHeight: 50).background(color(.card), in: RoundedRectangle(cornerRadius: 16))
+            if progress.hasFailure {
+                Button("重试") { startParsing() }.buttonStyle(CapturePrimaryButton())
+            }
+            if !progress.isComplete {
+                Button("改为手动填写") { stopRecognition(); model.useManualEntry() }
+                    .frame(maxWidth: .infinity, minHeight: 50).background(color(.card), in: RoundedRectangle(cornerRadius: 16))
+            }
         }.padding(.top, 30)
     }
+    @ViewBuilder private func progressIcon(_ state: ParsingProgress.State) -> some View {
+        switch state {
+        case .waiting: Image(systemName: "circle").foregroundStyle(color(.textSecondary))
+        case .running: ProgressView()
+        case .completed: Image(systemName: "checkmark.circle.fill").foregroundStyle(color(.confirmed))
+        case .failed: Image(systemName: "exclamationmark.circle.fill").foregroundStyle(color(.attention))
+        }
+    }
     @ViewBuilder private var completed: some View {
-        Text("已保存确认后的文字课表。原图副本不进入历史附件。")
+        Text("课表已保存")
         if let plan = model.confirmedPlan {
             switch plan.watchSync {
             case .acknowledged:
                 Text("课表内容已同步到 Watch")
                 RecommendationSyncView(model: model)
+            case .backgroundPending:
+                StatusBadge(state: .unconfirmed)
+                Text("已发出，打开手表即可查看")
             case .failed:
                 StatusBadge(state: .failure)
                 Text("Watch 尚未收到本版课表，不能开始训练。")
@@ -252,10 +312,10 @@ struct CaptureFlowView: View {
     }
     @ViewBuilder private var bottom: some View {
         VStack(spacing: 8) {
-            if model.screen == .capture {
+            if model.screen == .capture && !showingProgress {
                 Button("开始解析（\(model.draft?.images.references.count ?? 0) 张）") { startParsing() }
                     .buttonStyle(CapturePrimaryButton()).disabled(importing || existing || model.draft?.images.references.isEmpty != false)
-            } else if model.screen == .review {
+            } else if model.screen == .review && !showingProgress {
                 Button("确认并同步到 Watch") { confirmWithExplanation() }
                     .buttonStyle(CapturePrimaryButton()).disabled(!model.canConfirm)
                 Text("确认后替换当前待练内容，并按已同意范围生成个人建议。")
@@ -282,21 +342,50 @@ struct CaptureFlowView: View {
     }
     private func startParsing() {
         if !settings.consent.courseParsing { consentPurpose = .courseParsing; return }
-        stopRecognition()
         guard let draft = model.draft else { return }
+        let cached = progress.canReuseRecognition && recognizedVersion == draft.version ? recognizedSources : nil
+        stopRecognition()
+        let attempt = UUID()
+        parsingAttempt = attempt
+        progress = ParsingProgress(imageCount: draft.images.references.count)
         model.showRecognitionProgress()
+        showingProgress = true
         recognition = Task { @MainActor in
             do {
-                let images = try draft.images.references.map { ($0, try model.image($0)) }
-                let sources = try await recognizer.recognize(images)
-                guard !Task.isCancelled, model.draft?.version == draft.version, model.screen == .parsing else { return }
+                let sources: [WorkoutSource]
+                if let cached { sources = cached } else {
+                    recognizedSources = nil; recognizedVersion = nil
+                    let images = try draft.images.references.map { ($0, try model.image($0)) }
+                    sources = try await recognizer.recognize(images) { count in
+                        await MainActor.run {
+                            guard parsingAttempt == attempt, model.draft?.version == draft.version else { return }
+                            progress.recognized(count)
+                        }
+                    }
+                }
+                guard !Task.isCancelled, parsingAttempt == attempt,
+                      model.draft?.version == draft.version, model.screen == .parsing else { return }
+                recognizedSources = sources; recognizedVersion = draft.version
+                progress.beginAI(at: Date())
                 try model.parse(sources: sources)
+                // 同步返回的网关失败也必须呈现，不能只依赖下一帧的 onChange。
+                if let failure = model.failure { progress.receiveFailure(failure) }
             } catch {
-                if !Task.isCancelled { model.reportRecognitionFailure() }
+                guard !Task.isCancelled, parsingAttempt == attempt else { return }
+                if progress.state(.recognition) == .completed {
+                    progress.fail(.organizing, reason: "未能开始整理，请重试。")
+                } else {
+                    model.reportRecognitionFailure()
+                    progress.fail(.recognition, reason: model.failure ?? "未能识别图片文字")
+                }
             }
         }
     }
-    private func stopRecognition() { recognition?.cancel(); recognition = nil }
+    private func stopRecognition() {
+        recognition?.cancel(); recognition = nil
+        completionDelay?.cancel(); completionDelay = nil
+        parsingAttempt = nil; showingProgress = false
+    }
     private func openCamera() {
         guard UIImagePickerController.isSourceTypeAvailable(.camera) else { message = "此设备无法使用相机，可从相册选择或手动填写。"; return }
         if AVCaptureDevice.authorizationStatus(for: .video) == .authorized { camera = true }

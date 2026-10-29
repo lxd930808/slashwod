@@ -3,4 +3,7 @@
 // 模型名称可在这里修改；重新 Build 后生效，三个 AI 用途共用。
 SLASHWOD_BAILIAN_MODEL = qwen3.8-max
 SLASHWOD_BAILIAN_API_KEY = LOCAL_ONLY_REPLACE_ME
+// 053 仅课表解析和动作关联试验；其余用途仍为百炼。
+SLASHWOD_PARSE_PROVIDER = bailian
+SLASHWOD_OPENROUTER_API_KEY = LOCAL_ONLY_REPLACE_ME
 #include? "Secrets.xcconfig"

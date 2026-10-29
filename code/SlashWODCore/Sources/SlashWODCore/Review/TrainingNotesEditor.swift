@@ -5,6 +5,8 @@ import Combine
 @MainActor public protocol TrainingReviewRepository: TrainingRepository {
     @discardableResult func saveNotes(_ notes: TrainingNotes, for id: SessionID,
                                       expecting: TrainingNotes) throws -> TrainingRecord
+    @discardableResult func saveStrengthLog(_ log: StrengthLog?, for id: SessionID,
+                                           expecting: StrengthLog?) throws -> TrainingRecord
     func saveConfirmedAbilities(_ profile: AbilityProfile, expecting: AbilityProfile) throws
 }
 

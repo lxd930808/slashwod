@@ -1,0 +1,7 @@
+{
+  "version": "2.0.0",
+  "段标题": ["WOD", "力量", "力量与技巧", "技巧", "辅助训练", "辅助", "素质练习", "素质", "ACCESSORIES", "strength", "skill", "conditioning", "metcon", "测试"],
+  "训练格式": ["AMRAP", "EMOM", "计时完成"],
+  "段结尾": ["时间上限", "关门时间", "限时", "time cap", "TC:"],
+  "修饰词": ["EVERY", "窗口内", "时限内", "min window", "mins window"]
+}

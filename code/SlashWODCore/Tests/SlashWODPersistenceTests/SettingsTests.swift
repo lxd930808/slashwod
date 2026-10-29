@@ -65,6 +65,22 @@ import SlashWODSyncTestSupport
 }
 
 @MainActor @Suite("T18 设置、独立同意与个人资料") struct SettingsTests {
+    @Test("051 切换重量显示单位不改变冻结课表或刷新建议")
+    func frozenPlanSurvivesPreferenceChanges() throws {
+        let r = try SettingsRig()
+        let recommendations = RecommendationSet(items: [], insufficient: [], freshness: .current,
+            generation: .completed, partTexts: PartAdviceTexts(strengthAndSkill: "虚构建议 50 lb"))
+        let plan = try ConfirmedPlan(id: PlanID(UUID()), version: r.input.version, enteredOn: PFixture.day,
+            content: r.input.content.freezingWeightUnit(.lb), watchSync: .notRequested, recommendations: recommendations)
+        r.advice.restore(plan, subjects: r.input.subjects)
+        try r.repo.savePreparation(.init(draft: nil, pendingPlan: plan), retiredPlans: [])
+        for unit in [WeightUnit.kg, .lb, .kg] {
+            try r.settings.setWeightUnit(unit)
+            #expect(r.repo.snapshot().contents.preparation.pendingPlan == plan)
+            #expect(r.advice.pendingPlan == plan)
+            #expect(r.fake.sentCount == 0)
+        }
+    }
     @Test("关闭任一授权保留其他用途状态和各自请求行为", arguments: AIConsentPurpose.allCases, Array(0..<32))
     func independentSwitches(_ purpose: AIConsentPurpose, _ bits: Int) async throws {
         let original = AIConsent(courseParsing: bits & 1 != 0, abilityRecommendations: bits & 2 != 0,
@@ -293,6 +309,39 @@ import SlashWODSyncTestSupport
 
 @MainActor @Suite("T19 独立用途说明与资料保存")
 struct T19ConsentPersistenceTests {
+    @Test("052 同意与不同意都持久保存，其他用途不变", arguments: AIConsentPurpose.allCases, [false, true])
+    func bothConsentChoicesPersist(_ purpose: AIConsentPurpose, _ choice: Bool) throws {
+        let initial = purpose.setting(!choice, in: SettingsCoordinator.noConsent)
+        let r = try SettingsRig(consent: initial)
+        try r.settings.setConsent(purpose, to: choice)
+        let reopened = try SettingsCoordinator(repository: r.repo, receiptStore: r.receipt, service: .bailian,
+            advice: r.advice, recommendationRevocation: .discardInFlight, didChangeAdvice: {}, didImport: {})
+        #expect(purpose.value(in: reopened.consent) == choice)
+        #expect(!reopened.needsExplanation(purpose))
+        #expect(r.repo.snapshot().contents.aiConsent == reopened.consent)
+        for other in AIConsentPurpose.allCases where other != purpose {
+            #expect(other.value(in: reopened.consent) == other.value(in: initial))
+        }
+    }
+
+    @Test("052 两种选择保存失败保留原授权，可重试", arguments: AIConsentPurpose.allCases, [false, true])
+    func bothConsentChoicesFailWithoutApplying(_ purpose: AIConsentPurpose, _ choice: Bool) throws {
+        for failReceipt in [false, true] {
+            let initial = purpose.setting(!choice, in: SettingsCoordinator.noConsent)
+            let r = try SettingsRig(consent: initial)
+            let before = r.repo.snapshot().contents
+            let neededExplanation = r.settings.needsExplanation(purpose)
+            if failReceipt { r.receipt.writes = [.fail] } else { r.store.writes = [.fail] }
+            #expect(throws: (any Error).self) { try r.settings.setConsent(purpose, to: choice) }
+            #expect(r.settings.consent == initial)
+            #expect(r.repo.snapshot().contents == before)
+            #expect(r.settings.needsExplanation(purpose) == neededExplanation)
+            try r.settings.setConsent(purpose, to: choice)
+            #expect(purpose.value(in: r.settings.consent) == choice)
+            #expect(!r.settings.needsExplanation(purpose))
+        }
+    }
+
     @Test("D01 四项开启互不影响，拒绝也记住同服务已选择，重启不重复询问")
     func allFourChoicesAreIndependentAndRemembered() throws {
         for purpose in AIConsentPurpose.allCases {

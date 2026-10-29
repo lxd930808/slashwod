@@ -1,0 +1,1200 @@
+{
+  "referenceSHA256": "9210be8aceb09a77c1e3ee0abef5444471b5d0940b671c375e0f5026b67ab28c",
+  "provenance": "只执行参考 segments_rule2 与 TITLE/FORMAT/END；仅虚构输入。归一化样例先使用 referenceLines 再交参考函数。",
+  "cases": [
+    {
+      "id": "title-0",
+      "lines": [
+        "前蹲3次",
+        "WOD",
+        "划船200米"
+      ],
+      "referenceLines": [
+        "前蹲3次",
+        "wod",
+        "划船200米"
+      ],
+      "expected": [
+        [
+          0
+        ],
+        [
+          1,
+          2
+        ]
+      ],
+      "note": ""
+    },
+    {
+      "id": "title-1",
+      "lines": [
+        "前蹲3次",
+        "WOD 2:",
+        "划船200米"
+      ],
+      "referenceLines": [
+        "前蹲3次",
+        "wod 2:",
+        "划船200米"
+      ],
+      "expected": [
+        [
+          0
+        ],
+        [
+          1,
+          2
+        ]
+      ],
+      "note": ""
+    },
+    {
+      "id": "title-2",
+      "lines": [
+        "前蹲3次",
+        "力量",
+        "划船200米"
+      ],
+      "referenceLines": [
+        "前蹲3次",
+        "力量",
+        "划船200米"
+      ],
+      "expected": [
+        [
+          0
+        ],
+        [
+          1,
+          2
+        ]
+      ],
+      "note": ""
+    },
+    {
+      "id": "title-3",
+      "lines": [
+        "前蹲3次",
+        "力量与技巧：",
+        "划船200米"
+      ],
+      "referenceLines": [
+        "前蹲3次",
+        "力量与技巧:",
+        "划船200米"
+      ],
+      "expected": [
+        [
+          0
+        ],
+        [
+          1,
+          2
+        ]
+      ],
+      "note": ""
+    },
+    {
+      "id": "title-4",
+      "lines": [
+        "前蹲3次",
+        "技巧",
+        "划船200米"
+      ],
+      "referenceLines": [
+        "前蹲3次",
+        "技巧",
+        "划船200米"
+      ],
+      "expected": [
+        [
+          0
+        ],
+        [
+          1,
+          2
+        ]
+      ],
+      "note": ""
+    },
+    {
+      "id": "title-5",
+      "lines": [
+        "前蹲3次",
+        "辅助训练",
+        "划船200米"
+      ],
+      "referenceLines": [
+        "前蹲3次",
+        "辅助训练",
+        "划船200米"
+      ],
+      "expected": [
+        [
+          0
+        ],
+        [
+          1,
+          2
+        ]
+      ],
+      "note": ""
+    },
+    {
+      "id": "title-6",
+      "lines": [
+        "前蹲3次",
+        "辅助",
+        "划船200米"
+      ],
+      "referenceLines": [
+        "前蹲3次",
+        "辅助",
+        "划船200米"
+      ],
+      "expected": [
+        [
+          0
+        ],
+        [
+          1,
+          2
+        ]
+      ],
+      "note": ""
+    },
+    {
+      "id": "title-7",
+      "lines": [
+        "前蹲3次",
+        "素质练习",
+        "划船200米"
+      ],
+      "referenceLines": [
+        "前蹲3次",
+        "素质练习",
+        "划船200米"
+      ],
+      "expected": [
+        [
+          0
+        ],
+        [
+          1,
+          2
+        ]
+      ],
+      "note": ""
+    },
+    {
+      "id": "title-8",
+      "lines": [
+        "前蹲3次",
+        "素质",
+        "划船200米"
+      ],
+      "referenceLines": [
+        "前蹲3次",
+        "素质",
+        "划船200米"
+      ],
+      "expected": [
+        [
+          0
+        ],
+        [
+          1,
+          2
+        ]
+      ],
+      "note": ""
+    },
+    {
+      "id": "title-9",
+      "lines": [
+        "前蹲3次",
+        "ACCESSORIES",
+        "划船200米"
+      ],
+      "referenceLines": [
+        "前蹲3次",
+        "accessories",
+        "划船200米"
+      ],
+      "expected": [
+        [
+          0
+        ],
+        [
+          1,
+          2
+        ]
+      ],
+      "note": ""
+    },
+    {
+      "id": "title-10",
+      "lines": [
+        "前蹲3次",
+        "strength",
+        "划船200米"
+      ],
+      "referenceLines": [
+        "前蹲3次",
+        "strength",
+        "划船200米"
+      ],
+      "expected": [
+        [
+          0
+        ],
+        [
+          1,
+          2
+        ]
+      ],
+      "note": ""
+    },
+    {
+      "id": "title-11",
+      "lines": [
+        "前蹲3次",
+        "skill",
+        "划船200米"
+      ],
+      "referenceLines": [
+        "前蹲3次",
+        "skill",
+        "划船200米"
+      ],
+      "expected": [
+        [
+          0
+        ],
+        [
+          1,
+          2
+        ]
+      ],
+      "note": ""
+    },
+    {
+      "id": "title-12",
+      "lines": [
+        "前蹲3次",
+        "conditioning",
+        "划船200米"
+      ],
+      "referenceLines": [
+        "前蹲3次",
+        "conditioning",
+        "划船200米"
+      ],
+      "expected": [
+        [
+          0
+        ],
+        [
+          1,
+          2
+        ]
+      ],
+      "note": ""
+    },
+    {
+      "id": "title-13",
+      "lines": [
+        "前蹲3次",
+        "metcon",
+        "划船200米"
+      ],
+      "referenceLines": [
+        "前蹲3次",
+        "metcon",
+        "划船200米"
+      ],
+      "expected": [
+        [
+          0
+        ],
+        [
+          1,
+          2
+        ]
+      ],
+      "note": ""
+    },
+    {
+      "id": "title-14",
+      "lines": [
+        "前蹲3次",
+        "测试",
+        "划船200米"
+      ],
+      "referenceLines": [
+        "前蹲3次",
+        "测试",
+        "划船200米"
+      ],
+      "expected": [
+        [
+          0
+        ],
+        [
+          1,
+          2
+        ]
+      ],
+      "note": ""
+    },
+    {
+      "id": "format-0",
+      "lines": [
+        "前蹲3次",
+        "AMRAP 7",
+        "划船200米"
+      ],
+      "referenceLines": [
+        "前蹲3次",
+        "amrap 7",
+        "划船200米"
+      ],
+      "expected": [
+        [
+          0
+        ],
+        [
+          1,
+          2
+        ]
+      ],
+      "note": ""
+    },
+    {
+      "id": "format-1",
+      "lines": [
+        "前蹲3次",
+        "训练 EMOM 9",
+        "划船200米"
+      ],
+      "referenceLines": [
+        "前蹲3次",
+        "训练 emom 9",
+        "划船200米"
+      ],
+      "expected": [
+        [
+          0
+        ],
+        [
+          1,
+          2
+        ]
+      ],
+      "note": ""
+    },
+    {
+      "id": "format-2",
+      "lines": [
+        "前蹲3次",
+        "计时完成",
+        "划船200米"
+      ],
+      "referenceLines": [
+        "前蹲3次",
+        "计时完成",
+        "划船200米"
+      ],
+      "expected": [
+        [
+          0
+        ],
+        [
+          1,
+          2
+        ]
+      ],
+      "note": ""
+    },
+    {
+      "id": "format-3",
+      "lines": [
+        "前蹲3次",
+        "3轮",
+        "划船200米"
+      ],
+      "referenceLines": [
+        "前蹲3次",
+        "3轮",
+        "划船200米"
+      ],
+      "expected": [
+        [
+          0
+        ],
+        [
+          1,
+          2
+        ]
+      ],
+      "note": ""
+    },
+    {
+      "id": "format-4",
+      "lines": [
+        "前蹲3次",
+        "3 轮完成",
+        "划船200米"
+      ],
+      "referenceLines": [
+        "前蹲3次",
+        "3 轮完成",
+        "划船200米"
+      ],
+      "expected": [
+        [
+          0
+        ],
+        [
+          1,
+          2
+        ]
+      ],
+      "note": ""
+    },
+    {
+      "id": "format-5",
+      "lines": [
+        "前蹲3次",
+        "1 round",
+        "划船200米"
+      ],
+      "referenceLines": [
+        "前蹲3次",
+        "1 round",
+        "划船200米"
+      ],
+      "expected": [
+        [
+          0
+        ],
+        [
+          1,
+          2
+        ]
+      ],
+      "note": ""
+    },
+    {
+      "id": "format-6",
+      "lines": [
+        "前蹲3次",
+        "4 rounds",
+        "划船200米"
+      ],
+      "referenceLines": [
+        "前蹲3次",
+        "4 rounds",
+        "划船200米"
+      ],
+      "expected": [
+        [
+          0
+        ],
+        [
+          1,
+          2
+        ]
+      ],
+      "note": ""
+    },
+    {
+      "id": "format-7",
+      "lines": [
+        "前蹲3次",
+        "5 rounas tor time",
+        "划船200米"
+      ],
+      "referenceLines": [
+        "前蹲3次",
+        "5 rounas tor time",
+        "划船200米"
+      ],
+      "expected": [
+        [
+          0
+        ],
+        [
+          1,
+          2
+        ]
+      ],
+      "note": ""
+    },
+    {
+      "id": "format-8",
+      "lines": [
+        "前蹲3次",
+        "2 rouna",
+        "划船200米"
+      ],
+      "referenceLines": [
+        "前蹲3次",
+        "2 rouna",
+        "划船200米"
+      ],
+      "expected": [
+        [
+          0
+        ],
+        [
+          1,
+          2
+        ]
+      ],
+      "note": ""
+    },
+    {
+      "id": "format-9",
+      "lines": [
+        "前蹲3次",
+        "6分钟循环",
+        "划船200米"
+      ],
+      "referenceLines": [
+        "前蹲3次",
+        "6分钟循环",
+        "划船200米"
+      ],
+      "expected": [
+        [
+          0
+        ],
+        [
+          1,
+          2
+        ]
+      ],
+      "note": ""
+    },
+    {
+      "id": "format-10",
+      "lines": [
+        "前蹲3次",
+        "21-15-9",
+        "划船200米"
+      ],
+      "referenceLines": [
+        "前蹲3次",
+        "21-15-9",
+        "划船200米"
+      ],
+      "expected": [
+        [
+          0
+        ],
+        [
+          1,
+          2
+        ]
+      ],
+      "note": ""
+    },
+    {
+      "id": "format-11",
+      "lines": [
+        "前蹲3次",
+        "15 - 12 - 9 - 6",
+        "划船200米"
+      ],
+      "referenceLines": [
+        "前蹲3次",
+        "15 - 12 - 9 - 6",
+        "划船200米"
+      ],
+      "expected": [
+        [
+          0
+        ],
+        [
+          1,
+          2
+        ]
+      ],
+      "note": ""
+    },
+    {
+      "id": "format-12",
+      "lines": [
+        "前蹲3次",
+        "4组",
+        "划船200米"
+      ],
+      "referenceLines": [
+        "前蹲3次",
+        "4组",
+        "划船200米"
+      ],
+      "expected": [
+        [
+          0
+        ],
+        [
+          1,
+          2
+        ]
+      ],
+      "note": ""
+    },
+    {
+      "id": "format-13",
+      "lines": [
+        "前蹲3次",
+        "4 組：每组3次",
+        "划船200米"
+      ],
+      "referenceLines": [
+        "前蹲3次",
+        "4 組:每组3次",
+        "划船200米"
+      ],
+      "expected": [
+        [
+          0
+        ],
+        [
+          1,
+          2
+        ]
+      ],
+      "note": ""
+    },
+    {
+      "id": "format-14",
+      "lines": [
+        "前蹲3次",
+        "5组, 每组4次",
+        "划船200米"
+      ],
+      "referenceLines": [
+        "前蹲3次",
+        "5组, 每组4次",
+        "划船200米"
+      ],
+      "expected": [
+        [
+          0
+        ],
+        [
+          1,
+          2
+        ]
+      ],
+      "note": ""
+    },
+    {
+      "id": "format-15",
+      "lines": [
+        "前蹲3次",
+        "3组，休息60秒",
+        "划船200米"
+      ],
+      "referenceLines": [
+        "前蹲3次",
+        "3组,休息60秒",
+        "划船200米"
+      ],
+      "expected": [
+        [
+          0
+        ],
+        [
+          1,
+          2
+        ]
+      ],
+      "note": ""
+    },
+    {
+      "id": "format-16",
+      "lines": [
+        "前蹲3次",
+        "For Time",
+        "划船200米"
+      ],
+      "referenceLines": [
+        "前蹲3次",
+        "for time",
+        "划船200米"
+      ],
+      "expected": [
+        [
+          0
+        ],
+        [
+          1,
+          2
+        ]
+      ],
+      "note": ""
+    },
+    {
+      "id": "format-17",
+      "lines": [
+        "前蹲3次",
+        "f0r t1me",
+        "划船200米"
+      ],
+      "referenceLines": [
+        "前蹲3次",
+        "f0r t1me",
+        "划船200米"
+      ],
+      "expected": [
+        [
+          0
+        ],
+        [
+          1,
+          2
+        ]
+      ],
+      "note": ""
+    },
+    {
+      "id": "format-18",
+      "lines": [
+        "前蹲3次",
+        "t0r tlme",
+        "划船200米"
+      ],
+      "referenceLines": [
+        "前蹲3次",
+        "t0r tlme",
+        "划船200米"
+      ],
+      "expected": [
+        [
+          0
+        ],
+        [
+          1,
+          2
+        ]
+      ],
+      "note": ""
+    },
+    {
+      "id": "end-0",
+      "lines": [
+        "AMRAP 8",
+        "划船200米",
+        "时间上限12分钟",
+        "平板支撑30秒",
+        "休息30秒"
+      ],
+      "referenceLines": [
+        "amrap 8",
+        "划船200米",
+        "时间上限12分钟",
+        "平板支撑30秒",
+        "休息30秒"
+      ],
+      "expected": [
+        [
+          0,
+          1,
+          2
+        ],
+        [
+          3,
+          4
+        ]
+      ],
+      "note": ""
+    },
+    {
+      "id": "end-1",
+      "lines": [
+        "AMRAP 8",
+        "划船200米",
+        "关门时间 9分钟",
+        "平板支撑30秒",
+        "休息30秒"
+      ],
+      "referenceLines": [
+        "amrap 8",
+        "划船200米",
+        "关门时间 9分钟",
+        "平板支撑30秒",
+        "休息30秒"
+      ],
+      "expected": [
+        [
+          0,
+          1,
+          2
+        ],
+        [
+          3,
+          4
+        ]
+      ],
+      "note": ""
+    },
+    {
+      "id": "end-2",
+      "lines": [
+        "AMRAP 8",
+        "划船200米",
+        "限时10分钟",
+        "平板支撑30秒",
+        "休息30秒"
+      ],
+      "referenceLines": [
+        "amrap 8",
+        "划船200米",
+        "限时10分钟",
+        "平板支撑30秒",
+        "休息30秒"
+      ],
+      "expected": [
+        [
+          0,
+          1,
+          2
+        ],
+        [
+          3,
+          4
+        ]
+      ],
+      "note": ""
+    },
+    {
+      "id": "end-3",
+      "lines": [
+        "AMRAP 8",
+        "划船200米",
+        "TimeCap 8",
+        "平板支撑30秒",
+        "休息30秒"
+      ],
+      "referenceLines": [
+        "amrap 8",
+        "划船200米",
+        "timecap 8",
+        "平板支撑30秒",
+        "休息30秒"
+      ],
+      "expected": [
+        [
+          0,
+          1,
+          2
+        ],
+        [
+          3,
+          4
+        ]
+      ],
+      "note": ""
+    },
+    {
+      "id": "end-4",
+      "lines": [
+        "AMRAP 8",
+        "划船200米",
+        "TIME CAP 7",
+        "平板支撑30秒",
+        "休息30秒"
+      ],
+      "referenceLines": [
+        "amrap 8",
+        "划船200米",
+        "time cap 7",
+        "平板支撑30秒",
+        "休息30秒"
+      ],
+      "expected": [
+        [
+          0,
+          1,
+          2
+        ],
+        [
+          3,
+          4
+        ]
+      ],
+      "note": ""
+    },
+    {
+      "id": "end-5",
+      "lines": [
+        "AMRAP 8",
+        "划船200米",
+        "TC: 6",
+        "平板支撑30秒",
+        "休息30秒"
+      ],
+      "referenceLines": [
+        "amrap 8",
+        "划船200米",
+        "tc: 6",
+        "平板支撑30秒",
+        "休息30秒"
+      ],
+      "expected": [
+        [
+          0,
+          1,
+          2
+        ],
+        [
+          3,
+          4
+        ]
+      ],
+      "note": ""
+    },
+    {
+      "id": "modifiers",
+      "lines": [
+        "力量",
+        "前蹲3次",
+        "EVERY 2 MINS",
+        "15分钟窗口内",
+        "时限内完成",
+        "10 min window",
+        "12 mins window",
+        "后蹲3次"
+      ],
+      "referenceLines": [
+        "力量",
+        "前蹲3次",
+        "every 2 mins",
+        "15分钟窗口内",
+        "时限内完成",
+        "10 min window",
+        "12 mins window",
+        "后蹲3次"
+      ],
+      "expected": [
+        [
+          0,
+          1,
+          2,
+          3,
+          4,
+          5,
+          6,
+          7
+        ]
+      ],
+      "note": ""
+    },
+    {
+      "id": "negative-structures",
+      "lines": [
+        "前蹲3次",
+        "5组每组3次",
+        "21-15",
+        "3 roundstone",
+        "WOD 的说明",
+        "技能：前蹲",
+        "热身"
+      ],
+      "referenceLines": [
+        "前蹲3次",
+        "5组每组3次",
+        "21-15",
+        "3 roundstone",
+        "wod 的说明",
+        "技能:前蹲",
+        "热身"
+      ],
+      "expected": [
+        [
+          0,
+          1,
+          2,
+          3,
+          4,
+          5,
+          6
+        ]
+      ],
+      "note": ""
+    },
+    {
+      "id": "consecutive-starts",
+      "lines": [
+        "前蹲3次",
+        "WOD 1",
+        "EMOM 12",
+        "3轮",
+        "21-15-9",
+        "波比跳",
+        "力量",
+        "技巧",
+        "硬拉3次"
+      ],
+      "referenceLines": [
+        "前蹲3次",
+        "wod 1",
+        "emom 12",
+        "3轮",
+        "21-15-9",
+        "波比跳",
+        "力量",
+        "技巧",
+        "硬拉3次"
+      ],
+      "expected": [
+        [
+          0
+        ],
+        [
+          1,
+          2,
+          3,
+          4,
+          5
+        ],
+        [
+          6,
+          7,
+          8
+        ]
+      ],
+      "note": ""
+    },
+    {
+      "id": "end-and-consecutive-start",
+      "lines": [
+        "AMRAP 8",
+        "波比跳",
+        "TC: 8",
+        "WOD",
+        "EMOM 6",
+        "划船200米"
+      ],
+      "referenceLines": [
+        "amrap 8",
+        "波比跳",
+        "tc: 8",
+        "wod",
+        "emom 6",
+        "划船200米"
+      ],
+      "expected": [
+        [
+          0,
+          1,
+          2
+        ],
+        [
+          3,
+          4,
+          5
+        ]
+      ],
+      "note": ""
+    },
+    {
+      "id": "start-is-also-end",
+      "lines": [
+        "前蹲3次",
+        "AMRAP 8 限时8分钟",
+        "波比跳",
+        "划船200米"
+      ],
+      "referenceLines": [
+        "前蹲3次",
+        "amrap 8 限时8分钟",
+        "波比跳",
+        "划船200米"
+      ],
+      "expected": [
+        [
+          0
+        ],
+        [
+          1,
+          2,
+          3
+        ]
+      ],
+      "note": "记录参考行为：上一行已是段开头，结束信号不在紧接行重复切段。"
+    },
+    {
+      "id": "normalization",
+      "lines": [
+        "前蹲3次",
+        "  ＷＯＤ　２ ：  ",
+        "ＥＭＯＭ　８",
+        "波比跳",
+        "ＴＣ ： ８",
+        "平板支撑30秒"
+      ],
+      "referenceLines": [
+        "前蹲3次",
+        "wod 2 :",
+        "emom 8",
+        "波比跳",
+        "tc : 8",
+        "平板支撑30秒"
+      ],
+      "expected": [
+        [
+          0
+        ],
+        [
+          1,
+          2,
+          3,
+          4
+        ],
+        [
+          5
+        ]
+      ],
+      "note": ""
+    },
+    {
+      "id": "unheaded-english-wod-current-behavior",
+      "lines": [
+        "测试 1RM",
+        "Back Squat",
+        "Find a heavy single",
+        "10 Burpees",
+        "200 m Run"
+      ],
+      "referenceLines": [
+        "测试 1rm",
+        "back squat",
+        "find a heavy single",
+        "10 burpees",
+        "200 m run"
+      ],
+      "expected": [
+        [
+          0,
+          1,
+          2,
+          3,
+          4
+        ]
+      ],
+      "note": "记录现状：英文 WOD 没有开头行时并入前一力量段；不能为通过测试改变 v2 规则。"
+    },
+    {
+      "id": "empty",
+      "lines": [],
+      "referenceLines": [],
+      "expected": [],
+      "note": ""
+    }
+  ]
+}

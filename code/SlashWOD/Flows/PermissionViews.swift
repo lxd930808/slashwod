@@ -33,16 +33,26 @@ struct SystemSettingsLink: View {
 struct HealthPermissionHelpView: View {
     var body: some View {
         ReviewPage {
-            Text("训练记录由 Apple Watch 完成。").font(.headline)
-            Text("首次开练前，请在 Watch 继续系统健康授权：保存本 App 的训练；读取训练中的心率与活动能量，用于展示和复盘。")
-            ReviewNotice("没有必要的健康授权时不能开始记录；仍可准备课表和维护能力。")
+            Text("训练由 Apple Watch 记录").font(.headline)
+            Text("开始训练前需要以下健康授权").font(.subheadline)
             ReviewCard {
-                Text("已拒绝或撤回时").font(.headline)
-                Text("请到系统设置 → 健康 → 数据访问与设备 → SlashWOD 检查权限，也请检查 Watch 上的健康权限。入口名称以系统版本为准。")
-                SystemSettingsLink()
+                permission("保存训练", reason: "记录到 Apple「健康」")
+                Divider()
+                permission("读取心率", reason: "训练中显示，训练后复盘")
+                Divider()
+                permission("读取活动能量", reason: "训练中显示，训练后复盘")
             }
-            Text("返回 App 后会重新核对可检测的写权限，不会自动开练。心率暂无数据不能证明读权限被拒。")
-        }.navigationTitle("开练前的健康权限")
+            ReviewNotice("缺少授权时不能开始训练，但可以准备课表、维护能力。")
+            SystemSettingsLink().buttonStyle(DesignButtonStyle())
+            Text("健康 → 数据访问与设备 → SlashWOD").font(.footnote)
+            Text("Watch 上也需要允许").font(.footnote)
+        }.navigationTitle("健康权限")
+    }
+    private func permission(_ title: String, reason: String) -> some View {
+        VStack(alignment: .leading, spacing: 4) {
+            Text(title).font(.headline)
+            Text(reason).font(.subheadline).foregroundStyle(.secondary)
+        }
     }
 }
 
@@ -56,7 +66,6 @@ struct CameraPermissionView: View {
         NavigationStack {
             ReviewPage {
                 Text("相机只在拍照时使用").font(.headline)
-                Text("首次拍照由系统请求相机权限。选定照片是否用于 AI，是另一项独立选择。")
                 if status == .notDetermined {
                     Button("继续到系统相机授权") {
                         requesting = true
@@ -70,10 +79,9 @@ struct CameraPermissionView: View {
                     Button("继续拍照") { dismiss(); authorized() }
                 } else {
                     ReviewNotice(status == .restricted ? "相机访问受系统限制，可改用相册或手动录入。" : "请到系统设置中允许 SlashWOD 使用相机。")
-                    Text("设置 → App → SlashWOD → 相机。入口以系统版本为准。")
+                    Text("设置 → App → SlashWOD → 相机").font(.footnote)
                     SystemSettingsLink()
                 }
-                Text("相册只选择你指定的照片，不在首启请求全相册访问。")
                 Button("改用相册或手动录入") { dismiss() }
             }.navigationTitle("拍下今天的课表")
         }

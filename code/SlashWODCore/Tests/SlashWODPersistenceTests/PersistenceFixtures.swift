@@ -29,9 +29,10 @@ enum PFixture {
         displayPreferences: DisplayPreferences(weightUnit: .kg))
 
     static func record(id: SessionID = id, status: LocalSaveStatus = .notSaved,
-                       conclusion: TrainingConclusion = .ended(at: end, health: .retryPending(.unknown))) throws -> TrainingRecord {
+                       conclusion: TrainingConclusion = .ended(at: end, health: .retryPending(.unknown)),
+                       rounds: [TrainingRound]? = nil, part: TrainingPart = .wod) throws -> TrainingRecord {
         try TrainingRecord(id: id, startedAt: start, conclusion: conclusion,
-            segments: [TimedSegment(part: .wod, interval: RecordedInterval(start: start, end: conclusion.recordedThrough))],
+            segments: [TimedSegment(part: part, interval: RecordedInterval(start: start, end: conclusion.recordedThrough))],
             pauses: [ActivePause(interval: RecordedInterval(start: start.addingTimeInterval(20), end: start.addingTimeInterval(50)))],
             heartRate: HeartRateSeries(samples: [HeartRateSample(timestamp: start, beatsPerMinute: 120)],
                 gaps: [HeartRateGap(interval: RecordedInterval(start: start.addingTimeInterval(50), end: start.addingTimeInterval(60)))]),
@@ -39,7 +40,7 @@ enum PFixture {
             startSnapshot: TrainingStartSnapshot(planID: planID, planVersion: version, enteredOn: day,
                                                  content: content, recommendations: recommendation),
             notes: TrainingNotes(strengthAndSkill: nil, wod: "虚构补记", conditioning: nil),
-            localSave: status, phoneSync: .notRequested)
+            localSave: status, phoneSync: .notRequested, rounds: rounds)
     }
 
     @MainActor static func repository(_ store: any PersistenceDocumentStore) throws -> LocalTrainingRepository {

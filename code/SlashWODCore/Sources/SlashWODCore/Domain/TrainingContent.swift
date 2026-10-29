@@ -10,10 +10,34 @@ public enum CourseUnitStatus: String, Codable, Sendable {
 public struct TrainingSection: Codable, Equatable, Sendable {
     public let text: String
     public let unitStatus: CourseUnitStatus
+    /// nil 表示旧数据未记录确认时偏好，不能用当前设置追溯解释。
+    public let defaultWeightUnit: WeightUnit?
+    public var needsUnitClarification: Bool { defaultWeightUnit == nil && unitStatus == .unspecified }
 
-    public init(text: String, unitStatus: CourseUnitStatus) {
+    public init(text: String, unitStatus: CourseUnitStatus, defaultWeightUnit: WeightUnit? = nil) {
         self.text = text
         self.unitStatus = unitStatus
+        self.defaultWeightUnit = defaultWeightUnit
+    }
+    /// 只匹配数字紧邻的重量单位；段落中的其他单位不传播到无单位数字。
+    public static func explicitWeightUnit(in value: String) -> WeightUnit? {
+        let pattern = #"(?i)[0-9０-９]+(?:[.．][0-9０-９]+)?\s*(kg|kgs|公斤|千克|lb|lbs|磅)(?![a-z])"#
+        guard let regex = try? NSRegularExpression(pattern: pattern),
+              let match = regex.firstMatch(in: value, range: NSRange(value.startIndex..., in: value)),
+              let range = Range(match.range(at: 1), in: value) else { return nil }
+        return ["lb", "lbs", "磅"].contains(value[range].lowercased()) ? .lb : .kg
+    }
+    /// 调用方传入单个重量操作数，不能传整段来为其他数字传播单位。
+    public func weightUnit(forWeightText value: String) -> WeightUnit? {
+        Self.explicitWeightUnit(in: value) ?? defaultWeightUnit
+    }
+    /// 新课表的默认单位已在核对页说明，各端不再逐段提示；只有旧数据保留“单位未明确”。
+    public var weightUnitNote: String? { needsUnitClarification ? "单位未明确" : nil }
+    public static func textUnitStatus(_ text: String) -> CourseUnitStatus {
+        explicitWeightUnit(in: text) == nil ? .notApplicable : .explicitInText
+    }
+    public func frozen(defaultUnit: WeightUnit) -> TrainingSection {
+        TrainingSection(text: text, unitStatus: Self.textUnitStatus(text), defaultWeightUnit: defaultUnit)
     }
 }
 
@@ -26,6 +50,16 @@ public struct TrainingContent: Codable, Equatable, Sendable {
         self.strengthAndSkill = strengthAndSkill
         self.wod = wod
         self.conditioning = conditioning
+    }
+    public func freezingWeightUnit(_ unit: WeightUnit) -> TrainingContent {
+        TrainingContent(strengthAndSkill: strengthAndSkill.frozen(defaultUnit: unit),
+            wod: wod.frozen(defaultUnit: unit), conditioning: conditioning.frozen(defaultUnit: unit))
+    }
+    public func normalizingUnitStatus() -> TrainingContent {
+        func section(_ value: TrainingSection) -> TrainingSection {
+            TrainingSection(text: value.text, unitStatus: TrainingSection.textUnitStatus(value.text))
+        }
+        return TrainingContent(strengthAndSkill: section(strengthAndSkill), wod: section(wod), conditioning: section(conditioning))
     }
     public subscript(part: TrainingPart) -> TrainingSection {
         switch part {
@@ -57,6 +91,7 @@ public enum ConfirmationStatus: String, Codable, Sendable { case draft, confirme
 public enum PlanSyncStatus: Codable, Equatable, Sendable {
     case notRequested
     case awaitingAcknowledgement(MessageID)
+    case backgroundPending(MessageID)
     case acknowledged(version: PlanVersionID)
     case failed(OperationFailure)
 }

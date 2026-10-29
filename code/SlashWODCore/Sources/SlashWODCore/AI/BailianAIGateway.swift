@@ -103,6 +103,12 @@ final class AIHTTPRedirectBlocker: NSObject, URLSessionTaskDelegate, Sendable {
         catch { throw AIGatewayFailure.missingConfiguration }
         return try await complete(messages)
     }
+    func parseStrengthLog(_ request: StrengthLogParseRequest) async throws -> Data {
+        let messages: PromptMessages
+        do { messages = try prompts.messages(for: request) }
+        catch { throw AIGatewayFailure.missingConfiguration }
+        return try await complete(messages)
+    }
     private struct Body: Encodable {
         struct Message: Encodable { let role: String; let content: String }
         struct Format: Encodable { let type = "json_object" }

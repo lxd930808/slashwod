@@ -10,6 +10,7 @@ public struct AbilityTextReviewView: View {
     private let enteredOn: CalendarDay
     private let fromNotes: Bool
     private let usedAI: Bool
+    private let omittedCount: Int
     private let save: (AbilityProfile) throws -> Void
     private let skip: () -> Void
     @State private var drafts: [AbilityTextDraft]
@@ -19,15 +20,15 @@ public struct AbilityTextReviewView: View {
     @Environment(\.colorScheme) private var scheme
 
     public init(sources: [AbilityTextSource], candidates: [AbilityTextCandidate], catalog: MovementCatalog,
-                original: AbilityProfile, enteredOn: CalendarDay, fromNotes: Bool = false, usedAI: Bool = false,
+                original: AbilityProfile, enteredOn: CalendarDay, fromNotes: Bool = false, usedAI: Bool = false, omittedCount: Int = 0,
                 save: @escaping (AbilityProfile) throws -> Void, skip: @escaping () -> Void) {
         self.sources = sources; self.catalog = catalog; self.original = original; self.enteredOn = enteredOn
-        self.usedAI = usedAI; self.fromNotes = fromNotes; self.save = save; self.skip = skip
-        _drafts = State(initialValue: candidates.map { candidate in
+        self.usedAI = usedAI; self.omittedCount = omittedCount; self.fromNotes = fromNotes; self.save = save; self.skip = skip
+        _drafts = State(initialValue: AbilityTextReview.resolvingCurrentConflicts(drafts: candidates.map { candidate in
             var draft = AbilityTextDraft(candidate: candidate)
             draft.selected = !fromNotes || (try? draft.review(catalog: catalog, enteredOn: enteredOn)) != nil
             return draft
-        })
+        }, catalog: catalog, enteredOn: enteredOn))
     }
     private var selectedCount: Int { drafts.filter(\.selected).count }
     private var incompleteCount: Int {
@@ -42,6 +43,7 @@ public struct AbilityTextReviewView: View {
                 Text(fromNotes ? "本次选中的补记原文" : "你输入的描述").font(.caption.bold()).foregroundStyle(.secondary)
                 ForEach(sources, id: \.id) { Text("「\($0.text)」").font(.subheadline) }
             }
+            if omittedCount > 0 { ReviewNotice("另有 \(omittedCount) 项 AI 未能可靠识别，已略去，可在下方手动补充。") }
             if drafts.isEmpty { ReviewNotice("未提取到能力项目。可返回修改描述，或在下方手动补充。") }
             ForEach($drafts) { $draft in
                 candidateCard($draft)
@@ -54,6 +56,10 @@ public struct AbilityTextReviewView: View {
             Text(fromNotes ? "之后修改补记不会再改变能力档案；误录请到能力档案单独更正。" : "请逐项核对动作、单位和日期。普通完成记录不会标记为极限。")
                 .font(.caption).foregroundStyle(.secondary)
             if let failure { ReviewNotice(failure) }
+        }
+        .onChange(of: drafts) { _, value in
+            let resolved = AbilityTextReview.resolvingCurrentConflicts(drafts: value, catalog: catalog, enteredOn: enteredOn)
+            if resolved != value { drafts = resolved }
         }
         .navigationTitle(fromNotes ? "核对要更新的能力" : "核对识别结果")
         #if os(iOS)
@@ -121,7 +127,11 @@ public struct AbilityTextReviewView: View {
                 HStack {
                     Menu(draft.makeCurrent ? "设为当前能力" : "仅保存历史") {
                         Button("仅保存历史，保留当前能力") { binding.wrappedValue.makeCurrent = false }
-                        Button("同时设为当前能力") { binding.wrappedValue.makeCurrent = true }
+                        Button("同时设为当前能力") {
+                            binding.wrappedValue.makeCurrent = true
+                            drafts = AbilityTextReview.resolvingCurrentConflicts(drafts: drafts, catalog: catalog,
+                                enteredOn: enteredOn, preferredID: draft.id)
+                        }
                         Button("改选动作") { choosing = DraftRoute(id: draft.id) }
                     }
                     Spacer()
@@ -137,7 +147,7 @@ public struct AbilityTextReviewView: View {
         do {
             let profile = try AbilityTextReview.confirmedProfile(drafts: drafts, original: original, catalog: catalog, enteredOn: enteredOn)
             try save(profile)
-        } catch { failure = "未能写入。请核对指标；同一目标只能选一项当前能力。若档案已变化，请返回重新核对。当前输入仍保留。" }
+        } catch { failure = "未能写入。请核对指标。若档案已变化，请返回重新核对。当前输入仍保留。" }
     }
 }
 private struct DraftRoute: Identifiable { let id: UUID }
@@ -172,7 +182,7 @@ private struct AbilityInlineFields: View {
                         }.buttonStyle(.plain).accessibilityValue(fields.weightUnit == unit ? "已选择" : "未选择")
                     }
                 }
-                if fields.weightUnit == nil { Text("缺少单位不能保存，不会默认按公斤处理。").font(.caption).foregroundStyle(.secondary) }
+                if fields.weightUnit == nil { Text("请选择单位").font(.caption).foregroundStyle(SlashWODColor.attention.color(for: scheme)) }
             case .skill(let preset):
                 Picker("掌握情况", selection: Binding(get: { fields.mastery ?? .unknown }, set: { fields.mastery = $0 == .unknown ? nil : $0 })) {
                     Text("未知").tag(SkillMastery.unknown)
