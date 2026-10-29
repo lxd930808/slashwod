@@ -8,7 +8,7 @@
 
 ## 当前任务
 
-- [061：课表后台同步到 Watch](061-课表后台同步到Watch.md) — 待验收；手表 App 未打开时改用 applicationContext 后台投递，打开手表即可看到课表，回执经 transferUserInfo 回传并在手机落盘核对；Codex（astra）实现、Claude Code 复核，645 项测试及双端构建通过；TestFlight 构建 202610281301（版本 0.1.0）已上传，待真机验收。
+- [061：课表后台同步到 Watch](061-课表后台同步到Watch.md) — 验收通过（2026-10-29 真机，构建 202610281301）；手表 App 未打开时改用 applicationContext 后台投递，打开手表即可看到课表，回执经 transferUserInfo 回传并在手机落盘核对；Codex（astra）实现、Claude Code 复核，645 项测试及双端构建通过；TestFlight 构建 202610281301（版本 0.1.0）已上传。
 
 - [060：心率负荷（Edwards TRIMP）](060-心率负荷EdwardsTRIMP.md) — 验收通过（2026-10-28 真机，构建 202610280905）；Codex 开发、Claude Code review 通过，627 项测试及双端构建通过；TestFlight 构建 202610280905（版本 0.1.0）已上传，待真机验收。
 
