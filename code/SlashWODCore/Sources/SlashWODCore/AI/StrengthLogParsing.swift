@@ -67,8 +67,6 @@ public struct ParsedStrengthLogRow: Decodable, Sendable {
 }
 
 public enum StrengthLogParseValidator {
-    // One compilation per process, never per row or alias. Capture adjacent units only (051).
-    private static let number = try! NSRegularExpression(pattern: #"(?<![\d.+-])([0-9]+(?:\.[0-9]+)?)(?![\d.])\s*(kg|lbs?|公斤|千克|磅|%)?"#, options: .caseInsensitive)
     private struct Output: Decodable { let rows: [ParsedStrengthLogRow] }
     public static func validate(_ data: Data, request: StrengthLogParseRequest) throws -> [ParsedStrengthLogRow] {
         guard data.count <= 1_048_576,
@@ -80,6 +78,7 @@ public enum StrengthLogParseValidator {
         }
         let output = try decodeAI(Output.self, data: data)
         let allowed = Set(request.movements.map(\.id))
+        // The model normalizes prose and numerals; the user checks meaning in the editable draft.
         for row in output.rows {
             let text = row.source == .notes ? request.notes : request.course
             guard !row.quote.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty, text.contains(row.quote),
@@ -89,21 +88,6 @@ public enum StrengthLogParseValidator {
                   [row.repetitions, row.sets].compactMap({ $0 }).allSatisfy({ $0 > 0 && $0 <= 10000 }),
                   !(row.weight != nil && row.percent != nil), row.unit == nil || row.weight != nil else {
                 throw AIOutputError.invalid("strength values or source")
-            }
-            // Notes may change only counts; the course can supply the missing weight.
-            // Still require a literal input value with its own adjacent unit, never a converted value.
-            if let value = row.weight ?? row.percent {
-                let evidence = row.quote + (row.source == .notes ? "\n" + request.course : "")
-                let matches = number.matches(in: evidence, range: NSRange(evidence.startIndex..., in: evidence))
-                let found = matches.contains { match in
-                    guard let range = Range(match.range(at: 1), in: evidence), Decimal(string: String(evidence[range])) == value else { return false }
-                    let suffix = Range(match.range(at: 2), in: evidence).map { String(evidence[$0]).lowercased() } ?? ""
-                    if row.percent != nil { return suffix == "%" }
-                    if suffix == "%" { return false }
-                    let actual: WeightUnit? = ["kg", "公斤", "千克"].contains(suffix) ? .kg : (["lb", "lbs", "磅"].contains(suffix) ? .lb : nil)
-                    return actual == row.unit
-                }
-                guard found else { throw AIOutputError.invalid("strength weight not quoted") }
             }
         }
         return output.rows

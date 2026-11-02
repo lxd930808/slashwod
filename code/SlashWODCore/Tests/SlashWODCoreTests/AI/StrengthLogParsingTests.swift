@@ -79,10 +79,10 @@ private func strengthRecord(notes: String? = strengthNotes) throws -> TrainingRe
         #expect(ambiguous.movement == nil && ambiguous.amount.isEmpty)
         #expect(try parsed[0].draft(section: strengthSection, profile: fixture.empty).amount.isEmpty)
     }
-    @Test func rejectsForgeryAndIllegalNumbers() throws {
+    @Test func rejectsInvalidStructureSourcesAndNumbers() throws {
         let invalid: [(String, Any)] = [("movementIDs", ["invented"]), ("quote", "不存在的原文"), ("source", "wod"),
-            ("weight", -1), ("weight", 0), ("weight", 999), ("weight", "NaN"), ("repetitions", 0), ("sets", -1),
-            ("sets", 1.5), ("unit", "lb"), ("percent", 70), ("extra", "injection"), ("sets", true)]
+            ("weight", -1), ("weight", 0), ("weight", 100001), ("weight", "NaN"), ("repetitions", 0), ("sets", -1),
+            ("sets", 1.5), ("unit", "吨"), ("percent", 70), ("extra", "injection"), ("sets", true)]
         for (key, value) in invalid {
             var row = try strengthRow(); row[key] = value
             #expect(throws: (any Error).self) { try StrengthLogParseValidator.validate(aiJSON(["rows": [row]]), request: strengthRequest()) }
@@ -97,14 +97,54 @@ private func strengthRecord(notes: String? = strengthNotes) throws -> TrainingRe
         let parsed = try StrengthLogParseValidator.validate(aiJSON(["rows": [row]]), request: request)
         #expect(parsed[0].weight == 80 && parsed[0].source == .notes)
     }
-    @Test func courseSourceAndAdjacentUnits() throws {
+    @Test func courseSourceAndModelInterpretedUnits() throws {
         var row = try strengthRow(weight: 100, unit: "kg", quote: "硬拉 3x5 @100kg")
         row["source"] = "course"
         let parsed = try StrengthLogParseValidator.validate(aiJSON(["rows": [row]]), request: strengthRequest())
         #expect(parsed[0].source == .course)
-        let request = try StrengthLogParseRequest(.init(notes: "后蹲 70，另一个80kg", section: strengthSection), aiEnabled: true, consent: strengthConsent)
-        row = try strengthRow(quote: "后蹲 70，另一个80kg")
-        #expect(throws: (any Error).self) { try StrengthLogParseValidator.validate(aiJSON(["rows": [row]]), request: request) }
+        let request = try StrengthLogParseRequest(.init(notes: "后蹲七十磅，五组五个", section: strengthSection), aiEnabled: true, consent: strengthConsent)
+        row = try strengthRow(unit: "lb", sets: 5, quote: request.notes)
+        let draft = try StrengthLogParseValidator.validate(aiJSON(["rows": [row]]), request: request)[0]
+            .draft(section: strengthSection, profile: RelativeVolumeTests().empty)
+        #expect(draft.amount == "70" && draft.unit == .lb)
+    }
+    @Test(arguments: [
+        "后蹲七十公斤，五组，每组五个",
+        "后蹲：７０公斤；５组，５次！！",
+        "back squat 七十公斤\n做了五组 每组五个",
+    ])
+    func normalizedNumbersReachEditableDraft(notes: String) throws {
+        let request = try StrengthLogParseRequest(.init(notes: notes, section: strengthSection), aiEnabled: true, consent: strengthConsent)
+        let row = try strengthRow(sets: 5, quote: notes)
+        let draft = try StrengthLogParseValidator.validate(aiJSON(["rows": [row]]), request: request)[0]
+            .draft(section: strengthSection, profile: RelativeVolumeTests().empty)
+        #expect(draft.movement == RelativeVolumeTests().back && draft.amount == "70")
+        #expect(draft.unit == .kg && draft.repetitions == "5" && draft.sets == "5")
+    }
+    @Test func proseSplitSetsAndMissingValues() throws {
+        let notes = "后蹲前三组七十点五公斤，后两组七十五公斤，每组五个；硬拉做了几组没记清"
+        let request = try StrengthLogParseRequest(.init(notes: notes, section: strengthSection), aiEnabled: true, consent: strengthConsent)
+        let rows = try [
+            strengthRow(weight: 70.5, sets: 3, quote: "后蹲前三组七十点五公斤，后两组七十五公斤，每组五个"),
+            strengthRow(weight: 75, sets: 2, quote: "后蹲前三组七十点五公斤，后两组七十五公斤，每组五个"),
+            strengthRow("硬拉", weight: NSNull(), unit: NSNull(), reps: NSNull(), sets: NSNull(), quote: "硬拉做了几组没记清"),
+        ]
+        let drafts = try StrengthLogParseValidator.validate(aiJSON(["rows": rows]), request: request)
+            .map { try $0.draft(section: strengthSection, profile: RelativeVolumeTests().empty) }
+        #expect(drafts.map(\.amount) == ["70.5", "75", ""])
+        #expect(drafts.map(\.sets) == ["3", "2", ""])
+        #expect(drafts.map(\.repetitions) == ["5", "5", ""])
+    }
+    @Test func spokenPercentageStillConvertsLocally() throws {
+        let notes = "后蹲按百分之七十五做了三组，每组五个"
+        let request = try StrengthLogParseRequest(.init(notes: notes, section: strengthSection), aiEnabled: true, consent: strengthConsent)
+        var row = try strengthRow(weight: NSNull(), unit: NSNull(), sets: 3, quote: notes)
+        row["percent"] = 75
+        let fixture = RelativeVolumeTests()
+        let profile = try fixture.profile([fixture.ability(fixture.back, 100)])
+        let draft = try StrengthLogParseValidator.validate(aiJSON(["rows": [row]]), request: request)[0]
+            .draft(section: strengthSection, profile: profile)
+        #expect(draft.amount == "75" && draft.unit == .kg && draft.notice == "按百分比换算，请核对")
     }
 }
 
@@ -164,6 +204,20 @@ private func strengthRecord(notes: String? = strengthNotes) throws -> TrainingRe
         fake.complete(0, with: .success(try strengthOutput()))
         await gatewayEventually { model.completed }
         #expect(model.rows.map(\.amount) == ["70", "70", "90"] && model.recognized == nil)
+    }
+    @Test func normalizedNotesPopulateDraftAndRemainEditable() async throws {
+        let notes = "后蹲七十公斤，五组，每组五个"
+        let fake = fake(), model = try coordinator(fake, record: strengthRecord(notes: notes))
+        model.appear(authorized: true)
+        await gatewayEventually { fake.sentCount == 1 }
+        fake.complete(0, with: .success(try aiJSON(["rows": [strengthRow(sets: 5, quote: notes)]])))
+        await gatewayEventually { model.completed || model.failure != nil }
+        #expect(model.completed && model.failure == nil)
+        #expect(model.rows.map(\.amount) == ["70"] && model.rows.map(\.sets) == ["5"])
+        var edited = model.rows
+        edited[0].amount = "72.5"
+        model.rows = edited
+        #expect(model.rows[0].amount == "72.5")
     }
     @Test func editingNeverOverwrittenEvenWhenChangedBack() async throws {
         let fake = fake(), model = try coordinator(fake)
@@ -236,7 +290,7 @@ private func strengthRecord(notes: String? = strengthNotes) throws -> TrainingRe
         let bodyData = try #require(http.requests.first?.httpBody)
         let body = try #require(JSONSerialization.jsonObject(with: bodyData) as? [String: Any])
         let messages = try #require(body["messages"] as? [[String: String]])
-        #expect(messages[0]["content"]?.contains("力量实际完成草稿解析 v1.0.0") == true)
+        #expect(messages[0]["content"]?.contains("力量实际完成草稿解析 v1.1.0") == true)
         let user = try #require(messages[1]["content"])
         let json = try #require(JSONSerialization.jsonObject(with: Data(user.utf8)) as? [String: Any])
         #expect(Set(json.keys) == ["notes", "course", "defaultWeightUnit", "movements"])
