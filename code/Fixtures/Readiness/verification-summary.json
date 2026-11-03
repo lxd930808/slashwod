@@ -74,6 +74,12 @@
     "releaseProviderGate": "passed",
     "upload": "failed",
     "error": "exportArchive Failed to Use Accounts",
-    "reason": "Xcode has no signed-in Apple account for App Store Connect team 5CG5KNQGNH"
+    "reason": "Xcode has no signed-in Apple account for App Store Connect team 5CG5KNQGNH",
+    "authenticationHandoff": {
+      "status": "failed",
+      "steps": 0,
+      "failure": "screen_locked",
+      "nextStep": "Wait for owner confirmation that the host is awake and unlocked before requesting input handoff again."
+    }
   }
 }
