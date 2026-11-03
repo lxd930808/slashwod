@@ -1,5 +1,7 @@
 # SlashWOD 工程
 
+Xcode Cloud 的工程生成、Secret 配置与内部 TestFlight 工作流见 [云端构建说明](../docs/XcodeCloud.md)。云端通过 `ci_scripts/ci_post_clone.sh` 生成工程，本机继续使用原有脚本。
+
 T01 提供 iOS / watchOS 骨架、设计色值和三个共用组件，记录见 [004](../codingplan/004-工程搭建与设计基座.md)。T02 新增纯 Swift 领域类型、schema/备份 v1 和跨设备消息契约，入口见 [领域契约说明](SlashWODCore/DOMAIN-CONTRACTS.md) 与 [005](../codingplan/005-领域模型与契约冻结.md)。T03 新增[纯函数训练状态机](SlashWODCore/SESSION-STATE-MACHINE.md)及[需求场景测试对照](Tests/需求对照表.md)。T05 新增独立本机持久化模块（见本文末节）；尚未接入设备服务或业务界面。
 
 ## 实际验证环境

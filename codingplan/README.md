@@ -8,6 +8,8 @@
 
 ## 当前任务
 
+- [065：Xcode Cloud 构建接入](065-XcodeCloud构建接入.md) — 进行中（待云端结果）；补 post-clone 脚本生成缺失的 XcodeGen 工程，接入团队/密钥配置与内部 TestFlight 说明；Shell 语法及 7 项脚本替身测试通过。用户已添加 Secret 并授权合入 main 推送重试；当前无云端状态访问凭证，Archive/分发及构建号设置待核实。
+
 - [064：补记格式容错](064-补记格式容错.md) — 已完成（2026-11-03 产品经理 TestFlight 真机验收通过，构建 `202611021518`／版本 `0.1.0`）；模型直接把口语、中文／全角数字及不规范补记整理成可编辑核对草稿，移除重量原文字面匹配限制。实现 `f054d04`；用户授权合并主干并推送，自动化测试完整摘要与系统性模型评估证据待归档。
 
 - [063：发布包移除 OpenRouter](063-发布包移除OpenRouter.md) — 已完成（构建核对）；Release 改用 `AI-Release.xcconfig` 固定百炼并清空 OpenRouter 密钥，TestFlight 脚本上传前核对；Debug 保留 Jev 试验。旧构建中的 OpenRouter 密钥待用户作废重建。

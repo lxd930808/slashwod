@@ -1,0 +1,55 @@
+#!/bin/bash
+set -euo pipefail
+set +x
+
+if [[ "${CI_XCODE_CLOUD:-}" != "TRUE" ]]; then
+    echo "This script is for Xcode Cloud only. Locally, use code/scripts/check.sh." >&2
+    exit 1
+fi
+
+CODE_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
+cd "$CODE_DIR"
+: "${CI_TEAM_ID:?Xcode Cloud did not provide CI_TEAM_ID}"
+if [[ ! "$CI_TEAM_ID" =~ ^[A-Za-z0-9-]+$ ]]; then
+    echo "Invalid CI_TEAM_ID." >&2
+    exit 1
+fi
+
+# Keep credentials out of logs and reject xcconfig syntax in the secret value.
+BAILIAN_KEY="${SLASHWOD_BAILIAN_API_KEY:-}"
+if [[ -n "$BAILIAN_KEY" && ! "$BAILIAN_KEY" =~ ^[A-Za-z0-9._-]+$ ]]; then
+    echo "Invalid SLASHWOD_BAILIAN_API_KEY format; value not printed." >&2
+    exit 1
+fi
+if [[ -z "$BAILIAN_KEY" || "$BAILIAN_KEY" == "LOCAL_ONLY_REPLACE_ME" ]]; then
+    if [[ "${CI_XCODEBUILD_ACTION:-}" == "archive" ]]; then
+        echo "Archive requires the SLASHWOD_BAILIAN_API_KEY Secret in workflow settings." >&2
+        exit 1
+    fi
+    echo "No Bailian key configured: this build can compile, but AI will be unavailable."
+    BAILIAN_KEY="LOCAL_ONLY_REPLACE_ME"
+fi
+
+export HOMEBREW_NO_AUTO_UPDATE=1
+export HOMEBREW_NO_INSTALL_CLEANUP=1
+if ! command -v xcodegen >/dev/null 2>&1; then
+    if ! command -v brew >/dev/null 2>&1; then
+        echo "XcodeGen and Homebrew are missing from the cloud environment." >&2
+        exit 1
+    fi
+    brew install xcodegen
+fi
+
+# Both files are ignored by Git and exist only in this temporary cloud checkout.
+umask 077
+printf 'DEVELOPMENT_TEAM = %s\n' "$CI_TEAM_ID" > Config/Signing.local.xcconfig
+printf 'SLASHWOD_BAILIAN_API_KEY = %s\n' "$BAILIAN_KEY" > Config/Secrets.xcconfig
+unset BAILIAN_KEY
+
+xcodegen --version
+xcodegen generate --spec project.yml
+if [[ ! -f SlashWOD.xcodeproj/project.pbxproj ]]; then
+    echo "XcodeGen did not create code/SlashWOD.xcodeproj/project.pbxproj." >&2
+    exit 1
+fi
+echo "Xcode Cloud project ready: code/SlashWOD.xcodeproj"
