@@ -1,0 +1,159 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<title>准备 · 仅训练负荷</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<style>
+body{margin:0;font-family:-apple-system,"SF Pro Text","PingFang SC",system-ui,sans-serif;background:#F4F2EE;color:#16150F;-webkit-font-smoothing:antialiased}
+a{color:inherit;text-decoration:none}
+button{font:inherit;cursor:pointer}
+*{box-sizing:border-box}
+</style>
+</helmet>
+<div style="width: 393px; height: 860px; box-sizing: border-box; background: #F4F2EE; color: #16150F; position: relative; overflow: hidden; display: flex; flex-direction: column;">
+
+  <!-- 主滚动区域 -->
+  <div style="flex: 1; overflow-y: auto; padding: 62px 20px 96px 20px; display: flex; flex-direction: column; gap: 14px;">
+
+    <!-- 顶部标题与更新时间 -->
+    <div style="display: flex; align-items: flex-end; justify-content: space-between;">
+      <div style="display: flex; flex-direction: column; gap: 2px;">
+        <span style="font-size: 13px; font-weight: 600; letter-spacing: 0.4px; color: #6E6A60;">11月3日 星期二</span>
+        <h1 style="margin: 0; font-size: 34px; font-weight: 700; letter-spacing: -0.6px;">准备状态</h1>
+      </div>
+      <span style="font-size: 12px; font-weight: 600; color: #6E6A60; padding-bottom: 6px;">根据本周记录计算</span>
+    </div>
+
+    <!-- 降级提示条（并列两种可能原因，保留诚实性，单行收紧） -->
+    <div style="background: #F8F5EE; border-radius: 16px; padding: 10px 14px; display: flex; align-items: center; justify-content: space-between; border: 1px solid #EBE4D5;">
+      <div style="display: flex; align-items: center; gap: 8px;">
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#7A5410" stroke-width="2" style="flex-shrink: 0;"><circle cx="12" cy="12" r="9.2"/><path d="M12 8v5"/><circle cx="12" cy="16.6" r="0.9" fill="currentColor"/></svg>
+        <span style="font-size: 12px; color: #7A5410;">
+          <strong>未纳入睡眠与 HRV</strong>（可能因未佩戴就寝，或系统未允许读取）
+        </span>
+      </div>
+      <button type="button" style="padding: 0; border: none; background: transparent; color: #C2431C; font-size: 12px; font-weight: 600; min-height: 36px; white-space: nowrap; margin-left: 8px;">
+        检查 ›
+      </button>
+    </div>
+
+    <!-- 当天结论卡片：降级为仅依据负荷侧（收紧至一行建议） -->
+    <div style="background: #FFFFFF; border-radius: 20px; padding: 18px 16px; display: flex; flex-direction: column; gap: 12px; box-shadow: 0 1px 2px rgba(22,21,15,0.05);">
+      <div style="display: flex; align-items: center; justify-content: space-between;">
+        <div style="display: flex; align-items: center; gap: 8px;">
+          <span style="width: 4px; height: 16px; border-radius: 2px; background: #C2431C;"></span>
+          <span style="font-size: 13px; font-weight: 700; color: #16150F; letter-spacing: 0.3px;">负荷建议</span>
+        </div>
+        <span style="font-size: 12px; color: #7A5410; font-weight: 600;">未纳入生理恢复</span>
+      </div>
+
+      <div style="display: flex; flex-direction: column; gap: 4px;">
+        <div style="font-size: 24px; font-weight: 700; color: #16150F; letter-spacing: -0.3px;">正常训练</div>
+        <p style="margin: 0; font-size: 15px; line-height: 1.4; color: #16150F;">近 7 天负荷稳定且连续训练仅 1 天，可按既定课表训练。</p>
+      </div>
+
+      <div style="height: 1px; background: #EFEBE3;"></div>
+
+      <div style="display: flex; align-items: center; gap: 6px; flex-wrap: wrap;">
+        <span style="font-size: 12px; color: #6E6A60;">计算依据：</span>
+        <span style="display: inline-flex; align-items: center; gap: 4px; padding: 3px 8px; border-radius: 6px; background: #F0ECE5; color: #8C887E; font-size: 11px; font-weight: 600;">
+          <svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6"><circle cx="12" cy="12" r="9"/></svg>
+          睡眠与 HRV (无数据)
+        </span>
+        <span style="display: inline-flex; align-items: center; gap: 4px; padding: 3px 8px; border-radius: 6px; background: #E4F0E7; color: #1F6B39; font-size: 11px; font-weight: 600;">
+          <svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6"><path d="M20 6 9 17l-5-5"/></svg>
+          近 7 天 TRIMP 负荷
+        </span>
+        <span style="display: inline-flex; align-items: center; gap: 4px; padding: 3px 8px; border-radius: 6px; background: #E4F0E7; color: #1F6B39; font-size: 11px; font-weight: 600;">
+          <svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6"><path d="M20 6 9 17l-5-5"/></svg>
+          连续天数
+        </span>
+      </div>
+    </div>
+
+    <!-- 三个分项卡片（只给名称 + 状态词 + 紧凑读数） -->
+    <div style="display: flex; flex-direction: column; gap: 10px;">
+      <div style="display: flex; align-items: center; justify-content: space-between; padding: 0 2px;">
+        <h2 style="margin: 0; font-size: 17px; font-weight: 700;">分项状态</h2>
+        <span style="font-size: 12px; color: #6E6A60;">1 项暂无数据</span>
+      </div>
+
+      <!-- 分项 1：恢复信号（暂无数据，灰阶标出，不等于 0） -->
+      <div style="background: #FFFFFF; border-radius: 18px; padding: 14px 16px; display: flex; flex-direction: column; gap: 6px; box-shadow: 0 1px 2px rgba(22,21,15,0.05); border: 1px dashed #DDD8CE;">
+        <div style="display: flex; align-items: center; justify-content: space-between;">
+          <div style="display: flex; align-items: center; gap: 6px;">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#8C887E" stroke-width="2"><path d="M22 12h-4l-3 9L9 3l-3 9H2"/></svg>
+            <span style="font-size: 15px; font-weight: 600; color: #6E6A60;">恢复信号</span>
+          </div>
+          <span style="display: inline-flex; align-items: center; padding: 2px 8px; border-radius: 6px; background: #F0ECE5; color: #8C887E; font-size: 12px; font-weight: 700;">暂无数据</span>
+        </div>
+        <div style="font-size: 13px; color: #8C887E;">
+          未检测到睡眠记录与 HRV 读数
+        </div>
+      </div>
+
+      <!-- 分项 2：近 7 天负荷 -->
+      <div style="background: #FFFFFF; border-radius: 18px; padding: 14px 16px; display: flex; flex-direction: column; gap: 6px; box-shadow: 0 1px 2px rgba(22,21,15,0.05);">
+        <div style="display: flex; align-items: center; justify-content: space-between;">
+          <div style="display: flex; align-items: center; gap: 6px;">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#C2431C" stroke-width="2"><rect x="3" y="12" width="4" height="8" rx="1"/><rect x="10" y="8" width="4" height="12" rx="1"/><rect x="17" y="4" width="4" height="16" rx="1"/></svg>
+            <span style="font-size: 15px; font-weight: 600;">近 7 天负荷</span>
+          </div>
+          <span style="display: inline-flex; align-items: center; padding: 2px 8px; border-radius: 6px; background: #E4F0E7; color: #1F6B39; font-size: 12px; font-weight: 700;">正常</span>
+        </div>
+        <div style="font-size: 13px; color: #6E6A60; font-variant-numeric: tabular-nums;">
+          TRIMP 380 · 均值 395（-4%）
+        </div>
+      </div>
+
+      <!-- 分项 3：连续训练天数 -->
+      <div style="background: #FFFFFF; border-radius: 18px; padding: 14px 16px; display: flex; flex-direction: column; gap: 6px; box-shadow: 0 1px 2px rgba(22,21,15,0.05);">
+        <div style="display: flex; align-items: center; justify-content: space-between;">
+          <div style="display: flex; align-items: center; gap: 6px;">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#C2431C" stroke-width="2"><circle cx="12" cy="12" r="9"/><polyline points="12 6 12 12 16 14"/></svg>
+            <span style="font-size: 15px; font-weight: 600;">连续训练天数</span>
+          </div>
+          <span style="display: inline-flex; align-items: center; padding: 2px 8px; border-radius: 6px; background: #F3F1EC; color: #16150F; font-size: 12px; font-weight: 700;">连续 1 天</span>
+        </div>
+        <div style="font-size: 13px; color: #6E6A60; font-variant-numeric: tabular-nums;">
+          连续 1 天训练（疲劳提示阈值 ≥4 天）
+        </div>
+      </div>
+    </div>
+
+  </div>
+
+  <!-- 底部浮动玻璃标签栏（四项） -->
+  <div style="position: absolute; left: 16px; right: 16px; bottom: 16px; height: 60px; display: flex; align-items: center; justify-content: space-around; background: rgba(255,255,255,0.85); backdrop-filter: saturate(180%) blur(24px); -webkit-backdrop-filter: saturate(180%) blur(24px); border: 1px solid rgba(22,21,15,0.07); border-radius: 26px; box-shadow: 0 10px 30px rgba(22,21,15,0.12); z-index: 10;">
+    <a href="TodayReadyHigh.dc.html" style="width: 76px; min-height: 48px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px; color: #6E6A60;">
+      <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M13 3 6 13h5l-1 8 7-10h-5z"/></svg>
+      <span style="font-size: 11px; font-weight: 600;">今日</span>
+    </a>
+    <a href="Main.dc.html" style="width: 76px; min-height: 48px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px; color: #C2431C;">
+      <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><path d="M22 12h-4l-3 9L9 3l-3 9H2"/></svg>
+      <span style="font-size: 11px; font-weight: 700;">准备</span>
+    </a>
+    <a href="TodayReadyHigh.dc.html" style="width: 76px; min-height: 48px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px; color: #6E6A60;">
+      <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="5" width="18" height="16" rx="3.4"/><path d="M3 10h18M8 3v4M16 3v4"/></svg>
+      <span style="font-size: 11px; font-weight: 600;">统计</span>
+    </a>
+    <a href="ConsentRecovery.dc.html" style="width: 76px; min-height: 48px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px; color: #6E6A60;">
+      <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="8" r="4"/><path d="M4 20.2c0-4 3.6-6.2 8-6.2s8 2.2 8 6.2"/></svg>
+      <span style="font-size: 11px; font-weight: 600;">我的</span>
+    </a>
+  </div>
+
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":393,"height":860}}'>
+class Component extends DCLogic {
+  renderVals() { return {}; }
+}
+</script>
+</body>
+</html>
