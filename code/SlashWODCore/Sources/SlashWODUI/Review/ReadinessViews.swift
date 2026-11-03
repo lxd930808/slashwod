@@ -77,6 +77,7 @@ public struct ReadinessTrendView: View {
     public init(result: ReadinessResult) { self.result = result }
     @State private var selected: Date?
     @Environment(\.colorScheme) private var scheme
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
 
     public var body: some View {
         ReviewCard {
@@ -111,7 +112,7 @@ public struct ReadinessTrendView: View {
             .chartXScale(domain: -0.5...6.5)
             .chartYScale(domain: recoveryDomain)
             .chartXAxis(.hidden)
-            .frame(height: 115)
+            .frame(height: dynamicTypeSize.isAccessibilitySize ? 170 : 115)
             .chartOverlay { proxy in selectionOverlay(proxy) }
             .accessibilityElement(children: .ignore)
             .accessibilityLabel("HRV 偏离趋势，虚线空心圈为暂无读数或基线，详细数值见下方逐日读数")
@@ -140,15 +141,17 @@ public struct ReadinessTrendView: View {
             .chartXScale(domain: -0.5...6.5)
             .chartYScale(domain: 0...max(1, (result.days.compactMap(\.load).max() ?? 0) * 1.15))
             .chartXAxis {
-                AxisMarks(values: (0...6).map(Double.init)) { axis in
+                AxisMarks(values: dynamicTypeSize.isAccessibilitySize ? [0.0, 3.0, 6.0] : (0...6).map(Double.init)) { axis in
                     AxisValueLabel {
                         if let value = axis.as(Double.self), result.days.indices.contains(Int(value)) {
                             Text(result.days[Int(value)].date, format: .dateTime.month(.defaultDigits).day())
+                                .font(.caption2)
+                                .fixedSize()
                         }
                     }
                 }
             }
-            .frame(height: 125)
+            .frame(height: dynamicTypeSize.isAccessibilitySize ? 180 : 125)
             .chartOverlay { proxy in selectionOverlay(proxy) }
             .accessibilityElement(children: .ignore)
             .accessibilityLabel("训练负荷趋势，实心零柱为休息日，空心圈为负荷缺失，详细数值见下方逐日读数")

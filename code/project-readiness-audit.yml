@@ -1,0 +1,23 @@
+# 本地 066 界面／VoiceOver 验证；正式工程仍由 project.yml 生成。
+include:
+  - project.yml
+targets:
+  ReadinessAuditUITests:
+    type: bundle.ui-testing
+    platform: iOS
+    sources: [ReadinessAuditUITests]
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.slashwod.ReadinessAuditUITests
+        GENERATE_INFOPLIST_FILE: YES
+        TEST_TARGET_NAME: SlashWOD
+    dependencies:
+      - target: SlashWOD
+schemes:
+  ReadinessAudit:
+    build:
+      targets:
+        SlashWOD: all
+        ReadinessAuditUITests: [test]
+    test:
+      targets: [ReadinessAuditUITests]
