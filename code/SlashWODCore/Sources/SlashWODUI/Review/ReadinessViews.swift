@@ -1,3 +1,5 @@
+// 准备状态只有 iPhone 入口，且 DisclosureGroup 在 watchOS 不可用。
+#if os(iOS) || os(macOS)
 import SwiftUI
 import Charts
 import SlashWODCore
@@ -196,3 +198,4 @@ public struct ReadinessTrendView: View {
     }
     private func number(_ value: Double) -> String { value.formatted(.number.precision(.fractionLength(0...1))) }
 }
+#endif

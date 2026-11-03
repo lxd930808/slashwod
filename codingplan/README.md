@@ -8,7 +8,7 @@
 
 ## 当前任务
 
-- [066：准备状态与训练建议](066-准备状态与训练建议.md) — 进行中（待 Xcode Cloud 结果）；用近 7 天训练负荷、睡眠与 HRV 给出今天的训练强度建议。八项需求决定已确认，7 块画板经产品经理答复「没问题」。Codex 在 `feat/066-readiness` 完成实现（恢复数据读取、本地三档规则 `readiness-v1-votes-7of30`、第 4 个「准备」tab、7 天趋势、独立同意项），Claude Code 静态 review 通过并修正依据串；阈值经 54 组候选／15 个虚构场景试验。**本机无 Swift／Xcode，42 个测试用例与两端构建均未执行**，待云端编译与真机验收。
+- [066：准备状态与训练建议](066-准备状态与训练建议.md) — 进行中（待 Xcode Cloud 结果）；用近 7 天训练负荷、睡眠与 HRV 给出今天的训练强度建议。八项需求决定已确认，7 块画板经产品经理答复「没问题」。Codex 在 `feat/066-readiness` 完成实现（恢复数据读取、本地三档规则 `readiness-v1-votes-7of30`、第 4 个「准备」tab、7 天趋势、独立同意项），Claude Code 静态 review 通过并修正依据串；阈值经 54 组候选／15 个虚构场景试验。云端构建 4 因 `DisclosureGroup` 在 watchOS 不可用失败，已给 `ReadinessViews.swift` 及其测试加 `#if os(iOS) || os(macOS)`（准备状态只有 iPhone 入口）。**本机无 Swift／Xcode，42 个测试用例与两端构建均未执行**，待重跑云端编译与真机验收。
 
 - [065：Xcode Cloud 构建接入](065-XcodeCloud构建接入.md) — 进行中（待云端结果）；补 post-clone 脚本生成缺失的 XcodeGen 工程，接入团队/密钥配置与内部 TestFlight 说明；Shell 语法及 7 项脚本替身测试通过。用户已添加 Secret 并授权合入 main 推送重试；当前无云端状态访问凭证，Archive/分发及构建号设置待核实。
 

@@ -1,3 +1,4 @@
+#if os(iOS) || os(macOS)
 import Foundation
 import SwiftUI
 import Testing
@@ -27,3 +28,4 @@ import SlashWODUI
         }
     }
 }
+#endif
