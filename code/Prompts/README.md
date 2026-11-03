@@ -1,5 +1,7 @@
 # AI 提示词
 
+- [recovery-wording.zh.txt](recovery-wording.zh.txt)：066 准备状态文案（v1.0.0），独立默认关闭的 `recoveryWording` 同意项。仅发送近 7 天恢复均值与基线偏离度及本地既定档位；模型在该档位允许的短句中调整语气。客户端同时核对档位和短句白名单，拒绝改档或夹带相反建议。课表 `advice` 路径保持独立。虚构工程试验见 [Readiness](../Fixtures/Readiness/)，没有真实模型调用。
+
 - [parse-strength-log.zh.txt](parse-strength-log.zh.txt)：057 力量补记优先、课表补齐的实际完成草稿（v1.1.0，064 增强格式容错）；模型直接理解口语、中文／全角数字并输出结构化草稿，不要求重量与原文字面一致。独立 Schema，沿用 abilityParsing 授权，只发该部分文字、默认单位和力量目录。百分比与 1RM 在本机处理，必须核对保存。
 
 - [parse-workout.zh.txt](parse-workout.zh.txt)：课表来源归类、双语合并与截图杂字过滤、多行段落整理、保留缺单位原文及冲突核对、内置动作自动预填与歧义候选（v1.3.0）。

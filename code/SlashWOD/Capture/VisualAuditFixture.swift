@@ -81,6 +81,7 @@ import SlashWODWorkout
         coordinator.showCapture()
     }
     static func data(scenario: String) throws -> LocalData {
+        if ReadinessVisualAudit.scenarios.contains(scenario) { return try ReadinessVisualAudit.data(scenario: scenario) }
         let day = try CalendarDay(year: 2026, month: 9, day: 20)
         let content = TrainingContent(
             strengthAndSkill: TrainingSection(text: "前蹲 5 × 5，60 kg\n每组间充分休息", unitStatus: .explicitInText),

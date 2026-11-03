@@ -2,7 +2,7 @@ import Foundation
 import Combine
 
 public enum AIConsentPurpose: String, Codable, CaseIterable, Identifiable, Sendable {
-    case courseParsing, abilityParsing, abilityRecommendations, bodyInformation, providerModelTraining
+    case courseParsing, abilityParsing, abilityRecommendations, bodyInformation, providerModelTraining, recoveryWording
     public var id: String { rawValue }
     public func value(in consent: AIConsent) -> Bool {
         switch self {
@@ -11,6 +11,7 @@ public enum AIConsentPurpose: String, Codable, CaseIterable, Identifiable, Senda
         case .abilityRecommendations: consent.abilityRecommendations
         case .bodyInformation: consent.bodyInformation
         case .providerModelTraining: consent.providerModelTraining
+        case .recoveryWording: consent.recoveryWording
         }
     }
     public func setting(_ value: Bool, in c: AIConsent) -> AIConsent {
@@ -18,7 +19,8 @@ public enum AIConsentPurpose: String, Codable, CaseIterable, Identifiable, Senda
             abilityRecommendations: self == .abilityRecommendations ? value : c.abilityRecommendations,
             bodyInformation: self == .bodyInformation ? value : c.bodyInformation,
             providerModelTraining: self == .providerModelTraining ? value : c.providerModelTraining,
-            abilityParsing: self == .abilityParsing ? value : c.abilityParsing)
+            abilityParsing: self == .abilityParsing ? value : c.abilityParsing,
+            recoveryWording: self == .recoveryWording ? value : c.recoveryWording)
     }
 }
 
@@ -61,6 +63,12 @@ public struct AIConsentReceipt: Codable, Equatable, Sendable {
     @Published public private(set) var importNotices: [String]?
     @Published public private(set) var reviewedPurposes: Set<AIConsentPurpose>
     public func needsExplanation(_ purpose: AIConsentPurpose) -> Bool { !reviewedPurposes.contains(purpose) }
+    public var recoveryGrant: AIConsentGrant? {
+        guard !needsServiceConfirmation, consent.recoveryWording, reviewedPurposes.contains(.recoveryWording) else { return nil }
+        let identity = companionService.map { AIServiceIdentity(service: $0, scopeVersion: 1) } ?? service
+        guard identity.service.hasPrefix("bailian-beijing-") else { return nil }
+        return AIConsentGrant(service: identity, consent: consent)
+    }
     private let repository: any SettingsRepository
     private let receiptStore: any PersistenceDocumentStore
     private var receiptBytes: Data?
@@ -69,6 +77,15 @@ public struct AIConsentReceipt: Codable, Equatable, Sendable {
     private let advice: AdviceCoordinator
     private let didChangeAdvice: () -> Void
     private let didImport: () throws -> Void
+    private weak var readiness: ReadinessCoordinator?
+
+    public func bindReadiness(_ coordinator: ReadinessCoordinator) {
+        readiness = coordinator
+        refreshRecoveryWording()
+    }
+    public func refreshRecoveryWording(force: Bool = false) {
+        readiness?.updateWording(enabled: isEnabled, grant: recoveryGrant, force: force)
+    }
 
     public static let noConsent = AIConsent(courseParsing: false, abilityRecommendations: false,
         bodyInformation: false, providerModelTraining: false)
@@ -106,6 +123,7 @@ public struct AIConsentReceipt: Codable, Equatable, Sendable {
             throw error
         }
         consent = next; needsServiceConfirmation = false; reviewedPurposes.insert(purpose)
+        refreshRecoveryWording()
         advice.updateConsent(AIConsentGrant(service: service, consent: next), recommendationRevocation: recommendationRevocation)
         didChangeAdvice()
     }
@@ -114,6 +132,7 @@ public struct AIConsentReceipt: Codable, Equatable, Sendable {
     public func setEnabled(_ enabled: Bool) throws {
         try saveReceipt(consent: consent, enabled: enabled)
         isEnabled = enabled
+        refreshRecoveryWording()
         advice.setEnabled(enabled)
         didChangeAdvice()
     }

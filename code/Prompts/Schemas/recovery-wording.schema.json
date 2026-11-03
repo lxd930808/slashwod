@@ -1,0 +1,9 @@
+{
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["level", "wording"],
+  "properties": {
+    "level": { "type": "string", "enum": ["high", "normal", "reduced"] },
+    "wording": { "type": "string", "maxLength": 100 }
+  }
+}

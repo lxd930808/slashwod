@@ -183,8 +183,10 @@ public struct AIConsent: Codable, Equatable, Sendable {
     public let abilityRecommendations: Bool
     public let bodyInformation: Bool
     public let providerModelTraining: Bool
+    public let recoveryWording: Bool
 
-    public init(courseParsing: Bool, abilityRecommendations: Bool, bodyInformation: Bool, providerModelTraining: Bool, abilityParsing: Bool = false) {
+    public init(courseParsing: Bool, abilityRecommendations: Bool, bodyInformation: Bool, providerModelTraining: Bool, abilityParsing: Bool = false, recoveryWording: Bool = false) {
+        self.recoveryWording = recoveryWording
         self.abilityParsing = abilityParsing
         self.courseParsing = courseParsing
         self.abilityRecommendations = abilityRecommendations
@@ -192,7 +194,7 @@ public struct AIConsent: Codable, Equatable, Sendable {
         self.providerModelTraining = providerModelTraining
     }
     private enum CodingKeys: String, CodingKey {
-        case courseParsing, abilityParsing, abilityRecommendations, bodyInformation, providerModelTraining
+        case courseParsing, abilityParsing, abilityRecommendations, bodyInformation, providerModelTraining, recoveryWording
     }
     public init(from decoder: any Decoder) throws {
         let c = try decoder.container(keyedBy: CodingKeys.self)
@@ -201,6 +203,7 @@ public struct AIConsent: Codable, Equatable, Sendable {
         abilityRecommendations = try c.decode(Bool.self, forKey: .abilityRecommendations)
         bodyInformation = try c.decode(Bool.self, forKey: .bodyInformation)
         providerModelTraining = try c.decode(Bool.self, forKey: .providerModelTraining)
+        recoveryWording = try c.decodeIfPresent(Bool.self, forKey: .recoveryWording) ?? false
     }
 }
 

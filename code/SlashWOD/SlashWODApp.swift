@@ -39,6 +39,10 @@ private struct RootView: View {
                 #if DEBUG && targetEnvironment(simulator)
                 if let scenario = CaptureServices.visualAuditScenario, (scenario.hasPrefix("strength-") || scenario.hasPrefix("heart-load-")) {
                     strengthAudit(scenario, services: services, catalog: catalog)
+                } else if CaptureServices.visualAuditScenario == "readiness-consent" {
+                    NavigationStack { AIConsentView(purpose: .recoveryWording, model: services.settings) }
+                } else if CaptureServices.visualAuditScenario == "readiness-trend" {
+                    NavigationStack { ReadinessAuditTrend(model: services.readiness) }
                 } else {
                     mainTabs(services: services, catalog: catalog)
                 }
@@ -59,9 +63,27 @@ private struct RootView: View {
         .tint(SlashWODColor.accent.color(for: colorScheme))
         .buttonStyle(AccessibleButtonStyle())
         .monospacedDigit()
-        .task { if catalog == nil { load() } }
+        .task {
+            if catalog == nil { load() }
+            #if DEBUG && targetEnvironment(simulator)
+            if let scenario = CaptureServices.visualAuditScenario, scenario.hasPrefix("readiness-") {
+                selectedTab = .readiness
+            }
+            #endif
+            await refreshReadiness()
+        }
         .onChange(of: scenePhase) { _, phase in
-            if phase == .active && CaptureServices.visualAuditScenario == nil { Task { try? await services?.health.retryRecoverableWrites() } }
+            if phase == .active && CaptureServices.visualAuditScenario == nil {
+                Task {
+                    try? await services?.health.retryRecoverableWrites()
+                    await refreshReadiness()
+                }
+            }
+        }
+        .onChange(of: services?.repository.snapshot().contents.trainings) { _, _ in
+            guard let services else { return }
+            services.readiness.recalculate(records: services.repository.snapshot().contents.trainings, at: Date(), calendar: calendar)
+            services.settings.refreshRecoveryWording()
         }
         .sheet(item: $deletionResult) { result in
             if let services { DeletionResultView(services: services, id: result.id) }
@@ -79,7 +101,7 @@ private struct RootView: View {
                 TabView(selection: $selectedTab) {
                     Tab("今日", systemImage: "bolt", value: AppTab.today) {
                         NavigationStack {
-                            CaptureEntryView(services: services, catalog: catalog, calendar: calendar)
+                            CaptureEntryView(services: services, catalog: catalog, calendar: calendar, onReadiness: { selectedTab = .readiness })
                                 .safeAreaInset(edge: .bottom) { designTabs }
                         }.toolbar(.hidden, for: .tabBar)
                     }
@@ -104,6 +126,12 @@ private struct RootView: View {
                     Tab("我的", systemImage: "person", value: AppTab.profile) {
                         NavigationStack {
                             AbilityProfileView(services: services, catalog: catalog, enteredOn: today)
+                                .safeAreaInset(edge: .bottom) { designTabs }
+                        }.toolbar(.hidden, for: .tabBar)
+                    }
+                    Tab("准备", systemImage: "waveform.path.ecg", value: AppTab.readiness) {
+                        NavigationStack {
+                            ReadinessPage(services: services, calendar: calendar)
                                 .safeAreaInset(edge: .bottom) { designTabs }
                         }.toolbar(.hidden, for: .tabBar)
                     }
@@ -166,6 +194,7 @@ private struct RootView: View {
             tab("今日", icon: "bolt", value: .today)
             tab("统计", icon: "calendar", value: .statistics)
             tab("我的", icon: "person", value: .profile)
+            tab("准备", icon: "waveform.path.ecg", value: .readiness)
         }
         .padding(.vertical, 6)
         .background(SlashWODColor.card.color(for: colorScheme).opacity(0.8), in: RoundedRectangle(cornerRadius: 26))
@@ -196,9 +225,25 @@ private struct RootView: View {
             self.catalog = catalog; self.services = services; failure = nil
         } catch { failure = "本机资料未能打开，请重试；不会清空原有资料。" }
     }
+    private func refreshReadiness() async {
+        guard let services else { return }
+        var date = Date()
+        if let scenario = CaptureServices.visualAuditScenario {
+            #if DEBUG && targetEnvironment(simulator)
+            guard ReadinessVisualAudit.scenarios.contains(scenario) else { return }
+            date = ReadinessVisualAudit.date
+            #else
+            return
+            #endif
+        }
+        await services.readiness.refresh(records: services.repository.snapshot().contents.trainings,
+            at: date, calendar: calendar)
+        services.readiness.recalculate(records: services.repository.snapshot().contents.trainings, at: date, calendar: calendar)
+        services.settings.refreshRecoveryWording()
+    }
 }
 
-private enum AppTab: Hashable { case today, statistics, profile }
+private enum AppTab: Hashable { case today, statistics, profile, readiness }
 
 private struct NotesRoute: Identifiable {
     var id: SessionID { record.id }

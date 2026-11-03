@@ -60,6 +60,8 @@ struct SettingsView: View {
                 Divider()
                 ConsentChoiceLink(purpose: .bodyInformation, model: model)
                 Divider()
+                ConsentChoiceLink(purpose: .recoveryWording, model: model)
+                Divider()
                 ConsentChoiceLink(purpose: .providerModelTraining, model: model)
                 Divider()
                 NavigationLink("AI 数据说明") { AIDataDisclosureView() }

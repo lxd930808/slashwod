@@ -8,16 +8,20 @@ struct CaptureEntryView: View {
     let services: CaptureServices
     let catalog: MovementCatalog
     let calendar: Calendar
+    let onReadiness: () -> Void
     @ObservedObject private var coordinator: CaptureCoordinator
     @ObservedObject private var liveWorkout: PhoneLiveWorkout
+    @ObservedObject private var readiness: ReadinessCoordinator
     @Environment(\.colorScheme) private var scheme
     @State private var failure: String?
     @State private var route: CaptureRoute?
 
-    init(services: CaptureServices, catalog: MovementCatalog, calendar: Calendar) {
+    init(services: CaptureServices, catalog: MovementCatalog, calendar: Calendar, onReadiness: @escaping () -> Void = {}) {
         self.services = services; self.catalog = catalog; self.calendar = calendar
+        self.onReadiness = onReadiness
         _coordinator = ObservedObject(wrappedValue: services.coordinator)
         _liveWorkout = ObservedObject(wrappedValue: services.liveWorkout)
+        _readiness = ObservedObject(wrappedValue: services.readiness)
     }
     var body: some View {
         ReviewPage(topPadding: 4) {
@@ -26,6 +30,12 @@ struct CaptureEntryView: View {
                     Image(systemName: "gearshape").font(.title2).frame(width: 44, height: 44)
                 }.accessibilityLabel("设置")
             }
+            Button(action: onReadiness) {
+                VStack(alignment: .leading, spacing: 6) {
+                    ReadinessSummaryCard(result: readiness.result, wording: readiness.wording)
+                    Label("查看准备状态", systemImage: "chevron.right").font(.caption).padding(.horizontal, 16)
+                }
+            }.buttonStyle(.plain).accessibilityHint("打开准备标签页")
             if liveWorkout.state != nil {
                 NavigationLink(liveWorkout.isActive ? "正在训练 · 查看与控制" : "本次训练已结束 · 查看状态") {
                     PhoneLiveWorkoutView(model: liveWorkout)
