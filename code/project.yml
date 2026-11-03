@@ -67,7 +67,14 @@ targets:
         product: SlashWODWorkout
       - target: SlashWODWatch
         embed: true
-    scheme: {}
+    # 测试都在 SlashWODCore 包里；挂到 scheme 上 Xcode Cloud 的 Test 动作才跑得到。
+    scheme:
+      testTargets:
+        - package: SlashWODCore/SlashWODCoreTests
+        - package: SlashWODCore/SlashWODUITests
+        - package: SlashWODCore/SlashWODPersistenceTests
+        - package: SlashWODCore/SlashWODSyncTests
+        - package: SlashWODCore/SlashWODWorkoutTests
   SlashWODWatch:
     configFiles:
       Debug: Config/Signing.xcconfig
