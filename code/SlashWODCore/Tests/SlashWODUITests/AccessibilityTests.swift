@@ -1,4 +1,5 @@
 import Foundation
+import SlashWODRepositoryTestSupport
 import SlashWODCore
 import SlashWODUI
 import SwiftUI
@@ -19,8 +20,7 @@ struct AccessibilityTests {
         #expect(RecordSyncStatusLabel(.awaitingAcknowledgement(MessageID(UUID()))).accessibilityText.contains("待确认"))
         #expect(!RecordSyncStatusLabel(.failed(.unknown)).accessibilityText.contains("已同步"))
         // 不只验证未使用的展示属性：标签必须真实绑定在生产组件上。
-        let ui = URL(fileURLWithPath: #filePath).deletingLastPathComponent().deletingLastPathComponent()
-            .deletingLastPathComponent().appendingPathComponent("Sources/SlashWODUI")
+        let ui = TestRepository.codeURL("SlashWODCore/Sources/SlashWODUI")
         for file in ["NoDataLabel.swift", "EstimatedTitleLabel.swift", "Review/ReviewComponents.swift", "AccessibilityComponents.swift"] {
             let source = try String(contentsOf: ui.appendingPathComponent(file), encoding: .utf8)
             #expect(source.contains(".accessibilityLabel(Text(verbatim: accessibilityText))"))

@@ -1,4 +1,5 @@
 import Foundation
+import SlashWODRepositoryTestSupport
 import Testing
 @testable import SlashWODCore
 
@@ -68,7 +69,7 @@ enum ReadinessFixture {
             let expected: ReadinessLevel
         }
         let cases = try JSONDecoder().decode([Scenario].self, from: Data(contentsOf:
-            aiCodeURL.appendingPathComponent("Fixtures/Readiness/threshold-cases.json")))
+            TestRepository.codeURL("Fixtures/Readiness/threshold-cases.json")))
         #expect(cases.count == 15)
         for scenario in cases {
             let result = ReadinessFixture.calculate(ReadinessFixture.nights(hrv: scenario.hrv, resting: scenario.resting, sleep: scenario.sleep),

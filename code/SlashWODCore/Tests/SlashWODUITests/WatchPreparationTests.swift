@@ -1,4 +1,5 @@
 import Foundation
+import SlashWODRepositoryTestSupport
 import SlashWODCore
 import SlashWODConnectivity
 import SlashWODUI
@@ -334,10 +335,8 @@ import Testing
 
     @Test("真实组合根连到持久确认入口，普通启动与系统恢复分别调度")
     func productionWiringUsesDurablePreparation() throws {
-        let code = URL(fileURLWithPath: #filePath).deletingLastPathComponent().deletingLastPathComponent()
-            .deletingLastPathComponent().deletingLastPathComponent()
-        let watch = try String(contentsOf: code.appending(path: "SlashWODWatch/WatchWorkoutRuntime.swift"), encoding: .utf8)
-        let phone = try String(contentsOf: code.appending(path: "SlashWOD/Capture/CaptureServices.swift"), encoding: .utf8)
+        let watch = try String(contentsOf: TestRepository.codeURL("SlashWODWatch/WatchWorkoutRuntime.swift"), encoding: .utf8)
+        let phone = try String(contentsOf: TestRepository.codeURL("SlashWOD/Capture/CaptureServices.swift"), encoding: .utf8)
         #expect(watch.contains("pendingPreparation = try WatchPlanPreparation("))
         #expect(watch.contains("pendingPreparation.receive(transfer)"))
         #expect(watch.contains("recoveryDispatch.ordinaryLaunch(controller)"))

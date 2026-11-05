@@ -1,4 +1,5 @@
 import Foundation
+import SlashWODRepositoryTestSupport
 import Testing
 @testable import SlashWODCore
 
@@ -33,7 +34,7 @@ import Testing
 
 @Suite("053 Jev 传输、授权和本地拼装") @MainActor
 struct JevGatewayTests {
-    private var prompts: PromptTemplate { .init(directory: aiCodeURL.appendingPathComponent("Prompts")) }
+    private var prompts: PromptTemplate { .init(directory: TestRepository.codeURL("Prompts")) }
     private func backend(_ http: JevHTTP) throws -> JevBackend {
         JevBackend(prompts: prompts, configuration: try .init(apiKey: "fictional-test-only"), transport: http)
     }
@@ -178,7 +179,7 @@ struct JevGatewayTests {
         #expect(!String(describing: config).contains("fictional-test-only"))
         #expect(!String(reflecting: config).contains("fictional-test-only"))
         let http = JevHTTP()
-        let bad = JevBackend(prompts: .init(directory: aiCodeURL.appendingPathComponent("missing")), configuration: config, transport: http)
+        let bad = JevBackend(prompts: .init(directory: TestRepository.codeURL("missing")), configuration: config, transport: http)
         await #expect(throws: AIGatewayFailure.missingConfiguration) { try await bad.parse(request()) }
         let (fixture, _, _) = try normalAdvice()
         let advice = try gatewayInput(fixture).authorizedRequest(consent: aiConsent)

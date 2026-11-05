@@ -1,4 +1,5 @@
 import Foundation
+import SlashWODRepositoryTestSupport
 import Testing
 @testable import SlashWODCore
 
@@ -6,7 +7,7 @@ import Testing
 struct AIPromptTests {
     @Test func filesAndSinglePassInjection() throws {
         let (f, _, _) = try normalAdvice()
-        let template = PromptTemplate(directory: aiCodeURL.appendingPathComponent("Prompts"))
+        let template = PromptTemplate(directory: TestRepository.codeURL("Prompts"))
         let advice = try template.messages(for: f.adviceRequest())
         let parse = try template.messages(for: f.parseRequest())
         #expect(advice.system.contains("advice.zh v3.2.0"))
@@ -21,7 +22,7 @@ struct AIPromptTests {
 
     @Test func textEditChangesNextLoadAndMissingTemplateFails() throws {
         let directory = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
-        try FileManager.default.copyItem(at: aiCodeURL.appendingPathComponent("Prompts"), to: directory)
+        try FileManager.default.copyItem(at: TestRepository.codeURL("Prompts"), to: directory)
         defer { try? FileManager.default.removeItem(at: directory) }
         let template = PromptTemplate(directory: directory); let (f, _, _) = try normalAdvice(); let request = try f.adviceRequest()
         let before = try template.messages(for: request)

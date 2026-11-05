@@ -1,4 +1,5 @@
 import Foundation
+import SlashWODRepositoryTestSupport
 import Testing
 @testable import SlashWODCore
 
@@ -23,7 +24,7 @@ struct AdviceParagraphTests {
     }
     @Test(arguments: ["with-ability", "course-only"])
     func liveFictionalParagraphPassesProductionValidator(_ name: String) throws {
-        let data = try Data(contentsOf: aiCodeURL.appendingPathComponent("Fixtures/Evaluations/ai-advice-029/\(name).json"))
+        let data = try Data(contentsOf: TestRepository.codeURL("Fixtures/Evaluations/ai-advice-029/\(name).json"))
         let object = try #require(JSONSerialization.jsonObject(with: data) as? [String: Any])
         let output = try aiJSON(try #require(object["output"] as? [String: Any]))
         let (f, _, _) = try normalAdvice()

@@ -1,4 +1,5 @@
 import Foundation
+import SlashWODRepositoryTestSupport
 import Testing
 @testable import SlashWODCore
 
@@ -16,15 +17,15 @@ struct JevReplayTests {
         let effectiveOutput: Effective
         struct Effective: Decodable { let movements: [JevParseAssembler.Movement] }
     }
-    private var directory: URL { aiCodeURL.appendingPathComponent("Fixtures/Evaluations/jev-053") }
+    private var directory: URL { TestRepository.codeURL("Fixtures/Evaluations/jev-053") }
     private var segmenter: JevSegmenter { get throws {
-        try JevSegmenter(rules: .init(prompts: .init(directory: aiCodeURL.appendingPathComponent("Prompts"))))
+        try JevSegmenter(rules: .init(prompts: .init(directory: TestRepository.codeURL("Prompts"))))
     } }
     @Test func swiftMatchesEvaluationAssemblerAndValidatorForBothProviders() throws {
         let decoder = JSONDecoder()
         let cases = try decoder.decode([Fixture].self, from: Data(contentsOf: directory.appendingPathComponent("cases.json")))
         let records = try decoder.decode([String: [String: Recorded]].self, from: Data(contentsOf: directory.appendingPathComponent("round3/results.json")))
-        let template = try JevQuestionTemplate(prompts: .init(directory: aiCodeURL.appendingPathComponent("Prompts")))
+        let template = try JevQuestionTemplate(prompts: .init(directory: TestRepository.codeURL("Prompts")))
         for fixture in cases {
             let request = try WorkoutParseRequest(sources: fixture.sources, aiEnabled: true, consent: aiConsent)
             for provider in ["jev", "qwen"] {
@@ -62,12 +63,12 @@ struct JevReplayTests {
 
     @Test(.enabled(if: ProcessInfo.processInfo.environment["SLASHWOD_JEV_REAL_REPLAY"] == "1"))
     func realBackupReplayUsesOnlyIgnoredLocalArtifacts() throws {
-        let folder = aiCodeURL.deletingLastPathComponent().appendingPathComponent("手机导出数据/eval-053/round3")
+        let folder = TestRepository.url("手机导出数据/eval-053/round3")
         let decoder = JSONDecoder()
         let fixtures = try decoder.decode([Fixture].self, from: Data(contentsOf: folder.appendingPathComponent("plans.json")))
         let records = try decoder.decode([String: [String: Recorded]].self,
             from: Data(contentsOf: folder.appendingPathComponent("records.json")))
-        let template = try JevQuestionTemplate(prompts: .init(directory: aiCodeURL.appendingPathComponent("Prompts")))
+        let template = try JevQuestionTemplate(prompts: .init(directory: TestRepository.codeURL("Prompts")))
         for fixture in fixtures {
             let request = try WorkoutParseRequest(sources: fixture.sources, aiEnabled: true, consent: aiConsent)
             let record = try #require(records[fixture.id]?["jev"])

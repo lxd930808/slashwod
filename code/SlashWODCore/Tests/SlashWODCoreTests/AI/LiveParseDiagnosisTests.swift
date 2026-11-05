@@ -1,4 +1,5 @@
 import Foundation
+import SlashWODRepositoryTestSupport
 import Testing
 @testable import SlashWODCore
 
@@ -10,7 +11,7 @@ struct LiveParseDiagnosisTests {
     }
 
     @Test func capturedLiveResponseBecomesEditableDraft() throws {
-        let data = try Data(contentsOf: aiCodeURL.appendingPathComponent("Fixtures/Evaluations/ai-parse-025/synthetic-response.json"))
+        let data = try Data(contentsOf: TestRepository.codeURL("Fixtures/Evaluations/ai-parse-025/synthetic-response.json"))
         let sources = try JSONDecoder().decode(Snapshot.self, from: data).sources
         let object = try #require(JSONSerialization.jsonObject(with: data) as? [String: Any])
         let output = try aiJSON(try #require(object["output"] as? [String: Any]))
@@ -56,7 +57,7 @@ struct LiveParseDiagnosisTests {
 
     @Test(arguments: ["bilingual-live", "conflicting-values-live", "missing-unit-live"])
     func revisedPromptLiveResponsesPassThroughProductionValidator(_ name: String) throws {
-        let data = try Data(contentsOf: aiCodeURL.appendingPathComponent("Fixtures/Evaluations/ai-parse-025/\(name).json"))
+        let data = try Data(contentsOf: TestRepository.codeURL("Fixtures/Evaluations/ai-parse-025/\(name).json"))
         let sources = try JSONDecoder().decode(Snapshot.self, from: data).sources
         let object = try #require(JSONSerialization.jsonObject(with: data) as? [String: Any])
         let output = try aiJSON(try #require(object["output"] as? [String: Any]))

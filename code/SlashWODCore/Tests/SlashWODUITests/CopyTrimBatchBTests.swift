@@ -1,4 +1,5 @@
 import Foundation
+import SlashWODRepositoryTestSupport
 import SlashWODCore
 @testable import SlashWODUI
 import SwiftUI
@@ -132,8 +133,7 @@ struct CopyTrimBatchBTests {
         }
     }
     @Test func appWiringPreservesSaveBoundaryAndCancellation() throws {
-        let code = URL(fileURLWithPath: #filePath).deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent()
-        func source(_ path: String) throws -> String { try String(contentsOf: code.appendingPathComponent(path), encoding: .utf8) }
+        func source(_ path: String) throws -> String { try String(contentsOf: TestRepository.codeURL(path), encoding: .utf8) }
         let flow = try source("SlashWOD/Capture/CaptureFlowView.swift")
         #expect(flow.contains("recognizedVersion == draft.version ? recognizedSources : nil"))
         #expect(flow.contains("if let cached { sources = cached } else {"))

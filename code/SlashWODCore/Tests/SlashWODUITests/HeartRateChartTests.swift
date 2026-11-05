@@ -1,5 +1,6 @@
 import Accessibility
 import Foundation
+import SlashWODRepositoryTestSupport
 @testable import SlashWODCore
 @testable import SlashWODUI
 import SwiftUI
@@ -167,8 +168,7 @@ struct HeartRateChartTests {
 
     @Test("分享显式禁用选择，线与面积均按 run 分 series")
     func chartWiring() throws {
-        let ui = URL(fileURLWithPath: #filePath).deletingLastPathComponent().deletingLastPathComponent()
-            .deletingLastPathComponent().appendingPathComponent("Sources/SlashWODUI/Review")
+        let ui = TestRepository.codeURL("SlashWODCore/Sources/SlashWODUI/Review")
         let detail = try String(contentsOf: ui.appendingPathComponent("TrainingDetailView.swift"), encoding: .utf8)
         #expect(detail.contains("selectionEnabled: !exporting"))
         let chart = try String(contentsOf: ui.appendingPathComponent("HeartRateReviewView.swift"), encoding: .utf8)

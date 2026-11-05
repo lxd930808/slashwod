@@ -1,15 +1,14 @@
-// 调用 xcrun swiftc 做类型检查，依赖宿主机仓库源码；Process 在 iOS SDK 不存在。
+// 调用 xcrun swiftc 做类型检查，读取测试 bundle 内的只读源码；Process 在 iOS SDK 不存在。
 #if os(macOS)
 import Foundation
+import SlashWODRepositoryTestSupport
 import Testing
 
 @Test("编译器拒绝第四类、裸重量、热量混用、缺省成功、可写时长和文本依据")
 func invalidConstructionsDoNotCompile() throws {
     // 编译独立公共模块，再检查真实调用方代码的类型。
     // 正向对照须先编译成功，避免把环境或编译器失败误当负例通过。
-    let package = URL(fileURLWithPath: #filePath).deletingLastPathComponent()
-        .deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent()
-    let sourceRoot = package.appendingPathComponent("Sources/SlashWODCore")
+    let sourceRoot = TestRepository.codeURL("SlashWODCore/Sources/SlashWODCore")
     let files = try #require(FileManager.default.enumerator(at: sourceRoot, includingPropertiesForKeys: nil))
         .compactMap { $0 as? URL }.filter { $0.pathExtension == "swift" }.map(\.path).sorted()
     let directory = FileManager.default.temporaryDirectory.appendingPathComponent("T02-compile-\(UUID())")

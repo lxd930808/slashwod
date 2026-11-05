@@ -1,4 +1,5 @@
 import Foundation
+import SlashWODRepositoryTestSupport
 import Testing
 @testable import SlashWODCore
 
@@ -15,7 +16,7 @@ struct AIAdvicePartsTests {
             }
             let request: Request
         }
-        let data = try Data(contentsOf: aiCodeURL.appendingPathComponent("Fixtures/Evaluations/advice-043/\(name).json"))
+        let data = try Data(contentsOf: TestRepository.codeURL("Fixtures/Evaluations/advice-043/\(name).json"))
         let saved = try JSONDecoder().decode(Saved.self, from: data).request
         let object = try #require(JSONSerialization.jsonObject(with: data) as? [String: Any])
         let output = try JSONSerialization.data(withJSONObject: #require(object["output"]))
@@ -111,7 +112,7 @@ struct AIAdvicePartsTests {
             let request = try fixture.adviceRequest()
             let advice = try #require(raw["advice"] as? [String: Any])
             let output = try #require(advice["output"])
-            let messages = try PromptTemplate(directory: aiCodeURL.appendingPathComponent("Prompts")).messages(for: request)
+            let messages = try PromptTemplate(directory: TestRepository.codeURL("Prompts")).messages(for: request)
             #expect(messages.system.contains("defaultWeightUnit"))
             #expect(messages.user.contains("defaultWeightUnit"))
             #expect(try AdviceValidator.validate(aiJSON(output), request: request).recommendations.partTexts?[.strengthAndSkill] != nil)

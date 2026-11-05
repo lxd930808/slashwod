@@ -1,4 +1,5 @@
 import Foundation
+import SlashWODRepositoryTestSupport
 import Testing
 @testable import SlashWODCore
 
@@ -18,7 +19,7 @@ import Testing
         let section = TrainingSection(text: sample.course, unitStatus: TrainingSection.textUnitStatus(sample.course),
                                       defaultWeightUnit: sample.unit)
         let request = try StrengthLogParseRequest(.init(notes: sample.notes, section: section), aiEnabled: true, consent: consent)
-        let data = try Data(contentsOf: aiCodeURL.appendingPathComponent("Fixtures/Evaluations/strength-log-057/sample-\(index)-output.json"))
+        let data = try Data(contentsOf: TestRepository.codeURL("Fixtures/Evaluations/strength-log-057/sample-\(index)-output.json"))
         let catalog = try MovementCatalog()
         return try StrengthLogParseValidator.validate(data, request: request).map { row in
             let draft = try row.draft(section: section, profile: profile)
