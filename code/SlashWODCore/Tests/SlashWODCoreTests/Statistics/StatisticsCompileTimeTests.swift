@@ -1,3 +1,5 @@
+// 调用 xcrun swiftc 做类型检查，依赖宿主机仓库源码；Process 在 iOS SDK 不存在。
+#if os(macOS)
 import Foundation
 import Testing
 
@@ -52,3 +54,4 @@ func statisticsTypesRejectMachineCaloriesAndBareNumbers() throws {
         #expect(result.0 != 0 && result.1.contains(diagnostic), "Expected type error for \(source): \(result.1)")
     }
 }
+#endif

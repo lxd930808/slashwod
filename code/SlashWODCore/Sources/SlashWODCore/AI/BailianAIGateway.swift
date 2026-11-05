@@ -126,7 +126,7 @@ final class AIHTTPRedirectBlocker: NSObject, URLSessionTaskDelegate, Sendable {
         }
         let choices: [Choice]
     }
-    private func complete(_ messages: PromptMessages) async throws -> Data {
+    fileprivate func complete(_ messages: PromptMessages) async throws -> Data {
         var request = URLRequest(url: Self.endpoint)
         request.httpMethod = "POST"
         request.setValue("Bearer \(configuration.apiKey)", forHTTPHeaderField: "Authorization")
@@ -148,5 +148,21 @@ final class AIHTTPRedirectBlocker: NSObject, URLSessionTaskDelegate, Sendable {
               choice.finish_reason == "stop", let content = choice.message.content,
               content.utf8.count <= 1_048_576 else { throw AIGatewayFailure.invalidResponse }
         return Data(content.utf8)
+    }
+}
+
+@MainActor public final class BailianRecoveryWordingService: RecoveryWordingService {
+    private let configuration: BailianLocalConfiguration
+    private let prompts: PromptTemplate
+    private let backend: BailianBackend
+    public var service: AIServiceIdentity { .bailian(model: configuration.model) }
+    public init(configuration: BailianLocalConfiguration, prompts: PromptTemplate) {
+        self.configuration = configuration; self.prompts = prompts
+        backend = BailianBackend(prompts: prompts, configuration: configuration, transport: SingleAttemptAIHTTPTransport())
+    }
+    public func rewrite(_ request: RecoveryWordingRequest) async throws -> String {
+        let messages = try prompts.messages(for: request)
+        let data = try await backend.complete(messages)
+        return try RecoveryWordingValidator.validate(data, request: request)
     }
 }

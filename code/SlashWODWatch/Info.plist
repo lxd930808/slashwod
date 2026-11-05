@@ -21,7 +21,7 @@
 	<key>ITSAppUsesNonExemptEncryption</key>
 	<false/>
 	<key>NSHealthShareUsageDescription</key>
-	<string>读取训练中的心率与活动热量，用于本次训练展示和复盘。</string>
+	<string>读取训练中的心率与活动热量用于展示和复盘；使用准备状态时另行请求读取睡眠、心率变异性、静息心率与睡眠腕温，用于本地训练强度参考。</string>
 	<key>NSHealthUpdateUsageDescription</key>
 	<string>使用体能训练会话在手表后台可靠记录，并按授权保存训练到健康。</string>
 	<key>WKBackgroundModes</key>

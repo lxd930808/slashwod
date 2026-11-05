@@ -24,7 +24,14 @@ struct T19FlowTests {
         #expect(consent.contains("try model.setConsent(purpose, to: value)\n            dismiss(); completed?(value)"))
         #expect(consent.contains("catch { failure = \"选择未能保存，请重试。\" }"))
         #expect(consent.contains("if let failure { ReviewNotice(failure) }"))
-        #expect(!consent.contains("Toggle(") && !consent.contains("完成选择"))
+        // 066 为恢复数据单独提供默认关闭的开关；052 的其他用途仍直接用两个按钮保存。
+        let recoveryStart = try #require(consent.range(of: "if purpose == .recoveryWording {"))
+        let recoveryEnd = try #require(consent.range(of: "Divider()", range: recoveryStart.upperBound..<consent.endIndex))
+        let recoveryControls = String(consent[recoveryStart.lowerBound..<recoveryEnd.upperBound])
+        #expect(recoveryControls.contains("Toggle(\"上传恢复数据用于 AI 建议\", isOn: $recoveryChoice)"))
+        #expect(consent.contains("@State private var recoveryChoice = false"))
+        let otherControls = consent.replacingOccurrences(of: recoveryControls, with: "")
+        #expect(!otherControls.contains("Toggle(") && !consent.contains("完成选择"))
         for file in ["SlashWOD/Settings/SettingsView.swift", "SlashWOD/Flows/AIConsentView.swift",
                      "SlashWODCore/Sources/SlashWODUI/Review/AbilityTextParsingView.swift"] {
             #expect(try source(file).contains("AIDataDisclosureView()"))

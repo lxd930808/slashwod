@@ -1,0 +1,90 @@
+{
+  "v": 3,
+  "createdOnFiles": {
+    "v": 1,
+    "at": "2026-11-03T09:00:00Z"
+  },
+  "title": "066 准备状态与训练建议",
+  "launch": {
+    "view": "focused",
+    "file": "Main.dc.html"
+  },
+  "pages": [],
+  "boards": {
+    "Main.dc.html": {
+      "x": 0,
+      "y": 0,
+      "w": 393,
+      "h": 900,
+      "title": "准备 Tab · 完整页"
+    },
+    "TodayReadyHigh.dc.html": {
+      "x": 473,
+      "y": 0,
+      "w": 393,
+      "h": 1040,
+      "title": "今日页 · 建议高强度卡片"
+    },
+    "TodayReadyLow.dc.html": {
+      "x": 946,
+      "y": 0,
+      "w": 393,
+      "h": 1040,
+      "title": "今日页 · 降强度卡片"
+    },
+    "ReadinessPartial.dc.html": {
+      "x": 0,
+      "y": 1020,
+      "w": 393,
+      "h": 860,
+      "title": "准备 Tab · 仅训练负荷（权限未纳入）"
+    },
+    "ReadinessBaseline.dc.html": {
+      "x": 473,
+      "y": 1020,
+      "w": 393,
+      "h": 860,
+      "title": "准备 Tab · 正在建立基线"
+    },
+    "ReadinessTrend.dc.html": {
+      "x": 946,
+      "y": 1020,
+      "w": 393,
+      "h": 852,
+      "title": "7 天趋势图细节稿（按住与留空）"
+    },
+    "ConsentRecovery.dc.html": {
+      "x": 1419,
+      "y": 1020,
+      "w": 393,
+      "h": 852,
+      "title": "设置 · 上传恢复数据用于 AI 建议"
+    }
+  },
+  "order": [
+    "Main.dc.html",
+    "TodayReadyHigh.dc.html",
+    "TodayReadyLow.dc.html",
+    "ReadinessPartial.dc.html",
+    "ReadinessBaseline.dc.html",
+    "ReadinessTrend.dc.html",
+    "ConsentRecovery.dc.html"
+  ],
+  "notes": {
+    "row1": {
+      "x": 0,
+      "y": -120,
+      "text": "准备状态主流程与今日入口",
+      "kind": "title1",
+      "maxW": 1339
+    },
+    "row2": {
+      "x": 0,
+      "y": 900,
+      "text": "降级状态、趋势细节与隐私设置",
+      "kind": "title1",
+      "maxW": 1812
+    }
+  },
+  "designSystems": []
+}

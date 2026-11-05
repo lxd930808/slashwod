@@ -1,0 +1,85 @@
+{
+  "date": "2026-11-03",
+  "baseCommit": "523f3f0",
+  "environment": {
+    "xcode": "27.2 (27B52)",
+    "swift": "6.4.2"
+  },
+  "check": {
+    "semanticColors": "passed",
+    "xcodegen": "passed",
+    "iosBuild": "passed",
+    "watchosBuild": "passed",
+    "macOS": {
+      "passed": 692,
+      "failed": 0,
+      "skipped": 1,
+      "total": 693
+    }
+  },
+  "iosBuildForTesting": "passed",
+  "schemePackageTests": [
+    "SlashWODCoreTests",
+    "SlashWODUITests",
+    "SlashWODPersistenceTests",
+    "SlashWODSyncTests",
+    "SlashWODWorkoutTests"
+  ],
+  "iosSimulator": {
+    "model": "iPhone 17",
+    "os": "26.5",
+    "result": "Passed",
+    "totalTestCount": 687,
+    "passedTests": 686,
+    "failedTests": 0,
+    "skippedTests": 1,
+    "parameterizedTestRuns": [
+      {
+        "subtitle": "585 test runs",
+        "title": "95 tests ran with dynamic parameters"
+      }
+    ]
+  },
+  "focusedTests": {
+    "Readiness": 18,
+    "RecoveryWording": 9,
+    "recoveryConsentIsIndependent": 1
+  },
+  "skippedTest": {
+    "name": "realBackupReplayUsesOnlyIgnoredLocalArtifacts",
+    "reason": "Requires explicit opt-in and real personal backup; not enabled in this synthetic-data verification."
+  },
+  "status": "Technical verification passed; TestFlight upload blocked by missing Xcode Apple account; product acceptance pending",
+  "uiAudit": {
+    "visualDevice": "iPhone 17 / iOS 26.5",
+    "voiceOverDevice": "iPhone Duo / iOS 27.2",
+    "visualAndInteractions": {
+      "passed": 2,
+      "failed": 0,
+      "skipped": 0
+    },
+    "voiceOver": {
+      "passed": 1,
+      "failed": 0,
+      "skipped": 0,
+      "dailyReadoutsTraversed": 7
+    },
+    "scenarioCombinations": 28,
+    "retainedScreenshots": 49,
+    "rawResultDirectory": "code/DerivedData/readiness-ui/20261103221136"
+  },
+  "testflight": {
+    "buildNumber": "202611032218",
+    "archive": "passed",
+    "releaseProviderGate": "passed",
+    "upload": "failed",
+    "error": "exportArchive Failed to Use Accounts",
+    "reason": "Xcode has no signed-in Apple account for App Store Connect team 5CG5KNQGNH",
+    "authenticationHandoff": {
+      "status": "failed",
+      "steps": 0,
+      "failure": "screen_locked",
+      "nextStep": "Wait for owner confirmation that the host is awake and unlocked before requesting input handoff again."
+    }
+  }
+}

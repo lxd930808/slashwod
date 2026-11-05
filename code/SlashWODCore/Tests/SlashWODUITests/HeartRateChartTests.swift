@@ -180,8 +180,10 @@ struct HeartRateChartTests {
     @Test("设计稿长曲线、无轮次与辅助字号离屏渲染", arguments: [false, true], [DynamicTypeSize.large, .accessibility5]) @MainActor
     func chartRenders(hasRounds: Bool, size: DynamicTypeSize) throws {
         let base = try ReviewFixture.record()
-        let samples = try stride(from: 0.0, through: 2400, by: 15).map {
-            try HeartRateSample(timestamp: at(720 + $0), beatsPerMinute: 135 + 30 * sin($0 / 100) + $0 / 160)
+        let samples: [HeartRateSample] = try stride(from: 0.0, through: 2400.0, by: 15.0).map { seconds in
+            let oscillation: Double = 30.0 * sin(seconds / 100.0)
+            let beatsPerMinute: Double = 135.0 + oscillation + seconds / 160.0
+            return try HeartRateSample(timestamp: at(720.0 + seconds), beatsPerMinute: beatsPerMinute)
         }
         let record = try TrainingRecord(id: base.id, startedAt: at(720),
             conclusion: .ended(at: at(3120), health: .notRequested),

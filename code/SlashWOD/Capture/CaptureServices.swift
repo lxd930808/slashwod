@@ -20,10 +20,12 @@ import SlashWODWorkout
     let health: HealthCoordinator
     let transport: WatchConnectivityPlanTransport
     let configurationNotice: String?
+    let readiness: ReadinessCoordinator
 
     static var visualAuditScenario: String? {
         #if DEBUG && targetEnvironment(simulator)
         let value = ProcessInfo.processInfo.environment["SLASHWOD_VISUAL_AUDIT"]
+        if ReadinessVisualAudit.scenarios.contains(value ?? "") { return value }
         return ["empty", "populated", "pending", "capture", "abilities", "abilities-ai", "energy", "live", "live-paused", "advice-failed", "parsing", "heart-load-detail", "heart-load-statistics", "heart-load-settings", "strength-detail", "strength-editor", "strength-statistics", "strength-ai-loading", "strength-ai-result", "strength-ai-failure"].contains(value ?? "") ? value : nil
         #else
         return nil
@@ -61,6 +63,22 @@ import SlashWODWorkout
         health = try HealthCoordinator(repository: repository, service: OwnerHealthDeletionService(transport: transport),
             journalStore: WorkoutFileStore(url: root.appendingPathComponent("health-journal.json")))
         let local = repository.snapshot().contents
+        let recoveryService: (any RecoveryWordingService)?
+        if Self.visualAuditScenario == nil, let configuration = try? BailianLocalConfiguration.bundled(),
+           let prompts = try? PromptTemplate.bundled() {
+            recoveryService = BailianRecoveryWordingService(configuration: configuration, prompts: prompts)
+        } else { recoveryService = nil }
+        let recoverySource: any RecoveryDataSource
+        #if DEBUG && targetEnvironment(simulator)
+        if let scenario = Self.visualAuditScenario {
+            recoverySource = ReadinessAuditSource(scenario: ReadinessVisualAudit.scenarios.contains(scenario) ? scenario : "readiness-partial")
+        } else { recoverySource = HealthKitRecoveryDataSource() }
+        #else
+        recoverySource = HealthKitRecoveryDataSource()
+        #endif
+        readiness = ReadinessCoordinator(source: recoverySource, service: recoveryService,
+            at: Date(), calendar: .current)
+        readiness.recalculate(records: local.trainings, at: Date(), calendar: .current)
         // 先关闭所有用途，随后由 T18 比对持久收据的服务/范围与本机授权。
         let provider = try? WorkoutParseProvider.bundled()
         let bailianService = AIServiceIdentity.bailian(model: BailianLocalConfiguration.modelName())
@@ -120,6 +138,7 @@ import SlashWODWorkout
             service: service, companionService: provider == .jev ? bailianService.service : nil, advice: advice, recommendationRevocation: trialRevocation,
             didChangeAdvice: { [weak coordinator] in coordinator?.refreshConfirmedEffects() },
             didImport: restoreConnection)
+        settings.bindReadiness(readiness)
         #if DEBUG && targetEnvironment(simulator)
         if let scenario = Self.visualAuditScenario {
             if scenario.hasPrefix("strength-ai-") { try settings.setConsent(.abilityParsing, to: true) }

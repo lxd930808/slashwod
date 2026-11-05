@@ -1,0 +1,17 @@
+[
+  {"name":"stable","hrv":50,"resting":55,"sleep":8,"weeklyLoad":100,"expected":"high"},
+  {"name":"small-variation","hrv":47,"resting":56,"sleep":7.6,"weeklyLoad":104,"expected":"high"},
+  {"name":"one-moderate-hrv","hrv":40,"resting":55,"sleep":8,"weeklyLoad":100,"expected":"normal"},
+  {"name":"one-moderate-resting","hrv":50,"resting":60,"sleep":8,"weeklyLoad":100,"expected":"normal"},
+  {"name":"two-moderate","hrv":40,"resting":60,"sleep":8,"weeklyLoad":100,"expected":"reduced"},
+  {"name":"severe-hrv","hrv":35,"resting":55,"sleep":8,"weeklyLoad":100,"expected":"reduced"},
+  {"name":"severe-sleep","hrv":50,"resting":55,"sleep":5.8,"weeklyLoad":100,"expected":"reduced"},
+  {"name":"severe-resting","hrv":50,"resting":65,"sleep":8,"weeklyLoad":100,"expected":"reduced"},
+  {"name":"load-rising","hrv":50,"resting":55,"sleep":8,"weeklyLoad":135,"expected":"reduced"},
+  {"name":"load-moderate-rise","hrv":50,"resting":55,"sleep":8,"weeklyLoad":120,"expected":"normal"},
+  {"name":"return-after-low-load","hrv":50,"resting":55,"sleep":8,"weeklyLoad":60,"expected":"normal"},
+  {"name":"single-sleep-absence","hrv":50,"resting":55,"sleep":null,"weeklyLoad":100,"expected":"normal"},
+  {"name":"single-hrv-absence","hrv":null,"resting":55,"sleep":8,"weeklyLoad":100,"expected":"normal"},
+  {"name":"load-only","hrv":null,"resting":null,"sleep":null,"weeklyLoad":100,"expected":"normal"},
+  {"name":"load-only-heavy","hrv":null,"resting":null,"sleep":null,"weeklyLoad":135,"expected":"reduced"}
+]

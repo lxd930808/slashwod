@@ -65,6 +65,23 @@ import SlashWODSyncTestSupport
 }
 
 @MainActor @Suite("T18 设置、独立同意与个人资料") struct SettingsTests {
+    @Test("066 恢复用途独立持久化，不改课表建议与其请求")
+    func recoveryConsentIsIndependent() throws {
+        let rig = try SettingsRig()
+        try rig.restoreAdvice()
+        let original = rig.repo.snapshot().contents.preparation.pendingPlan
+        #expect(!rig.settings.consent.recoveryWording && rig.settings.recoveryGrant == nil)
+        try rig.settings.setConsent(.recoveryWording, to: true)
+        #expect(rig.settings.recoveryGrant?.consent.recoveryWording == true)
+        #expect(rig.repo.snapshot().contents.preparation.pendingPlan == original)
+        #expect(rig.advice.pendingPlan == original && rig.fake.sentCount == 0)
+        let reopened = try SettingsCoordinator(repository: rig.repo, receiptStore: rig.receipt, service: .bailian,
+            advice: rig.advice, recommendationRevocation: .discardInFlight, didChangeAdvice: {}, didImport: {})
+        #expect(reopened.consent.recoveryWording && reopened.recoveryGrant != nil)
+        try reopened.setConsent(.recoveryWording, to: false)
+        #expect(reopened.recoveryGrant == nil && reopened.consent.abilityRecommendations)
+        #expect(rig.repo.snapshot().contents.preparation.pendingPlan == original && rig.fake.sentCount == 0)
+    }
     @Test("051 切换重量显示单位不改变冻结课表或刷新建议")
     func frozenPlanSurvivesPreferenceChanges() throws {
         let r = try SettingsRig()

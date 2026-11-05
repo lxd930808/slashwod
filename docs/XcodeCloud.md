@@ -25,7 +25,48 @@ Apple 规定 `ci_scripts` 与工程/工作区同级，因此这里是 `code/ci_s
 
 云端使用 `CI_TEAM_ID` 生成两个 target 的团队配置；证书与 provisioning 交给 Xcode Cloud 的签名流程，不上传 Mac 私有证书。Release 仍由 `AI-Release.xcconfig` 固定百炼并清空 OpenRouter Key。构建缺少百炼密钥时允许普通 Build 编译并提示 AI 不可用；Archive 则提前失败，避免发布无法调用 AI 的安装包。
 
+## 加 Test 动作
+
+### 为什么不能直接加
+
+Xcode Cloud 的 Test 动作是对一个 scheme 跑 `xcodebuild test`，跑的是该 scheme 的 Test 动作里列出的 test target。本仓库的测试全部在 SwiftPM 包 `SlashWODCore` 里（`SlashWODCoreTests`、`SlashWODUITests`、`SlashWODPersistenceTests`、`SlashWODSyncTests`、`SlashWODWorkoutTests`），应用工程本身没有 test target；而 `project.yml` 原先写 `scheme: {}`，生成的 `SlashWOD` scheme 不含任何可测项。此时在云端加 Test 动作会得到一个不跑任何用例的结果，比不加更坏——绿色但无意义。
+
+### 仓库侧改动（已提交）
+
+`code/project.yml` 的 `SlashWOD` target 下把包的五个 test target 挂进 scheme：
+
+```yaml
+    scheme:
+      testTargets:
+        - package: SlashWODCore/SlashWODCoreTests
+        - package: SlashWODCore/SlashWODUITests
+        - package: SlashWODCore/SlashWODPersistenceTests
+        - package: SlashWODCore/SlashWODSyncTests
+        - package: SlashWODCore/SlashWODWorkoutTests
+```
+
+`package: {包名}/{target 名}` 是 XcodeGen 的 Testable Target Reference 写法，用于引用本地 Swift Package 的 test target。XcodeGen 会把它们同时加入 scheme 的 build targets 与 test 列表，scheme 生成为 shared（Xcode Cloud 只能用 shared scheme）。
+
+`SlashWODWatch` 的 scheme 不加测试：这些包测试在 watchOS 上没有运行价值，且 watchOS 模拟器跑包测试在云端另有限制，两端共用代码由 iOS 侧一次覆盖。
+
+### 在 App Store Connect 配置
+
+App Store Connect → SlashWOD → Xcode Cloud → 编辑工作流 → Actions → 加号 → **Test**：
+
+- Scheme：`SlashWOD`
+- Test Plan：没有 `.xctestplan` 文件，此处选「所有测试」/ 默认，即跑 scheme 里列出的全部 test target
+- Destination：iOS Simulator，建议选最新 iPhone 机型（部署目标 iOS 26）。只选一个机型，多选会成倍延长构建时间
+- 要覆盖率就勾 Code Coverage；当前仓库没有覆盖率门槛要求
+
+动作顺序上 Test 与 Archive 并列，两者都失败才算工作流失败；Archive 的 Post-Action 分发只在 Archive 成功后执行。想做到「测试不过就不分发」，需要把 Test 放在单独的工作流，或接受当前并列行为。
+
+### 两点预期风险
+
+1. 这些测试此前只在 macOS 上由 `code/scripts/check.sh` 的 `swift test` 执行过。改走 iOS Simulator 后，编译目标从 macOS 变成 iOS，`SlashWODUITests` 里多处 `#if os(macOS)` 分支会改走另一条路径，可能出现新的编译错误或断言失败。这不是回归，是首次在 iOS 上执行。
+2. 包测试经 Xcode scheme 跑，首次构建时间会明显增加（693 个 `@Test` 函数）。
+
 ## 接续构建号
+
 
 现有版本 `0.1.0` 已上传构建 `202611021518`，本次 Cloud 日志编号为 `2`。继续发布同一个版本时，应接续之前的编号：
 
