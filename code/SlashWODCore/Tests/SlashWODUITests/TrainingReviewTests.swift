@@ -1,4 +1,5 @@
 import Foundation
+import SlashWODRepositoryTestSupport
 import SlashWODCore
 @testable import SlashWODUI
 import SwiftUI
@@ -158,8 +159,7 @@ struct TrainingReviewTests {
     }
     @Test("源码结构保证断线与暂停斜纹标签，UI 不读取原始样本重算统计")
     func chartAndUIHaveStructuralGuarantees() throws {
-        let root = URL(fileURLWithPath: #filePath).deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent()
-        let ui = root.appendingPathComponent("Sources/SlashWODUI/Review")
+        let ui = TestRepository.codeURL("SlashWODCore/Sources/SlashWODUI/Review")
         let chart = try String(contentsOf: ui.appendingPathComponent("HeartRateReviewView.swift"), encoding: .utf8)
         #expect(chart.contains("series: .value(\"连续读数组\", runIndex)"))
         #expect(chart.contains("PauseHatching()") && chart.contains("Text(\"暂停\")") && chart.contains("context.stroke(stripes"))

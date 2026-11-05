@@ -1,4 +1,5 @@
 import Foundation
+import SlashWODRepositoryTestSupport
 import SwiftUI
 import Testing
 import SlashWODCore
@@ -6,12 +7,8 @@ import SlashWODUI
 
 @Suite("T19 五项已裁决流程") @MainActor
 struct T19FlowTests {
-    private var code: URL {
-        URL(fileURLWithPath: #filePath).deletingLastPathComponent().deletingLastPathComponent()
-            .deletingLastPathComponent().deletingLastPathComponent()
-    }
     private func source(_ file: String) throws -> String {
-        try String(contentsOf: code.appendingPathComponent(file), encoding: .utf8)
+        try String(contentsOf: TestRepository.codeURL(file), encoding: .utf8)
     }
 
     @Test("052 两个授权按钮直连原保存入口，成功后返回、失败留页")
@@ -197,9 +194,7 @@ struct T19FlowTests {
 
 @MainActor struct GapsAppWiringTests {
     private func source(_ file: String) throws -> String {
-        let code = URL(fileURLWithPath: #filePath).deletingLastPathComponent().deletingLastPathComponent()
-            .deletingLastPathComponent().deletingLastPathComponent()
-        return try String(contentsOf: code.appendingPathComponent(file), encoding: .utf8)
+        return try String(contentsOf: TestRepository.codeURL(file), encoding: .utf8)
     }
     @Test("G02 App 配置镜像且训练页无阶段切换按钮或命令")
     func phonePageHasNoStageSwitchEntry() throws {

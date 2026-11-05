@@ -1,0 +1,1 @@
+../../../../SlashWODWatch/WorkoutIntents.swift

@@ -1,4 +1,5 @@
 import Foundation
+import SlashWODRepositoryTestSupport
 import SlashWODCore
 import Testing
 
@@ -18,9 +19,7 @@ struct AbilityCatalogTests {
                 == ["杠铃与举重": 3, "有氧": 5, "徒手／跳跃": 1, "复合动作": 1, "单杠": 1, "核心": 1])
         #expect(catalog.movement(sourceNumber: "CF-047") == nil)
         #expect(catalog.movement(sourceNumber: "CF-054") == nil)
-        var root = URL(fileURLWithPath: #filePath)
-        for _ in 0..<6 { root.deleteLastPathComponent() }
-        let attachment = try String(contentsOf: root.appendingPathComponent("需求文档/内置动作库.md"), encoding: .utf8)
+        let attachment = try String(contentsOf: TestRepository.url("需求文档/内置动作库.md"), encoding: .utf8)
         let source = try #require(attachment.components(separatedBy: "## 不作为独立动作计数").first)
         var matched = Set<String>()
         for line in source.components(separatedBy: .newlines) where line.hasPrefix("| CF-") {

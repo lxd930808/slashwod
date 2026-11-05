@@ -37,6 +37,8 @@ xcodebuild -project code/SlashWOD.xcodeproj -scheme SlashWOD -configuration Debu
 
 依次执行语义色源码扫描、包单元测试、工程生成、iOS 构建和 watchOS 构建；任一步失败即返回非零退出码。日志位于 `code/DerivedData/check-logs/`。
 
+测试读取仓库文件统一使用 `SlashWODRepositoryTestSupport.TestRepository`（优先测试 bundle，缺失时回退源码）；新增数据目录须同步该 target 的资源符号链接、`Package.swift` 的直接 `.copy(...)` 声明及定位映射。不要对含嵌套符号链接的父目录整体 `.copy`，也不要直接用 `#filePath` 推算路径；这样 Xcode Cloud 的 `test-without-building` 无需仓库源码。资源仍以 `Fixtures`、`Prompts` 和原源码为唯一来源，App 的提示词打包方式不变。
+
 扫描 `SlashWOD/`、`SlashWODWatch/`、`SlashWODCore/Sources/SlashWODUI/` 的 Swift 源码，拒绝十六进制字面色值、`Color` / `UIColor` / `NSColor` / `CGColor` 直接构造、带颜色参数的 `.init` 与 `#colorLiteral`，支持跨行并报告文件与行号。仅 `SlashWODColor.swift` 和 `SlashWODColor+SwiftUI.swift` 例外。此检查保守地把这些目录中的十六进制常量当作违规，注释中的匹配也会报告；不是完整 Swift 语法分析器。
 
 T01 的 8 项测试（含参数化用例）覆盖色表数据基线、RGB 通道、估算后缀去重、缺失与零值区分、明确成功状态及组件真实像素。ImageRenderer 结果转换为 8-bit sRGB RGBA；要求文字/图标至少 20 个不透明像素匹配预期语义色，徽标卡片至少 100 个，RGB 每通道容差最多 2/255；同时拒绝前景/卡片抗锯齿混色之外的内部颜色，防止图标正确掩盖文字错误。覆盖明暗模式与 accessibility3 字号。色表常量断言仅作为设计数据回归基线，不作为 UI 接线证据。

@@ -1,4 +1,5 @@
 import Foundation
+import SlashWODRepositoryTestSupport
 import Testing
 @testable import SlashWODCore
 
@@ -16,7 +17,7 @@ import Testing
 @Suite("T09 百炼离线协议与单次传输") @MainActor
 struct BailianGatewayTests {
     private func gateway(_ http: RecordingAIHTTP, consent: AIConsent = aiConsent, model: String = "qwen3.8-flash") throws -> any AIGateway {
-        let backend = BailianBackend(prompts: .init(directory: aiCodeURL.appendingPathComponent("Prompts")),
+        let backend = BailianBackend(prompts: .init(directory: TestRepository.codeURL("Prompts")),
             configuration: try .init(apiKey: "fictional-test-only", model: model), transport: http)
         return ConsentAIGateway(backend: backend, enabled: true, grant: .init(service: .bailian(model: model), consent: consent))
     }
@@ -58,7 +59,7 @@ struct BailianGatewayTests {
 
     @Test func changingModelRequiresMatchingServiceGrant() async throws {
         let http = RecordingAIHTTP()
-        let backend = BailianBackend(prompts: .init(directory: aiCodeURL.appendingPathComponent("Prompts")),
+        let backend = BailianBackend(prompts: .init(directory: TestRepository.codeURL("Prompts")),
             configuration: try .init(apiKey: "fictional-test-only", model: "qwen3.8-max"), transport: http)
         let gateway = ConsentAIGateway(backend: backend, enabled: true, grant: gatewayGrant())
         var failure: AIGatewayFailure?
@@ -153,7 +154,7 @@ struct BailianGatewayTests {
 
     @Test func brokenPromptConfigurationDoesNotBlameUserOrSend() async throws {
         let http = RecordingAIHTTP()
-        let backend = BailianBackend(prompts: .init(directory: aiCodeURL.appendingPathComponent("missing-t09-prompts")),
+        let backend = BailianBackend(prompts: .init(directory: TestRepository.codeURL("missing-t09-prompts")),
             configuration: try .init(apiKey: "fictional-test-only"), transport: http)
         let gateway: any AIGateway = ConsentAIGateway(backend: backend, enabled: true, grant: gatewayGrant())
         let (f, _) = try AIFixture.load("normal")

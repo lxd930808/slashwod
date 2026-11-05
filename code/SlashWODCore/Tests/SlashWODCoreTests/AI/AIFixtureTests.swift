@@ -1,10 +1,9 @@
 import Foundation
+import SlashWODRepositoryTestSupport
 import Testing
 @testable import SlashWODCore
 
-// 全部样例为虚构。相对源码定位仓库，只读，不依赖执行命令的 cwd。
-let aiCodeURL = URL(fileURLWithPath: #filePath).deletingLastPathComponent().deletingLastPathComponent()
-    .deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent()
+// 全部样例为虚构。通过测试资源定位，只读，不依赖源码或执行命令的 cwd。
 let aiConsent = AIConsent(courseParsing: true, abilityRecommendations: true, bodyInformation: true, providerModelTraining: false)
 
 struct AIFixture: Decodable {
@@ -23,7 +22,7 @@ struct AIFixture: Decodable {
         let expectedInsufficient: Int
     }
     static func load(_ name: String) throws -> (AIFixture, [String: Any]) {
-        let data = try Data(contentsOf: aiCodeURL.appendingPathComponent("Fixtures/T10/\(name).json"))
+        let data = try Data(contentsOf: TestRepository.codeURL("Fixtures/T10/\(name).json"))
         return (try JSONDecoder().decode(AIFixture.self, from: data), try #require(JSONSerialization.jsonObject(with: data) as? [String: Any]))
     }
     func parseRequest() throws -> WorkoutParseRequest { try WorkoutParseRequest(sources: sources, aiEnabled: true, consent: aiConsent) }

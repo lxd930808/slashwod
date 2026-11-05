@@ -1,17 +1,18 @@
 import Foundation
+import SlashWODRepositoryTestSupport
 import Testing
 @testable import SlashWODCore
 
 @Suite("053 v2 切段与词表维护")
 struct JevSegmenterTests {
-    private var prompts: PromptTemplate { .init(directory: aiCodeURL.appendingPathComponent("Prompts")) }
+    private var prompts: PromptTemplate { .init(directory: TestRepository.codeURL("Prompts")) }
     private struct Reference: Decodable {
         let cases: [Case]
         struct Case: Decodable { let id: String; let lines: [String]; let referenceLines: [String]; let expected: [[Int]] }
     }
     @Test func matchesPythonReferenceOnFictionalInputs() throws {
         let reference = try JSONDecoder().decode(Reference.self, from: Data(contentsOf:
-            aiCodeURL.appendingPathComponent("Fixtures/Evaluations/jev-053/segment-cases.json")))
+            TestRepository.codeURL("Fixtures/Evaluations/jev-053/segment-cases.json")))
         let segmenter = try JevSegmenter(rules: .init(prompts: prompts))
         for fixture in reference.cases {
             #expect(fixture.lines.map(JevSegmenter.normalize) == fixture.referenceLines)

@@ -1,4 +1,5 @@
 import Foundation
+import SlashWODRepositoryTestSupport
 import Testing
 @testable import SlashWODCore
 import SlashWODConnectivity
@@ -323,10 +324,8 @@ import SlashWODSyncTestSupport
 
     @Test("组合根接入实际建议回调、T06 对齐、完整记录和续练；Watch 调用未开练附件更新")
     func productionEntrypointsAreWired() throws {
-        let code = URL(fileURLWithPath: #filePath).deletingLastPathComponent().deletingLastPathComponent()
-            .deletingLastPathComponent().deletingLastPathComponent()
-        let phone = try String(contentsOf: code.appendingPathComponent("SlashWOD/Capture/CaptureServices.swift"), encoding: .utf8)
-        let watch = try String(contentsOf: code.appendingPathComponent("SlashWODWatch/WatchWorkoutRuntime.swift"), encoding: .utf8)
+        let phone = try String(contentsOf: TestRepository.codeURL("SlashWOD/Capture/CaptureServices.swift"), encoding: .utf8)
+        let watch = try String(contentsOf: TestRepository.codeURL("SlashWODWatch/WatchWorkoutRuntime.swift"), encoding: .utf8)
         for hook in ["gateway.didDeliver =", "events.didDeliver =", "sender.onRemoteState =", "try coordinator.trainingDidStart(snapshot)",
                      "receiveTrainingStart(record.startSnapshot", "receiveTrainingStart(notice.previous.startSnapshot",
                      "confirmationOrder.resumePreparation(session:", "restorePendingConnection(sessionID: current.session)"] {

@@ -1,4 +1,5 @@
 import Foundation
+import SlashWODRepositoryTestSupport
 import Testing
 @testable import SlashWODCore
 
@@ -30,7 +31,7 @@ struct MovementAssociationTests {
         #expect(result.candidates.count == 1)
     }
     @Test func actualModelBilingualResponseReplaysThroughProductionValidator() throws {
-        let url = aiCodeURL.appendingPathComponent("Fixtures/Evaluations/ai-movements-027/bilingual.json")
+        let url = TestRepository.codeURL("Fixtures/Evaluations/ai-movements-027/bilingual.json")
         let raw = try #require(JSONSerialization.jsonObject(with: Data(contentsOf: url)) as? [String: Any])
         let sources = try JSONDecoder().decode([WorkoutSource].self, from: JSONSerialization.data(withJSONObject: raw["sources"]!))
         let request = try WorkoutParseRequest(sources: sources, aiEnabled: true, consent: aiConsent)

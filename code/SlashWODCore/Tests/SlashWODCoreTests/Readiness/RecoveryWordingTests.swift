@@ -1,4 +1,5 @@
 import Foundation
+import SlashWODRepositoryTestSupport
 import Testing
 @testable import SlashWODCore
 
@@ -69,7 +70,7 @@ import Testing
             let signal = try #require(object[key] as? [String: Any])
             #expect(Set(signal.keys) == ["sevenDayMean", "baselineDeviation"])
         }
-        let template = PromptTemplate(directory: aiCodeURL.appendingPathComponent("Prompts"))
+        let template = PromptTemplate(directory: TestRepository.codeURL("Prompts"))
         let prompt = try template.messages(for: request())
         #expect(!prompt.system.contains("{{OUTPUT_SCHEMA}}"))
         #expect(prompt.system.contains("只能从 allowedWording"))

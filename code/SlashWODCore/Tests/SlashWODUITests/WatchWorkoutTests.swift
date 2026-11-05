@@ -1,4 +1,5 @@
 import Foundation
+import SlashWODRepositoryTestSupport
 import SlashWODCore
 import SlashWODUI
 import SlashWODWorkout
@@ -477,12 +478,10 @@ import AppKit
     }
     @Test("真实 App 与 Action intent 汇入同一屏幕命令入口；界面无另一份训练状态")
     func productionWiringUsesSingleSwitchEntry() throws {
-        let code = URL(fileURLWithPath: #filePath).deletingLastPathComponent().deletingLastPathComponent()
-            .deletingLastPathComponent().deletingLastPathComponent()
-        let app = try String(contentsOf: code.appending(path: "SlashWODWatch/SlashWODWatchApp.swift"), encoding: .utf8)
-        let intent = try String(contentsOf: code.appending(path: "SlashWODWatch/WorkoutIntents.swift"), encoding: .utf8)
-        let runtime = try String(contentsOf: code.appending(path: "SlashWODWatch/WatchWorkoutRuntime.swift"), encoding: .utf8)
-        let view = try String(contentsOf: code.appending(path: "SlashWODCore/Sources/SlashWODUI/Watch/WatchWorkoutView.swift"), encoding: .utf8)
+        let app = try String(contentsOf: TestRepository.codeURL("SlashWODWatch/SlashWODWatchApp.swift"), encoding: .utf8)
+        let intent = try String(contentsOf: TestRepository.codeURL("SlashWODWatch/WorkoutIntents.swift"), encoding: .utf8)
+        let runtime = try String(contentsOf: TestRepository.codeURL("SlashWODWatch/WatchWorkoutRuntime.swift"), encoding: .utf8)
+        let view = try String(contentsOf: TestRepository.codeURL("SlashWODCore/Sources/SlashWODUI/Watch/WatchWorkoutView.swift"), encoding: .utf8)
         #expect(app.contains("try await workout.switchPart()"))
         #expect(intent.contains("try await WatchWorkoutRuntime.shared.switchPart()"))
         #expect(runtime.contains("func switchPart() async throws {\n        try await perform(.switchPart)"))

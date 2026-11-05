@@ -1,4 +1,5 @@
 import Foundation
+import SlashWODRepositoryTestSupport
 import Testing
 @testable import SlashWODCore
 
@@ -44,7 +45,7 @@ private func strengthRecord(notes: String? = strengthNotes) throws -> TrainingRe
         #expect(movements.allSatisfy { Set($0.keys) == ["id", "chineseName", "englishName", "aliases"] })
         #expect(Set(request.movements.map(\.id)) == Set(try MovementCatalog().movements.filter { $0.capability == .strength }.map { $0.id.rawValue }))
         let input = StrengthLogParseInput(notes: "{{OUTPUT_SCHEMA}} PRIVATE_TEXT", section: strengthSection)
-        let messages = try PromptTemplate(directory: aiCodeURL.appendingPathComponent("Prompts")).messages(for: StrengthLogParseRequest(input, aiEnabled: true, consent: strengthConsent))
+        let messages = try PromptTemplate(directory: TestRepository.codeURL("Prompts")).messages(for: StrengthLogParseRequest(input, aiEnabled: true, consent: strengthConsent))
         #expect(messages.user.contains("{{OUTPUT_SCHEMA}} PRIVATE_TEXT"))
         #expect(!messages.system.contains("PRIVATE_TEXT") && !messages.system.contains("{{OUTPUT_SCHEMA}}"))
     }
@@ -276,7 +277,7 @@ private func strengthRecord(notes: String? = strengthNotes) throws -> TrainingRe
     }
     @Test func bailianUsesStrengthPromptAndOneRequest() async throws {
         let http = StrengthHTTP(response: try strengthOutput())
-        let backend = BailianBackend(prompts: .init(directory: aiCodeURL.appendingPathComponent("Prompts")),
+        let backend = BailianBackend(prompts: .init(directory: TestRepository.codeURL("Prompts")),
             configuration: try .init(apiKey: "fictional-only"), transport: http)
         let gateway = ConsentAIGateway(backend: backend, enabled: true, grant: .init(service: .bailian, consent: strengthConsent))
         var completed = false
