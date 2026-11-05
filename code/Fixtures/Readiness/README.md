@@ -10,13 +10,14 @@ python3 code/scripts/experiment-readiness.py
 
 实际输出留存于 `experiment-output.txt`。15 个场景、54 组候选，选定规则的结果 15/15；这不是 Swift 执行结果。领域、同意与异步回归在 `SlashWODCore/Tests/SlashWODCoreTests/Readiness/`，设置隔离测试在 `SettingsTests.swift`，组件测试在 `ReadinessViewTests.swift`。
 
-## 7 种模拟器视觉入口
+## 8 种模拟器视觉入口
 
 仅 `DEBUG && targetEnvironment(simulator)` 生效，沿用 `SLASHWOD_VISUAL_AUDIT` 环境变量与独立临时库。恢复信号和训练负荷均为虚构；全部 AI 服务不可用，健康查询使用假来源，点击读取也不申请真实权限。固定日期为 2026-11-03。
 
 | 环境变量值 | 对应画板／入口 |
 | --- | --- |
 | `readiness-main` | Main，完整准备页 |
+| `readiness-short-sleep` | 069，完整准备页；昨晚 5.7 小时并显示试用提示，睡眠分期合计同步为 5.7 小时，其余沿用 `readiness-main` |
 | `today-readiness-high` | TodayReadyHigh，今日卡片 |
 | `today-readiness-low` | TodayReadyLow，同一课表配降强度卡片 |
 | `readiness-partial` | ReadinessPartial，仅负荷 |
@@ -43,7 +44,7 @@ SLASHWOD_AUDIT_DEVICE=<iOS27或更新模拟器UUID> \
   SLASHWOD_VISUAL_DEVICE=<视觉核对用iPhone模拟器UUID> ./code/scripts/check-readiness-ui.sh
 ```
 
-前者保存 28 张首屏截图，辅助字号为 accessibilityExtraLarge（AX3）。后者生成独立 UI 测试 scheme，核对全部组合并逐页滚动留图，检查今日卡片跳转、逐日缺失读数、同意项默认关闭与保存，并用 `XCUIVoiceOverService` 真正开启 VoiceOver 遍历趋势图和读数。必须三项测试全部通过，VoiceOver 跳过会令脚本失败；退出后自动恢复正式工程。不要在同一模拟器同时运行截图和测试。
+前者保存 32 张首屏截图（含 069 新增短睡场景），辅助字号为 accessibilityExtraLarge（AX3）。后者生成独立 UI 测试 scheme，核对全部组合并逐页滚动留图，检查今日卡片跳转、逐日缺失读数、同意项默认关闭与保存，并用 `XCUIVoiceOverService` 真正开启 VoiceOver 遍历趋势图和读数。必须三项测试全部通过，VoiceOver 跳过会令脚本失败；退出后自动恢复正式工程。不要在同一模拟器同时运行截图和测试。
 
 主目录及 `Screenshots/Scrolled` 的视觉与交互截图来自 iPhone 17／iOS 26.5；VoiceOver 聚焦截图来自 iPhone Duo／iOS 27.2（该设备有侧边系统状态区域）。三项自动化通过后仍须目视核对截图，模式切换请求不能替代实际明暗呈现。本机 iOS 27 双屏模拟器的外观与截图不一致，因此只用于实际 VoiceOver，明暗矩阵使用 iPhone 17。完整 UI 附件与 xcresult 留在 Git 忽略的 `code/DerivedData/readiness-ui/`，选定截图和真实 VoiceOver 朗读文本保存在本目录。本次仅技术验证；真实 HealthKit 采样、拒绝读取等场景及产品经理验收仍待真机。
 

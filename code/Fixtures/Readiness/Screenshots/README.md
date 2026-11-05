@@ -13,3 +13,7 @@
 | 恢复同意默认关闭 | [light large](readiness-consent-light-large.png) | [dark large](readiness-consent-dark-large.png) | [light accessibility-extra-large](readiness-consent-light-accessibility-extra-large.png) | [dark accessibility-extra-large](readiness-consent-dark-accessibility-extra-large.png) |
 
 补充滚动及交互截图见 [Scrolled](Scrolled/)，来自 iPhone 17／iOS 26.5；只有 VoiceOver 聚焦图来自 iPhone Duo／iOS 27.2。完整逐页截图与 xcresult 在本机 `code/DerivedData/readiness-ui/`，重跑方法见 [场景说明](../README.md)。
+
+069 新增 `readiness-short-sleep`：昨晚 5.7 小时，结论卡片内显示不足 6 小时的试用提示，其余沿用完整准备页。已接入截图脚本和明暗／默认／AX3 审计矩阵。2026-11-05 用 iPhone 17／iOS 26.5 系统级切换生成：[light large](readiness-short-sleep-light-large.png)、[dark large](readiness-short-sleep-dark-large.png)、[light accessibility-extra-large](readiness-short-sleep-light-accessibility-extra-large.png)、[dark accessibility-extra-large](readiness-short-sleep-dark-accessibility-extra-large.png)。不属于上表 2026-11-03 的验证证据。
+
+注意：`ReadinessAuditTests` 的 dark 组合在本次运行中实际呈现为亮色，暗色只能以上述截图为证，不能以该测试通过为证。

@@ -59,6 +59,13 @@ public struct ReadinessResult: Equatable, Sendable {
     public let missingSignals: [String]
     public let baselineNights: Int
     public let calculatedAt: Date
+    /// 069 试用值，尚未经验证，不代表训练安全线。
+    public static let shortSleepTrialThresholdHours: Double = 6
+    /// days 最后一项是今天归属的夜晚；缺失时不回退到此前的记录。
+    public var lastNightSleepHours: Double? { days.last?.recovery?.sleepHours }
+    public var hasShortSleep: Bool {
+        lastNightSleepHours.map { $0 < Self.shortSleepTrialThresholdHours } ?? false
+    }
     public var remainingNights: Int { max(0, 7 - baselineNights) }
     public var loadState: ReadinessSignalState {
         guard let loadDeviation else { return .missing }

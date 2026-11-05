@@ -3,7 +3,7 @@ import Foundation
 import SlashWODCore
 
 @MainActor enum ReadinessVisualAudit {
-    static let scenarios = ["readiness-main", "today-readiness-high", "today-readiness-low",
+    static let scenarios = ["readiness-main", "readiness-short-sleep", "today-readiness-high", "today-readiness-low",
         "readiness-partial", "readiness-baseline", "readiness-trend", "readiness-consent"]
     static let date = Calendar.current.date(from: DateComponents(year: 2026, month: 11, day: 3, hour: 14))!
 
@@ -39,10 +39,11 @@ import SlashWODCore
         let count = scenario == "readiness-baseline" ? 3 : 30
         return (0..<count).map { index in
             let missing = scenario == "readiness-trend" && index == 4
+            let shortSleep = scenario == "readiness-short-sleep" && index == 0
             return RecoveryNight(date: Calendar.current.startOfDay(for: Calendar.current.date(byAdding: .day, value: -index, to: date)!),
                 hrv: missing ? nil : scenario == "today-readiness-low" && index < 7 ? 35 : 50,
-                restingHeartRate: missing ? nil : 55, sleepHours: missing ? nil : 8,
-                wristTemperature: missing ? nil : 34, coreHours: missing ? nil : 4,
+                restingHeartRate: missing ? nil : 55, sleepHours: missing ? nil : shortSleep ? 5.7 : 8,
+                wristTemperature: missing ? nil : 34, coreHours: missing ? nil : shortSleep ? 1.7 : 4,
                 deepHours: missing ? nil : 1.5, remHours: missing ? nil : 2.5)
         }
     }

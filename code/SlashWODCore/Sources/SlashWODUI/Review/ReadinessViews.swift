@@ -4,6 +4,21 @@ import SwiftUI
 import Charts
 import SlashWODCore
 
+public enum ReadinessDisplayText {
+    public static func recoveryAverages(for result: ReadinessResult) -> String {
+        "近 7 天均值：HRV \(value(result.hrv.mean, suffix: "ms")) · 静息 \(value(result.restingHeartRate.mean, suffix: "bpm"))"
+    }
+    public static func sleep(for result: ReadinessResult) -> String {
+        "睡眠：昨晚 \(value(result.lastNightSleepHours, suffix: "小时")) · 近 7 天均值 \(value(result.sleep.mean, suffix: "小时"))"
+    }
+    public static func shortSleepNotice(for result: ReadinessResult) -> String? {
+        result.hasShortSleep ? "昨晚记录不足 6 小时，可按身体感受调整强度。这条提示不改变上方结论。" : nil
+    }
+    private static func value(_ value: Double?, suffix: String) -> String {
+        value.map { "\($0.formatted(.number.precision(.fractionLength(0...1)))) \(suffix)" } ?? "暂无数据"
+    }
+}
+
 public struct ReadinessSummaryCard: View {
     public let result: ReadinessResult
     public let wording: String
@@ -18,6 +33,10 @@ public struct ReadinessSummaryCard: View {
             Text(wording).font(.subheadline).fixedSize(horizontal: false, vertical: true)
             Divider()
             Text("依据：\(result.basis)").font(.caption).foregroundStyle(.secondary)
+            if let notice = ReadinessDisplayText.shortSleepNotice(for: result) {
+                Text(notice).font(.caption).foregroundStyle(.secondary)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
             if !result.missingSignals.isEmpty {
                 Text(result.availability == .loadOnly ? "未监测睡眠 · 未纳入睡眠与 HRV" :
                     "未纳入：\(result.missingSignals.joined(separator: "、"))（暂无近期数据或基线不足）")
@@ -35,8 +54,12 @@ public struct ReadinessDetailsView: View {
         Text("分项状态").font(.headline)
         ReviewCard {
             row("恢复信号", state: result.recoveryState.rawValue, icon: "waveform.path.ecg")
-            Text("HRV \(value(result.hrv.mean, suffix: "ms")) · 静息 \(value(result.restingHeartRate.mean, suffix: "bpm")) · 睡眠 \(value(result.sleep.mean, suffix: "小时"))")
+            Text(ReadinessDisplayText.recoveryAverages(for: result))
                 .font(.caption).foregroundStyle(.secondary)
+                .fixedSize(horizontal: false, vertical: true)
+            Text(ReadinessDisplayText.sleep(for: result))
+                .font(.caption).foregroundStyle(.secondary)
+                .fixedSize(horizontal: false, vertical: true)
         }
         ReviewCard {
             row("近 7 天负荷", state: result.loadState.rawValue, icon: "chart.bar")

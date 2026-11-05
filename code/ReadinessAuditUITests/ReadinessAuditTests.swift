@@ -3,7 +3,7 @@ import UIKit
 
 /// 只启动 Debug 模拟器虚构场景；不访问真实健康库或 AI。
 @MainActor final class ReadinessAuditTests: XCTestCase {
-    private let scenarios = ["readiness-main", "today-readiness-high", "today-readiness-low",
+    private let scenarios = ["readiness-main", "readiness-short-sleep", "today-readiness-high", "today-readiness-low",
         "readiness-partial", "readiness-baseline", "readiness-trend", "readiness-consent"]
 
     private func launch(_ scenario: String, dark: Bool = false, large: Bool = false) -> XCUIApplication {
@@ -35,6 +35,11 @@ import UIKit
                         let consent = app.switches.firstMatch
                         XCTAssertTrue(consent.waitForExistence(timeout: 5))
                         XCTAssertEqual(consent.value as? String, "0", "恢复数据同意项必须默认关闭")
+                    }
+                    if scenario == "readiness-short-sleep" {
+                        let notice = app.staticTexts.matching(NSPredicate(format: "label CONTAINS %@",
+                            "昨晚记录不足 6 小时，可按身体感受调整强度。这条提示不改变上方结论。")).firstMatch
+                        XCTAssertTrue(notice.waitForExistence(timeout: 5))
                     }
                     capture(app, name + "-top")
                     let scroll = app.scrollViews.firstMatch

@@ -34,6 +34,71 @@ enum ReadinessFixture {
 }
 
 @Suite("066 准备状态 · 虚构数据") struct ReadinessTests {
+    @Test("昨晚取今天归属的夜晚，与近 7 天均值分开")
+    func lastNightSleep() throws {
+        let nights = (-6...0).map { offset in
+            RecoveryNight(date: ReadinessFixture.day(offset), sleepHours: offset == 0 ? 5.7 : 6.4)
+        }
+        let result = ReadinessFixture.calculate(Array(nights.reversed()))
+        #expect(result.days.last?.date == ReadinessFixture.day(0))
+        #expect(result.lastNightSleepHours == 5.7)
+        #expect(result.lastNightSleepHours == result.days.last?.recovery?.sleepHours)
+        #expect(abs(try #require(result.sleep.mean) - 6.3) < 0.000_001)
+        #expect(result.lastNightSleepHours != result.sleep.mean)
+    }
+
+    @Test("今天缺夜晚或缺睡眠时不借用昨天的短睡读数", arguments: [false, true])
+    func missingLastNightSleep(hasToday: Bool) {
+        var nights = [RecoveryNight(date: ReadinessFixture.day(-1), sleepHours: 5.7)]
+        if hasToday { nights.append(RecoveryNight(date: ReadinessFixture.day(0), hrv: 50)) }
+        let result = ReadinessFixture.calculate(nights)
+        #expect(result.lastNightSleepHours == nil)
+        #expect(!result.hasShortSleep)
+        #expect(result.sleep.mean == 5.7)
+    }
+
+    @Test("短睡试用门槛严格小于 6 小时", arguments: [5.9, 6.0, 6.1, nil] as [Double?])
+    func shortSleepBoundary(hours: Double?) {
+        let result = ReadinessFixture.calculate([RecoveryNight(date: ReadinessFixture.day(0), sleepHours: hours)])
+        #expect(ReadinessResult.shortSleepTrialThresholdHours == 6)
+        #expect(result.hasShortSleep == (hours.map { $0 < 6 } ?? false))
+    }
+
+    @Test("只变最后一晚使提示切换，不额外改变档位、依据或算法版本", arguments: [100.0, 120.0, 130.0])
+    func shortSleepDoesNotOverrideConclusion(load: Double) {
+        let otherNights = ReadinessFixture.nights().filter { $0.date != ReadinessFixture.day(0) }
+        func result(hours: Double) -> ReadinessResult {
+            ReadinessFixture.calculate(otherNights + [RecoveryNight(date: ReadinessFixture.day(0),
+                hrv: 50, restingHeartRate: 55, sleepHours: hours)], trainings: ReadinessFixture.trainings(load: load))
+        }
+        let short = result(hours: 5.9)
+        let enough = result(hours: 6.0)
+        #expect(short.hasShortSleep && !enough.hasShortSleep)
+        #expect(short.level == enough.level)
+        #expect(short.level == (load == 100 ? .high : load == 120 ? .normal : .reduced))
+        #expect(short.basis == enough.basis && short.recoveryState == enough.recoveryState)
+        #expect(short.availability == enough.availability && short.missingSignals == enough.missingSignals)
+        #expect(ReadinessCalculator.algorithmVersion == "readiness-v1-votes-7of30")
+    }
+
+    @Test("恢复文案请求只保留已有均值和偏离字段，不上传昨晚读数")
+    func recoveryWordingRequestFields() throws {
+        let nights = ReadinessFixture.nights().filter { $0.date != ReadinessFixture.day(0) }
+            + [RecoveryNight(date: ReadinessFixture.day(0), hrv: 50, restingHeartRate: 55, sleepHours: 5.7)]
+        let result = ReadinessFixture.calculate(nights)
+        let request = try RecoveryWordingRequest(result: result, enabled: true,
+            grant: ReadinessFixture.grant(true), service: .bailian)
+        let object = try #require(JSONSerialization.jsonObject(with: JSONEncoder().encode(request)) as? [String: Any])
+        #expect(Set(object.keys) == Set(["level", "hrv", "restingHeartRate", "sleep", "allowedWording"]))
+        for name in ["hrv", "restingHeartRate", "sleep"] {
+            let signal = try #require(object[name] as? [String: Any])
+            #expect(Set(signal.keys) == Set(["sevenDayMean", "baselineDeviation"]))
+        }
+        #expect(request.sleep.sevenDayMean == result.sleep.mean)
+        #expect(request.sleep.sevenDayMean != result.lastNightSleepHours)
+        #expect(request.sleep.baselineDeviation == result.sleep.deviation)
+    }
+
     @Test("齐全、仅负荷、基线不足")
     func availability() {
         let full = ReadinessFixture.calculate(ReadinessFixture.nights())
