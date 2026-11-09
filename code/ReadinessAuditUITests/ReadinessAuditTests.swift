@@ -4,7 +4,8 @@ import UIKit
 /// 只启动 Debug 模拟器虚构场景；不访问真实健康库或 AI。
 @MainActor final class ReadinessAuditTests: XCTestCase {
     private let scenarios = ["readiness-main", "today-readiness-high", "today-readiness-low",
-        "readiness-partial", "readiness-baseline", "readiness-trend", "readiness-consent"]
+        "readiness-partial", "readiness-load-only", "readiness-baseline",
+        "readiness-adverse", "readiness-extreme", "readiness-trend", "readiness-consent"]
 
     private func launch(_ scenario: String, dark: Bool = false, large: Bool = false) -> XCUIApplication {
         XCUIDevice.shared.appearance = dark ? .dark : .light
@@ -35,6 +36,30 @@ import UIKit
                         let consent = app.switches.firstMatch
                         XCTAssertTrue(consent.waitForExistence(timeout: 5))
                         XCTAssertEqual(consent.value as? String, "0", "恢复数据同意项必须默认关闭")
+                    }
+                    if scenario.hasPrefix("readiness-") && scenario != "readiness-trend" && scenario != "readiness-consent" {
+                        XCTAssertFalse(app.buttons["查看趋势详情"].exists)
+                        let signals = ["hrv", "restingHeartRate", "sleep", "load"]
+                        for signal in signals {
+                            let track = app.descendants(matching: .any)
+                                .matching(identifier: "readiness-signal-\(signal)").firstMatch
+                            XCTAssertTrue(track.exists, "准备页必须包含 \(signal) 轨道")
+                            XCTAssertTrue((track.value as? String)?.contains("近 7 天读数") == true)
+                            XCTAssertTrue((track.value as? String)?.contains("，基线 ") == true,
+                                "界面精简不得删去朗读中的基线")
+                            if scenario == "readiness-load-only" && signal != "load" {
+                                XCTAssertTrue((track.value as? String)?.contains("偏离暂无数据") == true)
+                            }
+                            if scenario == "readiness-partial" && signal == "hrv" {
+                                XCTAssertTrue((track.value as? String)?.contains("偏离暂无数据") == true)
+                            }
+                            if scenario == "readiness-adverse" && signal == "restingHeartRate" {
+                                XCTAssertTrue((track.value as? String)?.contains("高于基线") == true)
+                            }
+                            if scenario == "readiness-extreme" && signal != "load" {
+                                XCTAssertTrue((track.value as? String)?.contains("超出轨道显示范围") == true)
+                            }
+                        }
                     }
                     capture(app, name + "-top")
                     let scroll = app.scrollViews.firstMatch

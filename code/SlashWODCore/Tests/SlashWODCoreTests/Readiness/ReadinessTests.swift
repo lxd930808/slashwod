@@ -34,6 +34,32 @@ enum ReadinessFixture {
 }
 
 @Suite("066 准备状态 · 虚构数据") struct ReadinessTests {
+    @Test("结构化依据保留原顺序与逐字展示字符串")
+    func basisItems() {
+        let cases: [(Bool, Bool, Bool, [String], String)] = [
+            (false, false, false, ["连续天数"], "连续天数"),
+            (true, false, false, ["连续天数", "HRV"], "连续天数 · HRV"),
+            (false, true, false, ["连续天数", "睡眠"], "连续天数 · 睡眠"),
+            (false, false, true, ["连续天数", "静息心率"], "连续天数 · 静息心率"),
+            (true, true, false, ["连续天数", "HRV", "睡眠"], "连续天数 · HRV · 睡眠"),
+            (true, false, true, ["连续天数", "HRV", "静息心率"], "连续天数 · HRV · 静息心率"),
+            (false, true, true, ["连续天数", "睡眠", "静息心率"], "连续天数 · 睡眠 · 静息心率"),
+            (true, true, true, ["连续天数", "HRV", "睡眠", "静息心率"], "连续天数 · HRV · 睡眠 · 静息心率")
+        ]
+        for (hasHRV, hasSleep, hasResting, items, text) in cases {
+            for hasLoad in [false, true] {
+                let result = ReadinessFixture.calculate(ReadinessFixture.nights(hrv: hasHRV ? 50 : nil,
+                    resting: hasResting ? 55 : nil, sleep: hasSleep ? 8 : nil),
+                    trainings: ReadinessFixture.trainings(load: hasLoad ? 100 : nil))
+                #expect(result.basisItems == (hasLoad ? ["近 7 天负荷"] + items : items))
+                #expect(result.basis == (hasLoad ? "近 7 天负荷 · " + text : text))
+            }
+        }
+        let building = ReadinessFixture.calculate(ReadinessFixture.nights(count: 3))
+        #expect(building.basisItems == ["近 7 天负荷", "连续天数"])
+        #expect(building.basis == "近 7 天负荷 · 连续天数")
+    }
+
     @Test("齐全、仅负荷、基线不足")
     func availability() {
         let full = ReadinessFixture.calculate(ReadinessFixture.nights())
