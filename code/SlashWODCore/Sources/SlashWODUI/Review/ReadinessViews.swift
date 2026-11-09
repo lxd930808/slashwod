@@ -51,7 +51,8 @@ public struct ReadinessDetailsView: View {
         }
         ReviewCard {
             row("近 7 天负荷", state: result.loadState.rawValue, icon: "chart.bar")
-            ReadinessDeviationView(reading: ReadinessDeviationReading(result: result, signal: .load))
+            ReadinessDeviationView(reading: ReadinessDeviationReading(result: result, signal: .load),
+                showsTitle: false)
         }
         ReviewCard {
             row("连续训练天数", state: result.consecutiveDays >= 4 ? "留意累积负荷" : "连续 \(result.consecutiveDays) 天", icon: "clock")
@@ -110,6 +111,11 @@ enum ReadinessDeviationSignal: CaseIterable, Hashable {
         case .load: 0.45
         }
     }
+    /// 轨道坐标只取决于信号本身；共用刻度轴据此定位，不必为了算坐标造一个空读数。
+    func position(for value: Double) -> Double {
+        let directed = reversesDirection ? -value : value
+        return (min(1, max(-1, directed / displayRange)) + 1) / 2
+    }
 }
 
 struct ReadinessDeviationReading {
@@ -136,20 +142,17 @@ struct ReadinessDeviationReading {
             deviation: signal == .load ? result.loadDeviation : comparison?.deviation)
     }
 
-    func position(for value: Double) -> Double {
-        let directed = signal.reversesDirection ? -value : value
-        return (min(1, max(-1, directed / signal.displayRange)) + 1) / 2
-    }
+    func position(for value: Double) -> Double { signal.position(for: value) }
     var markerPosition: Double? { deviation.map { position(for: $0) } }
     var exceedsRange: Bool { deviation.map { abs($0) > signal.displayRange } ?? false }
     var currentText: String { formatted(mean) }
     var baselineText: String { formatted(baseline) }
-    var displayText: String {
-        guard mean != nil else { return "\(signal.title) · 暂无数据" }
-        return "\(signal.title) · \(currentText)" +
-            (deviation == nil ? " · 暂无基线" : "") +
-            (exceedsRange ? " · 超出量程" : "")
+    /// 卡头已写明信号名时只取数值，避免相邻两行重复同一个名字。
+    var valueText: String {
+        guard mean != nil else { return "暂无数据" }
+        return currentText + (deviation == nil ? " · 暂无基线" : "") + (exceedsRange ? " · 超出量程" : "")
     }
+    var displayText: String { "\(signal.title) · \(valueText)" }
     var deviationText: String {
         guard let deviation else { return "暂无数据" }
         if deviation == 0 { return "与基线持平" }
@@ -169,13 +172,14 @@ struct ReadinessDeviationReading {
 struct ReadinessDeviationView: View {
     let reading: ReadinessDeviationReading
     var showsAxisLabels: Bool = true
+    var showsTitle: Bool = true
     @Environment(\.colorScheme) private var scheme
     @ScaledMetric(relativeTo: .caption2) private var labelHeight: CGFloat = 20
     static let trackHeight: CGFloat = 32
 
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
-            Text(reading.displayText).font(.subheadline)
+            Text(showsTitle ? reading.displayText : reading.valueText).font(.subheadline)
             track
         }
         .foregroundStyle(SlashWODColor.textPrimary.color(for: scheme))
@@ -230,30 +234,37 @@ struct ReadinessRecoveryAxis: View {
     @Environment(\.colorScheme) private var scheme
     @ScaledMetric(relativeTo: .caption2) private var labelHeight: CGFloat = 20
 
+    /// 三条恢复轨道的量程使两档阈值落在同一归一化位置，刻度数字因此只画一次。
+    /// 每行自带信号名，不另设需要来回对照的图例。
+    private static let rows: [(name: String, signal: ReadinessDeviationSignal)] = [
+        ("HRV · 睡眠", .hrv), ("静息心率", .restingHeartRate)
+    ]
+
     var body: some View {
         GeometryReader { geometry in
             let width = max(0, geometry.size.width - 16)
-            let reading = ReadinessDeviationReading(signal: .hrv, mean: nil, baseline: nil, deviation: nil)
             ZStack(alignment: .topLeading) {
-                ForEach(Array(reading.signal.thresholds.enumerated()), id: \.offset) { index, threshold in
-                    let restingThreshold = ReadinessDeviationSignal.restingHeartRate.thresholds[index]
-                    Text("\(ReadinessDeviationReading.percent(threshold))\n\(ReadinessDeviationReading.percent(restingThreshold))")
-                        .fixedSize()
-                        .position(x: 8 + width * reading.position(for: threshold),
-                            y: labelHeight * (index == 0 ? 2.3 : 0.7))
+                // 0% 对两行都成立，放在两行之间的轴中线上。
+                Text("0%").lineLimit(1).fixedSize()
+                    .position(x: 8 + width / 2, y: labelHeight)
+                ForEach(Array(Self.rows.enumerated()), id: \.offset) { index, row in
+                    let centre = labelHeight * (CGFloat(index) + 0.5)
+                    ForEach(Array(row.signal.thresholds.enumerated()), id: \.offset) { _, threshold in
+                        // 槽宽小于两档刻度的间距，辅助字号下也不会相互压盖。
+                        Text(ReadinessDeviationReading.percent(threshold))
+                            .lineLimit(1).minimumScaleFactor(0.6)
+                            .frame(width: max(1, width * 0.16))
+                            .position(x: 8 + width * row.signal.position(for: threshold), y: centre)
+                    }
+                    Text(row.name).lineLimit(1).minimumScaleFactor(0.6)
+                        .frame(width: width, alignment: .trailing)
+                        .position(x: 8 + width / 2, y: centre)
                 }
-                Text("0%").fixedSize()
-                    .position(x: 8 + width / 2, y: labelHeight / 2)
-                Text("HRV·睡眠\n静息心率")
-                    .multilineTextAlignment(.center)
-                    .frame(width: width * 0.42)
-                    .fixedSize(horizontal: false, vertical: true)
-                    .position(x: 8 + width * 0.8, y: labelHeight * 1.5)
             }
         }
         .font(.caption2)
         .foregroundStyle(SlashWODColor.textSecondary.color(for: scheme))
-        .frame(height: labelHeight * 3)
+        .frame(height: labelHeight * 2)
         .accessibilityHidden(true)
     }
 }

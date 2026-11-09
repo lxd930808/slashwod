@@ -59,10 +59,15 @@ import SlashWODCore
                 #expect(missing.accessibilityValue.contains("基线 暂无数据"))
                 if mean != nil {
                     #expect(missing.displayText == "\(signal.title) · 50 \(signal.unit) · 暂无基线")
+                    #expect(missing.valueText == "50 \(signal.unit) · 暂无基线")
                     #expect(missing.accessibilityValue.contains("近 7 天读数 \(missing.currentText)"))
                 } else {
                     #expect(missing.displayText == "\(signal.title) · 暂无数据")
+                    #expect(missing.valueText == "暂无数据")
                 }
+                // 卡头已写明名称的负荷卡只渲染数值，不重复信号名。
+                #expect(missing.displayText == "\(signal.title) · \(missing.valueText)")
+                #expect(!missing.valueText.contains(signal.title))
                 let renderer = ImageRenderer(content: ReadinessDeviationView(reading: missing)
                     .padding(20).frame(width: 320).environment(\.dynamicTypeSize, .accessibility3))
                 #expect(renderer.cgImage != nil)
