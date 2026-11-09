@@ -4,14 +4,18 @@ import SlashWODCore
 
 @MainActor enum ReadinessVisualAudit {
     static let scenarios = ["readiness-main", "today-readiness-high", "today-readiness-low",
-        "readiness-partial", "readiness-baseline", "readiness-trend", "readiness-consent"]
+        "readiness-partial", "readiness-load-only", "readiness-baseline",
+        "readiness-adverse", "readiness-extreme", "readiness-trend", "readiness-consent"]
     static let date = Calendar.current.date(from: DateComponents(year: 2026, month: 11, day: 3, hour: 14))!
 
     static func data(scenario: String) throws -> LocalData {
         let base = try VisualAuditFixture.data(scenario: "pending")
         let plan = base.preparation.pendingPlan!
         let calendar = Calendar.current
-        let trainings = try [-33, -31, -26, -24, -19, -17, -12, -10, -5, -1].map { offset in
+        let offsets = scenario == "readiness-adverse" || scenario == "readiness-extreme"
+            ? [-33, -31, -26, -24, -19, -17, -12, -10, -5, -3, -1]
+            : [-33, -31, -26, -24, -19, -17, -12, -10, -5, -1]
+        let trainings = try offsets.map { offset in
             let start = calendar.date(byAdding: .day, value: offset, to: date)!
             let end = start.addingTimeInterval(1200)
             let record = try TrainingRecord(id: SessionID(UUID()), startedAt: start,
@@ -35,13 +39,17 @@ import SlashWODCore
     }
 
     static func nights(scenario: String) -> [RecoveryNight] {
-        guard scenario != "readiness-partial" else { return [] }
+        guard scenario != "readiness-load-only" else { return [] }
         let count = scenario == "readiness-baseline" ? 3 : 30
         return (0..<count).map { index in
             let missing = scenario == "readiness-trend" && index == 4
+            let adverse = scenario == "readiness-adverse" && index < 7
+            let extreme = scenario == "readiness-extreme" && index < 7
             return RecoveryNight(date: Calendar.current.startOfDay(for: Calendar.current.date(byAdding: .day, value: -index, to: date)!),
-                hrv: missing ? nil : scenario == "today-readiness-low" && index < 7 ? 35 : 50,
-                restingHeartRate: missing ? nil : 55, sleepHours: missing ? nil : 8,
+                hrv: missing || scenario == "readiness-partial" ? nil
+                    : extreme ? 10 : adverse || (scenario == "today-readiness-low" && index < 7) ? 35 : 50,
+                restingHeartRate: missing ? nil : extreme ? 100 : adverse ? 66 : 55,
+                sleepHours: missing ? nil : extreme ? 2 : adverse ? 6 : 8,
                 wristTemperature: missing ? nil : 34, coreHours: missing ? nil : 4,
                 deepHours: missing ? nil : 1.5, remHours: missing ? nil : 2.5)
         }

@@ -65,15 +65,16 @@ public struct ReadinessResult: Equatable, Sendable {
         return loadDeviation >= 0.3 ? .high : loadDeviation < -0.3 ? .low : .normal
     }
     /// 只列实际参与档位判断的依据：负荷要有与前四周的对比才算用上，缺失不充数。
-    public var basis: String {
+    public var basisItems: [String] {
         var items: [String] = []
         if loadDeviation != nil { items.append("近 7 天负荷") }
         items.append("连续天数")
         if hrv.deviation != nil { items.append("HRV") }
         if sleep.deviation != nil { items.append("睡眠") }
         if restingHeartRate.deviation != nil { items.append("静息心率") }
-        return items.joined(separator: " · ")
+        return items
     }
+    public var basis: String { basisItems.joined(separator: " · ") }
 }
 
 public struct ReadinessTrainingDay: Sendable {
