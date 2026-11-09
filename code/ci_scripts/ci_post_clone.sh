@@ -30,6 +30,12 @@ if [[ -z "$BAILIAN_KEY" || "$BAILIAN_KEY" == "LOCAL_ONLY_REPLACE_ME" ]]; then
     BAILIAN_KEY="LOCAL_ONLY_REPLACE_ME"
 fi
 
+BUILD_NUMBER="${SLASHWOD_BUILD_NUMBER:-$(date +%Y%m%d%H%M)}"
+if [[ ! "$BUILD_NUMBER" =~ ^[0-9]+$ ]]; then
+    echo "Invalid SLASHWOD_BUILD_NUMBER format; value not printed." >&2
+    exit 1
+fi
+
 export HOMEBREW_NO_AUTO_UPDATE=1
 export HOMEBREW_NO_INSTALL_CLEANUP=1
 if ! command -v xcodegen >/dev/null 2>&1; then
@@ -43,8 +49,10 @@ fi
 # Both files are ignored by Git and exist only in this temporary cloud checkout.
 umask 077
 printf 'DEVELOPMENT_TEAM = %s\n' "$CI_TEAM_ID" > Config/Signing.local.xcconfig
+printf 'CURRENT_PROJECT_VERSION = %s\n' "$BUILD_NUMBER" >> Config/Signing.local.xcconfig
 printf 'SLASHWOD_BAILIAN_API_KEY = %s\n' "$BAILIAN_KEY" > Config/Secrets.xcconfig
 unset BAILIAN_KEY
+echo "Xcode Cloud build number: $BUILD_NUMBER"
 
 xcodegen --version
 xcodegen generate --spec project.yml

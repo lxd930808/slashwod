@@ -75,12 +75,40 @@ class CloudBootstrapTests(unittest.TestCase):
         result = self.run_script()
         self.assertEqual(result.returncode, 0, result.stdout)
         self.assertTrue((self.code / "SlashWOD.xcodeproj/project.pbxproj").is_file())
-        self.assertEqual((self.code / "Config/Signing.local.xcconfig").read_text(),
-                         "DEVELOPMENT_TEAM = TESTTEAM01\n")
+        signing = self.code / "Config/Signing.local.xcconfig"
+        self.assertRegex(signing.read_text(),
+                         r"\ADEVELOPMENT_TEAM = TESTTEAM01\nCURRENT_PROJECT_VERSION = [0-9]{12}\n\Z")
+        build_number = signing.read_text().splitlines()[1].split(" = ")[1]
+        self.assertGreater(int(build_number), 202611051651)
+        self.assertEqual(signing.stat().st_mode & 0o777, 0o600)
         secret = self.code / "Config/Secrets.xcconfig"
         self.assertEqual(secret.read_text(), f"SLASHWOD_BAILIAN_API_KEY = {SYNTHETIC_KEY}\n")
         self.assertEqual(secret.stat().st_mode & 0o777, 0o600)
         self.assertNotIn("OPENROUTER", secret.read_text())
+
+    def test_build_number_override_is_written_to_shared_signing_configuration(self):
+        result = self.run_script(SLASHWOD_BUILD_NUMBER="202611091234")
+        self.assertEqual(result.returncode, 0, result.stdout)
+        self.assertEqual((self.code / "Config/Signing.local.xcconfig").read_text(),
+                         "DEVELOPMENT_TEAM = TESTTEAM01\nCURRENT_PROJECT_VERSION = 202611091234\n")
+
+    def test_empty_build_number_override_uses_date(self):
+        result = self.run_script(SLASHWOD_BUILD_NUMBER="")
+        self.assertEqual(result.returncode, 0, result.stdout)
+        self.assertRegex((self.code / "Config/Signing.local.xcconfig").read_text(),
+                         r"CURRENT_PROJECT_VERSION = [0-9]{12}\n\Z")
+
+    def test_rejects_invalid_build_number_without_printing_value(self):
+        for build_number in ["1.2.3", "$(touch injected)", "123\nOTHER_SETTING=1"]:
+            with self.subTest(build_number=build_number):
+                result = self.run_script(SLASHWOD_BUILD_NUMBER=build_number)
+                self.assertNotEqual(result.returncode, 0)
+                self.assertIn("Invalid SLASHWOD_BUILD_NUMBER format", result.stdout)
+                self.assertNotIn(build_number, result.stdout)
+                self.assertFalse((self.code / "Config/Signing.local.xcconfig").exists())
+                self.assertFalse((self.code / "Config/Secrets.xcconfig").exists())
+                self.assertFalse((self.code / "SlashWOD.xcodeproj").exists())
+                self.assertFalse((self.code / "injected").exists())
 
     def test_installs_missing_generator(self):
         (self.bin / "xcodegen").unlink()
@@ -102,9 +130,11 @@ class CloudBootstrapTests(unittest.TestCase):
                 result = self.run_script(SLASHWOD_BAILIAN_API_KEY=key)
                 self.assertNotEqual(result.returncode, 0)
                 self.assertIn("Archive requires", result.stdout)
-        result = self.run_script(SLASHWOD_BAILIAN_API_KEY="", CI_XCODEBUILD_ACTION="build")
-        self.assertEqual(result.returncode, 0, result.stdout)
-        self.assertIn("AI will be unavailable", result.stdout)
+        for action in ["build", "test"]:
+            with self.subTest(action=action):
+                result = self.run_script(SLASHWOD_BAILIAN_API_KEY="", CI_XCODEBUILD_ACTION=action)
+                self.assertEqual(result.returncode, 0, result.stdout)
+                self.assertIn("AI will be unavailable", result.stdout)
 
     def test_rejects_invalid_configuration_without_printing_secret(self):
         for overrides in [
@@ -123,9 +153,15 @@ class CloudBootstrapTests(unittest.TestCase):
         self.assertIn("did not create", result.stdout)
 
     def test_local_invocation_does_not_touch_configuration(self):
-        result = self.run_script(CI_XCODE_CLOUD="")
-        self.assertNotEqual(result.returncode, 0)
-        self.assertFalse((self.code / "Config/Secrets.xcconfig").exists())
+        for cloud in ["", "FALSE"]:
+            with self.subTest(cloud=cloud):
+                result = self.run_script(CI_XCODE_CLOUD=cloud, CI_TEAM_ID="",
+                                         SLASHWOD_BUILD_NUMBER="invalid-local-value")
+                self.assertNotEqual(result.returncode, 0)
+                self.assertIn("This script is for Xcode Cloud only", result.stdout)
+                self.assertFalse((self.code / "Config/Signing.local.xcconfig").exists())
+                self.assertFalse((self.code / "Config/Secrets.xcconfig").exists())
+                self.assertFalse((self.code / "SlashWOD.xcodeproj").exists())
 
 
 if __name__ == "__main__":
