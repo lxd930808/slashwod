@@ -89,3 +89,24 @@ App Store Connect → SlashWOD → Xcode Cloud → 编辑工作流 → Actions �
 - [Setting the next build number for Xcode Cloud builds](https://developer.apple.com/documentation/xcode/setting-the-next-build-number-for-xcode-cloud-builds)：构建号、设置入口和角色权限。
 
 2026-11-03 核查官方文档。当前环境只能完成脚本级验证，真正云端构建及分发待执行。
+
+## TestFlight 分发（2026-11-09 实测）
+
+构建 10（提交 `d7cfd6c`）是第一次经 Xcode Cloud Archive 分发，实测结论：
+
+**Archive 动作的 `buildDistributionAudience = INTERNAL_ONLY` 不等于已分发。** 它只标记「限内部测试、不走外部 Beta 审核」。构建 10 完成后 `internalBuildState` 停在 `READY_FOR_BETA_TESTING`，`betaGroups` 关系为空，测试员看不到。把构建显式加入内部组后状态才变为 `IN_BETA_TESTING`。
+
+**组级 `hasAccessToAllBuilds` 不足以自动纳入 Xcode Cloud 的构建。** 内部组 `nice` 本就是 `hasAccessToAllBuilds = true`，构建 10 仍未被自动加入。
+
+**分发目标无法经 App Store Connect API 配置。** `ciWorkflows` 的动作对象字段固定为 `actionType`／`buildDistributionAudience`／`destination`／`isRequiredToPass`／`name`／`platform`／`scheme`／`testConfiguration`，没有指定测试组的字段；`/v1/ciWorkflows/{id}/betaGroups` 与 `/v1/ciWorkflows/{id}/relationships/betaGroups` 均返回 404。
+
+因此要让后续构建自动分发，须由用户在网页上配置一次：
+
+App Store Connect → SlashWOD → Xcode Cloud → 编辑工作流 `Default` → `Archive - iOS` 动作 → Post-Actions → 添加 **TestFlight Internal Testing** → 选择内部测试组（当前为 `nice`）。
+
+配置前的替代办法：用只读之外有写权限的 API 密钥，对每个新构建执行
+`POST /v1/betaGroups/{groupId}/relationships/builds`，body 为 `{"data":[{"type":"builds","id":"<buildId>"}]}`，成功返回 204。该组 `autoNotifyEnabled = true`，加入后会自动通知测试员。
+
+### 构建号
+
+分发包的构建号由 Xcode Cloud 用自己的 build run number 改写，发生在 xcodebuild 之后、导出之前，仓库侧无法控制；唯一控制点是 Settings → Build Number → Edit Next Build Number（需 Admin／App Manager，API 无端点）。证据与推导见 [codingplan/070](../codingplan/070-云端构建号.md)。
