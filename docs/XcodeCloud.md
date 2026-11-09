@@ -68,11 +68,11 @@ App Store Connect → SlashWOD → Xcode Cloud → 编辑工作流 → Actions �
 ## 接续构建号
 
 
-现有版本 `0.1.0` 已上传构建 `202611021518`，本次 Cloud 日志编号为 `2`。继续发布同一个版本时，应接续之前的编号：
+云端 post-clone 脚本自动使用 `date +%Y%m%d%H%M` 生成 12 位构建号，并将 `CURRENT_PROJECT_VERSION` 与 `DEVELOPMENT_TEAM` 一起写入 Git 忽略的 `code/Config/Signing.local.xcconfig`。iOS 与 watchOS 共用这份签名配置，因此使用同一个构建号，覆盖 `project.yml` 中的默认值 `"1"`。
 
-App Store Connect → SlashWOD → Xcode Cloud → Settings → Build Number → Edit Next Build Number，填写大于已上传最大构建号的整数；若最新仍为 `202611021518`，可从 `202611021519` 开始。此后由云端递增，不再按日期生成。编辑需要 Admin 或 App Manager 权限。
+无需在 App Store Connect 编辑 Next Build Number，也不依赖 `CI_BUILD_NUMBER`。需要指定构建号时，可设置工作流环境变量 `SLASHWOD_BUILD_NUMBER`；值必须为纯数字，非法时脚本直接失败且不打印该值。未设置或为空时按日期生成。继续发布同一版本时，应保证生成或指定的构建号大于已上传最大值（2026-11-09 已知为 `202611051651`）；同一分钟内重复发布时需另指定更大的构建号。
 
-不要在 Cloud 脚本里执行 `testflight.sh`，它是 Mac 本机发布入口；云端由 Archive/Post-Actions 管理构建号、签名和分发。
+本机 `code/scripts/testflight.sh` 的构建号规则不变，同样默认按日期生成并允许 `SLASHWOD_BUILD_NUMBER` 覆盖。不要在 Cloud 脚本里执行它；云端由 post-clone 脚本写入构建号，由 Archive/Post-Actions 管理签名和分发。
 
 ## 验证与排错
 
