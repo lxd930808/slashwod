@@ -58,7 +58,11 @@ App Store Connect → SlashWOD → Xcode Cloud → 编辑工作流 → Actions �
 - Destination：iOS Simulator，建议选最新 iPhone 机型（部署目标 iOS 26）。只选一个机型，多选会成倍延长构建时间
 - 要覆盖率就勾 Code Coverage；当前仓库没有覆盖率门槛要求
 
-动作顺序上 Test 与 Archive 并列，两者都失败才算工作流失败；Archive 的 Post-Action 分发只在 Archive 成功后执行。想做到「测试不过就不分发」，需要把 Test 放在单独的工作流，或接受当前并列行为。
+**Post-Action 的条件是工作流整体成功，不是所属动作成功。**（2026-11-10 构建 11 实测更正）Archive - iOS `SUCCEEDED`、Test - iOS `FAILED` 时，工作流整体为 `FAILED`，Post-Action `TestFlight 内部测试 - iOS` 状态为 `SKIPPED`，构建不会分发。
+
+因此「测试不过就不分发」是 Xcode Cloud 的默认行为，无需额外配置。反过来说，Test 一旦失败（包括偶发失败）就发不出 TestFlight，没有「Archive 成功就先发」的旁路。此前本节与 [codingplan/070](../codingplan/070-云端构建号.md) 记录的「两者都失败才算工作流失败」「Archive 成功即分发、不等 Test」均为错误推测，已作废。
+
+需要让 Test 失败不阻断分发时，唯一办法是把 Test 动作的 `isRequiredToPass` 关掉（该字段 API 可写），但这会让云端绿灯失去意义，不建议。
 
 ### 两点预期风险
 
