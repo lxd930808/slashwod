@@ -75,13 +75,13 @@ func componentsRenderSemanticColors(colorScheme: ColorScheme) throws {
     }
 }
 
+/// 渲染一次并显式转换到 8-bit sRGB RGBA，顺带数出完全不透明的像素。
+/// 不能假定 ImageRenderer 的字节序/色域，因此重绘到自建上下文。
 @MainActor
-private func expectPixels(
+private func renderBitmap(
     _ view: some View,
-    foreground: SlashWODColor,
-    background: SlashWODColor? = nil,
     colorScheme: ColorScheme
-) throws {
+) throws -> (context: CGContext, width: Int, height: Int, opaqueCount: Int) {
     let renderer = ImageRenderer(content: view
         .environment(\.colorScheme, colorScheme)
         .environment(\.dynamicTypeSize, .accessibility3)
@@ -89,7 +89,6 @@ private func expectPixels(
     )
     renderer.scale = 3
     let image = try #require(renderer.cgImage)
-    // 显式转换到 8-bit sRGB RGBA，不能假定 ImageRenderer 的字节序/色域。
     let space = try #require(CGColorSpace(name: CGColorSpace.sRGB))
     let context = try #require(CGContext(
         data: nil, width: image.width, height: image.height,
@@ -98,6 +97,41 @@ private func expectPixels(
     ))
     context.draw(image, in: CGRect(x: 0, y: 0, width: image.width, height: image.height))
     let bytes = try #require(context.data).assumingMemoryBound(to: UInt8.self)
+    var opaqueCount = 0
+    for offset in stride(from: 0, to: image.width * image.height * 4, by: 4)
+    where bytes[offset + 3] == 255 {
+        opaqueCount += 1
+    }
+    return (context, image.width, image.height, opaqueCount)
+}
+
+@MainActor
+private func expectPixels(
+    _ view: some View,
+    foreground: SlashWODColor,
+    background: SlashWODColor? = nil,
+    colorScheme: ColorScheme
+) throws {
+    // 云端构建 11（2026-11-10）出现过渲染空图：没有任何 alpha == 255 的像素，
+    // 下面的统计循环一次都没进，失败信息却只报「找到 0 个语义色像素」，
+    // 与「颜色映射错了」无法区分。这里先确认渲染真的产出了内容。
+    // 重取有上限且不加时间等待；仍为空图就带上宽高与像素数失败，便于下次定位。
+    let maxAttempts = 3
+    var rendered = try renderBitmap(view, colorScheme: colorScheme)
+    var attempts = 1
+    while rendered.opaqueCount == 0 && attempts < maxAttempts {
+        rendered = try renderBitmap(view, colorScheme: colorScheme)
+        attempts += 1
+    }
+    try #require(rendered.width > 0 && rendered.height > 0,
+                 "\(foreground) / \(colorScheme)：渲染尺寸退化，实际 \(rendered.width)×\(rendered.height)")
+    try #require(rendered.opaqueCount > 0,
+                 """
+                 \(foreground) / \(colorScheme)：渲染出空图，\(attempts) 次尝试均无不透明像素；\
+                 尺寸 \(rendered.width)×\(rendered.height)。这不是颜色不匹配，是没有画出内容。
+                 """)
+    let bytes = try #require(rendered.context.data).assumingMemoryBound(to: UInt8.self)
+    let image = (width: rendered.width, height: rendered.height)
     let appearance: SlashWODColor.Appearance = colorScheme == .dark ? .dark : .light
     let expectedForeground = foreground.value(for: appearance)
     let expectedBackground = background?.value(for: appearance)
