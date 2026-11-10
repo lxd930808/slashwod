@@ -74,7 +74,11 @@ App Store Connect → SlashWOD → Xcode Cloud → 编辑工作流 → Actions �
 
 云端 post-clone 脚本自动使用 `date +%Y%m%d%H%M` 生成 12 位构建号，并将 `CURRENT_PROJECT_VERSION` 与 `DEVELOPMENT_TEAM` 一起写入 Git 忽略的 `code/Config/Signing.local.xcconfig`。iOS 与 watchOS 共用这份签名配置，因此使用同一个构建号，覆盖 `project.yml` 中的默认值 `"1"`。
 
-无需在 App Store Connect 编辑 Next Build Number，也不依赖 `CI_BUILD_NUMBER`。需要指定构建号时，可设置工作流环境变量 `SLASHWOD_BUILD_NUMBER`；值必须为纯数字，非法时脚本直接失败且不打印该值。未设置或为空时按日期生成。继续发布同一版本时，应保证生成或指定的构建号大于已上传最大值（2026-11-09 已知为 `202611051651`）；同一分钟内重复发布时需另指定更大的构建号。
+无需在 App Store Connect 编辑 Next Build Number，也不依赖 `CI_BUILD_NUMBER`。需要指定构建号时，可设置工作流环境变量 `SLASHWOD_BUILD_NUMBER`；值必须为纯数字，非法时脚本直接失败且不打印该值。未设置或为空时按日期生成。同一分钟内重复发布时需另指定更大的构建号。
+
+**注意：云端分发包的构建号不是这里生成的值。** Xcode Cloud 会在导出前用自己的 run number（`10`、`12`…）改写它，仓库侧不可控，详见下方「TestFlight 分发」。本节的规则只对本机 `testflight.sh` 上传的包完全成立。
+
+**构建号大小决定测试员看到哪个包。** 同一 `CFBundleShortVersionString` 下，TestFlight App 向测试员展示构建号最大的那个。2026-11-10 构建 12 成功分发进内部组 `nice` 且状态为「正在测试」，但测试员看不到——因为 `12` 小于 `0.1.0` 下本机上传的 `202611051651`，App 认为已是最新。解决办法见 [codingplan/071](../codingplan/071-云端语义色像素测试偶发失败.md) 的「版本号升到 0.1.1」一节。
 
 本机 `code/scripts/testflight.sh` 的构建号规则不变，同样默认按日期生成并允许 `SLASHWOD_BUILD_NUMBER` 覆盖。不要在 Cloud 脚本里执行它；云端由 post-clone 脚本写入构建号，由 Archive/Post-Actions 管理签名和分发。
 
