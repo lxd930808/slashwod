@@ -149,7 +149,8 @@
 - [x] Codex 第 1 轮实现与自检
 - [x] Codex 第 1 轮 review 修正（`flushPendingJournal` 保护 `requiresRecovery`）
 - [x] Claude Code 复审与完整 `./code/scripts/check.sh` 验证
-- [x] 提交任务分支 `fix/071-watch-scroll-performance`（未合并 `main`，未推送）
+- [x] 提交任务分支 `fix/071-watch-scroll-performance` 并经产品经理授权快进合并到本地 `main`（未推送）
+- [ ] TestFlight 上传（受 App Store Connect 协议未签署阻塞）
 - [ ] 产品经理 Apple Watch 真机验收
 
 ## 第 1 轮 Review 修正（派发 Codex，已完成）
@@ -188,5 +189,11 @@
   - 真机滚动流畅度及真机 HealthKit/WatchConnectivity 实测尚未执行。
   - 本改动在独立 worktree `.worktrees/071` 的分支 `fix/071-watch-scroll-performance` 上提交，未触碰主工作区 `docs/070-appstore-assets` 与未提交的 `code/Config/AI.xcconfig`。
 - 下一步：
-  - 产品经理确认后，将 `fix/071-watch-scroll-performance` 合并到 `main`（并可按需构建 TestFlight 或直接真机安装），在 Apple Watch 真机验证“同步课表 → 开始页滚动与点选 → 点击开始 → 训练中页面滚动”。
-- 相关提交或 PR：见本分支提交记录。
+  - 产品经理前往 Apple Developer / App Store Connect（商务 / 协议页面）确认并同意待签署的新协议后，重跑 `.worktrees/071/code/scripts/testflight.sh` 完成上传，再在 Apple Watch 真机验证“同步课表 → 开始页滚动与点选 → 点击开始 → 训练中页面滚动”。
+- 相关提交或 PR：`686a88e`（2026-11-20 经产品经理授权快进合并到本地 `main`，未推送）。
+
+## TestFlight
+
+- 2026-11-20 从本地 `main`（`686a88e`）在 `.worktrees/071` 执行 `code/scripts/testflight.sh`：构建号 `202611201704`，Release 归档与发布包校验（百炼、无 OpenRouter 密钥）均通过。
+- 上传 App Store Connect 失败：`error: exportArchive You do not have required contracts to perform an operation.`（`ID: 66cf63fa-07cc-4306-a51d-a8ade61f5f35`），**尚未上传成功**。
+- 归档与日志位于 `.worktrees/071/code/DerivedData/testflight/202611201704/`。待账号在 Apple Developer / App Store Connect 完成协议签署后重跑上传。
