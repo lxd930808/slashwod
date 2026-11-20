@@ -16,6 +16,7 @@ final class WatchWorkoutRuntime {
     let feedback = WatchWorkoutFeedback()
     private(set) var revision = 0
     private(set) var finishedReview: TrainingReview?
+    private(set) var pendingSaves: [TrainingRecord] = []
     private var finishedReviewID: SessionID?
     private let device = HealthKitWorkoutDevice()
     private let preparation = WatchConnectivityPlanTransport()
@@ -24,6 +25,7 @@ final class WatchWorkoutRuntime {
     private(set) var healthDelivery: HealthStatusDelivery?
     private(set) var continuationDelivery: ContinuationDelivery?
     private var continuations: [InterruptedContinuation] = []
+    private var retainedHealthWorkouts: [SessionID: HealthWorkoutID] = [:]
     private var repository: LocalTrainingRepository?
     private var mirror: WorkoutMirrorBinding?
     private var coordinator: SyncCoordinator?
@@ -35,6 +37,9 @@ final class WatchWorkoutRuntime {
     private var preparedFromSessionID: SessionID?
     private var heartbeat: Task<Void, Never>?
     private var storageReady = false
+    private var wasAbleToReceiveBackgroundPlan = false
+    private var launching = false
+    private var lastAuthorization: WorkoutAuthorization?
     private var requestingAuthorization = false
     private let directory = URL.applicationSupportDirectory.appending(path: "WorkoutDevice", directoryHint: .isDirectory)
 
@@ -54,6 +59,8 @@ final class WatchWorkoutRuntime {
             } else if slot != nil { throw WorkoutDeviceError.invalidJournal }
             storageReady = true
         } catch { feedback[.recovery] = "无法读取训练恢复资料：\(WatchWorkoutError.message(error))" }
+        wasAbleToReceiveBackgroundPlan = canReceiveBackgroundPlan
+        lastAuthorization = device.authorization()
         do {
             let root = directory
             pendingPreparation = try WatchPlanPreparation(
@@ -67,10 +74,13 @@ final class WatchWorkoutRuntime {
         preparation.receivePlan = { [weak self] transfer in
             guard let self, self.storageReady, let pendingPreparation = self.pendingPreparation else { throw SyncError.invalidInbox }
             if pendingPreparation.isObsolete(transfer) { return nil }
-            defer { self.revision += 1 }
             guard self.canReceiveBackgroundPlan else {
                 throw WorkoutDeviceError.busy
             }
+            if self.controller?.state.phase == .ready, pendingPreparation.current == transfer, self.hasInstalledPreparation {
+                return try await pendingPreparation.receive(transfer)
+            }
+            defer { self.revision += 1 }
             if let controller = self.controller, controller.state.phase == .finished,
                controller.state.plan?.version == transfer.packet.message.planVersion,
                transfer.packet.message.sessionID != self.preparationReceiver?.context.sessionID {
@@ -90,6 +100,7 @@ final class WatchWorkoutRuntime {
             guard let self, let health = self.health, let repository = self.repository else {
                 return .awaitingConfirmation(workout: expected)
             }
+            defer { self.refreshPendingSaves() }
             try await health.deleteTraining(id, expected: expected)
             return repository.snapshot().contents.deletedTrainings.first { $0.id == id }?.healthDeletion ?? .awaitingConfirmation(workout: expected)
         }
@@ -109,6 +120,7 @@ final class WatchWorkoutRuntime {
         let repository = try LocalTrainingRepository(store: SwiftDataDocumentStore(url: directory.appending(path: "trainings.store")),
                                                      initialData: initial)
         self.repository = repository
+        refreshPendingSaves()
         let delivery = try TrainingRecordDelivery(store: WorkoutFileStore(url: directory.appending(path: "record-delivery.json")),
                                                   transport: preparation)
         delivery.onConfirmed = { [weak self, weak repository] id in
@@ -120,6 +132,7 @@ final class WatchWorkoutRuntime {
             Task { [weak self] in await self?.healthDelivery?.retry() }
         }
         healthDelivery = try HealthStatusDelivery(store: WorkoutFileStore(url: directory.appending(path: "health-status-delivery.json")), transport: preparation)
+        retainedHealthWorkouts.removeAll()
         continuationDelivery = try ContinuationDelivery(store: WorkoutFileStore(url: directory.appending(path: "continuation-delivery.json")), transport: preparation)
         preparation.onReachable = { [weak self] in
             self?.retryContinuationDelivery()
@@ -182,6 +195,7 @@ final class WatchWorkoutRuntime {
         }
         guard finishedReviewID != id else { return }
         finishedReviewID = id
+        refreshPendingSaves()
         do {
             finishedReview = try controller.completedRecord().flatMap { try TrainingStatistics.review(for: $0, calendar: .current) }
         } catch {
@@ -192,6 +206,13 @@ final class WatchWorkoutRuntime {
     private var canReceiveBackgroundPlan: Bool {
         storageReady && controller?.requiresRecovery != true && controller?.isPerformingOperation != true
             && (controller == nil || controller?.canUpdatePreparedPlan == true || controller?.state.phase == .finished)
+    }
+    private var hasInstalledPreparation: Bool {
+        guard let currentSession = pendingPreparation?.current?.packet.message.sessionID else { return false }
+        return startID != nil && preparedFromSessionID == currentSession
+            && preparationReceiver?.context.sessionID == currentSession
+            && pendingPreparation?.matches(controller?.state.plan) == true
+            && !feedback.preparationFailed
     }
     /// T11 仅在课表回执持久化后，使用当前准备接收器调用。
     func prepare(from receiver: SyncReceiver) throws {
@@ -219,6 +240,7 @@ final class WatchWorkoutRuntime {
             }
             if controller.state.phase == .finished {
                 guard let repository else { throw PersistenceError.storageUnavailable }
+                defer { refreshPendingSaves() }
                 do { try WatchCompletionReplacement.prepare(controller, repository: repository) }
                 catch { feedback.report(error, category: .storage); throw error }
             }
@@ -239,7 +261,7 @@ final class WatchWorkoutRuntime {
     private func install(plan: ConfirmedPlan, store: WorkoutJournalStore) throws {
         if repository == nil { try openHealthRepository() }
         guard let repository else { throw PersistenceError.storageUnavailable }
-        let next = try WorkoutController(plan: plan, device: device, store: store, repository: repository)
+        let next = try WorkoutController(plan: plan, device: device, store: store, repository: repository, routinePersistInterval: 5)
         next.onLocalCompletion = { [weak self] id in
             self?.retainCompletedRecords() // 本地已保存即可交付，不等待健康写入或完成页按钮。
             do { try await self?.health?.localTrainingEnded(id) }
@@ -247,25 +269,30 @@ final class WatchWorkoutRuntime {
             self?.retainCompletedRecords()
         }
         next.onChange = { [weak self] in
-            self?.refreshFinishedReview()
-            self?.revision += 1
-            if let self, self.canReceiveBackgroundPlan {
+            guard let self else { return }
+            self.refreshFinishedReview()
+            self.revision += 1
+            let wasAble = self.wasAbleToReceiveBackgroundPlan
+            let canReceive = self.canReceiveBackgroundPlan
+            self.wasAbleToReceiveBackgroundPlan = canReceive
+            if !wasAble && canReceive {
                 Task { [weak self] in await self?.preparation.retryReceivedPlanContext() }
             }
             // 中断路径不一定调用 completeEnd；本地保存后同样进入交付入口。
-            if self?.controller?.state.completion?.conclusion.isInterrupted == true { self?.retainCompletedRecords() }
+            if self.controller?.state.completion?.conclusion.isInterrupted == true { self.retainCompletedRecords() }
         }
         controller = next
+        wasAbleToReceiveBackgroundPlan = canReceiveBackgroundPlan
         finishedReviewID = nil
         refreshFinishedReview()
-        Task { [weak self] in await self?.retryHealthWrites() }
+        if storageReady { Task { [weak self] in await self?.retryHealthWrites() } }
         if let id = next.state.id ?? startID {
             coordinator = try SyncCoordinator(plan: plan, sessionID: id, preparation: preparation)
             receiver = try SyncReceiver(channel: .mirror(instance: UUID()), sessionID: id, planVersion: plan.version,
                 store: WorkoutFileStore(url: directory.appending(path: "mirror-inbox.json")))
         }
     }
-    func retryHealthWrites() async {
+    private func retryHealthWrites() async {
         do {
             // 只接纳本机训练日志产生的完成身份，不扫描导入记录。
             if let id = controller?.state.id, controller?.state.phase == .finished {
@@ -277,25 +304,36 @@ final class WatchWorkoutRuntime {
     }
     private func retainCompletedRecords() {
         guard let repository, let recordDelivery else { return }
-        do {
+        let saved = repository.snapshot().contents.trainings.filter { $0.localSave == .saved }
+        let retainedIDs = Set(recordDelivery.items.map(\.id))
+        let unretained = saved.filter { !retainedIDs.contains($0.id) }
+        let canRetry = preparation.isReachable && recordDelivery.items.contains { $0.status != .acknowledged }
+        if !unretained.isEmpty || canRetry {
             // 重启也从所有本地已保存记录补齐入账，不能只保留最新一次 journal。
-            try recordDelivery.retryPending(retaining: repository.snapshot().contents.trainings)
-        } catch { feedback[.delivery] = "训练记录仍保留，未同步到手机：\(WatchWorkoutError.message(error))" }
+            do { try recordDelivery.retryPending(retaining: unretained) }
+            catch { feedback[.delivery] = "训练记录仍保留，未同步到手机：\(WatchWorkoutError.message(error))" }
+        }
+        guard healthDelivery != nil else { return }
         do {
-            for record in repository.snapshot().contents.trainings where record.localSave == .saved {
+            for record in saved {
+                guard case .saved(let workout) = record.healthWrite, retainedHealthWorkouts[record.id] != workout else { continue }
                 try healthDelivery?.retain(record)
+                retainedHealthWorkouts[record.id] = workout
             }
-            Task { [weak self] in await self?.healthDelivery?.retry() }
         } catch { feedback[.delivery] = "训练记录仍保留，未同步到手机：\(WatchWorkoutError.message(error))" }
+        if let healthDelivery, healthDelivery.pendingCount > 0 { Task { await healthDelivery.retry() } }
     }
     func retryRecordDelivery(_ id: SessionID) {
         do { try recordDelivery?.retry(id) }
         catch { feedback[.delivery] = "记录交付仍待确认，稍后可重试：\(WatchWorkoutError.message(error))" }
     }
-    var pendingSaves: [TrainingRecord] { repository?.pendingTrainings() ?? [] }
+    private func refreshPendingSaves() {
+        pendingSaves = repository?.pendingTrainings() ?? []
+    }
     func deferLocalSave() {
         do { try controller?.deferCompletion(); feedback[.storage] = "已移入待处理保存，可在下方入口重试。" }
         catch { feedback[.storage] = "稍后处理未能持久保存，请保留此页并重试；训练已停止。" }
+        refreshPendingSaves()
         revision += 1
     }
     func retryPendingSave(_ id: SessionID) {
@@ -307,6 +345,7 @@ final class WatchWorkoutRuntime {
                 self?.retainCompletedRecords(); self?.revision += 1
             }
         } catch { report(error) }
+        refreshPendingSaves()
         revision += 1
     }
     func retryLocalSave() {
@@ -316,6 +355,7 @@ final class WatchWorkoutRuntime {
             retainCompletedRecords()
         }
         catch { feedback[.storage] = "本地保存尚未完成，训练恢复资料仍保留：\(WatchWorkoutError.message(error))" }
+        refreshPendingSaves()
         revision += 1
     }
     private func bindMirror(_ channel: HealthKitMirrorChannel) {
@@ -338,11 +378,12 @@ final class WatchWorkoutRuntime {
     }
     func perform(_ command: WatchWorkoutCommand) async throws {
         guard let controller else { throw SessionRejection.notStarted }
+        let previousRevision = revision
         try await feedback.perform { try await command.perform(on: controller, at: Date()) }
         if command == .countRound || command == .undoLastRound { feedback[.round] = nil }
         feedback.clearResolvedAuthorization(controller.authorization)
-        revision += 1
-        mirror?.publishWatchSnapshot()
+        if revision == previousRevision { revision += 1 }
+        mirror?.publishWatchSnapshot(checkpointIfNeeded: false)
     }
     func authorize() async throws {
         guard !requestingAuthorization else { return }
@@ -350,6 +391,7 @@ final class WatchWorkoutRuntime {
         defer { requestingAuthorization = false }
         guard let controller else { throw SessionRejection.planNotConfirmed }
         let result = try await controller.requestAuthorization()
+        lastAuthorization = result
         feedback[.authorization] = result.guidance; revision += 1
     }
     func checkSync() {
@@ -359,7 +401,7 @@ final class WatchWorkoutRuntime {
         Task { [weak self] in await self?.preparation.retryReceivedPlanContext(); await self?.restorePreparation() }
     }
     private func restorePreparation() async {
-        guard canReceiveBackgroundPlan else { return }
+        guard canReceiveBackgroundPlan, !hasInstalledPreparation else { return }
         do {
             guard let pendingPreparation, let current = pendingPreparation.current else {
                 feedback[.preparation] = "等待 iPhone 课表；已发出的课表将在连接恢复后送达。"; return
@@ -374,12 +416,20 @@ final class WatchWorkoutRuntime {
         } catch { revision += 1 } // synchronize 已按类别记录失败，并退出等待状态。
     }
     func ordinaryLaunch() async {
+        let authorization = device.authorization()
+        if authorization != lastAuthorization {
+            lastAuthorization = authorization
+            revision += 1 // 从系统设置返回时重读权限；不自动开始。
+        }
+        if feedback[.authorization] != nil { feedback.clearResolvedAuthorization(authorization) }
+        guard !launching else { return }
+        launching = true
+        defer { launching = false }
         retainCompletedRecords() // 启动／回到前台均补发，包括已有新课表的情况。
-        revision += 1 // 从系统设置返回时重读权限；不自动开始。
-        feedback.clearResolvedAuthorization(device.authorization())
         if recoveryDispatch.ordinaryLaunch(controller) == .awaitingSystemEvidence {
             feedback[.recovery] = "训练状态待核对：尚未收到系统恢复结果，不能判定训练已中断。"
         } else { await preparation.retryReceivedPlanContext(); await restorePreparation() }
+        await retryHealthWrites()
     }
     func continueInterrupted() throws {
         guard let previous = controller else { throw SessionRejection.noInterruptedSession }
@@ -431,15 +481,21 @@ final class WatchWorkoutRuntime {
             }
         } catch { feedback[.recovery] = "训练恢复未确认：\(WatchWorkoutError.message(error))" }
     }
+    func flushPendingJournal() {
+        try? controller?.flushPendingJournal()
+    }
     private func startHeartbeat() {
         heartbeat?.cancel()
         heartbeat = Task { [weak self] in
             while !Task.isCancelled {
                 do { try await Task.sleep(for: .seconds(1)) } catch { return }
                 guard let self, let controller, controller.state.phase == .active else { return }
-                do { try controller.checkpoint(at: Date()) }
+                guard !controller.isPerformingOperation, !controller.requiresRecovery else { continue }
+                do {
+                    try controller.checkpoint(at: Date())
+                    self.mirror?.publishWatchSnapshot(checkpointIfNeeded: false)
+                }
                 catch { self.feedback[.recovery] = "训练计时证据尚未确认：\(self.device.timingEvidenceIssue ?? WatchWorkoutError.message(error))" }
-                self.mirror?.publishWatchSnapshot()
             }
         }
     }

@@ -7,6 +7,48 @@ import SlashWODPersistenceTestSupport
 import SlashWODSyncTestSupport
 
 @MainActor struct WorkoutMirrorTests {
+    @Test func snapshotPublicationVerifiesEachCheckpointOnce() async throws {
+        let r = try WorkoutRig()
+        try await r.start()
+        let nonce = WFixture.uuid(30)
+        let watchWire = FakeWorkoutMirrorChannel()
+        let coordinator = try SyncCoordinator(plan: WFixture.plan(), sessionID: WFixture.id,
+            preparation: DeterministicSyncTransport(channel: .preparation))
+        let receiver = try SyncReceiver(channel: .mirror(instance: nonce), sessionID: WFixture.id,
+            planVersion: WFixture.version, store: FaultInjectingDocumentStore(disk: .init()))
+        let watch = WorkoutMirrorBinding(wire: watchWire, coordinator: coordinator, receiver: receiver,
+            watchController: r.controller, clock: { r.now })
+        let recent = try HeartRateSample(timestamp: WFixture.at(2), beatsPerMinute: 140)
+        r.device.emit(.heartRate(recent))
+        r.device.emit(.heartRate(try HeartRateSample(timestamp: WFixture.at(1), beatsPerMinute: 130)))
+        var changes = 0
+        r.controller.onChange = { changes += 1 }
+        let writes = r.storage.attempts.count
+
+        r.prove(3)
+        watchWire.deliver(try JSONEncoder().encode(WorkoutMirrorFrame.hello(instance: nonce)))
+        #expect(r.storage.attempts.count == writes + 1)
+        #expect(changes == 1)
+        let snapshot = try JSONDecoder().decode(WorkoutMirrorFrame.self, from: #require(watchWire.submitted.last))
+        guard case .snapshot(_, _, _, let heartRate, _) = snapshot else {
+            Issue.record("握手后未收到训练快照")
+            return
+        }
+        #expect(heartRate == recent)
+
+        r.prove(4)
+        try r.controller.checkpoint(at: r.now)
+        watch.publishWatchSnapshot(checkpointIfNeeded: false)
+        #expect(r.storage.attempts.count == writes + 2)
+        #expect(changes == 2)
+
+        r.prove(5)
+        watch.publishWatchSnapshot()
+        #expect(r.storage.attempts.count == writes + 3)
+        #expect(changes == 3)
+        #expect(r.controller.state.reliableThrough == WFixture.at(5))
+    }
+
     func makePhone(wire: FakeWorkoutMirrorChannel, nonce: UUID) throws -> (WorkoutMirrorBinding, SyncCoordinator) {
         let coordinator = try SyncCoordinator(plan: WFixture.plan(), sessionID: WFixture.id,
             preparation: DeterministicSyncTransport(channel: .preparation))

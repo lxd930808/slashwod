@@ -14,7 +14,9 @@ struct SlashWODWatchApp: App {
             NavigationStack {
                 ScrollView {
                     VStack(alignment: .leading, spacing: 16) {
-                        WatchWorkoutView(presentation: workout.presentation,
+                        let presentation = workout.presentation
+                        let disposition = workout.completionDisposition
+                        WatchWorkoutView(presentation: presentation,
                             command: { command in
                                 run {
                                     if command == .switchPart { try await workout.switchPart() }
@@ -28,10 +30,10 @@ struct SlashWODWatchApp: App {
                             requestAuthorization: { run { try await workout.authorize() } },
                             deferSave: workout.deferLocalSave,
                             done: { completionToShow = nil },
-                            showsUnsyncedHome: workout.presentation.showsUnsyncedHome(
+                            showsUnsyncedHome: presentation.showsUnsyncedHome(
                                 completionToShow: completionToShow,
-                                disposition: workout.completionDisposition),
-                            completionDisposition: workout.completionDisposition,
+                                disposition: disposition),
+                            completionDisposition: disposition,
                             finishedReview: workout.finishedReview)
                             .equatable() // 045：按训练状态快照判断重绘，控制器引用不变也能刷新。
                         ForEach(workout.pendingSaves, id: \.id) { record in
@@ -69,7 +71,8 @@ struct SlashWODWatchApp: App {
             .foregroundStyle(SlashWODColor.watchText.color(for: .dark))
             .preferredColorScheme(.dark)
             .onChange(of: scenePhase) { _, phase in
-                if phase == .active { Task { await workout.ordinaryLaunch(); await workout.retryHealthWrites() } }
+                if phase == .active { Task { await workout.ordinaryLaunch() } }
+                else { workout.flushPendingJournal() }
             }
             .onChange(of: workout.controller?.state.phase) { oldPhase, newPhase in
                 completionToShow = WatchCompletionNavigation.visibleCompletion(

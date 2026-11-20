@@ -8,6 +8,7 @@ public final class WorkoutController {
     public private(set) var journal: WorkoutJournal
     public private(set) var lastIssue: String?
     public private(set) var requiresRecovery: Bool
+    public private(set) var latestHeartRate: HeartRateSample?
     public var onLocalCompletion: (@MainActor (SessionID) async -> Void)?
     public var onFinalSnapshot: (@MainActor () async -> Void)?
     private var defersEndCleanup = false
@@ -15,7 +16,23 @@ public final class WorkoutController {
     private let device: any WorkoutSessionDevice
     private let store: WorkoutJournalStore
     private let repository: (any TrainingRepository)?
+    private let routinePersistInterval: TimeInterval
     private let clock: @MainActor () -> Date
+    private var hasUnpersistedJournal = false
+    private var lastPersistedAt: Date?
+    private struct HeartRateKey: Hashable {
+        let timestamp: Date
+        let beatsPerMinute: Double
+
+        init(_ sample: HeartRateSample) {
+            timestamp = sample.timestamp
+            beatsPerMinute = sample.beatsPerMinute
+        }
+    }
+    private var heartRateKeys: Set<HeartRateKey>
+    private var energyIDs: Set<UUID>
+    private typealias EnergyCacheKey = (start: Date?, cutoff: Date?, pauseCount: Int, pauseStart: Date?, sampleCount: Int)
+    private var activeEnergyCache: (key: EnergyCacheKey, value: EstimatedActiveEnergy)?
     private var busy = false {
         didSet { if oldValue != busy { onChange?() } }
     }
@@ -23,13 +40,18 @@ public final class WorkoutController {
     public var isPerformingOperation: Bool { busy }
 
     public init(plan: ConfirmedPlan, device: any WorkoutSessionDevice, store: WorkoutJournalStore,
-                repository: (any TrainingRepository)? = nil, clock: @escaping @MainActor () -> Date = Date.init) throws {
+                repository: (any TrainingRepository)? = nil, routinePersistInterval: TimeInterval = 0,
+                clock: @escaping @MainActor () -> Date = Date.init) throws {
         self.device = device; self.store = store; self.repository = repository; self.clock = clock
+        self.routinePersistInterval = routinePersistInterval
         journal = try store.load() ?? WorkoutJournal(plan: plan)
         guard journal.plan == plan else { throw WorkoutDeviceError.identityMismatch }
         state = try journal.replay()
         requiresRecovery = state.phase == .active || state.phase == .awaitingRecovery || journal.pending != nil
-        try store.save(journal)
+        latestHeartRate = journal.heartRate.max { $0.timestamp < $1.timestamp }
+        heartRateKeys = Set(journal.heartRate.map(HeartRateKey.init))
+        energyIDs = Set(journal.energy.map(\.id))
+        try persist(journal, at: clock())
         device.eventHandler = { [weak self] event in self?.receive(event) }
     }
 
@@ -37,8 +59,13 @@ public final class WorkoutController {
     public func updatePreparedPlan(_ plan: ConfirmedPlan) throws {
         guard canUpdatePreparedPlan else { throw WorkoutDeviceError.busy }
         let next = try journal.updatingPreparedPlan(plan)
-        try store.save(next)
-        journal = next; state = try next.replay(); onChange?()
+        try persist(next, at: clock())
+        journal = next; state = try next.replay()
+        latestHeartRate = nil
+        heartRateKeys.removeAll()
+        energyIDs.removeAll()
+        activeEnergyCache = nil
+        onChange?()
     }
 
     public func requestAuthorization() async throws -> WorkoutAuthorization {
@@ -129,7 +156,7 @@ public final class WorkoutController {
         defer { busy = false }
         var reserved = journal
         reserved.pending = WorkoutJournalEntry(input: input, date: date)
-        try store.save(reserved) // 此写入成功后才能调用 HealthKit。
+        try persist(reserved, at: date) // 此写入成功后才能调用 HealthKit。
         journal = reserved
         do {
             let effective = try await device.perform(effect, at: date)
@@ -144,7 +171,7 @@ public final class WorkoutController {
             else if state.phase == .ready {
                 device.abandon()
                 var cancelled = journal; cancelled.pending = nil
-                try store.save(cancelled); journal = cancelled
+                try persist(cancelled, at: clock()); journal = cancelled
             }
             if state.phase == .finished, !defersEndCleanup { await completeEnd() }
             throw error
@@ -168,6 +195,24 @@ public final class WorkoutController {
             try finishInterruption(at: date)
             throw error
         }
+    }
+
+    public func flushPendingJournal() throws {
+        guard hasUnpersistedJournal, !busy, !requiresRecovery else { return }
+        try persist(journal, at: clock())
+    }
+
+    private func persist(_ next: WorkoutJournal, at date: Date) throws {
+        try store.save(next)
+        lastPersistedAt = date
+        hasUnpersistedJournal = false
+    }
+
+    private func persistRoutine(at date: Date) throws {
+        hasUnpersistedJournal = true
+        if routinePersistInterval > 0, let lastPersistedAt,
+           date.timeIntervalSince(lastPersistedAt) < routinePersistInterval { return }
+        try persist(journal, at: date)
     }
 
     /// 普通启动可识别遗留会话，但不能宣称已恢复。
@@ -214,7 +259,7 @@ public final class WorkoutController {
         try interrupt(at: date)
         if state.phase == .awaitingRecovery { try accept(.recoveryFailed, at: date) }
         else if journal.pending != nil {
-            var next = journal; next.pending = nil; try store.save(next); journal = next
+            var next = journal; next.pending = nil; try persist(next, at: date); journal = next
         }
         requiresRecovery = false
         onChange?()
@@ -229,7 +274,7 @@ public final class WorkoutController {
         }
         // 轮次没有系统效果，先落盘再公布；失败仍保留原计数，可明确重试。
         if input == .countRound || input == .undoLastRound {
-            do { try store.save(next) }
+            do { try persist(next, at: date) }
             catch { lastIssue = "轮次保存失败，请重试。"; onChange?(); throw WorkoutDeviceError.roundSaveFailed }
             state = nextState; journal = next
             if lastIssue == "轮次保存失败，请重试。" { lastIssue = nil }
@@ -239,19 +284,30 @@ public final class WorkoutController {
         // 此写入失败时，在内存保留已接纳的结果，并明确标记需要恢复。
         // 磁盘保留预留操作；重启后不得重放系统效果。
         state = nextState; journal = next
-        do { try store.save(next) }
+        hasUnpersistedJournal = true
+        do {
+            if input == .checkpoint { try persistRoutine(at: date) }
+            else { try persist(next, at: date) }
+        }
         catch { requiresRecovery = true; lastIssue = "训练检查点保存失败，需核对状态。"; onChange?(); throw error }
         if state.completion != nil { try preserveCompletion() }
         onChange?()
     }
 
     public func recordedActiveEnergy() throws -> EstimatedActiveEnergy {
-        guard let start = state.startedAt, let cutoff = state.reliableThrough, cutoff > start else {
-            return try EstimatedActiveEnergy(kilocalories: nil, completeness: .missingSamples)
+        let key: EnergyCacheKey = (state.startedAt, state.reliableThrough, state.pauses.count,
+                                   state.pauseStartedAt, journal.energy.count)
+        if let cached = activeEnergyCache, cached.key == key { return cached.value }
+        let value: EstimatedActiveEnergy
+        if let start = key.start, let cutoff = key.cutoff, cutoff > start {
+            let raw = try journal.energy.map { try EstimatedActivitySample(interval: $0.interval, kilocalories: $0.kilocalories) }
+            value = try TrainingStatistics.activeEnergy(samples: raw, during: RecordedInterval(start: start, end: cutoff),
+                pauses: state.recordedPauses(), coverage: .incomplete).recordValue()
+        } else {
+            value = try EstimatedActiveEnergy(kilocalories: nil, completeness: .missingSamples)
         }
-        let raw = try journal.energy.map { try EstimatedActivitySample(interval: $0.interval, kilocalories: $0.kilocalories) }
-        return try TrainingStatistics.activeEnergy(samples: raw, during: RecordedInterval(start: start, end: cutoff),
-            pauses: state.recordedPauses(), coverage: .incomplete).recordValue()
+        activeEnergyCache = (key, value)
+        return value
     }
 
     public func completedRecord() throws -> TrainingRecord? {
@@ -317,12 +373,15 @@ public final class WorkoutController {
                 try accept(timing == .paused ? .pause : .resume, at: date)
             case .heartRate(let sample):
                 guard state.phase == .active, !requiresRecovery, let start = state.startedAt, sample.timestamp >= start else { return }
-                if !journal.heartRate.contains(sample) { journal.heartRate.append(sample) }
-                try store.save(journal); onChange?()
+                guard heartRateKeys.insert(HeartRateKey(sample)).inserted else { return }
+                journal.heartRate.append(sample)
+                if latestHeartRate.map({ sample.timestamp > $0.timestamp }) ?? true { latestHeartRate = sample }
+                try persistRoutine(at: clock()); onChange?()
             case .energy(let sample):
                 guard state.phase == .active, !requiresRecovery else { return }
-                if !journal.energy.contains(where: { $0.id == sample.id }) { journal.energy.append(sample) }
-                try store.save(journal); onChange?()
+                guard energyIDs.insert(sample.id).inserted else { return }
+                journal.energy.append(sample)
+                try persistRoutine(at: clock()); onChange?()
             case .energyTotal(let total):
                 guard state.phase == .active, !requiresRecovery,
                       let start = state.startedAt, total.startedAt == start,
@@ -336,11 +395,13 @@ public final class WorkoutController {
                     let delta = total.kilocalories - (previous?.kilocalories ?? 0)
                     if delta > 0 {
                         let interval = try RecordedInterval(start: previous?.through ?? start, end: total.through)
-                        journal.energy.append(try WorkoutEnergySample(id: UUID(), interval: interval, kilocalories: delta))
+                        let sample = try WorkoutEnergySample(id: UUID(), interval: interval, kilocalories: delta)
+                        journal.energy.append(sample)
+                        energyIDs.insert(sample.id)
                     }
                 }
                 journal.energyTotal = total
-                try store.save(journal); onChange?()
+                try persistRoutine(at: clock()); onChange?()
             case .queryFailed(let error):
                 // 数据库锁定不结束训练，也不阻止后续保存。
                 lastIssue = String(describing: error); onChange?()

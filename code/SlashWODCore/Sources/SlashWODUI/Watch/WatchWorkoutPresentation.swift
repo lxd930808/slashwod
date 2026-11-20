@@ -58,6 +58,9 @@ public struct WatchWorkoutPresentation: Equatable {
         let processing: Bool
         let requiresRecovery: Bool?
         let pending: WorkoutInput?
+        let authorization: WorkoutAuthorization?
+        let heartRate: HeartRateSample?
+        let activeEnergy: EstimatedActiveEnergy?
     }
 
     nonisolated public static func == (lhs: Self, rhs: Self) -> Bool {
@@ -73,9 +76,13 @@ public struct WatchWorkoutPresentation: Equatable {
         self.isSynchronizing = isSynchronizing
         self.hasNewerPreparation = hasNewerPreparation
         self.preparationFailed = preparationFailed
-        changeToken = ChangeToken(controller: controller.map(ObjectIdentifier.init), state: controller?.state,
+        let state = controller?.state
+        changeToken = ChangeToken(controller: controller.map(ObjectIdentifier.init), state: state,
                                   processing: controller?.isPerformingOperation == true,
-                                  requiresRecovery: controller?.requiresRecovery, pending: controller?.journal.pending?.input)
+                                  requiresRecovery: controller?.requiresRecovery, pending: controller?.journal.pending?.input,
+                                  authorization: state?.phase == .ready ? controller?.authorization : nil,
+                                  heartRate: state?.phase == .active && controller?.requiresRecovery == false ? controller?.latestHeartRate : nil,
+                                  activeEnergy: try? controller?.recordedActiveEnergy())
     }
     /// 两份明确的准备会话不同，才证明有新准备待安装；缺少续练绑定不代表正在同步。
     public static func hasNewerPreparation(currentSession: SessionID?, preparedSession: SessionID?) -> Bool {
@@ -153,7 +160,7 @@ public struct WatchWorkoutPresentation: Equatable {
     /// 不发明超时阈值。实际样本始终注明“最近读数”和采样时间，不冒充持续实时读数。
     public var heartRate: HeartRateSample? {
         guard state.phase == .active, controller?.requiresRecovery == false else { return nil }
-        return controller?.journal.heartRate.max { $0.timestamp < $1.timestamp }
+        return controller?.latestHeartRate
     }
     public var activeEnergy: EstimatedActiveEnergy? { try? controller?.recordedActiveEnergy() }
     public var totalDuration: TimeInterval? { try? state.recordedDuration() }

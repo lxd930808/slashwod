@@ -423,6 +423,37 @@ import AppKit
         try await r.command(.switchPart, 40)
         #expect(r.view.state.currentPart == .wod)
     }
+
+    @Test func sensorChangesInvalidatePresentationWithoutCheckpoint() async throws {
+        let r = try WatchUIRig()
+        try await r.start()
+        try r.checkpoint(10)
+        let initial = r.view
+        #expect(initial == r.view)
+
+        let heartRate = try HeartRateSample(timestamp: WatchUIRig.date(9), beatsPerMinute: 128)
+        r.device.emit(.heartRate(heartRate))
+        let withHeartRate = r.view
+        #expect(initial != withHeartRate)
+        #expect(withHeartRate.heartRate == heartRate)
+        #expect(withHeartRate == r.view)
+
+        let interval = try RecordedInterval(start: WatchUIRig.date(0), end: WatchUIRig.date(9))
+        r.device.emit(.energy(try WorkoutEnergySample(id: UUID(), interval: interval, kilocalories: 2.5)))
+        let withEnergy = r.view
+        #expect(withHeartRate != withEnergy)
+        #expect(withEnergy.activeEnergy?.kilocalories == 2.5)
+        #expect(withEnergy == r.view)
+    }
+
+    @Test func returningWithChangedAuthorizationInvalidatesStartPage() throws {
+        let r = try WatchUIRig()
+        r.device.permission = .workoutWriteDenied
+        let denied = r.view
+        #expect(denied == r.view)
+        r.device.permission = .available
+        #expect(denied != r.view)
+    }
     @Test("成功恢复保留原训练和暂停状态；普通启动不冒报恢复", arguments: [false, true])
     func recoveryIsNotANewSession(paused: Bool) async throws {
         let r = try WatchUIRig(); try await r.start(); try await r.command(.switchPart, 10)
@@ -495,6 +526,18 @@ import AppKit
         #expect(view.contains(".preferredColorScheme(.dark)"))
         #expect(view.contains("NoDataLabel()"))
         for source in [app, intent, runtime, view] { #expect(!source.contains(".advance(to:")) }
+    }
+
+    @Test func liveWorkoutDefersAllDetailViewsAndUsesSolidProgressCard() throws {
+        let view = try String(contentsOf: TestRepository.codeURL("SlashWODCore/Sources/SlashWODUI/Watch/WatchWorkoutView.swift"), encoding: .utf8)
+        #expect(!view.contains(".regularMaterial"))
+        #expect(view.contains(".accessibilityIdentifier(\"Watch.operationProgress\")"))
+        let links = view.components(separatedBy: "NavigationLink").dropFirst()
+        #expect(links.count == 3)
+        for link in links {
+            let destination = link.split(separator: "{", maxSplits: 1).last
+            #expect(destination?.trimmingCharacters(in: .whitespacesAndNewlines).hasPrefix("LazyDestination {") == true)
+        }
     }
     @Test("设备尚未确认暂停时仍显示原状态；重复操作不提前生成界面状态")
     func pendingDeviceEffectDoesNotOptimisticallyChangeUI() async throws {

@@ -37,11 +37,12 @@ enum WFixture {
     let repository: LocalTrainingRepository
     var controller: WorkoutController!
     var now = WFixture.at(0)
-    init() throws {
+    init(routinePersistInterval: TimeInterval = 0) throws {
         storage = FaultInjectingDocumentStore(disk: disk)
         repository = try LocalTrainingRepository(store: FaultInjectingDocumentStore(disk: .init()), initialData: WFixture.initial)
         controller = try WorkoutController(plan: WFixture.plan(), device: device,
-            store: WorkoutJournalStore(store: storage), repository: repository, clock: { [weak self] in self!.now })
+            store: WorkoutJournalStore(store: storage), repository: repository,
+            routinePersistInterval: routinePersistInterval, clock: { [weak self] in self!.now })
     }
     func start() async throws { try await controller.start(id: WFixture.id, at: WFixture.at(0)) }
     func proof(_ n: Double) -> WorkoutEvidence {
@@ -56,6 +57,182 @@ enum WFixture {
 }
 
 @MainActor struct WorkoutRequirementsTests {
+    @Test func repeatedSensorSamplesDoNotWriteOrNotify() async throws {
+        let r = try WorkoutRig()
+        try await r.start()
+        let heartRate = try HeartRateSample(timestamp: WFixture.at(2), beatsPerMinute: 140)
+        let energy = try WorkoutEnergySample(id: WFixture.uuid(20),
+            interval: RecordedInterval(start: WFixture.at(1), end: WFixture.at(2)), kilocalories: 2)
+        var changes = 0
+        r.controller.onChange = { changes += 1 }
+        let writes = r.storage.attempts.count
+
+        r.device.emit(.heartRate(heartRate))
+        r.device.emit(.energy(energy))
+        #expect(r.storage.attempts.count == writes + 2)
+        #expect(changes == 2)
+
+        r.device.emit(.heartRate(heartRate))
+        r.device.emit(.energy(energy))
+        r.device.emit(.energy(try WorkoutEnergySample(id: energy.id, interval: energy.interval, kilocalories: 3)))
+        #expect(r.storage.attempts.count == writes + 2)
+        #expect(changes == 2)
+        #expect(r.controller.journal.energy == [energy])
+
+        let earlier = try HeartRateSample(timestamp: WFixture.at(1), beatsPerMinute: 130)
+        r.device.emit(.heartRate(earlier))
+        #expect(r.controller.journal.heartRate == [heartRate, earlier])
+        #expect(r.controller.latestHeartRate == heartRate)
+        try r.restart()
+        #expect(r.controller.latestHeartRate == heartRate)
+    }
+
+    @Test(arguments: [false, true])
+    func routineWritesCoalesceUntilTimedOrForcedSave(explicitFlush: Bool) async throws {
+        let r = try WorkoutRig(routinePersistInterval: 5)
+        try await r.start()
+        let writes = r.storage.attempts.count
+        func emitSamples(at second: Double) throws {
+            r.device.emit(.heartRate(try HeartRateSample(timestamp: WFixture.at(second), beatsPerMinute: 140 + second)))
+            if explicitFlush {
+                r.device.emit(.energyTotal(.init(startedAt: WFixture.at(0), through: WFixture.at(second),
+                    kilocalories: Decimal(second))))
+            } else {
+                r.device.emit(.energy(try WorkoutEnergySample(id: WFixture.uuid(20 + Int(second)),
+                    interval: RecordedInterval(start: WFixture.at(second - 1), end: WFixture.at(second)), kilocalories: 1)))
+            }
+        }
+
+        for second in [1.0, 2, 3, 4] {
+            r.prove(second)
+            try r.controller.checkpoint(at: r.now)
+            try emitSamples(at: second)
+            #expect(r.controller.state.reliableThrough == WFixture.at(second))
+            #expect(r.controller.latestHeartRate?.timestamp == WFixture.at(second))
+            #expect(try r.controller.recordedActiveEnergy().kilocalories == Decimal(second))
+            #expect(r.storage.attempts.count == writes)
+        }
+
+        r.prove(5)
+        try r.controller.checkpoint(at: r.now)
+        #expect(r.storage.attempts.count == writes + 1)
+        let checkpoint = try #require(try WorkoutJournalStore(store: FaultInjectingDocumentStore(disk: r.disk)).load())
+        #expect(try checkpoint.replay().reliableThrough == WFixture.at(5))
+        #expect(checkpoint.heartRate.count == 4)
+        #expect(checkpoint.energy.count == 4)
+
+        r.prove(6)
+        try r.controller.checkpoint(at: r.now)
+        try emitSamples(at: 6)
+        #expect(r.storage.attempts.count == writes + 1)
+        if explicitFlush {
+            try r.controller.flushPendingJournal()
+        } else {
+            try await r.controller.countRound(at: r.now)
+        }
+        try r.controller.flushPendingJournal()
+        #expect(r.storage.attempts.count == writes + 2)
+
+        let savedJournal = r.controller.journal
+        try r.restart()
+        #expect(r.controller.journal == savedJournal)
+        #expect(r.controller.state.reliableThrough == WFixture.at(6))
+        #expect(r.controller.state.currentRoundCount == (explicitFlush ? 0 : 1))
+        r.device.recoveredProof = r.proof(6)
+        try await r.controller.handleActiveWorkoutRecovery(at: r.now)
+        #expect(!r.controller.requiresRecovery)
+        #expect(r.controller.latestHeartRate?.timestamp == WFixture.at(6))
+        #expect(try r.controller.recordedActiveEnergy().kilocalories == (explicitFlush ? 6 : 5))
+    }
+
+    @Test func bufferedSamplesSurviveCheckpointWriteFailure() async throws {
+        let r = try WorkoutRig(routinePersistInterval: 5)
+        try await r.start()
+        r.prove(2)
+        try r.controller.checkpoint(at: r.now)
+        let sample = try HeartRateSample(timestamp: r.now, beatsPerMinute: 130)
+        r.device.emit(.heartRate(sample))
+        r.device.emit(.energyTotal(.init(startedAt: WFixture.at(0), through: r.now, kilocalories: 2)))
+
+        r.prove(5)
+        r.storage.writes = [.fail, .succeed, .succeed]
+        #expect(throws: PersistenceError.storageUnavailable) { try r.controller.checkpoint(at: r.now) }
+        #expect(r.device.abandonCalls == 1)
+        let saved = try #require(try WorkoutJournalStore(store: FaultInjectingDocumentStore(disk: r.disk)).load())
+        #expect(try saved.replay().completion?.conclusion == .interrupted(recordedThrough: WFixture.at(5)))
+        #expect(saved.heartRate == [sample])
+        #expect(saved.energy.count == 1)
+    }
+
+    @Test func flushWhileRecoveryRequiredPreservesPendingOperationOnDisk() async throws {
+        let r = try WorkoutRig(routinePersistInterval: 5)
+        try await r.start()
+        r.prove(2)
+        try r.controller.checkpoint(at: r.now)
+
+        r.prove(3)
+        // 仅预留写入成功，暂停结果与随后尝试保存的中断状态均写入失败。
+        r.storage.writes = [.succeed, .fail, .fail]
+        await #expect(throws: PersistenceError.storageUnavailable) {
+            try await r.controller.pause(at: r.now)
+        }
+        try #require(r.controller.requiresRecovery)
+        try #require(r.controller.journal.pending == nil)
+        let recoveryPoint = try #require(try WorkoutJournalStore(store: FaultInjectingDocumentStore(disk: r.disk)).load())
+        try #require(recoveryPoint.pending?.input == .pause)
+        #expect(recoveryPoint.pending?.date == r.now)
+        #expect(try recoveryPoint.replay().reliableThrough == WFixture.at(2))
+        let writes = r.storage.attempts.count
+
+        try r.controller.flushPendingJournal()
+
+        #expect(r.storage.attempts.count == writes)
+        #expect(try WorkoutJournalStore(store: FaultInjectingDocumentStore(disk: r.disk)).load() == recoveryPoint)
+    }
+
+    @Test func cachedEnergyTracksSamplesTimingAndPauses() async throws {
+        let r = try WorkoutRig(routinePersistInterval: 5)
+        try await r.start()
+        func check(_ expected: Decimal?, completeness: EnergyCompleteness = .missingSamples) throws {
+            let state = r.controller.state
+            let interval = try RecordedInterval(start: #require(state.startedAt), end: #require(state.reliableThrough))
+            let samples = try r.controller.journal.energy.map {
+                try EstimatedActivitySample(interval: $0.interval, kilocalories: $0.kilocalories)
+            }
+            let uncached = try TrainingStatistics.activeEnergy(samples: samples, during: interval,
+                pauses: state.recordedPauses(), coverage: .incomplete).recordValue()
+            #expect(uncached.kilocalories == expected)
+            #expect(uncached.completeness == completeness)
+            #expect(try r.controller.recordedActiveEnergy() == uncached)
+            #expect(try r.controller.recordedActiveEnergy() == uncached)
+        }
+        func emit(_ id: Int, from start: Double, through end: Double, kilocalories: Decimal) throws {
+            r.device.emit(.energy(try WorkoutEnergySample(id: WFixture.uuid(id),
+                interval: RecordedInterval(start: WFixture.at(start), end: WFixture.at(end)), kilocalories: kilocalories)))
+        }
+
+        r.prove(2); try r.controller.checkpoint(at: r.now)
+        try check(nil)
+        try emit(20, from: 0, through: 2, kilocalories: 1.25)
+        try check(1.25)
+        try emit(21, from: 2, through: 4, kilocalories: 2.5)
+        try check(1.25)
+        r.prove(4); try r.controller.checkpoint(at: r.now)
+        try check(3.75)
+        try emit(22, from: 4, through: 7, kilocalories: 10)
+        r.prove(5); try await r.controller.pause(at: r.now)
+        try check(3.75)
+        r.prove(7); try r.controller.checkpoint(at: r.now)
+        try check(3.75, completeness: .cannotSeparateActivePauses)
+        r.prove(8); try await r.controller.resume(at: r.now)
+        try check(3.75, completeness: .cannotSeparateActivePauses)
+        try emit(23, from: 8, through: 9, kilocalories: 0.5)
+        r.prove(9); try r.controller.checkpoint(at: r.now)
+        try check(4.25, completeness: .cannotSeparateActivePauses)
+        try emit(24, from: 8, through: 9, kilocalories: 1)
+        #expect(throws: StatisticsError.overlappingEnergySamples) { try r.controller.recordedActiveEnergy() }
+    }
+
     @Test(arguments: [WorkoutAuthorization.healthDataUnavailable, .workoutWriteDenied, .workoutWriteNotDetermined])
     func noAuthorizationBypass(permission: WorkoutAuthorization) async throws {
         let r = try WorkoutRig(); r.device.permission = permission

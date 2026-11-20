@@ -72,11 +72,11 @@ public struct WatchWorkoutView: View, Equatable {
             if presentation.isProcessing {
                 ProgressView(presentation.operationLabel)
                     .padding(12)
-                    .background(.regularMaterial, in: RoundedRectangle(cornerRadius: 12))
+                    .background(SlashWODColor.watchCard.color(for: .dark), in: RoundedRectangle(cornerRadius: 12))
+                    .overlay(RoundedRectangle(cornerRadius: 12).strokeBorder(SlashWODColor.watchText.color(for: .dark).opacity(0.25)))
                     .accessibilityIdentifier("Watch.operationProgress")
             }
         }
-        .fixedSize(horizontal: false, vertical: true)
         .frame(maxWidth: .infinity, alignment: .leading)
         .buttonStyle(WatchTrainingButtonStyle())
         .foregroundStyle(SlashWODColor.watchText.color(for: .dark))
@@ -153,14 +153,18 @@ public struct WatchWorkoutView: View, Equatable {
     }
 
     private var livePage: some View {
-        VStack(alignment: .leading, spacing: 10) {
+        let currentHeartRate = presentation.heartRate
+        let currentEnergy = presentation.activeEnergy
+        return VStack(alignment: .leading, spacing: 10) {
             if presentation.didRecover { recoveredBanner }
             liveHeader
             roundCounter
             if presentation.screen == .paused {
                 VStack(alignment: .leading, spacing: 5) {
                     WatchDuration(title: "已扣除暂停", value: presentation.pauseDuration)
-                    Text("这段时间不计入时长、心率汇总和活动热量。").font(.caption)
+                    Text("这段时间不计入时长、心率汇总和活动热量。")
+                        .font(.caption)
+                        .fixedSize(horizontal: false, vertical: true)
                 }.padding(12).frame(maxWidth: .infinity, alignment: .leading)
                     .background(SlashWODColor.attention.color(for: .dark).opacity(0.12), in: RoundedRectangle(cornerRadius: 18))
                     .accessibilityIdentifier("WPaused")
@@ -169,13 +173,15 @@ public struct WatchWorkoutView: View, Equatable {
                 if presentation.screen == .paused { switchedPanel }
                 else { Button("查看最近切换／撤销") { dismissedSwitchAt = nil }.font(.caption) }
             }
-            metrics
-            if let sample = presentation.heartRate {
+            metrics(heartRate: currentHeartRate, activeEnergy: currentEnergy)
+            if let sample = currentHeartRate {
                 Text("最近读数 \(sample.timestamp, format: .dateTime.hour().minute().second())").font(.caption2).foregroundStyle(.secondary)
             }
-            if let message = presentation.activeEnergy.flatMap({ ReviewText.energyCompleteness($0.completeness) }) { ReviewNotice(message) }
+            if let message = currentEnergy.flatMap({ ReviewText.energyCompleteness($0.completeness) }) { ReviewNotice(message) }
             undoRoundButton
-            if let part = presentation.state.currentPart { currentPartCard(part) }
+            if let part = presentation.state.currentPart {
+                currentPartCard(part, heartRate: currentHeartRate, activeEnergy: currentEnergy)
+            }
             if let next = presentation.nextPart {
                 HStack(alignment: .firstTextBaseline, spacing: 5) {
                     Image(systemName: "arrow.right.circle.fill")
@@ -209,25 +215,29 @@ public struct WatchWorkoutView: View, Equatable {
                 }
             }
             NavigationLink {
-                ScrollView {
-                    VStack(alignment: .leading, spacing: 12) {
-                        Text("仅浏览，不切换阶段").font(.headline)
-                        WatchDuration(title: "本次时长", value: presentation.totalDuration)
-                        ForEach(presentation.state.availableParts, id: \.self) { part in
-                            ReviewCard(background: .watchCard) { Text(WatchWorkoutPresentation.title(part)).font(.headline); section(part) }
-                        }
-                    }.padding()
-                }.preferredColorScheme(.dark)
+                LazyDestination {
+                    ScrollView {
+                        VStack(alignment: .leading, spacing: 12) {
+                            Text("仅浏览，不切换阶段").font(.headline)
+                            WatchDuration(title: "本次时长", value: presentation.totalDuration)
+                            ForEach(presentation.state.availableParts, id: \.self) { part in
+                                ReviewCard(background: .watchCard) { Text(WatchWorkoutPresentation.title(part)).font(.headline); section(part) }
+                            }
+                        }.padding()
+                    }.preferredColorScheme(.dark)
+                }
             } label: { Text("浏览全部部分").font(.caption) }
             if presentation.laterParts.count > 1 {
                 NavigationLink("跳过到后续部分") {
-                    ScrollView {
-                        VStack(alignment: .leading, spacing: 12) {
-                            Text("选择实际开始的部分；跳过的部分不生成分段。")
-                            ForEach(Array(presentation.laterParts.dropFirst()), id: \.self) { part in
-                                SkipPartButton(part: part, command: command)
-                            }
-                        }.padding()
+                    LazyDestination {
+                        ScrollView {
+                            VStack(alignment: .leading, spacing: 12) {
+                                Text("选择实际开始的部分；跳过的部分不生成分段。")
+                                ForEach(Array(presentation.laterParts.dropFirst()), id: \.self) { part in
+                                    SkipPartButton(part: part, command: command)
+                                }
+                            }.padding()
+                        }
                     }
                 }
             }
@@ -313,28 +323,30 @@ public struct WatchWorkoutView: View, Equatable {
             .foregroundStyle((paused ? SlashWODColor.attention : .accent).color(for: .dark))
     }
 
-    private func currentPartCard(_ part: TrainingPart) -> some View {
+    private func currentPartCard(_ part: TrainingPart, heartRate: HeartRateSample?, activeEnergy: EstimatedActiveEnergy?) -> some View {
         NavigationLink {
-            ScrollView {
-                VStack(alignment: .leading, spacing: 14) {
-                    HStack {
-                        Text(WatchWorkoutPresentation.title(part)).font(.headline)
-                        Spacer()
-                        Text(presentation.stageDuration.map(WatchWorkoutPresentation.duration) ?? "暂无数据")
-                            .monospacedDigit().foregroundStyle(SlashWODColor.accent.color(for: .dark))
-                    }
-                    HStack(spacing: 12) {
-                        Label(presentation.heartRate.map { String(Int($0.beatsPerMinute)) } ?? "暂无数据", systemImage: "heart.fill")
-                        Label(presentation.activeEnergy?.kilocalories.map(ReviewText.kilocalories) ?? "暂无数据", systemImage: "flame.fill")
-                    }.font(.caption)
-                    Text("训练内容").font(.caption).foregroundStyle(.secondary)
-                    Text(presentation.state.snapshot?.content[part].text ?? "").font(.body)
-                    if let unitNote = presentation.state.snapshot?.content[part].weightUnitNote {
-                        ReviewNotice(unitNote)
-                    }
-                    adviceSection(part, detailed: true)
-                }.frame(maxWidth: .infinity, alignment: .leading).padding()
-            }.preferredColorScheme(.dark)
+            LazyDestination {
+                ScrollView {
+                    VStack(alignment: .leading, spacing: 14) {
+                        HStack {
+                            Text(WatchWorkoutPresentation.title(part)).font(.headline)
+                            Spacer()
+                            Text(presentation.stageDuration.map(WatchWorkoutPresentation.duration) ?? "暂无数据")
+                                .monospacedDigit().foregroundStyle(SlashWODColor.accent.color(for: .dark))
+                        }
+                        HStack(spacing: 12) {
+                            Label(heartRate.map { String(Int($0.beatsPerMinute)) } ?? "暂无数据", systemImage: "heart.fill")
+                            Label(activeEnergy?.kilocalories.map(ReviewText.kilocalories) ?? "暂无数据", systemImage: "flame.fill")
+                        }.font(.caption)
+                        Text("训练内容").font(.caption).foregroundStyle(.secondary)
+                        Text(presentation.state.snapshot?.content[part].text ?? "").font(.body)
+                        if let unitNote = presentation.state.snapshot?.content[part].weightUnitNote {
+                            ReviewNotice(unitNote)
+                        }
+                        adviceSection(part, detailed: true)
+                    }.frame(maxWidth: .infinity, alignment: .leading).padding()
+                }.preferredColorScheme(.dark)
+            }
         } label: {
             HStack(spacing: 6) {
                 VStack(alignment: .leading, spacing: 5) {
@@ -349,6 +361,7 @@ public struct WatchWorkoutView: View, Equatable {
             }.padding(10).frame(maxWidth: .infinity, alignment: .leading)
                 .background(SlashWODColor.watchCard.color(for: .dark), in: RoundedRectangle(cornerRadius: 18))
         }.accessibilityLabel("查看\(WatchWorkoutPresentation.title(part))完整内容与建议")
+            .fixedSize(horizontal: false, vertical: true)
     }
 
     private var switchPage: some View {
@@ -372,6 +385,7 @@ public struct WatchWorkoutView: View, Equatable {
                 if let previous = presentation.state.closedSegments.last {
                     Text("\(WatchWorkoutPresentation.title(previous.part))阶段总时长 \(WatchWorkoutPresentation.duration(previous.totalDuration(excluding: (try? presentation.state.recordedPauses()) ?? [])))，含休息与准备，扣除主动暂停。")
                         .font(.caption)
+                        .fixedSize(horizontal: false, vertical: true)
                 }
             }.padding(12).frame(maxWidth: .infinity, alignment: .leading)
                 .foregroundStyle(SlashWODColor.confirmed.color(for: .dark))
@@ -407,10 +421,10 @@ public struct WatchWorkoutView: View, Equatable {
         }.accessibilityIdentifier("WSwitch")
     }
 
-    private var metrics: some View {
+    private func metrics(heartRate: HeartRateSample?, activeEnergy: EstimatedActiveEnergy?) -> some View {
         AdaptiveRow(spacing: 8) {
-            metric("心率", icon: "heart.fill", value: presentation.heartRate.map { String(Int($0.beatsPerMinute)) }, unit: "bpm")
-            metric("活动热量（估算）", icon: "flame.fill", value: presentation.activeEnergy?.kilocalories.map(ReviewText.kilocalories), unit: "kcal")
+            metric("心率", icon: "heart.fill", value: heartRate.map { String(Int($0.beatsPerMinute)) }, unit: "bpm")
+            metric("活动热量（估算）", icon: "flame.fill", value: activeEnergy?.kilocalories.map(ReviewText.kilocalories), unit: "kcal")
         }
     }
     private func metric(_ title: String, icon: String, value: String?, unit: String) -> some View {
@@ -537,6 +551,11 @@ public struct WatchWorkoutView: View, Equatable {
             Text("建议仅供参考").font(.caption)
         }
     }
+}
+
+private struct LazyDestination<Content: View>: View {
+    let build: () -> Content
+    var body: some View { build() }
 }
 
 private struct WatchNotice: View {

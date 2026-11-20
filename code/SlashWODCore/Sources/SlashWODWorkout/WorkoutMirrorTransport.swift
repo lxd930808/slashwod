@@ -79,18 +79,19 @@ public final class WorkoutMirrorBinding {
         guard connected, controller == nil, let instance else { return }
         send(.hello(instance: instance))
     }
-    public func publishWatchSnapshot() {
+    public func publishWatchSnapshot(checkpointIfNeeded: Bool = true) {
         guard connected, let controller, let instance else { return }
         guard controller.state.phase == .active || controller.state.phase == .finished,
               !controller.requiresRecovery else { return }
         // 通告活跃状态前验证系统连续运行证据，不从心率推断。
         do {
-            if controller.state.phase == .active { try controller.checkpoint(at: clock()) }
+            if checkpointIfNeeded && controller.state.phase == .active { try controller.checkpoint(at: clock()) }
             var stateOnly = controller.journal
             stateOnly.heartRate = []; stateOnly.gaps = []; stateOnly.energy = []
             revision += 1
             send(.snapshot(instance: instance, revision: revision, journal: stateOnly,
-                           lastHeartRate: controller.journal.heartRate.last, activeEnergy: try controller.recordedActiveEnergy()))
+                           lastHeartRate: controller.latestHeartRate ?? controller.journal.heartRate.last,
+                           activeEnergy: try controller.recordedActiveEnergy()))
         } catch { lastIssue = "训练状态尚未核实，未发送对齐。" }
     }
     private func attach(_ instance: UUID, state: TrainingSessionState) throws {
@@ -116,7 +117,7 @@ public final class WorkoutMirrorBinding {
                 if controller.state.phase == .active { try controller.checkpoint(at: clock()) }
                 guard controller.state.phase == .active || controller.state.phase == .finished else { return }
                 if instance != nonce || transport == nil { try attach(nonce, state: controller.state) }
-                publishWatchSnapshot()
+                publishWatchSnapshot(checkpointIfNeeded: false)
             case .snapshot(let nonce, let revision, let journal, let heartRate, let energy):
                 guard controller == nil, nonce == instance, journal.pending == nil, revision > receivedRevision else { return }
                 let state = try journal.replay()
@@ -142,7 +143,7 @@ public final class WorkoutMirrorBinding {
                                 await controller.completeEnd(); return
                             }
                             await self.submitBeforeClose(.packet(response))
-                            if controller.state.phase == .active { self.publishWatchSnapshot() }
+                            if controller.state.phase == .active { self.publishWatchSnapshot(checkpointIfNeeded: false) }
                         }
                     } catch { self.lastIssue = "镜像指令未确认：\(error)" }
                     await controller.completeEnd()
@@ -157,7 +158,7 @@ public final class WorkoutMirrorBinding {
         revision += 1
         let energy = try? controller.recordedActiveEnergy()
         await submitBeforeClose(.snapshot(instance: instance, revision: revision, journal: stateOnly,
-            lastHeartRate: controller.journal.heartRate.last, activeEnergy: energy))
+            lastHeartRate: controller.latestHeartRate ?? controller.journal.heartRate.last, activeEnergy: energy))
     }
     private func submitBeforeClose(_ frame: WorkoutMirrorFrame) async {
         guard connected, wire.isReachable, let data = try? JSONEncoder().encode(frame) else { return }
