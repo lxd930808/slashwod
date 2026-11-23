@@ -5,6 +5,7 @@ import SlashWODConnectivity
 import Vision
 import SlashWODHealthKit
 import SlashWODWorkout
+import UIKit
 
 /// App 生命周期内只有这一份仓储与录入协调器；T14/T18 接入时复用，不再创建另一份库。
 @MainActor final class CaptureServices {
@@ -14,6 +15,7 @@ import SlashWODWorkout
     private typealias PhoneMirrorContext = PhoneSessionAssociation.Context
     private let association: PhoneSessionAssociation
     let coordinator: CaptureCoordinator
+    let parseController: CaptureParseController
     let repository: LocalTrainingRepository
     let settings: SettingsCoordinator
     let abilityGateway: any AIGateway
@@ -96,13 +98,19 @@ import SlashWODWorkout
         } else if (Self.visualAuditScenario == nil || Self.visualAuditScenario == "abilities-ai"),
            let provider, let prompts = try? PromptTemplate.bundled() {
             let bailian = try? BailianLocalConfiguration.bundled()
+            let stagingDirectory = root.appendingPathComponent("BailianRequests", isDirectory: true)
             if provider == .jev {
                 let jev = try? JevLocalConfiguration.bundled()
                 base = JevDecisionGateway.makeWithBailian(enabled: false, grant: grant, prompts: prompts,
-                    jev: jev, bailian: bailian)
+                    jev: jev, bailian: bailian, bailianStagingDirectory: Self.visualAuditScenario == nil ? stagingDirectory : nil)
                 configurationNotice = jev == nil || bailian == nil ? "部分 AI 服务尚未配置，可先手动填写。" : nil
             } else if let bailian {
-                base = BailianAIGateway.make(enabled: false, grant: grant, prompts: prompts, configuration: bailian)
+                if Self.visualAuditScenario == nil {
+                    base = BailianAIGateway.makeBackground(enabled: false, grant: grant, prompts: prompts,
+                        configuration: bailian, stagingDirectory: stagingDirectory)
+                } else {
+                    base = BailianAIGateway.make(enabled: false, grant: grant, prompts: prompts, configuration: bailian)
+                }
                 configurationNotice = nil
             } else {
                 base = UnconfiguredAIGateway()
@@ -121,6 +129,12 @@ import SlashWODWorkout
         let events = CaptureTransportEvents(transport)
         coordinator = CaptureCoordinator(repository: repository, files: try LocalDraftFiles(root: root.appendingPathComponent("Drafts")),
             gateway: gateway, transport: events, advice: advice, planDelivery: planDelivery)
+        parseController = CaptureParseController(coordinator: coordinator, ocr: CaptureTextRecognition(),
+            backgroundExecution: UIKitBackgroundExecution())
+        gateway.didRevokeParsing = { [weak parseController, weak coordinator] in
+            if parseController?.isParsing == true { parseController?.cancel() }
+            if coordinator?.isAssociatingMovements == true { coordinator?.cancel() }
+        }
         gateway.didDeliver = { [weak coordinator] in coordinator?.refreshConfirmedEffects() }
         events.didDeliver = { [weak coordinator] in coordinator?.refreshConfirmedEffects() }
         let association = self.association
@@ -262,30 +276,57 @@ import SlashWODWorkout
 @MainActor private final class CaptureGatewayEvents: AIGateway {
     let base: any AIGateway
     var didDeliver: (() -> Void)?
+    var didRevokeParsing: (() -> Void)?
     init(_ base: any AIGateway) { self.base = base }
     var isEnabled: Bool { base.isEnabled }
-    func setEnabled(_ enabled: Bool) { base.setEnabled(enabled) }
+    func setEnabled(_ enabled: Bool) {
+        if !enabled { didRevokeParsing?() }
+        base.setEnabled(enabled)
+    }
     func updateConsent(_ grant: AIConsentGrant, recommendationRevocation: AIRecommendationRevocationHandling) {
+        if !grant.consent.courseParsing { didRevokeParsing?() }
         base.updateConsent(grant, recommendationRevocation: recommendationRevocation)
     }
     func cancel(_ id: AIRequestID) { base.cancel(id) }
     func parse(sources: [WorkoutSource], receive: @escaping @MainActor (Result<WorkoutParseReview, AIGatewayFailure>) -> Void) -> AIRequestID {
-        base.parse(sources: sources) { [weak self] value in receive(value); self?.didDeliver?() }
+        BackgroundURLSessionEvents.withResponseDelivery {
+            base.parse(sources: sources) { [weak self] value in receive(value); self?.didDeliver?() }
+        }
     }
     func parseAbilities(sources: [AbilityTextSource], receive: @escaping @MainActor (Result<AbilityParseResult, AIGatewayFailure>) -> Void) -> AIRequestID {
-        base.parseAbilities(sources: sources) { [weak self] value in receive(value); self?.didDeliver?() }
+        BackgroundURLSessionEvents.withResponseDelivery {
+            base.parseAbilities(sources: sources) { [weak self] value in receive(value); self?.didDeliver?() }
+        }
     }
     func parseStrengthLog(_ input: StrengthLogParseInput, receive: @escaping @MainActor (Result<[ParsedStrengthLogRow], AIGatewayFailure>) -> Void) -> AIRequestID {
-        base.parseStrengthLog(input, receive: receive)
+        BackgroundURLSessionEvents.withResponseDelivery { base.parseStrengthLog(input, receive: receive) }
     }
     func recommend(_ input: AIAdviceInput, receive: @escaping @MainActor (Result<ValidatedAdvice, AIGatewayFailure>) -> Void) -> AIRequestID {
-        base.recommend(input) { [weak self] value in receive(value); self?.didDeliver?() }
+        BackgroundURLSessionEvents.withResponseDelivery {
+            base.recommend(input) { [weak self] value in receive(value); self?.didDeliver?() }
+        }
+    }
+}
+
+@MainActor private final class UIKitBackgroundExecution: BackgroundExecutionProvider {
+    func beginTask(named name: String, onExpire: @escaping @MainActor () -> Void) -> any BackgroundExecutionTask {
+        UIKitBackgroundTask(id: UIApplication.shared.beginBackgroundTask(withName: name, expirationHandler: onExpire))
+    }
+}
+
+@MainActor private final class UIKitBackgroundTask: BackgroundExecutionTask {
+    private var id: UIBackgroundTaskIdentifier
+    init(id: UIBackgroundTaskIdentifier) { self.id = id }
+    func end() {
+        guard id != .invalid else { return }
+        UIApplication.shared.endBackgroundTask(id)
+        id = .invalid
     }
 }
 
 /// 独立于 LLM 的设备识别。不同照片/不同文本位置身份不同，绝不按动作名称合并。
-/// OCR 结果仍是待核对来源；每行保留识别候选，单位先视为未明确，由用户核对。
-actor CaptureTextRecognition {
+/// OCR 结果仍是待核对来源；只保留存在歧义的备选文字。
+actor CaptureTextRecognition: CaptureImageOCR {
     func recognize(_ images: [(ImageID, Data)], progress: @Sendable (Int) async -> Void) async throws -> [WorkoutSource] {
         var sources: [WorkoutSource] = []
         var identicalImages: [Data: String] = [:]
@@ -301,10 +342,12 @@ actor CaptureTextRecognition {
             try VNImageRequestHandler(data: data).perform([request])
             for (index, observation) in (request.results ?? []).enumerated() {
                 let occurrence = "\(imageOccurrence):\(index)"
-                var seen = Set<String>()
-                for candidate in observation.topCandidates(3) where seen.insert(candidate.string).inserted {
+                let candidates = CaptureOCRSelection.selectCandidates(observation.topCandidates(3).map {
+                    .init(text: $0.string, confidence: $0.confidence)
+                })
+                for text in candidates {
                     sources.append(WorkoutSource(id: UUID().uuidString, occurrence: occurrence,
-                        text: candidate.string, unitStatus: .unspecified))
+                        text: text, unitStatus: .unspecified))
                 }
             }
             try Task.checkCancellation()

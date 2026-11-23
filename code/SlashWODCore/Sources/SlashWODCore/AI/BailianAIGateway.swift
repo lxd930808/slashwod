@@ -7,6 +7,14 @@ import Foundation
         ConsentAIGateway(backend: BailianBackend(prompts: prompts, configuration: configuration,
             transport: SingleAttemptAIHTTPTransport()), enabled: enabled, grant: grant)
     }
+
+    public static func makeBackground(enabled: Bool, grant: AIConsentGrant, prompts: PromptTemplate,
+                                      configuration: BailianLocalConfiguration, stagingDirectory: URL,
+                                      identifier: String = "com.slashwod.ai.bailian") -> any AIGateway {
+        ConsentAIGateway(backend: BailianBackend(prompts: prompts, configuration: configuration,
+            transport: BackgroundAIHTTPTransport(identifier: identifier, stagingDirectory: stagingDirectory)),
+            enabled: enabled, grant: grant)
+    }
 }
 
 /// 密钥来自本机 xcconfig 展开后的 bundle；不提供 Codable、公开读取或正文日志。
@@ -41,7 +49,7 @@ public struct BailianLocalConfiguration: Sendable, CustomStringConvertible, Cust
 }
 
 /// 不使用 shared session：不缓存、不附加 cookie、不等待网络恢复、不转向另一地址。
-final class AIHTTPRedirectBlocker: NSObject, URLSessionTaskDelegate, Sendable {
+class AIHTTPRedirectBlocker: NSObject, URLSessionTaskDelegate, @unchecked Sendable {
     func urlSession(_ session: URLSession, task: URLSessionTask, willPerformHTTPRedirection response: HTTPURLResponse,
                     newRequest request: URLRequest, completionHandler: @escaping @Sendable (URLRequest?) -> Void) {
         completionHandler(nil)
@@ -61,8 +69,8 @@ final class AIHTTPRedirectBlocker: NSObject, URLSessionTaskDelegate, Sendable {
         configuration.urlCredentialStorage = nil
         configuration.httpShouldSetCookies = false
         configuration.requestCachePolicy = .reloadIgnoringLocalCacheData
-        configuration.timeoutIntervalForRequest = 45
-        configuration.timeoutIntervalForResource = 60
+        configuration.timeoutIntervalForRequest = 120
+        configuration.timeoutIntervalForResource = 180
         return configuration
     }
     func sendOnce(_ request: URLRequest) async throws -> (Data, HTTPURLResponse) {
@@ -71,6 +79,217 @@ final class AIHTTPRedirectBlocker: NSObject, URLSessionTaskDelegate, Sendable {
         return (data, response)
     }
     deinit { session.invalidateAndCancel() }
+}
+
+@MainActor public final class BackgroundURLSessionEvents {
+    public static let shared = BackgroundURLSessionEvents()
+    private var completionHandlers: [String: () -> Void] = [:]
+    @TaskLocal fileprivate static var responseDelivery: ResponseDelivery?
+
+    public func register(for identifier: String, completionHandler: @escaping () -> Void) {
+        completionHandlers[identifier] = completionHandler
+    }
+
+    public func completeEvents(for identifier: String) {
+        completeEvents(for: identifier, after: [])
+    }
+
+    fileprivate func completeEvents(for identifier: String, after deliveries: [Task<Void, Never>]) {
+        guard let handler = completionHandlers.removeValue(forKey: identifier) else { return }
+        if deliveries.isEmpty { handler(); return }
+        Task {
+            for delivery in deliveries { await delivery.value }
+            handler()
+        }
+    }
+
+    /// 网关的 Task 继承此作用域，生命周期覆盖响应校验与同步的业务落盘回调。
+    public static func withResponseDelivery<Value>(_ begin: () -> Value) -> Value {
+        $responseDelivery.withValue(ResponseDelivery(), operation: begin)
+    }
+
+    fileprivate final class ResponseDelivery: Sendable {
+        let completion: AsyncStream<Void>
+        private let signal: AsyncStream<Void>.Continuation
+
+        init() {
+            (completion, signal) = AsyncStream.makeStream()
+        }
+
+        deinit { signal.finish() }
+    }
+}
+
+@MainActor final class BackgroundAIHTTPTransport: AIHTTPTransport {
+    private struct Transfer {
+        let task: URLSessionUploadTask
+        let file: URL
+        let url: URL
+        let continuation: CheckedContinuation<(Data, HTTPURLResponse), any Error>
+        let delivery: AsyncStream<Void>?
+        var response: HTTPURLResponse?
+        var body = Data()
+        var didRedirect = false
+    }
+
+    private let session: URLSession
+    private let stagingDirectory: URL
+    private let delegate: BackgroundAIDelegate
+    private var startup: Task<Void, any Error>?
+    private var transfers: [Int: Transfer] = [:]
+    private var deliveries: [UUID: Task<Void, Never>] = [:]
+
+    init(identifier: String, stagingDirectory: URL) {
+        self.stagingDirectory = stagingDirectory
+        delegate = BackgroundAIDelegate()
+        session = URLSession(configuration: Self.configuration(identifier: identifier), delegate: delegate, delegateQueue: .main)
+        delegate.transport = self
+        startup = Task { [weak self] in try await self?.removeOrphanedTransfers() }
+    }
+
+    static func configuration(identifier: String) -> URLSessionConfiguration {
+        let configuration = URLSessionConfiguration.background(withIdentifier: identifier)
+        configuration.isDiscretionary = false
+        configuration.sessionSendsLaunchEvents = true
+        configuration.waitsForConnectivity = false
+        configuration.urlCache = nil
+        configuration.httpCookieStorage = nil
+        configuration.urlCredentialStorage = nil
+        configuration.httpShouldSetCookies = false
+        configuration.requestCachePolicy = .reloadIgnoringLocalCacheData
+        configuration.timeoutIntervalForRequest = 120
+        configuration.timeoutIntervalForResource = 180
+        return configuration
+    }
+
+    func sendOnce(_ request: URLRequest) async throws -> (Data, HTTPURLResponse) {
+        try await startup?.value
+        try Task.checkCancellation()
+        guard let body = request.httpBody, let url = request.url else { throw AIGatewayFailure.invalidInput }
+        let file = stagingDirectory.appendingPathComponent(UUID().uuidString + ".request")
+        #if os(iOS)
+        let options: Data.WritingOptions = [.atomic, .completeFileProtectionUntilFirstUserAuthentication]
+        #else
+        let options: Data.WritingOptions = .atomic
+        #endif
+        try body.write(to: file, options: options)
+        var cleanRequest = request
+        cleanRequest.httpBody = nil
+        let task = session.uploadTask(with: cleanRequest, fromFile: file)
+        let id = task.taskIdentifier
+        let result = try await withTaskCancellationHandler {
+            try await withCheckedThrowingContinuation { continuation in
+                transfers[id] = Transfer(task: task, file: file, url: url, continuation: continuation,
+                    delivery: BackgroundURLSessionEvents.responseDelivery?.completion)
+                task.resume()
+            }
+        } onCancel: {
+            Task { @MainActor [weak self] in self?.fail(id, with: CancellationError()) }
+        }
+        try Task.checkCancellation()
+        return result
+    }
+
+    private func removeOrphanedTransfers() async throws {
+        for task in await session.allTasks where transfers[task.taskIdentifier] == nil { task.cancel() }
+        // 新上传在 startup 完成后才创建，因此此处的请求文件均来自旧进程。
+        try FileManager.default.createDirectory(at: stagingDirectory, withIntermediateDirectories: true)
+        var directory = stagingDirectory
+        var values = URLResourceValues()
+        values.isExcludedFromBackup = true
+        try directory.setResourceValues(values)
+        for file in try FileManager.default.contentsOfDirectory(at: directory, includingPropertiesForKeys: nil)
+            where file.pathExtension == "request" {
+            try FileManager.default.removeItem(at: file)
+        }
+    }
+
+    fileprivate func receive(_ response: URLResponse, for id: Int) -> URLSession.ResponseDisposition {
+        guard let transfer = transfers[id] else { return .cancel }
+        // iOS 后台会话自行跟随重定向。拒绝不同地址返回的响应，并检查同地址重定向的指标。
+        guard let http = response as? HTTPURLResponse, http.url == transfer.url else {
+            fail(id, with: AIGatewayFailure.invalidResponse)
+            return .cancel
+        }
+        transfers[id]?.response = http
+        return .allow
+    }
+
+    fileprivate func receive(_ data: Data, for id: Int) {
+        guard let count = transfers[id]?.body.count else { return }
+        guard data.count <= 2_097_152 - count else {
+            fail(id, with: AIGatewayFailure.invalidResponse)
+            return
+        }
+        transfers[id]?.body.append(data)
+    }
+
+    fileprivate func recordRedirects(_ count: Int, for id: Int) {
+        if count > 0 { transfers[id]?.didRedirect = true }
+    }
+
+    fileprivate func finished(_ id: Int, error: (any Error)?) {
+        guard let transfer = transfers[id] else { return }
+        if let error {
+            finish(id, with: .failure(error))
+        } else if let response = transfer.response, !transfer.didRedirect {
+            finish(id, with: .success((transfer.body, response)))
+        } else {
+            finish(id, with: .failure(AIGatewayFailure.invalidResponse))
+        }
+    }
+
+    private func fail(_ id: Int, with error: any Error) {
+        transfers[id]?.task.cancel()
+        finish(id, with: .failure(error))
+    }
+
+    private func finish(_ id: Int, with result: Result<(Data, HTTPURLResponse), any Error>) {
+        guard let transfer = transfers.removeValue(forKey: id) else { return }
+        // 文件可能已被系统移除；未能移除的文件会在下次初始化清理。
+        try? FileManager.default.removeItem(at: transfer.file)
+        if let delivery = transfer.delivery {
+            let key = UUID()
+            deliveries[key] = Task { [weak self] in
+                for await _ in delivery {}
+                self?.deliveries[key] = nil
+            }
+        }
+        transfer.continuation.resume(with: result)
+    }
+
+    fileprivate func didFinishEvents(for identifier: String) {
+        BackgroundURLSessionEvents.shared.completeEvents(for: identifier, after: Array(deliveries.values))
+    }
+
+    deinit { session.invalidateAndCancel() }
+}
+
+final class BackgroundAIDelegate: AIHTTPRedirectBlocker, URLSessionDataDelegate, @unchecked Sendable {
+    @MainActor weak var transport: BackgroundAIHTTPTransport?
+
+    // 会话的 delegateQueue 固定为 .main，按委托顺序处理数据、完成和事件批次。
+    func urlSession(_ session: URLSession, dataTask: URLSessionDataTask, didReceive response: URLResponse,
+                    completionHandler: @escaping @Sendable (URLSession.ResponseDisposition) -> Void) {
+        MainActor.assumeIsolated { completionHandler(transport?.receive(response, for: dataTask.taskIdentifier) ?? .cancel) }
+    }
+
+    func urlSession(_ session: URLSession, dataTask: URLSessionDataTask, didReceive data: Data) {
+        MainActor.assumeIsolated { transport?.receive(data, for: dataTask.taskIdentifier) }
+    }
+
+    func urlSession(_ session: URLSession, task: URLSessionTask, didFinishCollecting metrics: URLSessionTaskMetrics) {
+        MainActor.assumeIsolated { transport?.recordRedirects(metrics.redirectCount, for: task.taskIdentifier) }
+    }
+
+    func urlSession(_ session: URLSession, task: URLSessionTask, didCompleteWithError error: (any Error)?) {
+        MainActor.assumeIsolated { transport?.finished(task.taskIdentifier, error: error) }
+    }
+
+    func urlSessionDidFinishEvents(forBackgroundURLSession session: URLSession) {
+        guard let identifier = session.configuration.identifier else { return }
+        MainActor.assumeIsolated { transport?.didFinishEvents(for: identifier) }
+    }
 }
 
 @MainActor final class BailianBackend: AIBackend {

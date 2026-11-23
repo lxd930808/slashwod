@@ -4,7 +4,7 @@
 
 - [parse-strength-log.zh.txt](parse-strength-log.zh.txt)：057 力量补记优先、课表补齐的实际完成草稿（v1.1.0，064 增强格式容错）；模型直接理解口语、中文／全角数字并输出结构化草稿，不要求重量与原文字面一致。独立 Schema，沿用 abilityParsing 授权，只发该部分文字、默认单位和力量目录。百分比与 1RM 在本机处理，必须核对保存。
 
-- [parse-workout.zh.txt](parse-workout.zh.txt)：课表来源归类、双语合并与截图杂字过滤、多行段落整理、保留缺单位原文及冲突核对、内置动作自动预填与歧义候选（v1.3.0）。
+- [parse-workout.zh.txt](parse-workout.zh.txt)：课表来源归类、双语和互补多图合并、截图杂字过滤、多行段落整理、保留缺单位原文及冲突候选、内置动作自动预填与歧义候选（v1.4.0）。
 - [parse-ability.zh.txt](parse-ability.zh.txt)：能力描述／选中补记提取、动作歧义、缺单位、历史日期与器械指标（v1.0.4），只返回待确认候选；035 补充技巧 preset 到契约字段的映射，兼容 max 模型；058 禁止省略号摘录，App 对单项不合格只略去该项。
 - [advice.zh.txt](advice.zh.txt)：按有内容的部分各写一段自然语言建议，须含可执行的具体数值（v3.2.0）；资料不足时给一般说明，保留授权边界。
 - [Schemas/](Schemas/)：独立 JSON Schema 2020-12 输出契约，课表／能力解析版本 1、建议版本 3；解析仍检查来源与上下文，文字建议检查格式、非空、长度、部分归属及旧课表未记录默认单位且单位未明确部分的显式数值重量（不能穷尽自然语言语义）。schema 不是客户端校验的替代品。
@@ -25,6 +25,7 @@
 
 2026-10-13（051）：建议请求 content 各部分新增 defaultWeightUnit，按确认时偏好解释无单位重量；数字后明确单位优先且不影响同段其他重量。解析保持原文，确认由 App 固化。离线评估见 CourseUnitTests、AdvicePartsTests 和 CaptureTests；没有真实调用百炼，模型生成质量待后续单独评估。
 
+2026-11-23（072）：互补照片里的相同训练保留清晰、条件完整的一份进入 `keep`，省略冗余残缺来源。`duplicate` 仅用于同一 `occurrence` 且原文与单位状态完全一致的来源。实质冲突或无法辨别的重复组用 `candidates`。App 预填推荐候选，用户可直接确认或继续核对。
 
 2026-10-21（053）：新增 [jev-parse-workout.zh.json](jev-parse-workout.zh.json) v1.0.0，仅用于 Jev 课表试验，不替换默认百炼模板。JSON 保存四类独立问题及固定 criteria；`{{SOURCE_ID}}` 在 instructions 中恰好出现一次，替换为 JSON 转义的来源 ID，课表全文独立放在 state，不递归展开。动作选项来自公开目录。来源文字不做本地翻译/改写。模板或模型变更须重跑 [Jev 虚构评估](../Fixtures/Evaluations/jev-053/README.md) 并校准阈值；当前不足与真实响应已保留。
 

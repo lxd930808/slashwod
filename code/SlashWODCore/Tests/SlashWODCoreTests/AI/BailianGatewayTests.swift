@@ -139,17 +139,48 @@ struct BailianGatewayTests {
         #expect(!configuration.waitsForConnectivity && !configuration.httpShouldSetCookies)
         #expect(configuration.urlCache == nil && configuration.httpCookieStorage == nil)
         #expect(configuration.requestCachePolicy == .reloadIgnoringLocalCacheData)
+        #expect(configuration.timeoutIntervalForRequest == 120 && configuration.timeoutIntervalForResource == 180)
+    }
+
+    @Test func backgroundConfigurationUsesFileUploadSettings() {
+        let identifier = "com.slashwod.ai.bailian.test"
+        let configuration = BackgroundAIHTTPTransport.configuration(identifier: identifier)
+        #expect(configuration.identifier == identifier)
+        #expect(!configuration.isDiscretionary && configuration.sessionSendsLaunchEvents)
+        #expect(!configuration.waitsForConnectivity && !configuration.httpShouldSetCookies)
+        #expect(configuration.urlCache == nil && configuration.httpCookieStorage == nil && configuration.urlCredentialStorage == nil)
+        #expect(configuration.requestCachePolicy == .reloadIgnoringLocalCacheData)
+        #expect(configuration.timeoutIntervalForRequest == 120 && configuration.timeoutIntervalForResource == 180)
+    }
+
+    @Test(arguments: [false, true])
+    func redirectDelegateDeclines307(background: Bool) async {
         let session = URLSession(configuration: .ephemeral)
         defer { session.invalidateAndCancel() }
         // 仅创建未 resume 的 task；直接测试 delegate，不发出网络请求。
         let request = URLRequest(url: BailianBackend.endpoint)
         let task = session.dataTask(with: request)
         let response = HTTPURLResponse(url: request.url!, statusCode: 307, httpVersion: nil, headerFields: nil)!
+        let delegate = background ? BackgroundAIDelegate() : AIHTTPRedirectBlocker()
         let redirected: URLRequest? = await withCheckedContinuation { continuation in
-            AIHTTPRedirectBlocker().urlSession(session, task: task, willPerformHTTPRedirection: response,
+            // 后台守护进程不会调用该方法，真实后台跳转由响应地址和指标校验拒收。
+            delegate.urlSession(session, task: task, willPerformHTTPRedirection: response,
                 newRequest: URLRequest(url: URL(string: "https://example.invalid/overseas")!)) { continuation.resume(returning: $0) }
         }
         #expect(redirected == nil)
+    }
+
+    @Test func backgroundEventsCompleteOnceForMatchingSession() {
+        let events = BackgroundURLSessionEvents()
+        var deliveries: [String] = []
+        events.register(for: "first") { deliveries.append("first") }
+        events.register(for: "second") { deliveries.append("second") }
+        events.completeEvents(for: "other")
+        events.completeEvents(for: "second")
+        events.completeEvents(for: "second")
+        #expect(deliveries == ["second"])
+        events.completeEvents(for: "first")
+        #expect(deliveries == ["second", "first"])
     }
 
     @Test func brokenPromptConfigurationDoesNotBlameUserOrSend() async throws {

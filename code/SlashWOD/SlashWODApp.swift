@@ -2,9 +2,22 @@ import SlashWODCore
 import SlashWODUI
 import SwiftUI
 import SlashWODHealthKit
+#if canImport(UIKit)
+import UIKit
+
+@MainActor private final class BackgroundSessionAppDelegate: NSObject, UIApplicationDelegate {
+    func application(_ application: UIApplication, handleEventsForBackgroundURLSession identifier: String,
+                     completionHandler: @escaping () -> Void) {
+        BackgroundURLSessionEvents.shared.register(for: identifier, completionHandler: completionHandler)
+    }
+}
+#endif
 
 @main
 struct SlashWODApp: App {
+    #if canImport(UIKit)
+    @UIApplicationDelegateAdaptor(BackgroundSessionAppDelegate.self) private var backgroundSessionDelegate
+    #endif
     // Watch 的完整记录可能唤起后台启动；接收器不依赖首个页面的 task 才注册。
     private let initialServices = Result { try CaptureServices() }
     var body: some Scene { WindowGroup { RootView(initialServices: initialServices) } }

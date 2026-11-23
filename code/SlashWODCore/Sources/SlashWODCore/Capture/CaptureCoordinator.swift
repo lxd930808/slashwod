@@ -2,7 +2,7 @@ import Foundation
 import Combine
 
 public enum CaptureError: Error, Equatable {
-    case imageLimit, existingDraft, noDraft, unresolvedCandidates, emptyContent, pendingPlanChanged, missingReview
+    case imageLimit, existingDraft, noDraft, unresolvedCandidates, emptyContent, pendingPlanChanged, missingReview, invalidMode
 }
 
 /// 只有 confirm 能写待练槽、调用 T06/T12；所有输入逐次落盘，取消只是停止在途请求。
@@ -54,17 +54,18 @@ public enum CaptureError: Error, Equatable {
 
     public var pendingPlan: ConfirmedPlan? { repository.snapshot().contents.preparation.pendingPlan }
     public var canConfirm: Bool {
-        guard let draft, let review, unsavedEdits.isEmpty, !isAssociatingMovements else { return false }
-        return !review.candidates.contains { !$0.resolved }
-            && TrainingPart.allCases.contains { !draft.content[$0].text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty }
+        guard let draft, review != nil, unsavedEdits.isEmpty, !isAssociatingMovements else { return false }
+        return TrainingPart.allCases.contains { !draft.content[$0].text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty }
     }
-    public func begin(on day: CalendarDay, editing: Bool = false) throws {
+    public func begin(on day: CalendarDay, editing: Bool = false, supplementing: Bool = false) throws {
+        guard !editing || !supplementing else { throw CaptureError.invalidMode }
         guard draft == nil else { throw CaptureError.existingDraft }
         let pending = pendingPlan
-        var state = CaptureReviewState(basePlan: pending, editing: editing)
-        if editing { state.subjects = pending?.subjects ?? [] }
+        let supplementing = supplementing && pending != nil
+        var state = CaptureReviewState(basePlan: pending, editing: editing, supplementing: supplementing)
+        if editing || supplementing { state.subjects = pending?.subjects ?? [] }
         let value = TrainingDraft(id: PlanID(UUID()), version: PlanVersionID(UUID()), enteredOn: editing ? pending?.enteredOn ?? day : day,
-            content: editing ? pending?.content ?? .emptyCapture : .emptyCapture,
+            content: editing || supplementing ? pending?.content ?? .emptyCapture : .emptyCapture,
             images: try SelectedImages(references: []))
         try commit(value, review: state)
         screen = editing ? .review : .capture; failure = nil; confirmedPlan = nil
@@ -91,17 +92,21 @@ public enum CaptureError: Error, Equatable {
         catch { cleanupWarning = "图片副本清理失败，请重试清理。" }
     }
     public func addImages(_ data: [Data]) throws {
-        guard let draft, let review else { throw CaptureError.noDraft }
+        guard let draft, var review else { throw CaptureError.noDraft }
         guard draft.images.references.count + data.count <= 5 else { throw CaptureError.imageLimit }
+        guard !data.isEmpty else { return }
         var ids = draft.images.references
         for bytes in data {
             let id = ImageID(UUID()); try files.putImage(bytes, id: id, draft: draft.id); ids.append(id)
         }
+        review.recognizedSources = nil
         try commit(copy(draft, images: try SelectedImages(references: ids)), review: review)
         cancelParsing()
     }
     public func removeImage(_ id: ImageID) throws {
-        guard let draft, let review else { throw CaptureError.noDraft }
+        guard let draft, var review else { throw CaptureError.noDraft }
+        guard draft.images.references.contains(id) else { return }
+        review.recognizedSources = nil
         try commit(copy(draft, images: try SelectedImages(references: draft.images.references.filter { $0 != id })), review: review)
         // 移出本次选择，副本仍属于草稿，只在确认／明确放弃时统一清理。
         cancelParsing()
@@ -109,6 +114,12 @@ public enum CaptureError: Error, Equatable {
     public func image(_ id: ImageID) throws -> Data {
         guard let draft else { throw CaptureError.noDraft }
         return try files.image(id: id, draft: draft.id)
+    }
+    public func saveRecognizedSources(_ sources: [WorkoutSource]) throws {
+        guard let draft, var review else { throw CaptureError.noDraft }
+        review.recognizedSources = sources
+        try files.saveReview(review, draft: draft)
+        self.review = review
     }
     public func edit(_ part: TrainingPart, text: String) throws {
         guard let draft, var review else { throw CaptureError.noDraft }
@@ -118,6 +129,11 @@ public enum CaptureError: Error, Equatable {
         if text != draft.content[part].text {
             review.subjects.removeAll { $0.part == part }
             review.movementSuggestions?.removeAll { $0.part == part }
+            review.supplementalParsedText[part] = nil
+            for index in review.candidates.indices where review.candidates[index].part == part {
+                review.candidates[index].dismissedByManualEdit = true
+                review.candidates[index].resolved = true
+            }
         }
         review.reviewed = true
         do {
@@ -137,38 +153,94 @@ public enum CaptureError: Error, Equatable {
     }
     public func resolve(_ id: UUID, sourceIDs: Set<String>) throws {
         guard unsavedEdits.isEmpty, let draft, var review, let index = review.candidates.firstIndex(where: { $0.id == id }),
-              !review.candidates[index].resolved else { throw CaptureError.unresolvedCandidates }
-        let group = review.candidates[index]
+              !review.candidates[index].dismissedByManualEdit else { throw CaptureError.unresolvedCandidates }
+        var group = review.candidates[index]
         guard !sourceIDs.isEmpty, sourceIDs.isSubset(of: Set(group.sources.map(\.id))) else { throw CaptureError.unresolvedCandidates }
-        let chosen = group.sources.filter { sourceIDs.contains($0.id) }
-        let old = draft.content[group.part]
-        let text = ([old.text] + chosen.map(\.text)).filter { !$0.isEmpty }.joined(separator: "\n")
-        let status = TrainingSection.textUnitStatus(text)
-        review.candidates[index].resolved = true
-        try commit(copy(draft, content: draft.content.replacing(group.part, with: TrainingSection(text: text, unitStatus: status))), review: review)
+        let chosenText = group.sources.filter { sourceIDs.contains($0.id) }.map(\.text).joined(separator: "\n")
+        var text = draft.content[group.part].text
+        if !group.appliedText.isEmpty, let range = text.range(of: group.appliedText) {
+            text.replaceSubrange(range, with: chosenText)
+        } else {
+            text = [text, chosenText].filter { !$0.isEmpty }.joined(separator: "\n")
+        }
+        group.selectedSourceIDs = sourceIDs
+        group.appliedText = chosenText
+        group.resolved = true
+        review.candidates[index] = group
+        review.subjects.removeAll { $0.part == group.part && !text.contains($0.original) }
+        review.movementSuggestions?.removeAll { $0.part == group.part && !text.contains($0.original) }
+        try commit(copy(draft, content: draft.content.replacing(group.part, with: captureSection(text))), review: review)
+    }
+
+    public func applySupplementalParsedText(_ part: TrainingPart, replacing: Bool) throws {
+        guard let draft, var review else { throw CaptureError.noDraft }
+        guard let extra = review.supplementalParsedText[part], !extra.isEmpty else { return }
+        let text = replacing ? extra : [draft.content[part].text, extra].filter { !$0.isEmpty }.joined(separator: "\n")
+        if replacing {
+            review.subjects.removeAll { $0.part == part }
+            review.movementSuggestions?.removeAll { $0.part == part }
+        }
+        review.supplementalParsedText[part] = nil
+        review.reviewed = true
+        try commit(copy(draft, content: draft.content.replacing(part, with: captureSection(text))), review: review)
     }
 
     /// 来源由设备 OCR／用户提供，不能由待校验模型输出反向构造。
-    public func parse(sources: [WorkoutSource]) throws {
+    public func parse(sources: [WorkoutSource], onComplete: (@MainActor () -> Void)? = nil) throws {
         guard let draft, review != nil, unsavedEdits.isEmpty else { throw CaptureError.noDraft }
         cancelParsing(); failure = nil; screen = .parsing
         let token = UUID(); attempt = token
         let id = gateway.parse(sources: sources) { [weak self] result in
             guard let self, self.attempt == token, self.draft?.version == draft.version else { return }
             self.attempt = nil; self.requestID = nil
+            defer { onComplete?() }
             switch result {
             case .failure(let error): self.failure = error.message
             case .success(let result):
                 guard var state = self.review else { return }
-                state.candidates = result.candidates.map { CaptureCandidate(part: $0.part, sources: $0.sources) }
-                state.subjects = result.subjects; state.movementSuggestions = result.movementSuggestions; state.reviewed = true
+                let content = self.merge(result, into: &state)
                 do {
-                    try self.commit(self.copy(draft, content: result.content.normalizingUnitStatus()), review: state)
+                    try self.commit(self.copy(draft, content: content), review: state)
                     self.screen = .review
-                } catch { self.failure = "解析结果未能保存，原草稿仍在，请重试。" }
+                } catch { self.failure = ParsingProgress.resultSaveFailure }
             }
         }
         if attempt == token { requestID = id }
+    }
+
+    private func merge(_ result: WorkoutParseReview, into state: inout CaptureReviewState) -> TrainingContent {
+        var content = TrainingContent.emptyCapture
+        state.candidates = []
+        state.subjects = []
+        state.movementSuggestions = []
+        state.supplementalParsedText = [:]
+        state.reviewed = true
+        for part in TrainingPart.allCases {
+            let candidates = result.candidates.filter { $0.part == part }.map { CaptureCandidate(part: part, sources: $0.sources) }
+            let parsedText = ([result.content[part].text] + candidates.map(\.appliedText))
+                .filter { !$0.isEmpty }.joined(separator: "\n")
+            if state.supplementing, let base = state.basePlan, !trimmed(base.content[part].text).isEmpty {
+                content = content.replacing(part, with: base.content[part])
+                state.subjects += base.subjects.filter { $0.part == part }
+                if !trimmed(parsedText).isEmpty && trimmed(parsedText) != trimmed(base.content[part].text) {
+                    state.supplementalParsedText[part] = parsedText
+                }
+            } else {
+                content = content.replacing(part, with: captureSection(parsedText))
+                state.candidates += candidates
+                state.subjects += result.subjects.filter { $0.part == part }
+                state.movementSuggestions?.append(contentsOf: result.movementSuggestions.filter { $0.part == part })
+            }
+        }
+        return content
+    }
+
+    private func captureSection(_ text: String) -> TrainingSection {
+        TrainingSection(text: text, unitStatus: TrainingSection.textUnitStatus(text))
+    }
+
+    private func trimmed(_ text: String) -> String {
+        text.trimmingCharacters(in: .whitespacesAndNewlines)
     }
     /// 只发送当前草稿文字和公开动作目录；保留原分类、正文、单位与手动关联。
     public func associateMovements() throws {
@@ -228,12 +300,17 @@ public enum CaptureError: Error, Equatable {
 
     @discardableResult public func confirm() throws -> ConfirmedPlan {
         guard let draft, let review else { throw CaptureError.noDraft }
-        guard !review.candidates.contains(where: { !$0.resolved }) else { throw CaptureError.unresolvedCandidates }
         guard canConfirm else { throw CaptureError.emptyContent }
         let old = pendingPlan
         guard old?.id == review.basePlan?.id, old?.version == review.basePlan?.version else { throw CaptureError.pendingPlanChanged }
-        let plan = try ConfirmedPlan(id: review.editing ? old?.id ?? draft.id : draft.id,
-            version: PlanVersionID(UUID()), enteredOn: draft.enteredOn, content: draft.content.freezingWeightUnit(repository.snapshot().contents.displayPreferences.weightUnit),
+        var content = draft.content.freezingWeightUnit(repository.snapshot().contents.displayPreferences.weightUnit)
+        if review.supplementing, let old {
+            for part in TrainingPart.allCases where draft.content[part] == old.content[part] && !trimmed(old.content[part].text).isEmpty {
+                content = content.replacing(part, with: old.content[part])
+            }
+        }
+        let plan = try ConfirmedPlan(id: review.editing || review.supplementing ? old?.id ?? draft.id : draft.id,
+            version: PlanVersionID(UUID()), enteredOn: draft.enteredOn, content: content,
             watchSync: .notRequested, recommendations: RecommendationSet(items: [], insufficient: [], freshness: .current, generation: .notRequested), subjects: review.subjects)
         let nextSync = try SyncCoordinator(plan: plan, sessionID: SessionID(UUID()), preparation: transport, planDelivery: planDelivery)
         var retired = repository.snapshot().contents.retiredPlans

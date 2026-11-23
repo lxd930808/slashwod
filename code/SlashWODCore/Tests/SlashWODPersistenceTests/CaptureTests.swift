@@ -14,7 +14,7 @@ import Testing
     let transport = DeterministicSyncTransport(channel: .preparation)
     let advice: AdviceCoordinator
     let flow: CaptureCoordinator
-    init(old: ConfirmedPlan? = nil) throws {
+    init(old: ConfirmedPlan? = nil, decorateGateway: ((any AIGateway) -> any AIGateway)? = nil) throws {
         repository = try PFixture.repository(store)
         if let old { try repository.savePreparation(TrainingPreparation(draft: nil, pendingPlan: old), retiredPlans: []) }
         files = try LocalDraftFiles(root: root)
@@ -23,7 +23,8 @@ import Testing
         ai = FakeAIGateway(enabled: true, grant: grant)
         advice = AdviceCoordinator(gateway: ai.gateway, grant: grant, recommendationRevocation: .discardInFlight,
             abilities: PFixture.initial.abilities, profile: PFixture.initial.personalProfile)
-        flow = CaptureCoordinator(repository: repository, files: files, gateway: ai.gateway, transport: transport, advice: advice)
+        flow = CaptureCoordinator(repository: repository, files: files, gateway: decorateGateway?(ai.gateway) ?? ai.gateway,
+            transport: transport, advice: advice)
     }
     func begin(editing: Bool = false) throws { try flow.begin(on: PFixture.day, editing: editing) }
     func reopen() throws -> CaptureCoordinator {
@@ -40,7 +41,12 @@ import Testing
     func cleanup() { try? FileManager.default.removeItem(at: root) }
 }
 @MainActor private func until(_ predicate: () -> Bool) async {
-    for _ in 0..<1000 { if predicate() { return }; await Task.yield() }
+    let clock = ContinuousClock()
+    let deadline = clock.now + .seconds(3)
+    while !predicate(), clock.now < deadline {
+        try? await Task.sleep(for: .milliseconds(1))
+    }
+    if predicate() { return }
     Issue.record("等待确定性网关事件未完成")
 }
 private func source(_ id: String, _ text: String, occurrence: String? = nil,
@@ -134,19 +140,60 @@ private func source(_ id: String, _ text: String, occurrence: String? = nil,
         let backup = try BackupService.decode(BackupService.export(r.repository.snapshot().contents))
         #expect(backup.contents.pendingPlan?.content == plan.content)
     }
-    @Test("冲突候选：50/60 不预选，未解决不能确认；候选跨重启保留，用户选择后才入文字")
-    func conflictsPersistUntilUserSelects() async throws {
+    @Test("冲突候选默认 50 kg，可直接确认")
+    func defaultCandidateCanBeConfirmed() async throws {
         let r = try CaptureRig(); defer { r.cleanup() }; try r.begin()
+        try await parseConflictingSquats(r)
+        #expect(r.flow.review?.candidates.first?.selectedSourceIDs == ["a"])
+        #expect(r.flow.draft?.content.strengthAndSkill.text == "前蹲 50 kg")
+        #expect(r.flow.canConfirm)
+        #expect(try r.flow.confirm().content.strengthAndSkill.text == "前蹲 50 kg")
+    }
+    @Test("冲突候选跨重启保留，可切换单项、全部，再切回单项；手改后隐藏")
+    func restoredCandidatesCanSwitchUntilManualEdit() async throws {
+        let r = try CaptureRig(); defer { r.cleanup() }; try r.begin()
+        try await parseConflictingSquats(r)
+        let reopened = try r.reopen(); try reopened.resume()
+        let group = try #require(reopened.review?.candidates.first)
+        #expect(!group.resolved && group.selectedSourceIDs == ["a"] && group.appliedText == "前蹲 50 kg")
+        try reopened.resolve(group.id, sourceIDs: ["b"])
+        #expect(reopened.draft?.content.strengthAndSkill.text == "前蹲 60 kg")
+        try reopened.resolve(group.id, sourceIDs: ["a", "b"])
+        #expect(reopened.draft?.content.strengthAndSkill.text == "前蹲 50 kg\n前蹲 60 kg")
+        try reopened.resolve(group.id, sourceIDs: ["a"])
+        #expect(reopened.draft?.content.strengthAndSkill.text == "前蹲 50 kg")
+        try reopened.edit(.strengthAndSkill, text: "前蹲 55 kg")
+        #expect(reopened.review?.candidates.first?.dismissedByManualEdit == true)
+        #expect(throws: CaptureError.unresolvedCandidates) { try reopened.resolve(group.id, sourceIDs: ["b"]) }
+        #expect(reopened.draft?.content.strengthAndSkill.text == "前蹲 55 kg")
+    }
+    private func parseConflictingSquats(_ r: CaptureRig) async throws {
         try await r.parse([source("a", "前蹲 50 kg", occurrence: "same", unit: .explicitInText),
                            source("b", "前蹲 60 kg", occurrence: "same", unit: .explicitInText)],
             #"{"version":1,"groups":[{"part":"strengthAndSkill","sourceIDs":["a","b"],"decision":"candidates"}]}"#)
-        #expect(r.flow.draft?.content.strengthAndSkill.text == "")
-        #expect(throws: CaptureError.unresolvedCandidates) { try r.flow.confirm() }
-        let reopened = try r.reopen(); try reopened.resume()
-        let group = try #require(reopened.review?.candidates.first)
-        #expect(!group.resolved && group.sources.count == 2)
-        try reopened.resolve(group.id, sourceIDs: ["a"])
-        #expect(try reopened.confirm().content.strengthAndSkill.text == "前蹲 50 kg")
+    }
+
+    @Test("候选优先含明确单位，再选去掉首尾空白后最长的首项")
+    func preferredCandidateUsesCertainUnitThenLength() {
+        #expect(CaptureCandidate.defaultSelectedSourceIDs(from: []).isEmpty)
+        let uncertain = source("a", "    前蹲 5组 60    ")
+        let first = source("b", "前蹲 50 kg")
+        let tied = source("c", "前蹲 60 kg")
+        let longest = source("d", "前蹲 60 kg 5组")
+        #expect(CaptureCandidate.defaultSelectedSourceIDs(from: [uncertain, first, tied]) == ["b"])
+        #expect(CaptureCandidate.defaultSelectedSourceIDs(from: [uncertain, first, tied, longest]) == ["b"])
+        #expect(CaptureCandidate.defaultSelectedSourceIDs(from: [first, tied, longest]) == ["d"])
+        #expect(CaptureCandidate.defaultSelectedSourceIDs(from: [source("x", "   划船   "), source("y", "划船 500 m")]) == ["y"])
+    }
+
+    @Test("旧核对 JSON 缺省新字段仍可恢复并保留已选正文")
+    func legacyReviewMetadataDecodes() throws {
+        let files = Data(#"{"candidates":[{"id":"00000000-0000-0000-0000-000000000001","part":"wod","sources":[],"resolved":true}],"subjects":[],"editing":false,"reviewed":true}"#.utf8)
+        let legacy = try JSONDecoder().decode(CaptureReviewState.self, from: files)
+        #expect(!legacy.supplementing && legacy.supplementalParsedText.isEmpty && legacy.recognizedSources == nil)
+        #expect(legacy.candidates.first?.selectedSourceIDs.isEmpty == true)
+        #expect(legacy.candidates.first?.appliedText.isEmpty == true)
+        #expect(legacy.candidates.first?.dismissedByManualEdit == true)
     }
     @Test("明确重复同一位置只保留一次；不同阶段的正常重复保留，多图组成一份课表")
     func provenDuplicatesAndNormalRepeats() async throws {
@@ -383,6 +430,105 @@ private func source(_ id: String, _ text: String, occurrence: String? = nil,
 
 
 extension CaptureTests {
+    @Test("T-1 待练 WOD 补拍今日本次力量和素质，确认后同 ID 新版本并刷新建议")
+    func supplementFillsEmptyPartsAndUpdatesSamePlanOnlyAtConfirmation() async throws {
+        let original = try supplementBasePlan()
+        let r = try CaptureRig(old: original)
+        defer { r.cleanup() }
+        let today = try CalendarDay(year: 2026, month: 9, day: 21)
+        r.advice.restore(original, subjects: original.subjects)
+        try r.flow.begin(on: today, supplementing: true)
+        #expect(r.flow.screen == .capture && r.flow.draft?.images.references.isEmpty == true)
+        #expect(r.flow.draft?.content == original.content)
+        try await parseSupplement(r)
+        #expect(r.flow.draft?.content.strengthAndSkill.text == "后蹲 5×5 60 kg")
+        #expect(r.flow.draft?.content.conditioning.text == "划船机 500 m")
+        #expect(r.flow.draft?.content.wod == original.content.wod)
+        #expect(r.flow.review?.subjects.filter { $0.part == .wod } == original.subjects)
+        #expect(r.flow.review?.subjects.contains { $0.part == .strengthAndSkill && $0.original == "后蹲 5×5 60 kg" } == true)
+        #expect(r.flow.review?.subjects.contains { $0.part == .conditioning && $0.original == "划船机 500 m" } == true)
+        #expect(r.flow.review?.candidates.contains { $0.part == .wod } == false)
+        #expect(r.flow.review?.movementSuggestions?.contains { $0.part == .wod } == false)
+        #expect(r.flow.review?.supplementalParsedText == [.wod: "波比跳 10 次\n前蹲 20 kg"])
+        #expect(r.flow.pendingPlan == original && r.flow.pendingPlan?.watchSync == .acknowledged(version: original.version))
+        #expect(r.advice.pendingPlan == original && r.ai.sentCount == 1 && r.transport.submitted.isEmpty)
+        #expect(try r.reopen().review == r.flow.review)
+        let confirmed = try r.flow.confirm()
+        #expect(confirmed.id == original.id && confirmed.version != original.version && confirmed.enteredOn == today)
+        #expect(confirmed.content.wod == original.content.wod)
+        #expect(!r.repository.snapshot().contents.retiredPlans.contains { $0.id == original.id && $0.reason == .replaced })
+        guard case .plan(let sent) = try #require(r.transport.submitted.first).message.payload else {
+            Issue.record("未同步更新后的课表")
+            return
+        }
+        #expect(sent.id == confirmed.id && sent.version == confirmed.version)
+        await until { r.ai.sentCount == 2 }
+        guard case .advice(let request) = try #require(r.ai.requests.last) else {
+            Issue.record("未为更新后的课表生成建议")
+            return
+        }
+        #expect(request.content == confirmed.content)
+        r.ai.complete(1, with: .failure(.offline))
+        await until { r.ai.settledCount == 2 }
+    }
+
+    @Test("补拍的非空分类可追加并保留关联，或替换并清除原关联", arguments: [false, true])
+    func appliesSupplementalTextExplicitly(replacing: Bool) async throws {
+        let original = try supplementBasePlan()
+        let r = try CaptureRig(old: original)
+        defer { r.cleanup() }
+        try r.flow.begin(on: PFixture.day, supplementing: true)
+        try await parseSupplement(r)
+        let extra = try #require(r.flow.review?.supplementalParsedText[.wod])
+        try r.flow.applySupplementalParsedText(.wod, replacing: replacing)
+        let expected = replacing ? extra : original.content.wod.text + "\n" + extra
+        #expect(r.flow.draft?.content.wod.text == expected)
+        #expect(r.flow.review?.subjects.filter { $0.part == .wod } == (replacing ? [] : original.subjects))
+        #expect(r.flow.review?.supplementalParsedText[.wod] == nil)
+        #expect(r.flow.pendingPlan == original)
+        #expect(try r.reopen().draft?.content.wod.text == expected)
+    }
+
+    @Test("无待练时补拍降级为普通录入，编辑与补拍不可同时开启")
+    func supplementModeRequiresPendingPlan() throws {
+        let r = try CaptureRig()
+        defer { r.cleanup() }
+        #expect(throws: CaptureError.invalidMode) {
+            try r.flow.begin(on: PFixture.day, editing: true, supplementing: true)
+        }
+        try r.flow.begin(on: PFixture.day, supplementing: true)
+        #expect(r.flow.review?.supplementing == false && r.flow.screen == .capture)
+    }
+
+    private func supplementBasePlan() throws -> ConfirmedPlan {
+        let empty = TrainingSection(text: "", unitStatus: .notApplicable)
+        let wod = TrainingSection(text: "前蹲 40", unitStatus: .notApplicable, defaultWeightUnit: .lb)
+        return try ConfirmedPlan(id: PFixture.planID, version: PFixture.version, enteredOn: PFixture.day,
+            content: TrainingContent(strengthAndSkill: empty, wod: wod, conditioning: empty),
+            watchSync: .acknowledged(version: PFixture.version), recommendations: PFixture.recommendation,
+            subjects: [AdviceSubject(id: "wod", part: .wod,
+                movement: MovementID(rawValue: "795f6b61-c8a0-5e83-9720-96b3788cc52c"), original: wod.text)])
+    }
+
+    private func parseSupplement(_ r: CaptureRig) async throws {
+        try await r.parse([source("strength", "后蹲 5×5 60 kg"),
+                           source("wodA", "前蹲 20 kg", occurrence: "wod"),
+                           source("wodB", "前蹲 30 kg", occurrence: "wod"),
+                           source("burpee", "波比跳 10 次"),
+                           source("conditioning", "划船机 500 m")],
+            """
+            {"version":1,"groups":[
+                {"part":"strengthAndSkill","sourceIDs":["strength"],"decision":"keep"},
+                {"part":"wod","sourceIDs":["wodA","wodB"],"decision":"candidates"},
+                {"part":"wod","sourceIDs":["burpee"],"decision":"keep"},
+                {"part":"conditioning","sourceIDs":["conditioning"],"decision":"keep"}],
+             "movements":[
+                {"sourceID":"strength","movementIDs":["f5f45527-497d-5561-a0d6-a9566f91728b"]},
+                {"sourceID":"burpee","movementIDs":["7384f518-180c-5682-9324-13432348d37d","795f6b61-c8a0-5e83-9720-96b3788cc52c"]},
+                {"sourceID":"conditioning","movementIDs":["72c81ff5-982e-5395-a87d-a477f4c17071"]}]}
+            """)
+    }
+
     @Test("AI 关联草稿可恢复、整份确认后持久化；单位核对保留、改文清除")
     func autoMovementLinksSurviveConfirmationAndRestore() async throws {
         let r = try CaptureRig(); defer { r.cleanup() }; try r.begin()
@@ -438,6 +584,196 @@ extension CaptureTests {
         await Task.yield()
         #expect(r.flow.review?.subjects.isEmpty == true)
         #expect(r.flow.draft?.content.strengthAndSkill.text == "后蹲 40kg")
+    }
+}
+
+@Suite("072 录入解析生命周期") @MainActor
+struct CaptureBackgroundParseTests {
+    private static let sources = [source("a", "划船机 500 m")]
+    private static let response = Data(#"{"version":1,"groups":[{"part":"conditioning","sourceIDs":["a"],"decision":"keep"}]}"#.utf8)
+
+    @Test("收起后模拟 30 秒到期仅释放后台断言，55 秒有效回包仍落盘")
+    func expirationAllowsBackgroundResponseToPersist() async throws {
+        var gateway: CaptureCancellationSpy?
+        let r = try CaptureRig { base in
+            let spy = CaptureCancellationSpy(base)
+            gateway = spy
+            return spy
+        }
+        defer { r.cleanup() }
+        try r.begin()
+        try r.flow.addImages([Data([1])])
+        let ocr = GatedCaptureOCR()
+        let background = CaptureBackgroundExecutionStub()
+        let controller = CaptureParseController(coordinator: r.flow, ocr: ocr, backgroundExecution: background)
+        controller.startParsing()
+        let version = r.flow.draft?.version
+        await ocr.finishWhenStarted(Self.sources)
+        await until { r.ai.sentCount == 1 }
+        #expect(controller.isParsing && r.flow.screen == .parsing)
+        #expect(try r.reopen().review?.recognizedSources == Self.sources)
+        #expect(r.flow.draft?.version == version)
+        // 关闭面板没有生命周期回调。只有系统断言到期，服务仍在等待结果。
+        background.expire()
+        #expect(background.tasks.first?.endCount == 1)
+        #expect(controller.isParsing && gateway?.cancelled.isEmpty == true)
+        let started = try #require(controller.progress.aiStartedAt)
+        #expect(controller.progress.detail(.organizing, at: started.addingTimeInterval(55)) == "已用时 0:55")
+        r.ai.complete(0, with: .success(Self.response))
+        await until { !controller.isParsing }
+        #expect(controller.progress.isComplete && !controller.showingProgress)
+        #expect(r.flow.screen == .review && background.tasks.first?.endCount == 1)
+        let restored = try r.reopen()
+        try restored.resume()
+        #expect(restored.screen == .review && restored.draft?.content.conditioning.text == "划船机 500 m")
+    }
+
+    @Test("主动取消在途 OCR／AI 并释放断言，晚到结果不能改写草稿")
+    func explicitCancellationStopsWorkAndIsolatesLateResponses() async throws {
+        var gateway: CaptureCancellationSpy?
+        let r = try CaptureRig { base in
+            let spy = CaptureCancellationSpy(base)
+            gateway = spy
+            return spy
+        }
+        defer { r.cleanup() }
+        try r.begin()
+        try r.flow.addImages([Data([1])])
+        let ocr = GatedCaptureOCR()
+        let background = CaptureBackgroundExecutionStub()
+        let controller = CaptureParseController(coordinator: r.flow, ocr: ocr, backgroundExecution: background)
+        controller.startParsing()
+        await ocr.waitUntilStarted()
+        controller.cancel()
+        #expect(background.tasks.first?.endCount == 1 && !controller.isParsing)
+        await ocr.finishWhenStarted(Self.sources)
+        await ocr.waitForCancellation()
+        #expect(r.flow.review?.recognizedSources == nil && r.ai.sentCount == 0)
+        controller.startParsing()
+        await ocr.finishWhenStarted(Self.sources)
+        await until { r.ai.sentCount == 1 }
+        controller.cancel()
+        #expect(background.tasks.last?.endCount == 1 && !controller.showingProgress)
+        #expect(gateway?.cancelled.count == 1)
+        let draft = r.flow.draft
+        r.ai.complete(0, with: .success(Self.response))
+        await until { r.ai.settledCount == 1 }
+        #expect(r.flow.draft == draft && r.flow.screen == .capture)
+        #expect(try r.reopen().draft == draft)
+    }
+
+    @Test("AI 失败后重开重试复用来源；增删图片使识别缓存失效")
+    func retryReusesPersistedRecognitionUntilImagesChange() async throws {
+        let r = try CaptureRig()
+        defer { r.cleanup() }
+        try r.begin()
+        try r.flow.addImages([Data([1])])
+        let ocr = GatedCaptureOCR()
+        let controller = CaptureParseController(coordinator: r.flow, ocr: ocr)
+        controller.startParsing()
+        await ocr.finishWhenStarted(Self.sources)
+        await until { r.ai.sentCount == 1 }
+        r.ai.complete(0, with: .failure(.offline))
+        await until { controller.progress.canReuseRecognition && !controller.isParsing }
+        let restored = try r.reopen()
+        let retry = CaptureParseController(coordinator: restored, ocr: ocr)
+        retry.startParsing()
+        await until { r.ai.sentCount == 2 }
+        #expect(await ocr.callCount == 1)
+        r.ai.complete(1, with: .success(Self.response))
+        await until { restored.screen == .review }
+        #expect(restored.review?.recognizedSources == Self.sources)
+        try restored.addImages([Data([2])])
+        #expect(restored.review?.recognizedSources == nil)
+        try restored.saveRecognizedSources(Self.sources)
+        try restored.removeImage(try #require(restored.draft?.images.references.last))
+        #expect(restored.review?.recognizedSources == nil)
+    }
+}
+
+private actor GatedCaptureOCR: CaptureImageOCR {
+    private var pending: CheckedContinuation<[WorkoutSource], Never>?
+    private(set) var callCount = 0
+    private var cancelled = false
+
+    func recognize(_ images: [(ImageID, Data)], progress: @Sendable (Int) async -> Void) async throws -> [WorkoutSource] {
+        callCount += 1
+        let sources = await withCheckedContinuation { pending = $0 }
+        cancelled = Task.isCancelled
+        try Task.checkCancellation()
+        await progress(images.count)
+        return sources
+    }
+
+    func waitUntilStarted() async {
+        let deadline = ContinuousClock.now + .seconds(3)
+        while pending == nil, ContinuousClock.now < deadline {
+            try? await Task.sleep(for: .milliseconds(1))
+        }
+        if pending == nil { Issue.record("OCR 未启动") }
+    }
+
+    func finishWhenStarted(_ sources: [WorkoutSource]) async {
+        await waitUntilStarted()
+        let continuation = pending
+        pending = nil
+        continuation?.resume(returning: sources)
+    }
+
+    func waitForCancellation() async {
+        let deadline = ContinuousClock.now + .seconds(3)
+        while !cancelled, ContinuousClock.now < deadline {
+            try? await Task.sleep(for: .milliseconds(1))
+        }
+        if !cancelled { Issue.record("OCR 未取消") }
+    }
+}
+
+@MainActor private final class CaptureBackgroundExecutionStub: BackgroundExecutionProvider {
+    @MainActor final class Assertion: BackgroundExecutionTask {
+        private(set) var endCount = 0
+        func end() { endCount += 1 }
+    }
+
+    private(set) var tasks: [Assertion] = []
+    private var expiration: (@MainActor () -> Void)?
+
+    func beginTask(named name: String, onExpire: @escaping @MainActor () -> Void) -> any BackgroundExecutionTask {
+        #expect(name == "SlashWOD.CaptureParse")
+        let task = Assertion()
+        tasks.append(task)
+        expiration = onExpire
+        return task
+    }
+
+    func expire() { expiration?() }
+}
+
+@MainActor private final class CaptureCancellationSpy: AIGateway {
+    private let base: any AIGateway
+    private(set) var cancelled: [AIRequestID] = []
+
+    init(_ base: any AIGateway) { self.base = base }
+    var isEnabled: Bool { base.isEnabled }
+    func setEnabled(_ enabled: Bool) { base.setEnabled(enabled) }
+    func updateConsent(_ grant: AIConsentGrant, recommendationRevocation: AIRecommendationRevocationHandling) {
+        base.updateConsent(grant, recommendationRevocation: recommendationRevocation)
+    }
+    func cancel(_ id: AIRequestID) {
+        cancelled.append(id)
+        base.cancel(id)
+    }
+    func parse(sources: [WorkoutSource], receive: @escaping @MainActor (Result<WorkoutParseReview, AIGatewayFailure>) -> Void) -> AIRequestID {
+        base.parse(sources: sources, receive: receive)
+    }
+    func recommend(_ input: AIAdviceInput, receive: @escaping @MainActor (Result<ValidatedAdvice, AIGatewayFailure>) -> Void) -> AIRequestID {
+        base.recommend(input, receive: receive)
+    }
+    func parseAbilities(sources: [AbilityTextSource], receive: @escaping @MainActor (Result<AbilityParseResult, AIGatewayFailure>) -> Void) -> AIRequestID {
+        base.parseAbilities(sources: sources, receive: receive)
+    }
+    func parseStrengthLog(_ input: StrengthLogParseInput, receive: @escaping @MainActor (Result<[ParsedStrengthLogRow], AIGatewayFailure>) -> Void) -> AIRequestID {
+        base.parseStrengthLog(input, receive: receive)
     }
 }
 

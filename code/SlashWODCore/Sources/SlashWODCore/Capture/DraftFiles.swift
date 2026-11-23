@@ -7,9 +7,26 @@ public struct CaptureReviewState: Codable, Equatable, Sendable {
     public var movementSuggestions: [MovementSuggestion]? = nil
     public var basePlan: ConfirmedPlan?
     public var editing = false
+    public var supplementing = false
+    public var supplementalParsedText: [TrainingPart: String] = [:]
+    public var recognizedSources: [WorkoutSource]?
     public var reviewed = false
-    public init(basePlan: ConfirmedPlan?, editing: Bool = false) {
-        self.basePlan = basePlan; self.editing = editing
+    public init(basePlan: ConfirmedPlan?, editing: Bool = false, supplementing: Bool = false) {
+        self.basePlan = basePlan
+        self.editing = editing
+        self.supplementing = supplementing
+    }
+    public init(from decoder: any Decoder) throws {
+        let values = try decoder.container(keyedBy: CodingKeys.self)
+        candidates = try values.decode([CaptureCandidate].self, forKey: .candidates)
+        subjects = try values.decode([AdviceSubject].self, forKey: .subjects)
+        movementSuggestions = try values.decodeIfPresent([MovementSuggestion].self, forKey: .movementSuggestions)
+        basePlan = try values.decodeIfPresent(ConfirmedPlan.self, forKey: .basePlan)
+        editing = try values.decode(Bool.self, forKey: .editing)
+        reviewed = try values.decode(Bool.self, forKey: .reviewed)
+        supplementing = try values.decodeIfPresent(Bool.self, forKey: .supplementing) ?? false
+        supplementalParsedText = try values.decodeIfPresent([TrainingPart: String].self, forKey: .supplementalParsedText) ?? [:]
+        recognizedSources = try values.decodeIfPresent([WorkoutSource].self, forKey: .recognizedSources)
     }
 }
 public struct CaptureCandidate: Codable, Equatable, Identifiable, Sendable {
@@ -17,8 +34,38 @@ public struct CaptureCandidate: Codable, Equatable, Identifiable, Sendable {
     public let part: TrainingPart
     public let sources: [WorkoutSource]
     public var resolved: Bool
+    public var selectedSourceIDs: Set<String>
+    public var appliedText: String
+    public var dismissedByManualEdit = false
     public init(part: TrainingPart, sources: [WorkoutSource]) {
-        id = UUID(); self.part = part; self.sources = sources; resolved = false
+        id = UUID()
+        self.part = part
+        self.sources = sources
+        resolved = false
+        let selected = Self.defaultSelectedSourceIDs(from: sources)
+        selectedSourceIDs = selected
+        appliedText = sources.filter { selected.contains($0.id) }.map(\.text).joined(separator: "\n")
+    }
+    public init(from decoder: any Decoder) throws {
+        let values = try decoder.container(keyedBy: CodingKeys.self)
+        id = try values.decode(UUID.self, forKey: .id)
+        part = try values.decode(TrainingPart.self, forKey: .part)
+        sources = try values.decode([WorkoutSource].self, forKey: .sources)
+        resolved = try values.decode(Bool.self, forKey: .resolved)
+        selectedSourceIDs = try values.decodeIfPresent(Set<String>.self, forKey: .selectedSourceIDs) ?? []
+        appliedText = try values.decodeIfPresent(String.self, forKey: .appliedText) ?? ""
+        // 旧版已处理候选没有记录所选段落，保留当时已经写入的正文。
+        dismissedByManualEdit = try values.decodeIfPresent(Bool.self, forKey: .dismissedByManualEdit)
+            ?? (resolved && selectedSourceIDs.isEmpty)
+    }
+    public static func defaultSelectedSourceIDs(from sources: [WorkoutSource]) -> Set<String> {
+        let weighted = sources.filter { TrainingSection.explicitWeightUnit(in: $0.text) != nil }
+        if let firstWithUnit = weighted.first, weighted.count < sources.count { return [firstWithUnit.id] }
+        let firstLongest = sources.max {
+            $0.text.trimmingCharacters(in: .whitespacesAndNewlines).count
+                < $1.text.trimmingCharacters(in: .whitespacesAndNewlines).count
+        }
+        return firstLongest.map { [$0.id] } ?? []
     }
 }
 
@@ -38,26 +85,36 @@ public struct CaptureCandidate: Codable, Equatable, Identifiable, Sendable {
     private let fm = FileManager.default
     public init(root: URL) throws {
         self.root = root
-        try fm.createDirectory(at: root, withIntermediateDirectories: true)
+        try prepareDirectory(root)
         var excluded = root
         var values = URLResourceValues(); values.isExcludedFromBackup = true
         try excluded.setResourceValues(values)
     }
     private func directory(_ id: PlanID) -> URL { root.appendingPathComponent(id.rawValue.uuidString, isDirectory: true) }
-    private func prepare(_ id: PlanID) throws {
-        try fm.createDirectory(at: directory(id), withIntermediateDirectories: true)
+    private func prepareDirectory(_ url: URL) throws {
+        try fm.createDirectory(at: url, withIntermediateDirectories: true)
+        #if os(iOS)
+        try fm.setAttributes([.protectionKey: FileProtectionType.completeUntilFirstUserAuthentication], ofItemAtPath: url.path)
+        #endif
+    }
+    private var writeOptions: Data.WritingOptions {
+        #if os(iOS)
+        [.atomic, .completeFileProtectionUntilFirstUserAuthentication]
+        #else
+        .atomic
+        #endif
     }
     public func putImage(_ data: Data, id: ImageID, draft: PlanID) throws {
-        try prepare(draft)
-        try data.write(to: directory(draft).appendingPathComponent(id.rawValue.uuidString + ".image"), options: .atomic)
+        try prepareDirectory(directory(draft))
+        try data.write(to: directory(draft).appendingPathComponent(id.rawValue.uuidString + ".image"), options: writeOptions)
     }
     public func image(id: ImageID, draft: PlanID) throws -> Data {
         try Data(contentsOf: directory(draft).appendingPathComponent(id.rawValue.uuidString + ".image"))
     }
     public func saveReview(_ review: CaptureReviewState, draft: TrainingDraft) throws {
-        try prepare(draft.id)
+        try prepareDirectory(directory(draft.id))
         try JSONEncoder().encode(review).write(to: directory(draft.id)
-            .appendingPathComponent(draft.version.rawValue.uuidString + ".json"), options: .atomic)
+            .appendingPathComponent(draft.version.rawValue.uuidString + ".json"), options: writeOptions)
     }
     public func loadReview(draft: TrainingDraft) throws -> CaptureReviewState {
         // 缺少／损坏不能当作没有候选，否则重启后会绕过核对。

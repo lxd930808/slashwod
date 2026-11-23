@@ -6,7 +6,8 @@ import SwiftUI
 
 struct CaptureFlowView: View {
     @ObservedObject var model: CaptureCoordinator
-    let hasExistingDraft: Bool
+    @ObservedObject var parseController: CaptureParseController
+    let route: CaptureRoute
     @ObservedObject var settings: SettingsCoordinator
     let weightUnit: WeightUnit
     @State private var consentPurpose: AIConsentPurpose?
@@ -17,22 +18,22 @@ struct CaptureFlowView: View {
     @Environment(\.dynamicTypeSize) private var typeSize
     @Environment(\.colorScheme) private var scheme
     @Environment(\.dismiss) private var dismiss
-    @Environment(\.scenePhase) private var scenePhase
     @State private var photos: [PhotosPickerItem] = []
     @State private var camera = false
     @State private var discard = false
     @State private var existing = false
     @State private var message: String?
     @State private var importing = false
-    @State private var recognition: Task<Void, Never>?
-    @State private var progress = ParsingProgress(imageCount: 0)
-    @State private var recognizedSources: [WorkoutSource]?
-    @State private var recognizedVersion: PlanVersionID?
-    @State private var parsingAttempt: UUID?
-    @State private var showingProgress = false
-    @State private var completionDelay: Task<Void, Never>?
     @State private var preview: ImagePreview?
-    private let recognizer = CaptureTextRecognition()
+    private var showingProgress: Bool { parseController.showingProgress && !existing }
+    private var progress: ParsingProgress {
+        #if DEBUG && targetEnvironment(simulator)
+        if CaptureServices.visualAuditScenario == "parsing", !parseController.showingProgress {
+            return ParsingProgress(imageCount: model.draft?.images.references.count ?? 0)
+        }
+        #endif
+        return parseController.progress
+    }
 
     var body: some View {
         NavigationStack {
@@ -43,7 +44,7 @@ struct CaptureFlowView: View {
                         notice(warning)
                         Button("重试清理") { model.retryCleanup() }
                     }
-                    if showingProgress { parsing } else {
+                    if existing { capture } else if showingProgress { parsing } else {
                         switch model.screen {
                         case .capture: capture
                         case .parsing: parsing
@@ -62,10 +63,11 @@ struct CaptureFlowView: View {
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
                     Button(model.screen == .completed ? "完成" : "取消") {
-                        stopRecognition(); model.cancel(); dismiss()
+                        parseController.cancel()
+                        dismiss()
                     }
                 }
-                if model.screen == .review && !showingProgress {
+                if model.screen == .review && !showingProgress && !existing {
                     ToolbarItem(placement: .secondaryAction) {
                         Button("查看本次图片") { model.showCapture() }
                     }
@@ -75,36 +77,13 @@ struct CaptureFlowView: View {
         .tint(color(.accent))
         .interactiveDismissDisabled(importing)
         .onAppear {
-            existing = hasExistingDraft
+            existing = route.hasExistingDraft
             #if DEBUG && targetEnvironment(simulator)
             if CaptureServices.visualAuditScenario == "parsing" {
                 existing = false
-                progress = ParsingProgress(imageCount: model.draft?.images.references.count ?? 0)
                 model.showRecognitionProgress()
             }
             #endif
-        }
-        .onDisappear { stopRecognition(); model.cancel() }
-        .onChange(of: scenePhase) { _, phase in
-            if phase != .active { stopRecognition(); model.cancel() }
-        }
-        .onChange(of: model.screen) { _, screen in
-            guard showingProgress else { return }
-            if screen == .review {
-                progress.complete()
-                let attempt = parsingAttempt
-                completionDelay = Task { @MainActor in
-                    do { try await Task.sleep(for: .milliseconds(500)) } catch { return }
-                    guard parsingAttempt == attempt, model.screen == .review else { return }
-                    showingProgress = false
-                    parsingAttempt = nil
-                }
-            } else if screen != .parsing { stopRecognition() }
-        }
-        .onChange(of: model.failure) { _, failure in
-            if showingProgress, let failure, progress.state(.recognition) == .completed {
-                progress.receiveFailure(failure)
-            }
         }
         .onChange(of: photos) { _, value in
             guard !value.isEmpty else { return }
@@ -121,6 +100,7 @@ struct CaptureFlowView: View {
                         data.append(bytes)
                     }
                     guard version == model.draft?.version else { message = "草稿已变化，请重新选择图片。"; return }
+                    parseController.cancel()
                     try model.addImages(data)
                 } catch { report(error) }
             }
@@ -129,7 +109,7 @@ struct CaptureFlowView: View {
             NavigationStack {
                 AIConsentView(purpose: purpose, model: settings) { allowed in
                     if purpose == .courseParsing {
-                        if allowed { consentContinuation = .parse } else { model.useManualEntry() }
+                        if allowed { consentContinuation = .parse } else { useManualEntry() }
                     } else { consentContinuation = .confirm }
                 }
             }
@@ -140,7 +120,7 @@ struct CaptureFlowView: View {
         .sheet(isPresented: $camera) {
             CameraPicker { data in
                 guard let data else { message = "未取得照片，请重试或从相册选择。"; return }
-                perform { try model.addImages([data]) }
+                perform { parseController.cancel(); try model.addImages([data]) }
             }
         }
         .sheet(item: $preview) { value in
@@ -154,13 +134,21 @@ struct CaptureFlowView: View {
         }
         .confirmationDialog("明确放弃这份草稿？", isPresented: $discard, titleVisibility: .visible) {
             Button("放弃并重新录入", role: .destructive) {
-                perform { try model.abandon(); try model.begin(on: today()); existing = false }
+                perform {
+                    parseController.cancel()
+                    try model.abandon()
+                    try model.begin(on: today(), editing: route.editing, supplementing: route.supplementing)
+                    if route.manual { useManualEntry() }
+                    existing = false
+                }
             }
             Button("取消", role: .cancel) {}
         } message: { Text("将清理草稿图片副本，保留原待练课表与相册原图。") }
     }
     private var title: String {
-        if showingProgress { return "录入训练" }
+        if showingProgress || existing || (model.screen == .capture && model.review?.supplementing == true) {
+            return model.review?.supplementing == true ? "补拍补充" : "录入训练"
+        }
         return switch model.screen {
         case .capture: "录入训练"
         case .parsing: "录入训练"
@@ -177,7 +165,12 @@ struct CaptureFlowView: View {
                     Text("继续上次的草稿，或明确放弃后重新录入。首版同时只保留一份草稿。")
                         .font(.subheadline)
                     AdaptiveRow {
-                        Button("继续草稿") { perform { try model.resume(); existing = false } }
+                        Button("继续草稿") {
+                            perform {
+                                if !parseController.showingProgress { try model.resume() }
+                                existing = false
+                            }
+                        }
                         Button("放弃并重新录入") { discard = true }
                     }.buttonStyle(AccessibleButtonStyle(bordered: true)).frame(minHeight: 44)
                 }.padding(14).background(color(.attention).opacity(0.10), in: RoundedRectangle(cornerRadius: 16))
@@ -212,10 +205,10 @@ struct CaptureFlowView: View {
                 }
             }.buttonStyle(AccessibleButtonStyle(bordered: true)).disabled(full || importing || existing)
             if importing { ProgressView("正在保存所选图片") }
-            Button("手动填写训练内容") { model.useManualEntry(); existing = false }
-                .frame(minHeight: 44).disabled(importing || (existing && model.review == nil))
+            Button("手动填写训练内容") { useManualEntry() }
+                .frame(minHeight: 44).disabled(importing || existing)
             if model.review?.reviewed == true {
-                Button("返回核对内容") { model.useManualEntry() }.frame(minHeight: 44)
+                Button("返回核对内容") { useManualEntry() }.frame(minHeight: 44).disabled(existing)
             }
         }
     }
@@ -228,7 +221,7 @@ struct CaptureFlowView: View {
                 }
                 .accessibilityLabel("查看本次图片")
             } else { NoDataLabel().frame(height: 145) }
-            Button { perform { try model.removeImage(id) } } label: {
+            Button { perform { parseController.cancel(); try model.removeImage(id) } } label: {
                 Image(systemName: "xmark.circle.fill").font(.title2).frame(width: 44, height: 44)
                     .background(color(.card).opacity(0.85), in: Circle())
             }.accessibilityLabel("移除这张图片").disabled(importing || existing)
@@ -268,11 +261,16 @@ struct CaptureFlowView: View {
             }
             Label("图片在本机识别，只发送课表文字", systemImage: "lock")
                 .font(.footnote).foregroundStyle(color(.textSecondary))
+            if parseController.isParsing {
+                Text("可锁屏或切换应用，解析完成后自动保存在草稿中")
+                    .font(.footnote).foregroundStyle(color(.textSecondary))
+                Button("收起页面，后台继续解析") { dismiss() }.frame(minHeight: 44)
+            }
             if progress.hasFailure {
                 Button("重试") { startParsing() }.buttonStyle(CapturePrimaryButton())
             }
             if !progress.isComplete {
-                Button("改为手动填写") { stopRecognition(); model.useManualEntry() }
+                Button("改为手动填写") { useManualEntry() }
                     .frame(maxWidth: .infinity, minHeight: 50).background(color(.card), in: RoundedRectangle(cornerRadius: 16))
             }
         }.padding(.top, 30)
@@ -311,17 +309,19 @@ struct CaptureFlowView: View {
         }
     }
     @ViewBuilder private var bottom: some View {
-        VStack(spacing: 8) {
+        if !existing { VStack(spacing: 8) {
             if model.screen == .capture && !showingProgress {
                 Button("开始解析（\(model.draft?.images.references.count ?? 0) 张）") { startParsing() }
                     .buttonStyle(CapturePrimaryButton()).disabled(importing || existing || model.draft?.images.references.isEmpty != false)
             } else if model.screen == .review && !showingProgress {
                 Button("确认并同步到 Watch") { confirmWithExplanation() }
                     .buttonStyle(CapturePrimaryButton()).disabled(!model.canConfirm)
-                Text("确认后替换当前待练内容，并按已同意范围生成个人建议。")
+                Text(model.review?.supplementing == true
+                     ? "确认后更新当前待练课表，并按已同意范围生成个人建议。"
+                     : "确认后替换当前待练内容，并按已同意范围生成个人建议。")
                     .font(.caption).foregroundStyle(color(.textSecondary)).multilineTextAlignment(.center)
             }
-        }.padding(20).background(color(.background))
+        }.padding(20).background(color(.background)) }
     }
     private var full: Bool { (model.draft?.images.references.count ?? 0) >= 5 }
     private func color(_ token: SlashWODColor) -> Color { token.color(for: scheme) }
@@ -342,49 +342,12 @@ struct CaptureFlowView: View {
     }
     private func startParsing() {
         if !settings.consent.courseParsing { consentPurpose = .courseParsing; return }
-        guard let draft = model.draft else { return }
-        let cached = progress.canReuseRecognition && recognizedVersion == draft.version ? recognizedSources : nil
-        stopRecognition()
-        let attempt = UUID()
-        parsingAttempt = attempt
-        progress = ParsingProgress(imageCount: draft.images.references.count)
-        model.showRecognitionProgress()
-        showingProgress = true
-        recognition = Task { @MainActor in
-            do {
-                let sources: [WorkoutSource]
-                if let cached { sources = cached } else {
-                    recognizedSources = nil; recognizedVersion = nil
-                    let images = try draft.images.references.map { ($0, try model.image($0)) }
-                    sources = try await recognizer.recognize(images) { count in
-                        await MainActor.run {
-                            guard parsingAttempt == attempt, model.draft?.version == draft.version else { return }
-                            progress.recognized(count)
-                        }
-                    }
-                }
-                guard !Task.isCancelled, parsingAttempt == attempt,
-                      model.draft?.version == draft.version, model.screen == .parsing else { return }
-                recognizedSources = sources; recognizedVersion = draft.version
-                progress.beginAI(at: Date())
-                try model.parse(sources: sources)
-                // 同步返回的网关失败也必须呈现，不能只依赖下一帧的 onChange。
-                if let failure = model.failure { progress.receiveFailure(failure) }
-            } catch {
-                guard !Task.isCancelled, parsingAttempt == attempt else { return }
-                if progress.state(.recognition) == .completed {
-                    progress.fail(.organizing, reason: "未能开始整理，请重试。")
-                } else {
-                    model.reportRecognitionFailure()
-                    progress.fail(.recognition, reason: model.failure ?? "未能识别图片文字")
-                }
-            }
-        }
+        parseController.startParsing()
     }
-    private func stopRecognition() {
-        recognition?.cancel(); recognition = nil
-        completionDelay?.cancel(); completionDelay = nil
-        parsingAttempt = nil; showingProgress = false
+    private func useManualEntry() {
+        parseController.cancel()
+        model.useManualEntry()
+        existing = false
     }
     private func openCamera() {
         guard UIImagePickerController.isSourceTypeAvailable(.camera) else { message = "此设备无法使用相机，可从相册选择或手动填写。"; return }

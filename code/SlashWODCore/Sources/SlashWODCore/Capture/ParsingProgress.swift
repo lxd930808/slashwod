@@ -44,7 +44,7 @@ public struct ParsingProgress: Equatable, Sendable {
         for earlier in Step.allCases where earlier.rawValue < step.rawValue { states[earlier.rawValue] = .completed }
         states[step.rawValue] = .failed(reason)
     }
-    /// CaptureCoordinator 目前用此明确文案报告落盘失败；只映射展示，不改变错误处理。
+    /// 解析落盘失败单独标记为核对结果步骤失败。
     public mutating func receiveFailure(_ reason: String) {
         fail(reason == Self.resultSaveFailure ? .result : .organizing, reason: reason)
     }

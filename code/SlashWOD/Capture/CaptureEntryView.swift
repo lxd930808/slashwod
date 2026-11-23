@@ -10,6 +10,7 @@ struct CaptureEntryView: View {
     let calendar: Calendar
     let onReadiness: () -> Void
     @ObservedObject private var coordinator: CaptureCoordinator
+    @ObservedObject private var parseController: CaptureParseController
     @ObservedObject private var liveWorkout: PhoneLiveWorkout
     @ObservedObject private var readiness: ReadinessCoordinator
     @Environment(\.colorScheme) private var scheme
@@ -20,6 +21,7 @@ struct CaptureEntryView: View {
         self.services = services; self.catalog = catalog; self.calendar = calendar
         self.onReadiness = onReadiness
         _coordinator = ObservedObject(wrappedValue: services.coordinator)
+        _parseController = ObservedObject(wrappedValue: services.parseController)
         _liveWorkout = ObservedObject(wrappedValue: services.liveWorkout)
         _readiness = ObservedObject(wrappedValue: services.readiness)
     }
@@ -40,6 +42,10 @@ struct CaptureEntryView: View {
                 NavigationLink(liveWorkout.isActive ? "正在训练 · 查看与控制" : "本次训练已结束 · 查看状态") {
                     PhoneLiveWorkoutView(model: liveWorkout)
                 }.accessibilityIdentifier("PhoneLive.entry")
+            }
+            if parseController.isParsing {
+                Button("正在解析训练内容 · 查看进度") { route = CaptureRoute() }
+                    .buttonStyle(DesignButtonStyle())
             }
             if let plan = coordinator.pendingPlan {
                 AdaptiveRow(spacing: 8) {
@@ -67,9 +73,12 @@ struct CaptureEntryView: View {
                     }.disabled(coordinator.sync == nil).frame(minHeight: 44)
                     if coordinator.sync == nil { ReviewNotice("同步连接尚未恢复") }
                 }
+                Button { open(supplementing: true) } label: { Label("补拍补充", systemImage: "camera") }
+                    .buttonStyle(DesignButtonStyle())
                 AdaptiveRow {
-                    Button("编辑训练内容") { open(editing: true) }.buttonStyle(DesignButtonStyle())
-                    Button { open(editing: false) } label: { Image(systemName: "camera").frame(width: 44, height: 54) }
+                    Button("编辑训练内容") { open(editing: true) }
+                        .buttonStyle(DesignButtonStyle(primary: false))
+                    Button("重新录入") { open(editing: false) }
                         .buttonStyle(DesignButtonStyle(primary: false)).accessibilityLabel("重新录入训练")
                 }
                 DisclosureGroup("同步、建议与健康权限") {
@@ -97,8 +106,8 @@ struct CaptureEntryView: View {
                         .font(.footnote).foregroundStyle(.secondary).lineSpacing(4)
                 }.padding(.top, 58)
             }
-            if coordinator.draft != nil {
-                Button("继续未完成的录入") { open(editing: false) }.frame(minHeight: 44)
+            if coordinator.draft != nil && !parseController.isParsing {
+                Button("继续未完成的录入") { resume() }.frame(minHeight: 44)
             }
             ForEach(services.repository.pendingTrainings(), id: \.id) { record in
                 ReviewCard {
@@ -115,8 +124,10 @@ struct CaptureEntryView: View {
             if let failure { ReviewNotice(failure) }
         }
         .navigationTitle("今日").toolbar(.hidden, for: .navigationBar)
-        .sheet(item: $route) { route in CaptureFlowView(model: coordinator, hasExistingDraft: route.hasExistingDraft, settings: services.settings,
-            weightUnit: services.repository.snapshot().contents.displayPreferences.weightUnit) }
+        .sheet(item: $route) { route in
+            CaptureFlowView(model: coordinator, parseController: parseController, route: route, settings: services.settings,
+                weightUnit: services.repository.snapshot().contents.displayPreferences.weightUnit)
+        }
     }
     @ViewBuilder private func syncStatus(_ plan: ConfirmedPlan) -> some View {
         switch plan.watchSync {
@@ -127,21 +138,33 @@ struct CaptureEntryView: View {
         case .failed(let reason): StatusBadge(state: .failure); Text("同步失败：\(ReviewText.failure(reason))").font(.footnote)
         }
     }
-    private func open(editing: Bool, manual: Bool = false) {
+    private func open(editing: Bool = false, supplementing: Bool = false, manual: Bool = false) {
+        if parseController.isParsing { route = CaptureRoute(); return }
         do {
             let existing = coordinator.draft != nil
             if !existing {
                 let components = calendar.dateComponents([.year, .month, .day], from: Date())
-                try coordinator.begin(on: CalendarDay(year: components.year!, month: components.month!, day: components.day!), editing: editing)
-            } else { coordinator.showCapture() }
+                try coordinator.begin(on: CalendarDay(year: components.year!, month: components.month!, day: components.day!),
+                    editing: editing, supplementing: supplementing)
+            }
             if manual && !existing { coordinator.useManualEntry() }
-            route = CaptureRoute(hasExistingDraft: existing)
+            route = CaptureRoute(hasExistingDraft: existing, editing: editing, supplementing: supplementing, manual: manual)
         } catch { failure = "草稿未能保存，请重试。" }
     }
+
+    private func resume() {
+        do {
+            if !parseController.showingProgress { try coordinator.resume() }
+            route = CaptureRoute()
+        } catch { failure = "草稿核对资料未能读取，可重新录入或稍后重试。" }
+    }
 }
-private struct CaptureRoute: Identifiable {
+struct CaptureRoute: Identifiable {
     let id = UUID()
-    let hasExistingDraft: Bool
+    var hasExistingDraft = false
+    var editing = false
+    var supplementing = false
+    var manual = false
 }
 
 

@@ -29,9 +29,18 @@ public struct JevLocalConfiguration: Sendable, CustomStringConvertible, CustomDe
 @MainActor public enum JevDecisionGateway {
     /// 单一用途门禁；解析并行调用 Jev / 百炼，其余两种请求只能进入百炼后端。
     public static func makeWithBailian(enabled: Bool, grant: AIConsentGrant, prompts: PromptTemplate,
-                                      jev: JevLocalConfiguration?, bailian: BailianLocalConfiguration?) -> any AIGateway {
+                                      jev: JevLocalConfiguration?, bailian: BailianLocalConfiguration?,
+                                      bailianStagingDirectory: URL? = nil) -> any AIGateway {
         let parsing = jev.map { JevBackend(prompts: prompts, configuration: $0, transport: SingleAttemptAIHTTPTransport()) }
-        let other = bailian.map { BailianBackend(prompts: prompts, configuration: $0, transport: SingleAttemptAIHTTPTransport()) }
+        let other = bailian.map { configuration in
+            let transport: any AIHTTPTransport
+            if let bailianStagingDirectory {
+                transport = BackgroundAIHTTPTransport(identifier: "com.slashwod.ai.bailian", stagingDirectory: bailianStagingDirectory)
+            } else {
+                transport = SingleAttemptAIHTTPTransport()
+            }
+            return BailianBackend(prompts: prompts, configuration: configuration, transport: transport)
+        }
         return ConsentAIGateway(backend: JevParseRoutingBackend(parsing: parsing, other: other), enabled: enabled, grant: grant)
     }
 }
@@ -199,7 +208,7 @@ struct JevAnswer: Codable, Sendable {
     let trainingUse = AIProviderTrainingUse.notUsed
     private let parsing: (any AIBackend)?
     private let other: (any AIBackend)?
-    // 从并行开始起最多等待 15 秒，小于百炼既有 45s 请求 / 60s 资源超时。
+    // 从并行开始起最多等待 15 秒，小于百炼请求与资源超时。
     // 仅本组合解析使用此期限；百炼独立模式、建议及能力解析不变。
     static let movementTimeout: Duration = .seconds(15)
     private let timeout: Duration

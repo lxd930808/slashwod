@@ -32,15 +32,21 @@ struct CaptureReviewView: View {
             Text("未标单位的重量按 \(weightUnit.rawValue) 理解，与设置中的“重量显示单位”一致；原文写明 kg 或 lb 的以原文为准。")
                 .font(.caption).foregroundStyle(color(.textSecondary))
             if let failure = model.failure { Text(failure).foregroundStyle(color(.attention)) }
-            ForEach(model.review?.candidates.filter { !$0.resolved } ?? []) { group in
+            ForEach(model.review?.candidates.filter { !$0.dismissedByManualEdit } ?? []) { group in
                 VStack(alignment: .leading, spacing: 9) {
-                    Label("需要你选择 · \(group.part.captureTitle)", systemImage: "exclamationmark.circle")
+                    Label("发现识别差异 · \(group.part.captureTitle)", systemImage: "exclamationmark.circle")
                         .font(.subheadline.bold())
-                    Text("识别结果可能重复或存在冲突，已保留候选，未替你选值。")
+                    Text("已默认填入推荐项，可直接确认，也可点选切换或全部保留。")
                         .font(.footnote)
                     ForEach(group.sources, id: \.id) { source in
-                        Button(source.text) { run { try model.resolve(group.id, sourceIDs: [source.id]) } }
-                            .buttonStyle(AccessibleButtonStyle(bordered: true)).frame(minHeight: 44)
+                        let selected = group.selectedSourceIDs.contains(source.id)
+                        Button {
+                            run { try model.resolve(group.id, sourceIDs: [source.id]) }
+                        } label: {
+                            Label(source.text, systemImage: selected ? "checkmark.circle.fill" : "circle")
+                        }
+                        .buttonStyle(AccessibleButtonStyle(bordered: true)).frame(minHeight: 44)
+                        .accessibilityAddTraits(selected ? .isSelected : [])
                     }
                     Button("并非重复，全部保留后编辑") {
                         run { try model.resolve(group.id, sourceIDs: Set(group.sources.map(\.id))) }
@@ -65,6 +71,21 @@ struct CaptureReviewView: View {
             AdaptiveRow(spacing: 8) {
                 RoundedRectangle(cornerRadius: 2).fill(color(.accent)).frame(width: 4, height: 15)
                 Text(part.captureTitle).font(.headline)
+            }
+            if let extra = model.review?.supplementalParsedText[part], !extra.isEmpty {
+                VStack(alignment: .leading, spacing: 8) {
+                    Text("已保留原待练\(part.captureTitle)，本次图片还识别到同分类内容")
+                        .font(.footnote).foregroundStyle(color(.attention))
+                    Text(extra).font(.footnote).foregroundStyle(color(.textSecondary))
+                    AdaptiveRow {
+                        Button("追加本次识别内容") {
+                            run { try model.applySupplementalParsedText(part, replacing: false) }
+                        }
+                        Button("用本次识别替换") {
+                            run { try model.applySupplementalParsedText(part, replacing: true) }
+                        }
+                    }.buttonStyle(AccessibleButtonStyle(bordered: true)).frame(minHeight: 44)
+                }.disabled(!model.unsavedEdits.isEmpty)
             }
             TextEditor(text: Binding(get: { model.unsavedEdits[part] ?? model.draft?.content[part].text ?? "" }, set: { text in
                 run { try model.edit(part, text: text) }
