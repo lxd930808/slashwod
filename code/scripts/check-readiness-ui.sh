@@ -25,13 +25,14 @@ run_audit voiceover "$SLASHWOD_AUDIT_DEVICE" \
     -only-testing:ReadinessAuditUITests/ReadinessAuditTests/testAccessibilityVoiceOverTrendAndDailyReadouts
 run_audit visual "${SLASHWOD_VISUAL_DEVICE:-$SLASHWOD_AUDIT_DEVICE}" \
     -only-testing:ReadinessAuditUITests/ReadinessAuditTests/testVisualMatrix \
+    -only-testing:ReadinessAuditUITests/ReadinessAuditTests/testShortSleepNoticeAndTrack \
     -only-testing:ReadinessAuditUITests/ReadinessAuditTests/testTrendAndConsentInteractions
 python3 - "$OUT" <<'PYTHON'
 import json, pathlib, sys
 root = pathlib.Path(sys.argv[1])
-for name, expected in [('voiceover', 1), ('visual', 2)]:
+for name, expected in [('voiceover', 1), ('visual', 3)]:
     result = json.loads((root / f'{name}-summary.json').read_text())
     if result['passedTests'] != expected or result['failedTests'] or result['skippedTests']:
-        sys.exit('066 三项 UI 验证必须全部通过；VoiceOver 跳过不算通过。')
+        sys.exit('准备状态的四项 UI 验证必须全部通过；VoiceOver 跳过不算通过。')
 PYTHON
 printf '066 界面／VoiceOver 验证结果：%s\n' "$CODE_DIR/$OUT"

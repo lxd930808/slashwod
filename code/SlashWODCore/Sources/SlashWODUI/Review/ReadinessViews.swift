@@ -5,24 +5,18 @@ import Charts
 import SlashWODCore
 
 public enum ReadinessDisplayText {
-    public static func recoveryAverages(for result: ReadinessResult) -> String {
-        "近 7 天均值：HRV \(value(result.hrv.mean, suffix: "ms")) · 静息 \(value(result.restingHeartRate.mean, suffix: "bpm"))"
-    }
-    public static func sleep(for result: ReadinessResult) -> String {
-        "睡眠：昨晚 \(value(result.lastNightSleepHours, suffix: "小时")) · 近 7 天均值 \(value(result.sleep.mean, suffix: "小时"))"
-    }
     public static func shortSleepNotice(for result: ReadinessResult) -> String? {
         result.hasShortSleep ? "昨晚记录不足 6 小时，可按身体感受调整强度。这条提示不改变上方结论。" : nil
-    }
-    private static func value(_ value: Double?, suffix: String) -> String {
-        value.map { "\($0.formatted(.number.precision(.fractionLength(0...1)))) \(suffix)" } ?? "暂无数据"
     }
 }
 
 public struct ReadinessSummaryCard: View {
     public let result: ReadinessResult
     public let wording: String
-    public init(result: ReadinessResult, wording: String) { self.result = result; self.wording = wording }
+    public let showsSignalBasis: Bool
+    public init(result: ReadinessResult, wording: String, showsSignalBasis: Bool = false) {
+        self.result = result; self.wording = wording; self.showsSignalBasis = showsSignalBasis
+    }
     @Environment(\.colorScheme) private var scheme
     public var body: some View {
         ReviewCard {
@@ -32,15 +26,19 @@ public struct ReadinessSummaryCard: View {
             Text(result.level.title).font(.title2.bold())
             Text(wording).font(.subheadline).fixedSize(horizontal: false, vertical: true)
             Divider()
-            Text("依据：\(result.basis)").font(.caption).foregroundStyle(.secondary)
+            if showsSignalBasis {
+                ReadinessBasisView(result: result)
+            } else {
+                Text("依据：\(result.basis)").font(.caption).foregroundStyle(.secondary)
+                if !result.missingSignals.isEmpty {
+                    Text(result.availability == .loadOnly ? "未监测睡眠 · 未纳入睡眠与 HRV" :
+                        "未纳入：\(result.missingSignals.joined(separator: "、"))（暂无近期数据或基线不足）")
+                        .font(.caption).foregroundStyle(.secondary)
+                }
+            }
             if let notice = ReadinessDisplayText.shortSleepNotice(for: result) {
                 Text(notice).font(.caption).foregroundStyle(.secondary)
                     .fixedSize(horizontal: false, vertical: true)
-            }
-            if !result.missingSignals.isEmpty {
-                Text(result.availability == .loadOnly ? "未监测睡眠 · 未纳入睡眠与 HRV" :
-                    "未纳入：\(result.missingSignals.joined(separator: "、"))（暂无近期数据或基线不足）")
-                    .font(.caption).foregroundStyle(.secondary)
             }
         }
         .accessibilityElement(children: .combine)
@@ -50,26 +48,21 @@ public struct ReadinessSummaryCard: View {
 public struct ReadinessDetailsView: View {
     public let result: ReadinessResult
     public init(result: ReadinessResult) { self.result = result }
+    @Environment(\.colorScheme) private var scheme
     public var body: some View {
         Text("分项状态").font(.headline)
         ReviewCard {
-            row("恢复信号", state: result.recoveryState.rawValue, icon: "waveform.path.ecg")
-            Text(ReadinessDisplayText.recoveryAverages(for: result))
-                .font(.caption).foregroundStyle(.secondary)
-                .fixedSize(horizontal: false, vertical: true)
-            Text(ReadinessDisplayText.sleep(for: result))
-                .font(.caption).foregroundStyle(.secondary)
-                .fixedSize(horizontal: false, vertical: true)
+            row("恢复信号 · 近 7 天均值", state: result.recoveryState.rawValue, icon: "waveform.path.ecg")
+            ForEach([ReadinessDeviationSignal.hrv, .restingHeartRate, .sleep], id: \.self) { signal in
+                ReadinessDeviationView(reading: ReadinessDeviationReading(result: result, signal: signal),
+                    showsAxisLabels: false)
+            }
+            ReadinessRecoveryAxis()
         }
         ReviewCard {
             row("近 7 天负荷", state: result.loadState.rawValue, icon: "chart.bar")
-            Text("TRIMP \(value(result.weeklyLoad, suffix: "AU")) · 前 4 周均值 \(value(result.baselineWeeklyLoad, suffix: "AU"))\(result.loadDeviation.map { "（\(signed($0))）" } ?? "")")
-                .font(.caption).foregroundStyle(.secondary)
-            if result.weeklyLoad == nil {
-                Text("有训练缺少心率负荷，未补零。").font(.caption).foregroundStyle(.secondary)
-            } else if result.loadDeviation == nil {
-                Text("暂无有效的负荷对比基线。").font(.caption).foregroundStyle(.secondary)
-            }
+            ReadinessDeviationView(reading: ReadinessDeviationReading(result: result, signal: .load),
+                showsTitle: false)
         }
         ReviewCard {
             row("连续训练天数", state: result.consecutiveDays >= 4 ? "留意累积负荷" : "连续 \(result.consecutiveDays) 天", icon: "clock")
@@ -92,7 +85,234 @@ public struct ReadinessDetailsView: View {
     private func value(_ value: Double?, suffix: String) -> String {
         value.map { "\($0.formatted(.number.precision(.fractionLength(0...1)))) \(suffix)" } ?? "暂无数据"
     }
-    private func signed(_ value: Double) -> String { String(format: "%+.0f%%", value * 100) }
+}
+
+enum ReadinessDeviationSignal: CaseIterable, Hashable {
+    case hrv, restingHeartRate, sleep, load
+
+    var title: String {
+        switch self {
+        case .hrv: "HRV"
+        case .restingHeartRate: "静息心率"
+        case .sleep: "睡眠"
+        case .load: "心率负荷"
+        }
+    }
+    var unit: String {
+        switch self {
+        case .hrv: "ms"
+        case .restingHeartRate: "bpm"
+        case .sleep: "小时"
+        case .load: "AU"
+        }
+    }
+    var reversesDirection: Bool { self == .restingHeartRate || self == .load }
+    var thresholds: [Double] {
+        switch self {
+        case .hrv, .sleep: [-0.1, -0.2]
+        case .restingHeartRate: [0.05, 0.1]
+        case .load: [0.1, 0.3]
+        }
+    }
+    var displayRange: Double {
+        switch self {
+        case .hrv, .sleep: 0.3
+        case .restingHeartRate: 0.15
+        case .load: 0.45
+        }
+    }
+    /// 轨道坐标只取决于信号本身；共用刻度轴据此定位，不必为了算坐标造一个空读数。
+    func position(for value: Double) -> Double {
+        let directed = reversesDirection ? -value : value
+        return (min(1, max(-1, directed / displayRange)) + 1) / 2
+    }
+}
+
+struct ReadinessDeviationReading {
+    let signal: ReadinessDeviationSignal
+    let mean: Double?
+    let baseline: Double?
+    let deviation: Double?
+    private let lastNightSleepText: String?
+
+    init(signal: ReadinessDeviationSignal, mean: Double?, baseline: Double?, deviation: Double?,
+         lastNightSleepText: String? = nil) {
+        self.signal = signal; self.mean = mean; self.baseline = baseline
+        self.deviation = deviation.flatMap { $0.isFinite ? $0 : nil }
+        self.lastNightSleepText = lastNightSleepText
+    }
+
+    init(result: ReadinessResult, signal: ReadinessDeviationSignal) {
+        let comparison: RecoveryComparison?
+        switch signal {
+        case .hrv: comparison = result.hrv
+        case .restingHeartRate: comparison = result.restingHeartRate
+        case .sleep: comparison = result.sleep
+        case .load: comparison = nil
+        }
+        self.init(signal: signal, mean: comparison?.mean ?? (signal == .load ? result.weeklyLoad : nil),
+            baseline: comparison?.baseline ?? (signal == .load ? result.baselineWeeklyLoad : nil),
+            deviation: signal == .load ? result.loadDeviation : comparison?.deviation,
+            lastNightSleepText: signal == .sleep
+                ? "昨晚 \(Self.formatted(result.lastNightSleepHours, unit: signal.unit))" : nil)
+    }
+
+    func position(for value: Double) -> Double { signal.position(for: value) }
+    var markerPosition: Double? { deviation.map { position(for: $0) } }
+    var exceedsRange: Bool { deviation.map { abs($0) > signal.displayRange } ?? false }
+    var currentText: String { Self.formatted(mean, unit: signal.unit) }
+    var baselineText: String { Self.formatted(baseline, unit: signal.unit) }
+    /// 卡头已写明信号名时只取数值，避免相邻两行重复同一个名字。
+    var valueText: String {
+        guard mean != nil else { return "暂无数据" }
+        return currentText + (deviation == nil ? " · 暂无基线" : "") + (exceedsRange ? " · 超出量程" : "")
+    }
+    var displayText: String {
+        if let lastNightSleepText { return "\(signal.title)：\(lastNightSleepText) · 近 7 天均值 \(valueText)" }
+        return "\(signal.title) · \(valueText)"
+    }
+    var deviationText: String {
+        guard let deviation else { return "暂无数据" }
+        if deviation == 0 { return "与基线持平" }
+        let amount = (abs(deviation) * 100).formatted(.number.precision(.fractionLength(0...1)))
+        return "\(deviation > 0 ? "高于" : "低于")基线 \(amount)%"
+    }
+    var accessibilityValue: String {
+        (lastNightSleepText.map { "\($0)，" } ?? "") +
+            "近 7 天读数 \(currentText)，基线 \(baselineText)，偏离\(deviation == nil ? "暂无数据" : deviationText)" +
+            (exceedsRange ? "，超出轨道显示范围，标记位于边缘" : "")
+    }
+    private static func formatted(_ value: Double?, unit: String) -> String {
+        value.map { "\($0.formatted(.number.precision(.fractionLength(0...1)))) \(unit)" } ?? "暂无数据"
+    }
+    static func percent(_ value: Double) -> String { String(format: "%+.0f%%", value * 100) }
+}
+
+struct ReadinessDeviationView: View {
+    let reading: ReadinessDeviationReading
+    var showsAxisLabels: Bool = true
+    var showsTitle: Bool = true
+    @Environment(\.colorScheme) private var scheme
+    @ScaledMetric(relativeTo: .caption2) private var labelHeight: CGFloat = 20
+    static let trackHeight: CGFloat = 32
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 0) {
+            Text(showsTitle ? reading.displayText : reading.valueText).font(.subheadline)
+            track
+        }
+        .foregroundStyle(SlashWODColor.textPrimary.color(for: scheme))
+        .fixedSize(horizontal: false, vertical: true)
+        .padding(.vertical, 2)
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel(reading.signal.title)
+        .accessibilityValue(reading.accessibilityValue + "，左侧为\(reading.signal == .load ? "负荷增加" : "不利方向")，刻度 " +
+            reading.signal.thresholds.map(ReadinessDeviationReading.percent).joined(separator: "、"))
+        .accessibilityIdentifier("readiness-signal-\(String(describing: reading.signal))")
+    }
+
+    private var track: some View {
+        GeometryReader { geometry in
+            let width = max(0, geometry.size.width - 16)
+            let center = Self.trackHeight / 2
+            ZStack(alignment: .topLeading) {
+                Capsule()
+                    .stroke(SlashWODColor.textSecondary.color(for: scheme),
+                        style: StrokeStyle(lineWidth: 1, dash: reading.markerPosition == nil ? [3, 3] : []))
+                    .frame(width: width, height: 4).offset(x: 8, y: center - 2)
+                Rectangle().fill(SlashWODColor.textSecondary.color(for: scheme))
+                    .frame(width: 1, height: 24).position(x: 8 + width / 2, y: center)
+                if showsAxisLabels {
+                    Text("0%").font(.caption2).fixedSize()
+                        .position(x: 8 + width / 2, y: Self.trackHeight + labelHeight / 2)
+                }
+                ForEach(Array(reading.signal.thresholds.enumerated()), id: \.offset) { index, threshold in
+                    let position = 8 + width * reading.position(for: threshold)
+                    Rectangle().fill(SlashWODColor.textSecondary.color(for: scheme))
+                        .frame(width: 1, height: index == 0 ? 12 : 20)
+                        .position(x: position, y: center)
+                    if showsAxisLabels {
+                        Text(ReadinessDeviationReading.percent(threshold)).font(.caption2).fixedSize()
+                            .position(x: position, y: Self.trackHeight + labelHeight * (index == 0 ? 1.5 : 0.5))
+                    }
+                }
+                if let position = reading.markerPosition {
+                    Circle().fill(SlashWODColor.textPrimary.color(for: scheme))
+                        .frame(width: 10, height: 10)
+                        .overlay(Circle().stroke(SlashWODColor.card.color(for: scheme), lineWidth: 2))
+                        .position(x: 8 + width * position, y: center)
+                }
+            }
+        }
+        .frame(height: Self.trackHeight + (showsAxisLabels ? labelHeight * 2 : 0))
+        .accessibilityHidden(true)
+    }
+}
+
+struct ReadinessRecoveryAxis: View {
+    @Environment(\.colorScheme) private var scheme
+    @ScaledMetric(relativeTo: .caption2) private var labelHeight: CGFloat = 20
+
+    /// 三条恢复轨道的量程使两档阈值落在同一归一化位置，刻度数字因此只画一次。
+    /// 每行自带信号名，不另设需要来回对照的图例。
+    private static let rows: [(name: String, signal: ReadinessDeviationSignal)] = [
+        ("HRV · 睡眠", .hrv), ("静息心率", .restingHeartRate)
+    ]
+
+    var body: some View {
+        GeometryReader { geometry in
+            let width = max(0, geometry.size.width - 16)
+            ZStack(alignment: .topLeading) {
+                // 0% 对两行都成立，放在两行之间的轴中线上。
+                Text("0%").lineLimit(1).fixedSize()
+                    .position(x: 8 + width / 2, y: labelHeight)
+                ForEach(Array(Self.rows.enumerated()), id: \.offset) { index, row in
+                    let centre = labelHeight * (CGFloat(index) + 0.5)
+                    ForEach(Array(row.signal.thresholds.enumerated()), id: \.offset) { _, threshold in
+                        // 槽宽小于两档刻度的间距，辅助字号下也不会相互压盖。
+                        Text(ReadinessDeviationReading.percent(threshold))
+                            .lineLimit(1).minimumScaleFactor(0.6)
+                            .frame(width: max(1, width * 0.16))
+                            .position(x: 8 + width * row.signal.position(for: threshold), y: centre)
+                    }
+                    Text(row.name).lineLimit(1).minimumScaleFactor(0.6)
+                        .frame(width: width, alignment: .trailing)
+                        .position(x: 8 + width / 2, y: centre)
+                }
+            }
+        }
+        .font(.caption2)
+        .foregroundStyle(SlashWODColor.textSecondary.color(for: scheme))
+        .frame(height: labelHeight * 2)
+        .accessibilityHidden(true)
+    }
+}
+
+private struct ReadinessBasisView: View {
+    let result: ReadinessResult
+    @Environment(\.colorScheme) private var scheme
+    @Environment(\.dynamicTypeSize) private var size
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            Text("判断依据").font(.caption.bold())
+            LazyVGrid(columns: Array(repeating: GridItem(.flexible(), alignment: .leading),
+                count: size.isAccessibilitySize ? 1 : 2), alignment: .leading, spacing: 8) {
+                ForEach(result.basisItems, id: \.self) { name in
+                    chip(name, included: true)
+                }
+                ForEach(result.missingSignals, id: \.self) { name in chip(name, included: false) }
+                if result.loadDeviation == nil { chip("近 7 天负荷", included: false) }
+            }
+        }
+    }
+    private func chip(_ name: String, included: Bool) -> some View {
+        Label("\(name) · \(included ? "已纳入" : "暂无数据")", systemImage: included ? "checkmark" : "minus")
+            .font(.caption).fixedSize(horizontal: false, vertical: true)
+            .foregroundStyle(SlashWODColor.textPrimary.color(for: scheme))
+            .padding(8)
+            .background(SlashWODColor.fieldBackground.color(for: scheme), in: RoundedRectangle(cornerRadius: 8))
+    }
 }
 
 public struct ReadinessTrendView: View {

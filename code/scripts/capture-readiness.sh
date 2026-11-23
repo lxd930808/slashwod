@@ -7,7 +7,8 @@ mkdir -p "$OUT"
 APP="$CODE_DIR/DerivedData/iOS/Build/Products/Debug-iphonesimulator/SlashWOD.app"
 xcrun simctl install "$SLASHWOD_AUDIT_DEVICE" "$APP"
 xcrun simctl status_bar "$SLASHWOD_AUDIT_DEVICE" override --time '9:41' --dataNetwork wifi --wifiMode active --wifiBars 3 --batteryState charged --batteryLevel 100
-for scenario in readiness-main readiness-short-sleep today-readiness-high today-readiness-low readiness-partial readiness-baseline readiness-trend readiness-consent; do
+for scenario in readiness-main readiness-short-sleep today-readiness-high today-readiness-low \
+    readiness-partial readiness-load-only readiness-baseline readiness-adverse readiness-extreme readiness-trend readiness-consent; do
     for appearance in light dark; do
         for size in large accessibility-extra-large; do
             xcrun simctl ui "$SLASHWOD_AUDIT_DEVICE" appearance "$appearance"

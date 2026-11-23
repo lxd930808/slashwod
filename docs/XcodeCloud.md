@@ -58,7 +58,11 @@ App Store Connect → SlashWOD → Xcode Cloud → 编辑工作流 → Actions �
 - Destination：iOS Simulator，建议选最新 iPhone 机型（部署目标 iOS 26）。只选一个机型，多选会成倍延长构建时间
 - 要覆盖率就勾 Code Coverage；当前仓库没有覆盖率门槛要求
 
-动作顺序上 Test 与 Archive 并列，两者都失败才算工作流失败；Archive 的 Post-Action 分发只在 Archive 成功后执行。想做到「测试不过就不分发」，需要把 Test 放在单独的工作流，或接受当前并列行为。
+**Post-Action 的条件是工作流整体成功，不是所属动作成功。**（2026-11-10 构建 11 实测更正）Archive - iOS `SUCCEEDED`、Test - iOS `FAILED` 时，工作流整体为 `FAILED`，Post-Action `TestFlight 内部测试 - iOS` 状态为 `SKIPPED`，构建不会分发。
+
+因此「测试不过就不分发」是 Xcode Cloud 的默认行为，无需额外配置。反过来说，Test 一旦失败（包括偶发失败）就发不出 TestFlight，没有「Archive 成功就先发」的旁路。此前本节与 [codingplan/070](../codingplan/070-云端构建号.md) 记录的「两者都失败才算工作流失败」「Archive 成功即分发、不等 Test」均为错误推测，已作废。
+
+需要让 Test 失败不阻断分发时，唯一办法是把 Test 动作的 `isRequiredToPass` 关掉（该字段 API 可写），但这会让云端绿灯失去意义，不建议。
 
 ### 两点预期风险
 
@@ -68,11 +72,15 @@ App Store Connect → SlashWOD → Xcode Cloud → 编辑工作流 → Actions �
 ## 接续构建号
 
 
-现有版本 `0.1.0` 已上传构建 `202611021518`，本次 Cloud 日志编号为 `2`。继续发布同一个版本时，应接续之前的编号：
+云端 post-clone 脚本自动使用 `date +%Y%m%d%H%M` 生成 12 位构建号，并将 `CURRENT_PROJECT_VERSION` 与 `DEVELOPMENT_TEAM` 一起写入 Git 忽略的 `code/Config/Signing.local.xcconfig`。iOS 与 watchOS 共用这份签名配置，因此使用同一个构建号，覆盖 `project.yml` 中的默认值 `"1"`。
 
-App Store Connect → SlashWOD → Xcode Cloud → Settings → Build Number → Edit Next Build Number，填写大于已上传最大构建号的整数；若最新仍为 `202611021518`，可从 `202611021519` 开始。此后由云端递增，不再按日期生成。编辑需要 Admin 或 App Manager 权限。
+无需在 App Store Connect 编辑 Next Build Number，也不依赖 `CI_BUILD_NUMBER`。需要指定构建号时，可设置工作流环境变量 `SLASHWOD_BUILD_NUMBER`；值必须为纯数字，非法时脚本直接失败且不打印该值。未设置或为空时按日期生成。同一分钟内重复发布时需另指定更大的构建号。
 
-不要在 Cloud 脚本里执行 `testflight.sh`，它是 Mac 本机发布入口；云端由 Archive/Post-Actions 管理构建号、签名和分发。
+**注意：云端分发包的构建号不是这里生成的值。** Xcode Cloud 会在导出前用自己的 run number（`10`、`12`…）改写它，仓库侧不可控，详见下方「TestFlight 分发」。本节的规则只对本机 `testflight.sh` 上传的包完全成立。
+
+**构建号大小决定测试员看到哪个包。** 同一 `CFBundleShortVersionString` 下，TestFlight App 向测试员展示构建号最大的那个。2026-11-10 构建 12 成功分发进内部组 `nice` 且状态为「正在测试」，但测试员看不到——因为 `12` 小于 `0.1.0` 下本机上传的 `202611051651`，App 认为已是最新。解决办法见 [codingplan/071](../codingplan/071-云端语义色像素测试偶发失败.md) 的「版本号升到 0.1.1」一节。
+
+本机 `code/scripts/testflight.sh` 的构建号规则不变，同样默认按日期生成并允许 `SLASHWOD_BUILD_NUMBER` 覆盖。不要在 Cloud 脚本里执行它；云端由 post-clone 脚本写入构建号，由 Archive/Post-Actions 管理签名和分发。
 
 ## 验证与排错
 
@@ -89,3 +97,24 @@ App Store Connect → SlashWOD → Xcode Cloud → Settings → Build Number →
 - [Setting the next build number for Xcode Cloud builds](https://developer.apple.com/documentation/xcode/setting-the-next-build-number-for-xcode-cloud-builds)：构建号、设置入口和角色权限。
 
 2026-11-03 核查官方文档。当前环境只能完成脚本级验证，真正云端构建及分发待执行。
+
+## TestFlight 分发（2026-11-09 实测）
+
+构建 10（提交 `d7cfd6c`）是第一次经 Xcode Cloud Archive 分发，实测结论：
+
+**Archive 动作的 `buildDistributionAudience = INTERNAL_ONLY` 不等于已分发。** 它只标记「限内部测试、不走外部 Beta 审核」。构建 10 完成后 `internalBuildState` 停在 `READY_FOR_BETA_TESTING`，`betaGroups` 关系为空，测试员看不到。把构建显式加入内部组后状态才变为 `IN_BETA_TESTING`。
+
+**组级 `hasAccessToAllBuilds` 不足以自动纳入 Xcode Cloud 的构建。** 内部组 `nice` 本就是 `hasAccessToAllBuilds = true`，构建 10 仍未被自动加入。
+
+**分发目标无法经 App Store Connect API 配置。** `ciWorkflows` 的动作对象字段固定为 `actionType`／`buildDistributionAudience`／`destination`／`isRequiredToPass`／`name`／`platform`／`scheme`／`testConfiguration`，没有指定测试组的字段；`/v1/ciWorkflows/{id}/betaGroups` 与 `/v1/ciWorkflows/{id}/relationships/betaGroups` 均返回 404。
+
+因此要让后续构建自动分发，须由用户在网页上配置一次：
+
+App Store Connect → SlashWOD → Xcode Cloud → 编辑工作流 `Default` → `Archive - iOS` 动作 → Post-Actions → 添加 **TestFlight Internal Testing** → 选择内部测试组（当前为 `nice`）。
+
+配置前的替代办法：用只读之外有写权限的 API 密钥，对每个新构建执行
+`POST /v1/betaGroups/{groupId}/relationships/builds`，body 为 `{"data":[{"type":"builds","id":"<buildId>"}]}`，成功返回 204。该组 `autoNotifyEnabled = true`，加入后会自动通知测试员。
+
+### 构建号
+
+分发包的构建号由 Xcode Cloud 用自己的 build run number 改写，发生在 xcodebuild 之后、导出之前，仓库侧无法控制；唯一控制点是 Settings → Build Number → Edit Next Build Number（需 Admin／App Manager，API 无端点）。证据与推导见 [codingplan/070](../codingplan/070-云端构建号.md)。

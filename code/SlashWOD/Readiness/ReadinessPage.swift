@@ -21,7 +21,7 @@ struct ReadinessPage: View {
             }
             Text(model.isReading ? "正在读取恢复数据" : "更新于 \(model.result.calculatedAt.formatted(.dateTime.hour().minute()))")
                 .font(.caption).foregroundStyle(.secondary)
-            ReadinessSummaryCard(result: model.result, wording: model.wording)
+            ReadinessSummaryCard(result: model.result, wording: model.wording, showsSignalBasis: true)
             if model.result.availability != .complete {
                 ReviewCard {
                     if model.result.availability == .buildingBaseline {
@@ -43,10 +43,6 @@ struct ReadinessPage: View {
             }
             if let failure = model.readFailure { ReviewNotice(failure) }
             ReadinessDetailsView(result: model.result)
-            NavigationLink {
-                ReviewPage { ReadinessTrendView(result: model.result) }
-                    .navigationTitle("7 天恢复与负荷趋势").navigationBarTitleDisplayMode(.inline)
-            } label: { Label("查看趋势详情", systemImage: "chart.xyaxis.line").frame(minHeight: 44) }
             ReadinessTrendView(result: model.result)
             ConsentChoiceLink(purpose: .recoveryWording, model: settings)
             if let failure = model.wordingFailure {
