@@ -18,15 +18,6 @@ public enum TestRepository {
         ("code/Fixtures/Readiness/threshold-cases.json", "threshold-cases.json"),
         ("需求文档/内置动作库.md", "内置动作库.md"),
         ("code/SlashWODCore/Sources/SlashWODCore", "SlashWODCore"),
-        ("code/SlashWODCore/Sources/SlashWODUI", "SlashWODUI"),
-        ("code/SlashWODCore/Sources/SlashWODWorkout", "SlashWODWorkout"),
-        ("code/SlashWOD/Capture", "Capture"),
-        ("code/SlashWOD/Flows", "Flows"),
-        ("code/SlashWOD/Settings", "Settings"),
-        ("code/SlashWOD/SlashWODApp.swift", "SlashWODApp.swift"),
-        ("code/SlashWODWatch/SlashWODWatchApp.swift", "Watch-SlashWODWatchApp.swift"),
-        ("code/SlashWODWatch/WatchWorkoutRuntime.swift", "Watch-WatchWorkoutRuntime.swift"),
-        ("code/SlashWODWatch/WorkoutIntents.swift", "Watch-WorkoutIntents.swift"),
     ]
 
     private static let sourceRoot: URL = {

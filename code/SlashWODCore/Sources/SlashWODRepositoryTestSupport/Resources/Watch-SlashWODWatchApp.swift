@@ -1,1 +1,0 @@
-../../../../SlashWODWatch/SlashWODWatchApp.swift
