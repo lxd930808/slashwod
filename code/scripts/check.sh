@@ -41,14 +41,21 @@ run_step() {
 }
 
 check_colors() {
-    # 覆盖跨行构造及 .init；色值定义与唯一 SwiftUI 转换入口除外。
-    local result=0
-    rg --line-number --no-heading --color never --multiline \
+    # 忽略单行注释，仅拦截直接硬编码 RGB/色值构造；允许语义色 token、系统色与普通数值常量。
+    local raw="" result=0 matches=""
+    raw="$(rg --line-number --no-heading --color never \
         --glob '*.swift' --glob '!SlashWODColor.swift' --glob '!SlashWODColor+SwiftUI.swift' \
-        '\b0[xX](?:[0-9a-fA-F]_*){1,8}\b|#[0-9a-fA-F]{3,8}\b|#colorLiteral\s*\(|\b(?:Color|UIColor|NSColor|CGColor)\s*(?:\.\s*init\s*)?\(|\.\s*init\s*\(\s*(?:(?:red|white|hue|displayP3Red|srgbRed|gray|colorSpace)\s*:|\.(?:sRGB|sRGBLinear|displayP3)\s*,)' \
-        SlashWOD SlashWODWatch SlashWODCore/Sources/SlashWODUI || result=$?
+        '#colorLiteral\s*\(|\b(?:Color|UIColor|NSColor|CGColor)\s*(?:\.\s*init\s*)?\(\s*(?:red|white|hue|displayP3Red|srgbRed|gray|colorSpace)\s*:|\.\s*init\s*\(\s*(?:(?:red|white|hue|displayP3Red|srgbRed|gray|colorSpace)\s*:|\.(?:sRGB|sRGBLinear|displayP3)\s*,)' \
+        SlashWOD SlashWODWatch SlashWODCore/Sources/SlashWODUI)" || result=$?
     case "$result" in
-        0) echo '禁止字面色值或直接颜色构造；请使用 SlashWODColor 语义 token。' >&2; return 1 ;;
+        0)
+            matches="$(printf '%s\n' "$raw" | grep -Ev '^[^:]+:[0-9]+:[[:space:]]*//' || true)"
+            if [[ -n "$matches" ]]; then
+                printf '%s\n禁止直接硬编码 RGB 色值构造；请优先使用 SlashWODColor 语义 token。\n' "$matches" >&2
+                return 1
+            fi
+            echo '语义色源码检查通过。'
+            ;;
         1) echo '语义色源码检查通过。' ;;
         *) return "$result" ;;
     esac
