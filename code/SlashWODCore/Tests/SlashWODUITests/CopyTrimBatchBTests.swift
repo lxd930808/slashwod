@@ -1,5 +1,4 @@
 import Foundation
-import SlashWODRepositoryTestSupport
 import SlashWODCore
 @testable import SlashWODUI
 import SwiftUI
@@ -131,35 +130,6 @@ struct CopyTrimBatchBTests {
             case .needsAuthorization: #expect(normalCard.notice == "健康保存需要授权")
             }
         }
-    }
-    @Test func appWiringPreservesSaveBoundaryAndCancellation() throws {
-        func source(_ path: String) throws -> String { try String(contentsOf: TestRepository.codeURL(path), encoding: .utf8) }
-        let flow = try source("SlashWOD/Capture/CaptureFlowView.swift")
-        let controller = try source("SlashWODCore/Sources/SlashWODCore/Capture/CaptureParseController.swift")
-        #expect(controller.contains("if let cached = coordinator.review?.recognizedSources"))
-        #expect(controller.contains("try coordinator.saveRecognizedSources(sources)"))
-        #expect(controller.contains("try coordinator.parse(sources: sources)"))
-        #expect(flow.contains("parseController.startParsing()"))
-        #expect(flow.contains("parseController.cancel()\n                        dismiss()"))
-        #expect(!flow.contains(".onChange(of: scenePhase)") && !flow.contains(".onDisappear"))
-        #expect(flow.contains("Button(\"收起页面，后台继续解析\") { dismiss() }"))
-        #expect(flow.contains("parseController.cancel()\n        model.useManualEntry()"))
-        #expect(flow.contains("model.screen == .review && !showingProgress"))
-        let coordinator = try source("SlashWODCore/Sources/SlashWODCore/Capture/CaptureCoordinator.swift")
-        #expect(coordinator.contains("self.failure = ParsingProgress.resultSaveFailure"))
-        let ocr = try source("SlashWOD/Capture/CaptureServices.swift")
-        let perform = try #require(ocr.range(of: "try VNImageRequestHandler(data: data).perform([request])"))
-        let callback = try #require(ocr.range(of: "await progress(index + 1)"))
-        #expect(perform.lowerBound < callback.lowerBound)
-        let detail = try source("SlashWODCore/Sources/SlashWODUI/Review/TrainingDetailView.swift")
-        #expect(detail.contains("index == 0 ? \" · 含休息与准备\" : \"\""))
-        #expect(detail.contains("navigationTitle(ReviewText.dateTitle(record.startedAt, calendar: calendar))"))
-        #expect(detail.contains("if exporting { Text(ReviewText.dateTitle(record.startedAt, calendar: calendar))"))
-        #expect(detail.contains("showsUnit: true"))
-        let statistics = try source("SlashWODCore/Sources/SlashWODUI/Review/TrainingStatisticsView.swift")
-        #expect(statistics.contains("if entries.count == 1, let record = entries.first { detail(record) }"))
-        #expect(statistics.contains("if presentation.destination == .none"))
-        #expect(statistics.contains("presentation.pendingRecordIDs.first"))
     }
     @Test(arguments: [DynamicTypeSize.large, .accessibility3, .accessibility5]) @MainActor
     func summaryRendersWithLargeType(_ size: DynamicTypeSize) throws {

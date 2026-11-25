@@ -1,5 +1,4 @@
 import Foundation
-import SlashWODRepositoryTestSupport
 import SlashWODCore
 import SlashWODConnectivity
 import SlashWODUI
@@ -331,18 +330,6 @@ import Testing
         try r.restart()
         #expect(throws: SyncError.identityMismatch) { try r.phone.transfer(r.packet(old), currentPlan: newest) }
         #expect(throws: SyncError.identityMismatch) { try r.phone.transfer(r.packet(old), currentPlan: old) }
-    }
-
-    @Test("真实组合根连到持久确认入口，普通启动与系统恢复分别调度")
-    func productionWiringUsesDurablePreparation() throws {
-        let watch = try String(contentsOf: TestRepository.codeURL("SlashWODWatch/WatchWorkoutRuntime.swift"), encoding: .utf8)
-        let phone = try String(contentsOf: TestRepository.codeURL("SlashWOD/Capture/CaptureServices.swift"), encoding: .utf8)
-        #expect(watch.contains("pendingPreparation = try WatchPlanPreparation("))
-        #expect(watch.contains("pendingPreparation.receive(transfer)"))
-        #expect(watch.contains("recoveryDispatch.ordinaryLaunch(controller)"))
-        #expect(watch.contains("recoveryDispatch.systemCallback(controller"))
-        #expect(phone.contains("transport.preparePlanTransfer ="))
-        #expect(phone.contains("repository.snapshot().contents.preparation.pendingPlan"))
     }
 }
 

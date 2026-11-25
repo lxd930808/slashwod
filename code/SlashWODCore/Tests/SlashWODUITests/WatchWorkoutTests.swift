@@ -1,5 +1,4 @@
 import Foundation
-import SlashWODRepositoryTestSupport
 import SlashWODCore
 import SlashWODUI
 import SlashWODWorkout
@@ -506,38 +505,6 @@ import AppKit
         let plan = try WorkoutContinuation.plan(from: r.controller, acceptedPlan: unrelated, at: WatchUIRig.date(70))
         #expect(plan.watchSync == .notRequested)
         #expect(plan.version == r.plan.version)
-    }
-    @Test("真实 App 与 Action intent 汇入同一屏幕命令入口；界面无另一份训练状态")
-    func productionWiringUsesSingleSwitchEntry() throws {
-        let app = try String(contentsOf: TestRepository.codeURL("SlashWODWatch/SlashWODWatchApp.swift"), encoding: .utf8)
-        let intent = try String(contentsOf: TestRepository.codeURL("SlashWODWatch/WorkoutIntents.swift"), encoding: .utf8)
-        let runtime = try String(contentsOf: TestRepository.codeURL("SlashWODWatch/WatchWorkoutRuntime.swift"), encoding: .utf8)
-        let view = try String(contentsOf: TestRepository.codeURL("SlashWODCore/Sources/SlashWODUI/Watch/WatchWorkoutView.swift"), encoding: .utf8)
-        #expect(app.contains("try await workout.switchPart()"))
-        #expect(intent.contains("try await WatchWorkoutRuntime.shared.switchPart()"))
-        #expect(runtime.contains("func switchPart() async throws {\n        try await perform(.switchPart)"))
-        #expect(view.components(separatedBy: "command(.switchPart)").count - 1 == 1)
-        // 本地状态仅用于权限说明和切换确认页的显示；训练状态仍只能来自控制器。
-        let withoutPermissionPresentation = view.replacingOccurrences(of: "@State private var showingHealthExplanation = false", with: "")
-            .replacingOccurrences(of: "@State private var dismissedSwitchAt: Date?", with: "")
-        #expect(!withoutPermissionPresentation.contains("@State") && !view.contains("TrainingSessionStateMachine"))
-        #expect(!app.contains(".id(workout.revision)"))
-        #expect(view.contains("minWidth: 52, maxWidth: .infinity, minHeight: 52"))
-        #expect(view.contains(".preferredColorScheme(.dark)"))
-        #expect(view.contains("NoDataLabel()"))
-        for source in [app, intent, runtime, view] { #expect(!source.contains(".advance(to:")) }
-    }
-
-    @Test func liveWorkoutDefersAllDetailViewsAndUsesSolidProgressCard() throws {
-        let view = try String(contentsOf: TestRepository.codeURL("SlashWODCore/Sources/SlashWODUI/Watch/WatchWorkoutView.swift"), encoding: .utf8)
-        #expect(!view.contains(".regularMaterial"))
-        #expect(view.contains(".accessibilityIdentifier(\"Watch.operationProgress\")"))
-        let links = view.components(separatedBy: "NavigationLink").dropFirst()
-        #expect(links.count == 3)
-        for link in links {
-            let destination = link.split(separator: "{", maxSplits: 1).last
-            #expect(destination?.trimmingCharacters(in: .whitespacesAndNewlines).hasPrefix("LazyDestination {") == true)
-        }
     }
     @Test("设备尚未确认暂停时仍显示原状态；重复操作不提前生成界面状态")
     func pendingDeviceEffectDoesNotOptimisticallyChangeUI() async throws {

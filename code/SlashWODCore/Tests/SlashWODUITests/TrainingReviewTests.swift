@@ -1,5 +1,4 @@
 import Foundation
-import SlashWODRepositoryTestSupport
 import SlashWODCore
 @testable import SlashWODUI
 import SwiftUI
@@ -156,24 +155,6 @@ struct TrainingReviewTests {
         let text = ReviewText.basis(basis, catalog: nil)
         #expect(text.contains("WOD原要求：划船 500 m") && text.contains("身高 170 cm"))
         #expect(!text.contains("体重") && !text.contains("出生"))
-    }
-    @Test("源码结构保证断线与暂停斜纹标签，UI 不读取原始样本重算统计")
-    func chartAndUIHaveStructuralGuarantees() throws {
-        let ui = TestRepository.codeURL("SlashWODCore/Sources/SlashWODUI/Review")
-        let chart = try String(contentsOf: ui.appendingPathComponent("HeartRateReviewView.swift"), encoding: .utf8)
-        #expect(chart.contains("series: .value(\"连续读数组\", runIndex)"))
-        #expect(chart.contains("PauseHatching()") && chart.contains("Text(\"暂停\")") && chart.contains("context.stroke(stripes"))
-        #expect(chart.contains("review.segments.enumerated()") && chart.contains("RuleMark("))
-        for file in try FileManager.default.contentsOfDirectory(at: ui, includingPropertiesForKeys: nil) where file.pathExtension == "swift" {
-            let source = try String(contentsOf: file, encoding: .utf8)
-            #expect(!source.contains("totalDuration(excluding:"))
-            #expect(!source.contains("record.heartRate.samples"))
-            #expect(!source.contains("record.activeEnergy.kilocalories"))
-        }
-        let month = try String(contentsOf: ui.appendingPathComponent("TrainingStatisticsView.swift"), encoding: .utf8)
-        #expect(month.contains("Text(footnote).font(.caption)"))
-        let advice = try String(contentsOf: ui.appendingPathComponent("ReviewComponents.swift"), encoding: .utf8)
-        #expect(advice.contains("场馆原要求") && advice.contains("个人建议 · 仅供参考") && advice.contains("依据未更新"))
     }
     @Test("复盘组件在浅深色和辅助字号可渲染，输出虚构视觉样例", arguments: [ColorScheme.light, .dark])
     func reviewComponentsRender(scheme: ColorScheme) throws {

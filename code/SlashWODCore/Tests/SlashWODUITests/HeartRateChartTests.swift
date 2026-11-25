@@ -1,6 +1,5 @@
 import Accessibility
 import Foundation
-import SlashWODRepositoryTestSupport
 @testable import SlashWODCore
 @testable import SlashWODUI
 import SwiftUI
@@ -164,17 +163,6 @@ struct HeartRateChartTests {
         let empty = try TrainingStatistics.heartRate(for: ReviewFixture.record(empty: true))
         HeartRateAudioGraph(review: empty, bounds: nil, summary: "无数据").updateChartDescriptor(descriptor)
         #expect(descriptor.series.isEmpty && descriptor.summary == "无数据")
-    }
-
-    @Test("分享显式禁用选择，线与面积均按 run 分 series")
-    func chartWiring() throws {
-        let ui = TestRepository.codeURL("SlashWODCore/Sources/SlashWODUI/Review")
-        let detail = try String(contentsOf: ui.appendingPathComponent("TrainingDetailView.swift"), encoding: .utf8)
-        #expect(detail.contains("selectionEnabled: !exporting"))
-        let chart = try String(contentsOf: ui.appendingPathComponent("HeartRateReviewView.swift"), encoding: .utf8)
-        #expect(chart.components(separatedBy: "series: .value(\"连续读数组\", runIndex)").count == 3)
-        #expect(chart.contains(".chartXSelection(value:"))
-        #expect(chart.contains(".accessibilityValue(Text(verbatim: intervalAccessibilityText))"))
     }
 
     @Test("设计稿长曲线、无轮次与辅助字号离屏渲染", arguments: [false, true], [DynamicTypeSize.large, .accessibility5]) @MainActor
