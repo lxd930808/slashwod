@@ -1,0 +1,378 @@
+{
+  "v": 3,
+  "createdOnFiles": {
+    "v": 1,
+    "at": "2026-11-25T05:28:00Z"
+  },
+  "title": "SlashWOD V2 全量演进原型画板",
+  "launch": {
+    "view": "canvas",
+    "page": "prep"
+  },
+  "pages": [
+    { "id": "prep", "name": "1. 训练前与云频道" },
+    { "id": "live", "name": "2. 训练中计时与副屏" },
+    { "id": "review", "name": "3. 复盘PR与配片工具" },
+    { "id": "eco", "name": "4. 检索分享与小组件" }
+  ],
+  "boards": {
+    "Main.dc.html": {
+      "x": 0,
+      "y": 0,
+      "w": 393,
+      "h": 1120,
+      "page": "prep",
+      "is_interactive": true,
+      "title": "今日 · 准备联动与多段排期"
+    },
+    "CaptureMultimodal.dc.html": {
+      "x": 473,
+      "y": 0,
+      "w": 393,
+      "h": 1080,
+      "page": "prep",
+      "is_interactive": true,
+      "title": "录入 · 多模态直解与多段编辑"
+    },
+    "BoxChannelAndShare.dc.html": {
+      "x": 946,
+      "y": 0,
+      "w": 393,
+      "h": 1020,
+      "page": "prep",
+      "is_interactive": true,
+      "title": "同馆云频道 · 订阅与口令秒传"
+    },
+    "BenchmarkAndQueue.dc.html": {
+      "x": 1419,
+      "y": 0,
+      "w": 393,
+      "h": 1020,
+      "page": "prep",
+      "is_interactive": true,
+      "title": "排期队列与经典 Benchmark 库"
+    },
+    "TodayEmptyAndOnboarding.dc.html": {
+      "x": 0,
+      "y": 1520,
+      "w": 393,
+      "h": 1020,
+      "page": "prep",
+      "is_interactive": true,
+      "title": "今日空状态 · 四入口与一键 AI 授权"
+    },
+    "BoxSearchAndClassSwitch.dc.html": {
+      "x": 473,
+      "y": 1520,
+      "w": 393,
+      "h": 1020,
+      "page": "prep",
+      "is_interactive": true,
+      "title": "同馆频道 · 搜索新建与多班次纠错"
+    },
+    "TodaySheetsPlateAndScaling.dc.html": {
+      "x": 946,
+      "y": 1520,
+      "w": 393,
+      "h": 1040,
+      "page": "prep",
+      "is_interactive": true,
+      "title": "临场抽屉 · 快捷配片与伤病替换"
+    },
+    "ShareExtensionImport.dc.html": {
+      "x": 1419,
+      "y": 1520,
+      "w": 393,
+      "h": 940,
+      "page": "prep",
+      "is_interactive": true,
+      "title": "系统分享扩展 · 微信与相册直导"
+    },
+    "WatchFreeAndStart.dc.html": {
+      "x": 0,
+      "y": 0,
+      "w": 410,
+      "h": 520,
+      "page": "live",
+      "is_interactive": true,
+      "title": "Watch 首屏 · 自由开练与赛制预览"
+    },
+    "WatchLiveControl.dc.html": {
+      "x": 490,
+      "y": 0,
+      "w": 410,
+      "h": 520,
+      "page": "live",
+      "is_interactive": true,
+      "title": "Watch 左页 · 控制与完赛拍表"
+    },
+    "WatchLiveFocus.dc.html": {
+      "x": 980,
+      "y": 0,
+      "w": 410,
+      "h": 520,
+      "page": "live",
+      "is_interactive": true,
+      "title": "Watch 中页 · 赛制倒计时与配速差"
+    },
+    "WatchLiveCourse.dc.html": {
+      "x": 1470,
+      "y": 0,
+      "w": 410,
+      "h": 520,
+      "page": "live",
+      "title": "Watch 右页 · 多段课表与调降建议"
+    },
+    "PhoneFloorKiosk.dc.html": {
+      "x": 1960,
+      "y": 0,
+      "w": 393,
+      "h": 980,
+      "page": "live",
+      "is_interactive": true,
+      "title": "iPhone 地面常亮看板与灵动岛"
+    },
+    "WatchLiveStrengthAndFree.dc.html": {
+      "x": 0,
+      "y": 1380,
+      "w": 410,
+      "h": 520,
+      "page": "live",
+      "is_interactive": true,
+      "title": "Watch 主屏变体 · 力量组与自由练"
+    },
+    "WatchTransitionAndEnd.dc.html": {
+      "x": 490,
+      "y": 1380,
+      "w": 410,
+      "h": 520,
+      "page": "live",
+      "is_interactive": true,
+      "title": "Watch 过渡休息 · 分段锁定与结束确认"
+    },
+    "PhoneLandscapeKiosk.dc.html": {
+      "x": 980,
+      "y": 1380,
+      "w": 852,
+      "h": 393,
+      "page": "live",
+      "is_interactive": true,
+      "title": "iPhone 横屏全屏看板 · 地面远距大字"
+    },
+    "PhoneSoloAndBLE.dc.html": {
+      "x": 1960,
+      "y": 1380,
+      "w": 393,
+      "h": 960,
+      "page": "live",
+      "is_interactive": true,
+      "title": "纯手机独立训练 · 蓝牙心率带配对"
+    },
+    "UnifiedCompletionSheet.dc.html": {
+      "x": 0,
+      "y": 0,
+      "w": 393,
+      "h": 1080,
+      "page": "review",
+      "is_interactive": true,
+      "title": "练后合一面板 · 力量核对与 WOD 成绩"
+    },
+    "PRCelebrationModal.dc.html": {
+      "x": 473,
+      "y": 0,
+      "w": 393,
+      "h": 852,
+      "page": "review",
+      "is_interactive": true,
+      "title": "新 PR 庆祝卡 · 突破高光与一键入档"
+    },
+    "DetailLapSplitsAndPhoto.dc.html": {
+      "x": 946,
+      "y": 0,
+      "w": 393,
+      "h": 1140,
+      "page": "review",
+      "is_interactive": true,
+      "title": "训练详情 · 每轮掉速分析与白板原图"
+    },
+    "PlateCalculatorAndSkill.dc.html": {
+      "x": 1419,
+      "y": 0,
+      "w": 393,
+      "h": 1080,
+      "page": "review",
+      "is_interactive": true,
+      "title": "杠铃百分比配片器与四档体操能力"
+    },
+    "CompletionForTimeAndCap.dc.html": {
+      "x": 0,
+      "y": 1540,
+      "w": 393,
+      "h": 1020,
+      "page": "review",
+      "is_interactive": true,
+      "title": "成绩录入分支 · 完赛用时与关门 Cap"
+    },
+    "FreeWorkoutBindCourse.dc.html": {
+      "x": 473,
+      "y": 1540,
+      "w": 393,
+      "h": 1020,
+      "page": "review",
+      "is_interactive": true,
+      "title": "自由训练补绑 · 事后拍白板对齐分段"
+    },
+    "CustomMovementAndSkillEdit.dc.html": {
+      "x": 946,
+      "y": 1540,
+      "w": 393,
+      "h": 1040,
+      "page": "review",
+      "is_interactive": true,
+      "title": "自建动作弹窗与体操四档编辑"
+    },
+    "StatsSearchAndFilter.dc.html": {
+      "x": 0,
+      "y": 0,
+      "w": 393,
+      "h": 1040,
+      "page": "eco",
+      "is_interactive": true,
+      "title": "统计与全局搜索 · 同名 WOD 进步曲线"
+    },
+    "SocialPosterAndSticker.dc.html": {
+      "x": 473,
+      "y": 0,
+      "w": 460,
+      "h": 1040,
+      "page": "eco",
+      "is_interactive": true,
+      "title": "社交打卡 · 9:16 海报与透明数据贴纸"
+    },
+    "WidgetsAndSync.dc.html": {
+      "x": 1013,
+      "y": 0,
+      "w": 440,
+      "h": 1040,
+      "page": "eco",
+      "is_interactive": true,
+      "title": "桌面/表盘小组件 · iCloud 与极简授权"
+    },
+    "StickerPhotoEditor.dc.html": {
+      "x": 0,
+      "y": 1440,
+      "w": 393,
+      "h": 980,
+      "page": "eco",
+      "is_interactive": true,
+      "title": "实拍叠图编辑器 · 透明贴纸反色与显隐"
+    },
+    "LockWidgetsAndDegradedStates.dc.html": {
+      "x": 473,
+      "y": 1440,
+      "w": 460,
+      "h": 1040,
+      "page": "eco",
+      "is_interactive": true,
+      "title": "锁屏小组件与地下室离线降级态"
+    }
+  },
+  "order": [
+    "Main.dc.html",
+    "CaptureMultimodal.dc.html",
+    "BoxChannelAndShare.dc.html",
+    "BenchmarkAndQueue.dc.html",
+    "TodayEmptyAndOnboarding.dc.html",
+    "BoxSearchAndClassSwitch.dc.html",
+    "TodaySheetsPlateAndScaling.dc.html",
+    "ShareExtensionImport.dc.html",
+    "WatchFreeAndStart.dc.html",
+    "WatchLiveControl.dc.html",
+    "WatchLiveFocus.dc.html",
+    "WatchLiveCourse.dc.html",
+    "PhoneFloorKiosk.dc.html",
+    "WatchLiveStrengthAndFree.dc.html",
+    "WatchTransitionAndEnd.dc.html",
+    "PhoneLandscapeKiosk.dc.html",
+    "PhoneSoloAndBLE.dc.html",
+    "UnifiedCompletionSheet.dc.html",
+    "PRCelebrationModal.dc.html",
+    "DetailLapSplitsAndPhoto.dc.html",
+    "PlateCalculatorAndSkill.dc.html",
+    "CompletionForTimeAndCap.dc.html",
+    "FreeWorkoutBindCourse.dc.html",
+    "CustomMovementAndSkillEdit.dc.html",
+    "StatsSearchAndFilter.dc.html",
+    "SocialPosterAndSticker.dc.html",
+    "WidgetsAndSync.dc.html",
+    "StickerPhotoEditor.dc.html",
+    "LockWidgetsAndDegradedStates.dc.html"
+  ],
+  "notes": {
+    "prep_title": {
+      "x": 0,
+      "y": -260,
+      "text": "1. 训练前准备 · 多模态直解与同馆云频道（主路径）",
+      "kind": "title1",
+      "page": "prep",
+      "maxW": 1812
+    },
+    "prep_row2_title": {
+      "x": 0,
+      "y": 1260,
+      "text": "分支与抽屉 · 空状态引导、场馆多班次纠错、内嵌配片/Scaling 抽屉与微信分享扩展",
+      "kind": "title1",
+      "page": "prep",
+      "maxW": 1812
+    },
+    "live_title": {
+      "x": 0,
+      "y": -260,
+      "text": "2. 训练中 · Watch 三页盲操、WOD 计时器与地面副屏（主路径）",
+      "kind": "title1",
+      "page": "live",
+      "maxW": 2353
+    },
+    "live_row2_title": {
+      "x": 0,
+      "y": 1120,
+      "text": "分支与变体 · 纯力量/自由练主屏、阶段过渡休息、iPhone 横屏全屏看板与蓝牙心率带配对",
+      "kind": "title1",
+      "page": "live",
+      "maxW": 2353
+    },
+    "review_title": {
+      "x": 0,
+      "y": -260,
+      "text": "3. 训练后复盘 · 一站式成绩、PR 激励与杠铃配片器（主路径）",
+      "kind": "title1",
+      "page": "review",
+      "maxW": 1812
+    },
+    "review_row2_title": {
+      "x": 0,
+      "y": 1280,
+      "text": "分支与弹窗 · 完赛/Cap 关门成绩分支、自由练事后补绑对齐、自建动作与体操四档编辑",
+      "kind": "title1",
+      "page": "review",
+      "maxW": 1812
+    },
+    "eco_title": {
+      "x": 0,
+      "y": -260,
+      "text": "4. 检索、社交透明贴纸与苹果全生态小组件（主路径）",
+      "kind": "title1",
+      "page": "eco",
+      "maxW": 1453
+    },
+    "eco_row2_title": {
+      "x": 0,
+      "y": 1180,
+      "text": "编辑器与异常兜底 · 实拍叠图反色编辑器、iOS 锁屏组件与地下室离线无感降级态",
+      "kind": "title1",
+      "page": "eco",
+      "maxW": 1453
+    }
+  },
+  "designSystems": []
+}
