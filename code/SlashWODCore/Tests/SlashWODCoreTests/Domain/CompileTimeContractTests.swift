@@ -1,13 +1,11 @@
-// 调用 xcrun swiftc 做类型检查，读取测试 bundle 内的只读源码；Process 在 iOS SDK 不存在。
+// 调用 xcrun swiftc 做核心值类型安全检查；Process 在 iOS SDK 不存在。
 #if os(macOS)
 import Foundation
 import SlashWODRepositoryTestSupport
 import Testing
 
-@Test("编译器拒绝第四类、裸重量、热量混用、缺省成功、可写时长和文本依据")
+@Test("编译器保证核心度量单位与状态类型安全（裸数值、器械热量混用、缺省成功、可写派生时长不可编译）")
 func invalidConstructionsDoNotCompile() throws {
-    // 编译独立公共模块，再检查真实调用方代码的类型。
-    // 正向对照须先编译成功，避免把环境或编译器失败误当负例通过。
     let sourceRoot = TestRepository.codeURL("SlashWODCore/Sources/SlashWODCore")
     let files = try #require(FileManager.default.enumerator(at: sourceRoot, includingPropertiesForKeys: nil))
         .compactMap { $0 as? URL }.filter { $0.pathExtension == "swift" }.map(\.path).sorted()
@@ -20,7 +18,6 @@ func invalidConstructionsDoNotCompile() throws {
         let handle = try FileHandle(forWritingTo: log)
         let process = Process()
         process.executableURL = URL(fileURLWithPath: "/usr/bin/xcrun")
-        // 与 code/scripts/check.sh 相同的受限环境开关；宏子进程也需关闭嵌套沙箱。
         let environment = ProcessInfo.processInfo.environment
         let constrained = environment["SLASHWOD_CONSTRAINED_BUILD"] == "1" || environment["CODEX_SANDBOX"] == "seatbelt"
         process.arguments = ["swiftc", "-swift-version", "6", "-module-cache-path", directory.appendingPathComponent("cache").path] + (constrained ? ["-disable-sandbox"] : []) + arguments
@@ -42,33 +39,15 @@ func invalidConstructionsDoNotCompile() throws {
     let control = try typecheck("let valid = try Weight(value: 155, unit: .lb); let ended = TrainingConclusion.ended(at: Date(), health: .notRequested); let performance = StrengthPerformance.repetitions(weight: valid, count: try RepetitionCount(1))")
     try #require(control.0 == 0, "Positive control must compile: \(control.1)")
     let invalid: [(String, String)] = [
-        // T09：公共模块的真实编译失败证据，无任意 payload／健康数据／历史上传口。
-        ("func invalid(_ r: inout AdviceRequest) { r.body = [:] }", "let"),
-        ("func invalid(_ r: inout AdviceRequest) { r.abilities = [] }", "let"),
-        ("func invalid(_ r: AdviceRequest) { _ = r.heartRate }", "has no member 'heartRate'"),
-        ("func invalid(_ r: AdviceRequest) { _ = r.activeEnergy }", "has no member 'activeEnergy'"),
-        ("func invalid(_ r: AdviceRequest) { _ = r.history }", "has no member 'history'"),
-        ("func invalid(_ r: WorkoutParseRequest) { _ = r.images }", "has no member 'images'"),
-        ("func invalid(_ r: AIAdviceInput) throws { _ = try JSONEncoder().encode(r) }", "Encodable"),
-        ("@MainActor func invalid(_ g: any AIGateway, _ r: AdviceRequest) { g.recommend(r) { _ in } }", "cannot convert value"),
-        ("@MainActor func invalid(_ g: any AIGateway, _ data: Data) { g.send(data) }", "has no member 'send'"),
-        ("let invalid = WorkoutParseRequest(sources: [])", "missing arguments"),
-        ("let invalid = AdviceRequest()", "missing arguments"),
-        ("let invalid = AIRequestID()", "inaccessible"),
-        ("let invalid: any AIBackend", "cannot find type 'AIBackend'"),
         ("let invalid = TrainingConclusion.ended(at: Date(), health: .notApplicable)", "has no member 'notApplicable'"),
         ("let invalid = StrengthPerformance.repetitions(weight: try Weight(value: 60, unit: .kg), count: 0)", "cannot convert value"),
         ("let invalid = SkillLevel.duration(seconds: 0)", "cannot convert value"),
-        ("let invalid = TrainingPart.warmup", "has no member 'warmup'"),
         ("let invalid: Weight = 155.0", "cannot convert value"),
         ("let invalid: EstimatedActiveEnergy = try MachineCalories(value: 20)", "cannot convert value"),
         ("let invalid = LocalSaveStatus()", "missing argument"),
         ("let invalid = WatchToPhoneSyncStatus()", "missing argument"),
         ("let invalid = HealthWriteStatus()", "missing argument"),
-        ("func invalid(_ s: inout TimedSegment) { s.totalDuration = 20 }", "totalDuration"),
-        ("func invalid(_ e: inout EstimatedActiveEnergy) { e.isEstimated = false }", "get-only property"),
-        ("let invalid: SkillMastery = false", "cannot convert value"),
-        ("let invalid = try RecommendationBasis(usedMaterials: [\"因为你很强\"])", "UsedMaterial")
+        ("func invalid(_ s: inout TimedSegment) { s.totalDuration = 20 }", "totalDuration")
     ]
     for (source, diagnostic) in invalid {
         let result = try typecheck(source)

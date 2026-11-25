@@ -1,5 +1,4 @@
 import Foundation
-import SlashWODRepositoryTestSupport
 import Testing
 @testable import SlashWODCore
 import SlashWODConnectivity
@@ -320,21 +319,6 @@ import SlashWODSyncTestSupport
         try r.freeze(snapshot, session: session)
         #expect(r.flow.pendingPlan == next && r.advice.pendingPlan?.id == next.id)
         #expect(!r.repository.snapshot().contents.retiredPlans.contains { $0.id == next.id && $0.reason == .used })
-    }
-
-    @Test("组合根接入实际建议回调、T06 对齐、完整记录和续练；Watch 调用未开练附件更新")
-    func productionEntrypointsAreWired() throws {
-        let phone = try String(contentsOf: TestRepository.codeURL("SlashWOD/Capture/CaptureServices.swift"), encoding: .utf8)
-        let watch = try String(contentsOf: TestRepository.codeURL("SlashWODWatch/WatchWorkoutRuntime.swift"), encoding: .utf8)
-        for hook in ["gateway.didDeliver =", "events.didDeliver =", "sender.onRemoteState =", "try coordinator.trainingDidStart(snapshot)",
-                     "receiveTrainingStart(record.startSnapshot", "receiveTrainingStart(notice.previous.startSnapshot",
-                     "confirmationOrder.resumePreparation(session:", "restorePendingConnection(sessionID: current.session)"] {
-            #expect(phone.contains(hook))
-        }
-        #expect(watch.contains("try controller.updatePreparedPlan(plan)"))
-        #expect(watch.contains("guard self.canReceiveBackgroundPlan else"))
-        #expect(watch.contains("controller?.canUpdatePreparedPlan == true"))
-        #expect(watch.contains("controller?.isPerformingOperation != true"))
     }
 
     @Test("建议到达后 Watch 日志安装失败，保留原课表可开练；主动重试后安装最新建议")

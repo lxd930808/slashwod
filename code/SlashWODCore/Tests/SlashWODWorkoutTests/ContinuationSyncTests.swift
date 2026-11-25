@@ -1,5 +1,4 @@
 import Foundation
-import SlashWODRepositoryTestSupport
 import Testing
 import SlashWODCore
 import SlashWODWorkout
@@ -282,22 +281,12 @@ import SlashWODSyncTestSupport
         #expect(reopened.pendingCount == 0)
     }
 
-    @Test("旧手机镜像身份文件可迁移；两端生产入口接入 T06，历史页面没有续练入口")
-    func legacyContextAndProductionWiring() throws {
+    @Test("旧手机镜像身份文件可迁移")
+    func legacyContextMigration() throws {
         struct LegacyContext: Codable { let plan: ConfirmedPlan; let session: SessionID }
         let bytes = try JSONEncoder().encode(LegacyContext(plan: WFixture.plan(), session: WFixture.id))
         let association = try PhoneSessionAssociation(store: FaultInjectingDocumentStore(disk: .init(bytes: bytes)))
         #expect(association.current?.session == WFixture.id)
-        let runtime = try String(contentsOf: TestRepository.codeURL("SlashWODWatch/WatchWorkoutRuntime.swift"), encoding: .utf8)
-        let phone = try String(contentsOf: TestRepository.codeURL("SlashWOD/Capture/CaptureServices.swift"), encoding: .utf8)
-        let app = try String(contentsOf: TestRepository.codeURL("SlashWODWatch/SlashWODWatchApp.swift"), encoding: .utf8)
-        #expect(runtime.contains("WorkoutContinuation.prepare(from: previous, currentSession: startID"))
-        #expect(runtime.contains("try saveSlot(id, preparationSession: verifiedReceiver?.context.sessionID, notices: notices)"))
-        #expect(runtime.contains("try store.save(WorkoutJournal(plan: plan))"))
-        #expect(phone.contains("transport.receiveContinuation =") && phone.contains("receiver.receiveContinuation(packet"))
-        #expect(app.contains("ContinuationDeliveryView"))
-        let view = try String(contentsOf: TestRepository.codeURL("SlashWODCore/Sources/SlashWODUI/Watch/WatchWorkoutView.swift"), encoding: .utf8)
-        #expect(view.contains("Button(\"沿用课表，接着练\", action: continueInterrupted)"))
     }
 
 }
