@@ -7,6 +7,12 @@ import Foundation
     public let gateway: any AIGateway
     public var sentCount: Int { backend.requests.count }
     public var settledCount: Int { backend.settledCount }
+    public var imageUploads: [[Data]] {
+        backend.requests.compactMap { request in
+            guard case .parse(let input) = request, !input.images.isEmpty else { return nil }
+            return input.images
+        }
+    }
     public var requests: [FakeAIRequest] { backend.requests }
     public init(enabled: Bool, grant: AIConsentGrant, service: AIServiceIdentity = .bailian) {
         let backend = FakeAIBackend(service: service)
@@ -25,6 +31,7 @@ public enum FakeAIRequest: Sendable {
     case strengthLog(StrengthLogParseRequest)
 }
 @MainActor final class FakeAIBackend: AIBackend {
+    let supportsImageParsing = true
     let service: AIServiceIdentity
     var trainingUse = AIProviderTrainingUse.notUsed
     var requests: [FakeAIRequest] = []

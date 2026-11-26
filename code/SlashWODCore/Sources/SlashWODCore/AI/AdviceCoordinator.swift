@@ -12,6 +12,27 @@ import Foundation
             && failure?.offersManualRetry == true
     }
 
+    /// 本机只读规则，用于缺少当前云端建议的部分。未确认档位的历史记录不参加。
+    public func localSkillGuidance(for plan: ConfirmedPlan) -> [String] {
+        let selected = Set(abilities.selections.compactMap { selection -> AbilityRecordID? in
+            guard case .selected(let id) = selection.current else { return nil }
+            return id
+        })
+        let skills = Dictionary(uniqueKeysWithValues: abilities.records.compactMap { record -> (MovementID, SkillPerformance)? in
+            guard selected.contains(record.id), case .skill(let skill) = record.performance, skill.tier != nil else { return nil }
+            return (record.movement.id, skill)
+        })
+        var seen: [TrainingPart: Set<MovementID>] = [:]
+        return plan.subjects.compactMap { subject in
+            if plan.recommendations.freshness == .current,
+               plan.recommendations.partTexts?[subject.part] != nil
+                || plan.recommendations.items.contains(where: { $0.part == subject.part }) { return nil }
+            guard let skill = skills[subject.movement], let tier = skill.tier,
+                  seen[subject.part, default: []].insert(subject.movement).inserted else { return nil }
+            return "\(subject.original) · \(tier.code) \(tier.advicePreview(maxUnbroken: skill.maxUnbroken))"
+        }
+    }
+
     private let gateway: any AIGateway
     private var grant: AIConsentGrant
     private var abilities: AbilityProfile
@@ -68,13 +89,17 @@ import Foundation
         self.profile = profile
     }
 
+    func applySavedSessionCue(_ plan: ConfirmedPlan) {
+        guard pendingPlan?.id == plan.id, pendingPlan?.version == plan.version else { return }
+        pendingPlan = plan
+    }
+
     /// 只替换同步事实，不触发建议；调用方仍须使用 T06 的真实回执，不推断设备已同步。
     public func updateWatchSync(_ status: PlanSyncStatus, planID: PlanID, version: PlanVersionID) throws {
         guard let plan = pendingPlan, plan.id == planID, plan.version == version else {
             throw ContractError.invalidValue("sync belongs to another pending plan")
         }
-        pendingPlan = try ConfirmedPlan(id: plan.id, version: plan.version, enteredOn: plan.enteredOn,
-            content: plan.content, watchSync: status, recommendations: plan.recommendations, subjects: plan.subjects)
+        pendingPlan = try plan.withSyncStatus(status)
     }
 
     /// 确认当前能力发生相关变化才刷新；无关动作、仅历史改变、重排和重复事件不触发请求。
@@ -221,7 +246,6 @@ import Foundation
     private func setRecommendations(_ value: RecommendationSet) {
         guard let plan = pendingPlan else { return }
         // 唯一可抛错约束是同步回执版本；这里完整保留已验证 plan 的身份与同步值。
-        pendingPlan = try! ConfirmedPlan(id: plan.id, version: plan.version, enteredOn: plan.enteredOn,
-            content: plan.content, watchSync: plan.watchSync, recommendations: value, subjects: plan.subjects)
+        pendingPlan = try! plan.withSyncStatus(plan.watchSync, recommendations: value)
     }
 }

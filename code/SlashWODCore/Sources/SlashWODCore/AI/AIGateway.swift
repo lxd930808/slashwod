@@ -95,9 +95,12 @@ public enum AIGatewayFailure: Error, Equatable, Sendable {
 /// T12 在回调内同步检查课表版本／开练状态并更新展示或仓储，不再另开无门禁的延迟写回任务。
 @MainActor public protocol AIGateway: AnyObject {
     var isEnabled: Bool { get }
+    var canParseImages: Bool { get }
     func setEnabled(_ enabled: Bool)
     func updateConsent(_ grant: AIConsentGrant, recommendationRevocation: AIRecommendationRevocationHandling)
     @discardableResult func parse(sources: [WorkoutSource], receive: @escaping @MainActor (Result<WorkoutParseReview, AIGatewayFailure>) -> Void) -> AIRequestID
+    @discardableResult func parseMultimodal(images: [Data], fallbackSources: [WorkoutSource],
+        receive: @escaping @MainActor (Result<WorkoutParseReview, AIGatewayFailure>) -> Void) -> AIRequestID
     @discardableResult func recommend(_ input: AIAdviceInput, receive: @escaping @MainActor (Result<ValidatedAdvice, AIGatewayFailure>) -> Void) -> AIRequestID
     @discardableResult func parseAbilities(sources: [AbilityTextSource], receive: @escaping @MainActor (Result<AbilityParseResult, AIGatewayFailure>) -> Void) -> AIRequestID
     @discardableResult func parseStrengthLog(_ input: StrengthLogParseInput, receive: @escaping @MainActor (Result<[ParsedStrengthLogRow], AIGatewayFailure>) -> Void) -> AIRequestID
@@ -105,6 +108,13 @@ public enum AIGatewayFailure: Error, Equatable, Sendable {
 }
 
 public extension AIGateway {
+    var canParseImages: Bool { false }
+
+    @discardableResult func parseMultimodal(images: [Data], fallbackSources: [WorkoutSource],
+        receive: @escaping @MainActor (Result<WorkoutParseReview, AIGatewayFailure>) -> Void) -> AIRequestID {
+        parse(sources: fallbackSources, receive: receive)
+    }
+
     @discardableResult func retryParsing(sources: [WorkoutSource], receive: @escaping @MainActor (Result<WorkoutParseReview, AIGatewayFailure>) -> Void) -> AIRequestID {
         parse(sources: sources, receive: receive)
     }
@@ -118,19 +128,29 @@ enum AIProviderTrainingUse: Sendable { case notUsed, requiresSeparateConsent, un
 @MainActor protocol AIBackend: AnyObject {
     var service: AIServiceIdentity { get }
     var trainingUse: AIProviderTrainingUse { get }
+    var supportsImageParsing: Bool { get }
     func parse(_ request: WorkoutParseRequest) async throws -> Data
     func recommend(_ request: AdviceRequest) async throws -> Data
     func parseAbilities(_ request: AbilityParseRequest) async throws -> Data
     func parseStrengthLog(_ request: StrengthLogParseRequest) async throws -> Data
 }
 
+extension AIBackend {
+    var supportsImageParsing: Bool { false }
+}
+
 @MainActor final class ConsentAIGateway: AIGateway {
     private let backend: any AIBackend
     private var grant: AIConsentGrant
     private(set) var isEnabled: Bool
+    var canParseImages: Bool {
+        guard backend.supportsImageParsing, let consent = try? consentForSending() else { return false }
+        return consent.courseParsing && consent.whiteboardImageUpload
+    }
     private struct Pending {
         let purpose: PromptPurpose
         let task: Task<Void, Never>
+        let mayUploadImages: Bool
     }
     private var pending: [AIRequestID: Pending] = [:]
 
@@ -148,6 +168,10 @@ enum AIProviderTrainingUse: Sendable { case notUsed, requiresSeparateConsent, un
         // 默认百炼的既有单次请求行为保持不变。
         if backend.service == .jev && self.grant.consent.courseParsing && !grant.consent.courseParsing {
             invalidate(pending.filter { $0.value.purpose == .parseWorkout }.map(\.key))
+        }
+        if (self.grant.consent.courseParsing && !grant.consent.courseParsing)
+            || (self.grant.consent.whiteboardImageUpload && !grant.consent.whiteboardImageUpload) {
+            invalidate(pending.filter { $0.value.mayUploadImages }.map(\.key))
         }
         if self.grant.consent.abilityParsing && !grant.consent.abilityParsing {
             invalidate(pending.filter { ($0.value.purpose == .parseAbility || $0.value.purpose == .parseStrengthLog) }.map(\.key))
@@ -174,15 +198,26 @@ enum AIProviderTrainingUse: Sendable { case notUsed, requiresSeparateConsent, un
         return grant.consent
     }
     @discardableResult func parse(sources: [WorkoutSource], receive: @escaping @MainActor (Result<WorkoutParseReview, AIGatewayFailure>) -> Void) -> AIRequestID {
-        start(purpose: .parseWorkout, receive: receive) { [self] in
-            let request = try WorkoutParseRequest(sources: sources, aiEnabled: true, consent: consentForSending())
+        parseMultimodal(images: [], fallbackSources: sources, receive: receive)
+    }
+
+    @discardableResult func parseMultimodal(images: [Data], fallbackSources: [WorkoutSource],
+        receive: @escaping @MainActor (Result<WorkoutParseReview, AIGatewayFailure>) -> Void) -> AIRequestID {
+        let mayUploadImages = !images.isEmpty && canParseImages
+        return start(purpose: .parseWorkout, mayUploadImages: mayUploadImages, receive: receive) { [self] in
+            let consent = try consentForSending()
+            let request = try WorkoutParseRequest(sources: fallbackSources,
+                images: mayUploadImages && consent.whiteboardImageUpload ? images : [], aiEnabled: true, consent: consent)
             return { [backend] in
                 let data = try await backend.parse(request)
-                do { return try WorkoutParseValidator.validate(data, request: request) }
-                catch { throw AIGatewayFailure.invalidResponse }
+                do {
+                    if !request.images.isEmpty { return try VisualWorkoutParseValidator.validate(data) }
+                    return try WorkoutParseValidator.validate(data, request: request)
+                } catch { throw AIGatewayFailure.invalidResponse }
             }
         }
     }
+
     @discardableResult func recommend(_ input: AIAdviceInput, receive: @escaping @MainActor (Result<ValidatedAdvice, AIGatewayFailure>) -> Void) -> AIRequestID {
         start(purpose: .advice, receive: receive) { [self] in
             let request = try input.authorizedRequest(consent: consentForSending())
@@ -213,7 +248,7 @@ enum AIProviderTrainingUse: Sendable { case notUsed, requiresSeparateConsent, un
             }
         }
     }
-    private func start<Value: Sendable>(purpose: PromptPurpose,
+    private func start<Value: Sendable>(purpose: PromptPurpose, mayUploadImages: Bool = false,
         receive: @escaping @MainActor (Result<Value, AIGatewayFailure>) -> Void,
         prepare: @escaping @MainActor () throws -> (@MainActor () async throws -> Value)) -> AIRequestID {
         let id = AIRequestID()
@@ -228,7 +263,7 @@ enum AIProviderTrainingUse: Sendable { case notUsed, requiresSeparateConsent, un
             guard self.pending.removeValue(forKey: id) != nil, self.isEnabled else { return }
             receive(result) // 检查到交付之间无 suspension；不暴露原始响应或可缓存的交付凭证。
         }
-        pending[id] = Pending(purpose: purpose, task: task)
+        pending[id] = Pending(purpose: purpose, task: task, mayUploadImages: mayUploadImages)
         return id
     }
     static func classify(_ error: any Error) -> AIGatewayFailure {

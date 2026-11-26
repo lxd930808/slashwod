@@ -14,6 +14,9 @@ public struct WorkoutSource: Codable, Equatable, Sendable {
 public struct WorkoutParseRequest: Encodable, Sendable {
     public let sources: [WorkoutSource]
     public let movements: [MovementOption]
+    /// 图像由百炼视觉请求专门编码，文字模板和其他服务只看到 sources、movements。
+    let images: [Data]
+    private enum CodingKeys: String, CodingKey { case sources, movements }
     public struct MovementOption: Encodable, Sendable {
         public let id: String
         public let chineseName: String
@@ -21,12 +24,20 @@ public struct WorkoutParseRequest: Encodable, Sendable {
         public let aliases: [String]
     }
     public init(sources: [WorkoutSource], aiEnabled: Bool, consent: AIConsent) throws {
-        guard aiEnabled, consent.courseParsing else { throw AIOutputError.notAuthorized }
-        guard !sources.isEmpty, Set(sources.map(\.id)).count == sources.count,
+        try self.init(sources: sources, images: [], aiEnabled: aiEnabled, consent: consent)
+    }
+
+    init(sources: [WorkoutSource], images: [Data], aiEnabled: Bool, consent: AIConsent) throws {
+        guard aiEnabled, consent.courseParsing, images.isEmpty || consent.whiteboardImageUpload else {
+            throw AIOutputError.notAuthorized
+        }
+        guard (!sources.isEmpty || !images.isEmpty), images.count <= 5,
+              images.allSatisfy({ $0.starts(with: [0xFF, 0xD8, 0xFF]) && $0.count <= 4_194_304 }), Set(sources.map(\.id)).count == sources.count,
               sources.allSatisfy({ !$0.id.isEmpty && !$0.occurrence.isEmpty && !$0.text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty }) else {
             throw AIOutputError.invalid("invalid sources")
         }
         self.sources = sources
+        self.images = images
         movements = try MovementCatalog().movements.filter { $0.recordingRestriction == nil }.map {
             MovementOption(id: $0.id.rawValue, chineseName: $0.chineseName, englishName: $0.englishName, aliases: $0.aliases)
         }
@@ -55,6 +66,12 @@ public struct MovementSuggestion: Codable, Equatable, Sendable {
     public let part: TrainingPart
     public let original: String
     public let movementIDs: [MovementID]
+
+    public init(part: TrainingPart, original: String, movementIDs: [MovementID]) {
+        self.part = part
+        self.original = original
+        self.movementIDs = movementIDs
+    }
 }
 
 private struct ParseGroup: Decodable {
@@ -145,5 +162,38 @@ public enum WorkoutParseValidator {
             }
         }
         return WorkoutParseReview(content: TrainingContent(strengthAndSkill: section(.strengthAndSkill), wod: section(.wod), conditioning: section(.conditioning)), candidates: candidates, subjects: subjects, movementSuggestions: suggestions)
+    }
+}
+
+/// 视觉结果是待核对转录。只接受有限的阶段结构，计时和重量单位从转录原文推断。
+enum VisualWorkoutParseValidator {
+    private struct Output: Decodable {
+        let version: Int
+        let stages: [Stage]
+    }
+
+    private struct Stage: Decodable {
+        let title: String
+        let part: TrainingPart
+        let text: String
+        let isWarmup: Bool
+    }
+
+    static func validate(_ data: Data) throws -> WorkoutParseReview {
+        let output = try decodeAI(Output.self, data: data)
+        guard output.version == 1, (1...30).contains(output.stages.count) else {
+            throw AIOutputError.invalid("visual parse version or stage count")
+        }
+        let stages = try output.stages.map { stage in
+            let title = stage.title.trimmingCharacters(in: .whitespacesAndNewlines)
+            let text = stage.text.trimmingCharacters(in: .whitespacesAndNewlines)
+            guard !title.isEmpty, title.count <= 100, !text.isEmpty, text.count <= 6_000 else {
+                throw AIOutputError.invalid("visual stage bounds")
+            }
+            return WorkoutStage(id: UUID().uuidString, title: title, partRole: stage.part, text: text,
+                timer: stage.isWarmup ? nil : StageTimerSpec.infer(from: text), isWarmup: stage.isWarmup)
+        }
+        guard stages.contains(where: { !$0.isWarmup }) else { throw AIOutputError.invalid("missing workout") }
+        return WorkoutParseReview(content: .fromStages(stages), candidates: [])
     }
 }

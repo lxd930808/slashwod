@@ -40,6 +40,20 @@ public struct AdviceRequest: Encodable, Sendable {
         self.body = body
     }
 
+    private enum CodingKeys: String, CodingKey { case version, content, subjects, abilities, body }
+    public func encode(to encoder: any Encoder) throws {
+        var c = encoder.container(keyedBy: CodingKeys.self)
+        // 请求继续使用授权范围内的三分类正文。本机保留完整课表以核对异步返回。
+        let sharedContent = TrainingContent(strengthAndSkill: content.strengthAndSkill, wod: content.wod,
+            conditioning: content.conditioning)
+        try c.encode(version, forKey: .version)
+        try c.encode(sharedContent, forKey: .content)
+        try c.encode(subjects, forKey: .subjects)
+        // 已确认的四档掌握度随相关 ability 的 skill performance 编码；旧记录省略 tier。
+        try c.encode(abilities, forKey: .abilities)
+        try c.encode(body, forKey: .body)
+    }
+
     public var unavailableBodyFields: [String] { ["birthMonth", "sex", "height", "bodyWeight"].filter { body[$0] == nil } }
     func course(_ subject: AdviceSubject) -> UsedMaterial {
         .course(version: version, part: subject.part, section: content[subject.part])
@@ -244,7 +258,8 @@ public enum AdviceBasisSummary {
         case .strength(.oneRepMax(let w)): return "明确单次最大 \(weight(w))"
         case .strength(.repetitions(let w, let count)): return "\(weight(w)) × \(count.value) 次（完成记录）"
         case .skill(let skill):
-            let mastery = skill.mastery == .can ? "会" : skill.mastery == .cannot ? "不会" : "未知"
+            let legacy = skill.mastery == .can ? "会" : skill.mastery == .cannot ? "不会" : "未知"
+            let mastery = skill.tier.map { "\($0.code) · \($0.title)" } ?? legacy
             guard let level = skill.level else { return mastery }
             switch level {
             case .continuousRepetitions(let count): return "\(mastery)，连续 \(count.value) 次"
