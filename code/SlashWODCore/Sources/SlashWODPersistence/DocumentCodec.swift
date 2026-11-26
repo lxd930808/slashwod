@@ -27,20 +27,18 @@ public enum DocumentCodec {
 
     private static func validate(_ document: PersistenceDocument) throws {
         let data = document.contents
+        let planIDs = data.preparation.queuedPlans.map(\.id) + [data.preparation.pendingPlan?.id].compactMap { $0 }
         guard Set(data.trainings.map(\.id)).count == data.trainings.count,
               Set(data.deletedTrainings.map(\.id)).count == data.deletedTrainings.count,
               Set(data.trainings.map(\.id)).isDisjoint(with: data.deletedTrainings.map(\.id)),
-              data.preparation.pendingPlan.map({ plan in
-                  !data.retiredPlans.contains { $0.id == plan.id }
-              }) ?? true else { throw PersistenceError.invalidDocument }
+              Set(planIDs).count == planIDs.count,
+              Set(planIDs).isDisjoint(with: data.retiredPlans.map(\.id)) else { throw PersistenceError.invalidDocument }
     }
 }
 
 extension TrainingRecord {
     func withLocalSave(_ status: LocalSaveStatus) throws -> TrainingRecord {
-        try TrainingRecord(id: id, startedAt: startedAt, conclusion: conclusion, segments: segments,
-            pauses: pauses, heartRate: heartRate, activeEnergy: activeEnergy, startSnapshot: startSnapshot,
-            notes: notes, localSave: status, phoneSync: phoneSync, rounds: rounds, strengthLog: strengthLog, heartRateLoad: heartRateLoad)
+        try deliveryCopy(localSave: status, phoneSync: phoneSync)
     }
 }
 
