@@ -4,6 +4,9 @@ public enum SlashWODColor: CaseIterable, Sendable {
     case accent, attention, confirmed, unknown
     case disabledBackground, disabledText, fieldBackground, border
     case watchBackground, watchCard, watchText, watchSecondary
+    case heartRatePeak
+    case barbellSleeve, plateRed, plateBlue, plateYellow, plateGreen
+    case plateWhite, plateBlack, plateFractional
 
     public enum Appearance: CaseIterable, Sendable {
         case light, dark
@@ -45,6 +48,15 @@ public enum SlashWODColor: CaseIterable, Sendable {
         case .watchCard: pair = (0x1C1C1F, 0x1C1C1F)
         case .watchText: pair = (0xFFFFFF, 0xFFFFFF)
         case .watchSecondary: pair = (0x8A8780, 0x8A8780)
+        case .heartRatePeak: pair = (0xAA2359, 0xFF79A7)
+        case .barbellSleeve: pair = (0x9CA1AA, 0x9CA1AA)
+        case .plateRed: pair = (0xBF3039, 0xBF3039)
+        case .plateBlue: pair = (0x1D63B8, 0x1D63B8)
+        case .plateYellow: pair = (0xE9BE37, 0xE9BE37)
+        case .plateGreen: pair = (0x247B43, 0x247B43)
+        case .plateWhite: pair = (0xF5F3EF, 0xF5F3EF)
+        case .plateBlack: pair = (0x33343A, 0x33343A)
+        case .plateFractional: pair = (0xADB4BF, 0xADB4BF)
         }
         return RGB(hex: appearance == .light ? pair.light : pair.dark)
     }
