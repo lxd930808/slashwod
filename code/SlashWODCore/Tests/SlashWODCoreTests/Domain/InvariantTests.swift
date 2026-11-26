@@ -11,7 +11,7 @@ func exactlyThreeParts() throws {
     }
     #expect(TrainingPart.allCases.map(order) == [0, 1, 2])
     let content = try roundTrip(Fixture.content)
-    #expect(Mirror(reflecting: content).children.compactMap(\.label) == ["strengthAndSkill", "wod", "conditioning"])
+    #expect(TrainingPart.allCases.map { content[$0] } == [content.strengthAndSkill, content.wod, content.conditioning])
     #expect(content[.wod].text == "划船 500 m")
 }
 
@@ -88,7 +88,9 @@ func durationIsDerived() throws {
     let data = try editingJSON(segment) { $0["totalDuration"] = 99999 }
     let decoded = try JSONDecoder().decode(TimedSegment.self, from: data)
     #expect(decoded.totalDuration(excluding: pauses) == 1200)
-    #expect(Mirror(reflecting: decoded).children.compactMap(\.label) == ["part", "interval"])
+    #expect(decoded.kind == .active && decoded.stageID == nil)
+    let encoded = try #require(JSONSerialization.jsonObject(with: JSONEncoder().encode(decoded)) as? [String: Any])
+    #expect(encoded["totalDuration"] == nil)
     #expect(throws: (any Error).self) { try Fixture.interval(10, 0) }
 }
 
