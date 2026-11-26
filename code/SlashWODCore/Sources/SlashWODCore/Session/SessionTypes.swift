@@ -7,6 +7,7 @@ public enum SessionTiming: Equatable, Sendable { case running, paused }
 public enum SessionControlSource: Equatable, Sendable {
     case watch
     case phone(watchReachable: Bool)
+    case phoneSolo
 }
 
 /// 必要授权由设备层核查；心率读不到不能冒充必要授权缺失。
@@ -17,10 +18,15 @@ public enum SessionStartAuthorization: Equatable, Sendable {
 
 public enum SessionAction: Equatable, Sendable {
     case selectStart(TrainingPart)
+    case selectStartStage(String)
     case start(id: SessionID, authorization: SessionStartAuthorization)
     case advance(to: TrainingPart)
+    case advanceStage(String)
+    case finishCurrentStageAndEnterTransition
+    case resumeFromTransition(to: TrainingPart)
+    case startNextActiveSegment
     case undoLastSwitch
-    case countRound, undoLastRound
+    case countRound, undoLastRound, completeStrengthSet
     case pause, resume, requestEnd, cancelEnd, confirmEnd
 }
 
@@ -59,7 +65,9 @@ public enum SessionRejection: Error, Equatable, Sendable {
     case emptyPart(TrainingPart), alreadyStarted, notStarted, sessionFinished, recoveryPending
     case watchUnavailable, phoneStartNotEnabled, missingAuthorization(String), reusedSessionID
     case samePart, cannotMoveBackwards, zeroLengthStage, noSwitchToUndo
+    case unknownStage, transitionRequired, stageAlreadyFinished, noNextStage
     case roundWhilePaused, noRoundToUndo, phoneRoundNotEnabled
+    case strengthSetUnavailable
     case alreadyPaused, notPaused, endAlreadyRequested, endNotRequested
     case recoveryNotPending, recoveryIdentityMismatch, recoveryTimingMismatch
     case noInterruptedSession, invalidContinuationSync
@@ -70,6 +78,16 @@ public enum SessionRejection: Error, Equatable, Sendable {
 public struct OpenSessionSegment: Equatable, Sendable {
     public let part: TrainingPart
     public let startedAt: Date
+    public let kind: SegmentKind
+    public let stageID: String?
+
+    public init(part: TrainingPart, startedAt: Date, kind: SegmentKind = .active, stageID: String? = nil) {
+        self.part = part; self.startedAt = startedAt; self.kind = kind; self.stageID = stageID
+    }
+
+    func closing(at end: Date) throws -> TimedSegment {
+        TimedSegment(part: part, interval: try RecordedInterval(start: startedAt, end: end), kind: kind, stageID: stageID)
+    }
 }
 
 /// 完成的纯时间线；传感器与保存状态由后续任务显式组合，不能默认冒报成功。
@@ -82,16 +100,22 @@ public struct SessionCompletion: Equatable, Sendable {
     public let conclusion: TrainingConclusion
     public let rounds: [TrainingRound]
 
+    public var activeWorkoutDuration: TimeInterval { segments.duration(of: .active, excluding: pauses) }
+    public var transitionDuration: TimeInterval { segments.duration(of: .transition, excluding: pauses) }
+
     public var totalDuration: TimeInterval {
-        segments.reduce(0) { $0 + $1.totalDuration(excluding: pauses) }
+        activeWorkoutDuration + transitionDuration
     }
 
     public func makeRecord(heartRate: HeartRateSeries, activeEnergy: EstimatedActiveEnergy,
                            notes: TrainingNotes, localSave: LocalSaveStatus,
-                           phoneSync: WatchToPhoneSyncStatus) throws -> TrainingRecord {
+                           phoneSync: WatchToPhoneSyncStatus,
+                           heartRateSource: HeartRateSourceMetadata? = nil) throws -> TrainingRecord {
         try TrainingRecord(id: id, startedAt: startedAt, conclusion: conclusion, segments: segments,
                            pauses: pauses, heartRate: heartRate, activeEnergy: activeEnergy,
-                           startSnapshot: snapshot, notes: notes, localSave: localSave, phoneSync: phoneSync, rounds: rounds)
+                           startSnapshot: snapshot, notes: notes, localSave: localSave, phoneSync: phoneSync,
+                           rounds: rounds, whiteboardImages: snapshot.whiteboardImages,
+                           heartRateSource: heartRateSource, isFreeWorkout: snapshot.isFreeWorkout)
     }
 }
 

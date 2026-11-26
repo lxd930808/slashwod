@@ -5,6 +5,8 @@ public struct TrainingSessionState: Equatable, Sendable {
     public fileprivate(set) var phase: SessionPhase = .ready
     public fileprivate(set) var plan: ConfirmedPlan?
     public fileprivate(set) var selectedStart: TrainingPart?
+    public fileprivate(set) var selectedStartStageID: String?
+    public fileprivate(set) var availableStages: [WorkoutStage]
     public fileprivate(set) var id: SessionID?
     public fileprivate(set) var startedAt: Date?
     public fileprivate(set) var snapshot: TrainingStartSnapshot?
@@ -17,6 +19,7 @@ public struct TrainingSessionState: Equatable, Sendable {
     public fileprivate(set) var reliableThrough: Date?
     public fileprivate(set) var completion: SessionCompletion?
     public fileprivate(set) var rounds: [TrainingRound] = []
+    fileprivate var strengthSetMarks: [Date: [Date]] = [:]
     fileprivate var canUndoRound = false
     fileprivate var lastInputAt: Date?
     fileprivate var canUndo = false
@@ -25,13 +28,77 @@ public struct TrainingSessionState: Equatable, Sendable {
     public init(plan: ConfirmedPlan? = nil) {
         self.plan = plan
         self.selectedStart = plan.flatMap { Self.parts(in: $0).first }
+        self.availableStages = Self.stages(in: plan)
     }
 
     public var currentPart: TrainingPart? { openSegment?.part }
     public var canUndoLastSwitch: Bool { phase == .active && canUndo }
-    public var currentRoundCount: Int { rounds.filter { $0.part == currentPart }.count }
+    public var currentRoundCount: Int {
+        guard let openSegment else { return 0 }
+        return rounds.filter { $0.part == openSegment.part && $0.stageID == openSegment.stageID }.count
+    }
     public var canUndoLastRound: Bool { phase == .active && canUndoRound }
     public var availableParts: [TrainingPart] { plan.map(Self.parts) ?? [] }
+    public var isFreeWorkout: Bool { plan?.isFreeWorkout == true }
+
+    public var currentStage: WorkoutStage? {
+        guard let open = openSegment else { return nil }
+        if let id = open.stageID { return availableStages.first { $0.id == id } }
+        return availableStages.first { $0.partRole == open.part }
+    }
+
+    public var liveTimerSpec: StageTimerSpec { currentStage?.timer ?? .free }
+    public var liveFocusMode: LiveFocusMode {
+        LiveFocusMode(isFreeWorkout: isFreeWorkout, part: currentPart, timer: liveTimerSpec)
+    }
+    public var liveStageTimer: LiveStageTimer? {
+        reliableThrough.flatMap { liveStageTimer(through: $0) }
+    }
+    private func liveStageTimer(through date: Date) -> LiveStageTimer? {
+        guard let open = openSegment, open.kind == .active else { return nil }
+        let end = min(date, pauseStartedAt ?? date)
+        return LiveStageTimer(spec: liveTimerSpec,
+            elapsed: LiveLapSplit.activeSeconds(from: open.startedAt, through: end, pauses: pauses))
+    }
+    public var lastStrengthSetCompletedAt: Date? {
+        openSegment.flatMap { strengthSetMarks[$0.startedAt]?.last }
+    }
+    public var liveStrengthSets: LiveStrengthSets? {
+        reliableThrough.flatMap { strengthSets(through: $0) }
+    }
+    fileprivate func strengthSets(through date: Date) -> LiveStrengthSets? {
+        guard liveFocusMode == .strength, let open = openSegment,
+              let timer = liveStageTimer(through: date) else { return nil }
+        let marks = strengthSetMarks[open.startedAt] ?? []
+        return LiveStrengthSets(spec: liveTimerSpec, timer: timer,
+            lastCompletion: marks.last.map { LiveLapSplit.activeSeconds(from: open.startedAt, through: $0, pauses: pauses) },
+            completedCount: marks.count,
+            plannedCount: liveTimerSpec.kind == .emom ? nil : LiveStrengthSets.plannedCount(in: currentStage?.text))
+    }
+
+    public var nextStage: WorkoutStage? {
+        guard let openSegment else { return nil }
+        if isFreeWorkout, let index = openSegment.stageID.flatMap(Int.init) {
+            let number = String(index + 1)
+            return WorkoutStage(id: number, title: "Segment \(number)", partRole: openSegment.part, text: "", timer: .free)
+        }
+        if let id = openSegment.stageID, let index = availableStages.firstIndex(where: { $0.id == id }) {
+            return availableStages.dropFirst(index + 1).first
+        }
+        guard let index = availableParts.firstIndex(of: openSegment.part),
+              let part = availableParts.dropFirst(index + 1).first else { return nil }
+        return availableStages.first { $0.partRole == part }
+    }
+
+    private static func stages(in plan: ConfirmedPlan?) -> [WorkoutStage] {
+        plan?.content.effectiveStages.compactMap { stage in
+            guard !stage.isWarmup, stage.partRole != nil,
+                  !stage.text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else { return nil }
+            var stage = stage
+            stage.timer = stage.timer ?? StageTimerSpec.infer(from: stage.text)
+            return stage
+        } ?? []
+    }
 
     fileprivate static func parts(in plan: ConfirmedPlan) -> [TrainingPart] {
         TrainingPart.allCases.filter { !plan.content[$0].text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty }
@@ -41,7 +108,7 @@ public struct TrainingSessionState: Equatable, Sendable {
     public func recordedSegments() throws -> [TimedSegment] {
         var result = closedSegments
         if let open = openSegment, let end = reliableThrough, end > open.startedAt {
-            result.append(TimedSegment(part: open.part, interval: try RecordedInterval(start: open.startedAt, end: end)))
+            result.append(try open.closing(at: end))
         }
         return result
     }
@@ -79,8 +146,8 @@ public enum TrainingSessionStateMachine {
             return transition(from: state, to: state)
         case .prepare(let plan):
             try requireReady(state)
-            next.plan = plan
-            next.selectedStart = TrainingSessionState.parts(in: plan).first
+            next = TrainingSessionState(plan: plan)
+            next.usedIDs = state.usedIDs
         case .command(let command, let source):
             if case .phone(watchReachable: false) = source { throw SessionRejection.watchUnavailable }
             try apply(command, source: source, to: &next, at: now)
@@ -121,9 +188,15 @@ public enum TrainingSessionStateMachine {
             if case .acknowledged(let version) = sync, version != old.snapshot.planVersion {
                 throw SessionRejection.invalidContinuationSync
             }
-            let plan = try ConfirmedPlan(id: old.snapshot.planID, version: old.snapshot.planVersion,
-                                         enteredOn: old.snapshot.enteredOn, content: old.snapshot.content,
-                                         watchSync: sync, recommendations: old.snapshot.recommendations)
+            let plan: ConfirmedPlan
+            if let current = state.plan, current.id == old.snapshot.planID, current.version == old.snapshot.planVersion {
+                plan = try current.withSyncStatus(sync, recommendations: old.snapshot.recommendations)
+            } else {
+                plan = try ConfirmedPlan(id: old.snapshot.planID, version: old.snapshot.planVersion,
+                    enteredOn: old.snapshot.enteredOn, content: old.snapshot.content, watchSync: sync,
+                    recommendations: old.snapshot.recommendations, whiteboardImages: old.snapshot.whiteboardImages,
+                    isFreeWorkout: old.snapshot.isFreeWorkout)
+            }
             next = TrainingSessionState(plan: plan)
             next.usedIDs = state.usedIDs
             retained = old
@@ -158,21 +231,34 @@ public enum TrainingSessionStateMachine {
             guard state.plan != nil else { throw SessionRejection.planNotConfirmed }
             guard state.availableParts.contains(part) else { throw SessionRejection.emptyPart(part) }
             state.selectedStart = part
+            state.selectedStartStageID = nil
+            return
+        case .selectStartStage(let id):
+            try requireReady(state)
+            guard state.plan != nil else { throw SessionRejection.planNotConfirmed }
+            guard let part = state.availableStages.first(where: { $0.id == id })?.partRole else {
+                throw SessionRejection.unknownStage
+            }
+            state.selectedStart = part
+            state.selectedStartStageID = id
             return
         case .start(let id, let authorization):
             try requireReady(state)
             guard let plan = state.plan else { throw SessionRejection.planNotConfirmed }
-            guard case .acknowledged = plan.watchSync else { throw SessionRejection.planNotSynced(plan.watchSync) }
+            guard source == .phoneSolo || plan.isFreeWorkout || plan.watchSync == .acknowledged(version: plan.version) else {
+                throw SessionRejection.planNotSynced(plan.watchSync)
+            }
             guard let part = state.selectedStart else { throw SessionRejection.noTrainingContent }
-            if case .phone = source { throw SessionRejection.phoneStartNotEnabled }
             if case .missingRequired(let name) = authorization { throw SessionRejection.missingAuthorization(name) }
             guard !state.usedIDs.contains(id) else { throw SessionRejection.reusedSessionID }
             state.usedIDs.insert(id)
             state.id = id
             state.startedAt = now
             state.snapshot = TrainingStartSnapshot(planID: plan.id, planVersion: plan.version,
-                enteredOn: plan.enteredOn, content: plan.content, recommendations: plan.recommendations)
-            state.openSegment = OpenSessionSegment(part: part, startedAt: now)
+                enteredOn: plan.enteredOn, content: plan.content, recommendations: plan.recommendations,
+                whiteboardImages: plan.whiteboardImages, isFreeWorkout: plan.isFreeWorkout, boxReference: plan.boxReference)
+            state.openSegment = OpenSessionSegment(part: part, startedAt: now,
+                stageID: plan.isFreeWorkout ? "1" : state.selectedStartStageID)
             state.phase = .active
         default:
             try requireActive(state)
@@ -186,34 +272,67 @@ public enum TrainingSessionStateMachine {
             case .advance(let part):
                 guard state.availableParts.contains(part) else { throw SessionRejection.emptyPart(part) }
                 let open = state.openSegment!
+                guard open.kind == .active else { throw SessionRejection.stageAlreadyFinished }
                 guard part != open.part else { throw SessionRejection.samePart }
                 guard TrainingPart.allCases.firstIndex(of: part)! > TrainingPart.allCases.firstIndex(of: open.part)! else {
                     throw SessionRejection.cannotMoveBackwards
                 }
                 guard state.timing == .running else { throw SessionRejection.policyNotDefined(.advanceWhilePaused) }
+                let id = open.stageID == nil ? nil : state.availableStages.first { $0.partRole == part }?.id
+                try switchSegment(&state, to: part, stageID: id, at: now)
+            case .advanceStage(let id):
+                let open = state.openSegment!
+                guard open.kind == .active else { throw SessionRejection.stageAlreadyFinished }
+                let stage = try laterStage(in: state) { $0.id == id }
+                try switchSegment(&state, to: stage.partRole!, stageID: stage.id, at: now)
+            case .finishCurrentStageAndEnterTransition:
+                let open = state.openSegment!
+                guard open.kind == .active else { throw SessionRejection.stageAlreadyFinished }
+                guard state.timing == .running else { throw SessionRejection.policyNotDefined(.advanceWhilePaused) }
                 guard now > open.startedAt else { throw SessionRejection.zeroLengthStage }
-                state.closedSegments.append(TimedSegment(part: open.part,
-                    interval: try RecordedInterval(start: open.startedAt, end: now)))
-                state.openSegment = OpenSessionSegment(part: part, startedAt: now)
-                state.canUndo = true
+                state.closedSegments.append(try open.closing(at: now))
+                state.openSegment = OpenSessionSegment(part: open.part, startedAt: now, kind: .transition, stageID: open.stageID)
+                state.canUndo = false
                 state.canUndoRound = false
+            case .resumeFromTransition(let part):
+                let open = state.openSegment!
+                guard open.kind == .transition else { throw SessionRejection.transitionRequired }
+                if state.isFreeWorkout, let next = state.nextStage, next.partRole == part {
+                    try switchSegment(&state, to: part, stageID: next.id, at: now)
+                } else {
+                    let stage = try laterStage(in: state) { $0.partRole == part }
+                    try switchSegment(&state, to: part, stageID: open.stageID == nil ? nil : stage.id, at: now)
+                }
+            case .startNextActiveSegment:
+                let open = state.openSegment!
+                guard state.isFreeWorkout || open.kind == .transition else { throw SessionRejection.transitionRequired }
+                guard let next = state.nextStage, let part = next.partRole else { throw SessionRejection.noNextStage }
+                try switchSegment(&state, to: part, stageID: open.stageID == nil ? nil : next.id, at: now)
             case .undoLastSwitch:
                 guard state.canUndo, let previous = state.closedSegments.popLast() else {
                     throw SessionRejection.noSwitchToUndo
                 }
                 // 撤销误切后，该段时间归回前一部分；轮次一起归回，不丢弃或重复。
-                let removedPart = state.currentPart
+                let open = state.openSegment!
                 state.rounds = state.rounds.map {
-                    $0.part == removedPart ? TrainingRound(part: previous.part, timestamp: $0.timestamp) : $0
+                    $0.part == open.part && $0.stageID == open.stageID
+                        ? TrainingRound(part: previous.part, timestamp: $0.timestamp, stageID: previous.stageID) : $0
                 }
                 state.canUndoRound = false
-                state.openSegment = OpenSessionSegment(part: previous.part, startedAt: previous.interval.start)
+                state.openSegment = OpenSessionSegment(part: previous.part, startedAt: previous.interval.start, stageID: previous.stageID)
                 state.canUndo = false
+            case .completeStrengthSet:
+                guard source == .watch, state.timing == .running,
+                      let open = state.openSegment, state.strengthSets(through: now)?.canComplete == true else {
+                    throw SessionRejection.strengthSetUnavailable
+                }
+                state.strengthSetMarks[open.startedAt, default: []].append(now)
             case .countRound, .undoLastRound:
-                guard source == .watch else { throw SessionRejection.phoneRoundNotEnabled }
                 guard state.timing == .running else { throw SessionRejection.roundWhilePaused }
+                let open = state.openSegment!
+                guard open.kind == .active else { throw SessionRejection.stageAlreadyFinished }
                 if command == .countRound {
-                    state.rounds.append(TrainingRound(part: state.currentPart!, timestamp: now))
+                    state.rounds.append(TrainingRound(part: open.part, timestamp: now, stageID: open.stageID))
                     state.canUndoRound = true
                 } else {
                     guard state.canUndoRound, state.rounds.last?.part == state.currentPart else {
@@ -243,10 +362,43 @@ public enum TrainingSessionStateMachine {
                 guard state.endConfirmationPending else { throw SessionRejection.endNotRequested }
                 state.reliableThrough = now
                 try finish(&state, conclusion: .ended(at: now, health: .notRequested))
-            case .selectStart, .start: preconditionFailure("已由前置分支处理")
+            case .selectStart, .selectStartStage, .start: preconditionFailure("已由前置分支处理")
             }
         }
         state.reliableThrough = now
+    }
+
+    private static func laterStage(in state: TrainingSessionState,
+                                   matching predicate: (WorkoutStage) -> Bool) throws -> WorkoutStage {
+        let open = state.openSegment!
+        let stages = state.availableStages
+        if let id = open.stageID, let index = stages.firstIndex(where: { $0.id == id }) {
+            guard let target = stages.dropFirst(index + 1).first(where: predicate) else {
+                throw SessionRejection.noNextStage
+            }
+            return target
+        }
+        let parts = state.availableParts
+        guard let index = parts.firstIndex(of: open.part),
+              let target = stages.first(where: { stage in
+                  predicate(stage) && stage.partRole.map { parts.dropFirst(index + 1).contains($0) } == true
+              }) else { throw SessionRejection.noNextStage }
+        return target
+    }
+
+    private static func switchSegment(_ state: inout TrainingSessionState,
+                                      to part: TrainingPart, stageID: String?, at now: Date) throws {
+        let open = state.openSegment!
+        guard state.timing == .running else { throw SessionRejection.policyNotDefined(.advanceWhilePaused) }
+        if now > open.startedAt {
+            state.closedSegments.append(try open.closing(at: now))
+        } else if open.kind == .active {
+            throw SessionRejection.zeroLengthStage
+        }
+        // 拍表边界已锁定，即使下一段立即开始也不允许撤销到上一段。
+        state.canUndo = open.kind == .active
+        state.canUndoRound = false
+        state.openSegment = OpenSessionSegment(part: part, startedAt: now, stageID: stageID)
     }
 
     private static func finish(_ state: inout TrainingSessionState, conclusion: TrainingConclusion) throws {

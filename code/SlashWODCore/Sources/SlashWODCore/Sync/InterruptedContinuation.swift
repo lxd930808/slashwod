@@ -60,8 +60,8 @@ public final class PhoneSessionAssociation {
             throw SyncError.identityMismatch
         }
         try freeze(snapshot)
-        let frozen = try ConfirmedPlan(id: snapshot.planID, version: snapshot.planVersion, enteredOn: snapshot.enteredOn,
-            content: snapshot.content, watchSync: .acknowledged(version: snapshot.planVersion), recommendations: snapshot.recommendations)
+        let frozen = try current.plan.withSyncStatus(.acknowledged(version: snapshot.planVersion),
+            recommendations: snapshot.recommendations)
         if frozen != current.plan {
             try commit(Document(plan: frozen, session: session, continuations: document?.continuations))
         }

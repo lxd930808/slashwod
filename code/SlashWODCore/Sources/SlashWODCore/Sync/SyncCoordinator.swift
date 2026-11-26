@@ -73,8 +73,7 @@ public final class SyncCoordinator {
     @discardableResult
     public func updateRecommendations(_ value: RecommendationSet, id: MessageID) throws -> CommandDelivery {
         guard mirror == nil else { throw SyncError.wrongChannel }
-        plan = try ConfirmedPlan(id: plan.id, version: plan.version, enteredOn: plan.enteredOn,
-            content: plan.content, watchSync: plan.watchSync, recommendations: value, subjects: plan.subjects)
+        plan = try plan.withSyncStatus(plan.watchSync, recommendations: value)
         return try submit(.plan(plan), id: id, using: preparation, isPlan: true, preserveCourseSync: true)
     }
 
