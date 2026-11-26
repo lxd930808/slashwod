@@ -12,34 +12,39 @@ public struct TrainingDetailView: View {
     @Environment(\.colorScheme) private var scheme
     @State private var confirmingDelete = false
     @State private var deleting = false
-    @State private var editingStrength = false
-    @State private var clearingStrength = false
-    @State private var strengthIssue: String?
+    @State private var reviewRoute: ReviewRoute?
     private let strengthRepository: (any TrainingReviewRepository)?
     @State private var deletionIssue: String?
+    @State private var choosingRepeatDay = false
+    @State private var repeatMessage: String?
     #if os(iOS)
     @State private var shareImage: DetailShareImage?
     @State private var shareFailure = false
+    @State private var showingShareStudio = false
     #endif
     private let onDelete: ((TrainingRecord) async throws -> Void)?
     private let initialRecord: TrainingRecord
     private let currentRecord: ((SessionID) -> TrainingRecord?)?
     private var record: TrainingRecord {
         currentRecord?(initialRecord.id)
-            ?? strengthRepository?.snapshot().contents.trainings.first { $0.id == initialRecord.id }
+            ?? strengthRepository?.detailedRecord(id: initialRecord.id)
             ?? initialRecord
     }
     private let calendar: Calendar
     private let catalog: MovementCatalog?
     private let onNotes: (TrainingRecord) -> Void
+    private let onRepeat: ((TrainingRecord, SharedCourseDestination) throws -> Void)?
 
-    public init(record: TrainingRecord, calendar: Calendar, catalog: MovementCatalog?, strengthRepository: (any TrainingReviewRepository)? = nil, currentRecord: ((SessionID) -> TrainingRecord?)? = nil, onDelete: ((TrainingRecord) async throws -> Void)? = nil, onNotes: @escaping (TrainingRecord) -> Void) {
+    public init(record: TrainingRecord, calendar: Calendar, catalog: MovementCatalog?, strengthRepository: (any TrainingReviewRepository)? = nil, currentRecord: ((SessionID) -> TrainingRecord?)? = nil, onDelete: ((TrainingRecord) async throws -> Void)? = nil,
+                onRepeat: ((TrainingRecord, SharedCourseDestination) throws -> Void)? = nil, onNotes: @escaping (TrainingRecord) -> Void) {
         self.initialRecord = record; self.currentRecord = currentRecord; self.calendar = calendar
         self.catalog = catalog; self.onNotes = onNotes; self.onDelete = onDelete
         self.strengthRepository = strengthRepository
+        self.onRepeat = onRepeat
     }
 
     public var body: some View {
+        let record = self.record
         ReviewPage(topPadding: 12) { detailContent(for: record, exporting: false) }
             .navigationTitle(ReviewText.dateTitle(record.startedAt, calendar: calendar))
             #if os(iOS)
@@ -47,32 +52,60 @@ public struct TrainingDetailView: View {
             .toolbar(.hidden, for: .tabBar)
             .toolbar {
                 ToolbarItem(placement: .topBarTrailing) {
-                    Button(action: shareWholePage) {
+                    Menu {
+                        Button("海报／贴纸", systemImage: "photo.on.rectangle") { showingShareStudio = true }
+                        Button("完整复盘长图", systemImage: "doc.richtext", action: shareWholePage)
+                    } label: {
                         Image(systemName: "square.and.arrow.up")
                             .font(.system(size: 20, weight: .medium))
                             .frame(width: 44, height: 44, alignment: .center)
                             .contentShape(Rectangle())
                     }
-                        .accessibilityLabel("分享训练详情图片")
+                    .accessibilityLabel("分享训练")
                 }
+            }
+            .sheet(isPresented: $showingShareStudio) {
+                NavigationStack { SocialShareStudioView(record: record) }
             }
             .sheet(item: $shareImage) { DetailActivitySheet(image: $0.image) }
             .alert("图片生成失败", isPresented: $shareFailure) {
                 Button("知道了", role: .cancel) {}
             } message: { Text("请稍后重试。训练记录没有改变。") }
             #endif
-            .sheet(isPresented: $editingStrength) {
+            .sheet(item: $reviewRoute) { route in
                 if let strengthRepository, let catalog {
-                    StrengthLogEditorView(record: record, repository: strengthRepository, catalog: catalog,
-                        gateway: strengthAI?.gateway, settings: strengthAI?.settings)
+                    switch route {
+                    case .completion(let record):
+                        UnifiedCompletionSheetView(record: record, repository: strengthRepository, catalog: catalog,
+                            calendar: calendar, gateway: strengthAI?.gateway)
+                    case .binding(let record):
+                        #if os(iOS)
+                        NavigationStack {
+                            FreeWorkoutBindView(record: record, repository: strengthRepository, calendar: calendar)
+                                .toolbar {
+                                    ToolbarItem(placement: .cancellationAction) { Button("取消") { reviewRoute = nil } }
+                                }
+                        }
+                        #endif
+                    case .highlights(let record):
+                        let coordinator = UnifiedCompletionCoordinator(repository: strengthRepository, catalog: catalog, calendar: calendar)
+                        PRCelebrationModalView(highlights: record.prHighlights, synced: false,
+                            onSync: { try coordinator.syncHighlights(for: record) }, onDone: { reviewRoute = nil })
+                    }
                 }
             }
-            .confirmationDialog("清除实际完成核对？", isPresented: $clearingStrength, titleVisibility: .visible) {
-                Button("清除核对", role: .destructive) {
-                    do { _ = try strengthRepository?.saveStrengthLog(nil, for: record.id, expecting: record.strengthLog) }
-                    catch { strengthIssue = "清除失败，请重新打开详情后重试。" }
+            .confirmationDialog("将原课表排到哪一天？", isPresented: $choosingRepeatDay, titleVisibility: .visible) {
+                ForEach(SharedCourseDestination.allCases, id: \.self) { destination in
+                    Button(destination.title) {
+                        do {
+                            try onRepeat?(record, destination)
+                            repeatMessage = destination == .today ? "已设为今日待练" : "已加入明日排期"
+                        } catch {
+                            repeatMessage = "课表未能加入排期，请重试。"
+                        }
+                    }
                 }
-            } message: { Text("清除后，这次训练不再计入相对容量。") }
+            }
             .confirmationDialog("删除这次训练？", isPresented: $confirmingDelete, titleVisibility: .visible) {
                 Button("删除训练", role: .destructive) {
                     deleting = true
@@ -89,17 +122,27 @@ public struct TrainingDetailView: View {
         let result = Result { try TrainingStatistics.review(for: record, calendar: calendar) }
         VStack(alignment: .leading, spacing: 16) {
             if exporting { Text(ReviewText.dateTitle(record.startedAt, calendar: calendar)).font(.title2.bold()) }
+            if record.wodScore != nil || !record.prHighlights.isEmpty {
+                TrainingScoreCard(record: record)
+            }
             switch result {
             case .success(let review):
                 VStack(alignment: .leading, spacing: 7) {
                     Text("\(record.startedAt.formatted(date: .omitted, time: .shortened)) – \(record.conclusion.recordedThrough.formatted(date: .omitted, time: .shortened))")
                         .font(.subheadline.bold()).foregroundStyle(.secondary)
+                    if let venue = record.startSnapshot.boxReference?.boxName {
+                        Text(venue).font(.caption).foregroundStyle(.secondary)
+                    }
                     AdaptiveRow(spacing: 8) {
                         DurationSummaryView(review.duration, showCompleteness: false)
                             .font(.system(size: 40, weight: .bold, design: .rounded))
-                        if !record.pauses.isEmpty {
-                            Text("已扣除主动暂停").font(.caption).foregroundStyle(.secondary)
-                        }
+                        VStack(alignment: .leading, spacing: 3) {
+                            if record.segments.contains(where: { $0.kind == .transition }) {
+                                Text("有效正式运动时长")
+                                Text("阶段过渡喘息时长 · \(ReviewText.duration(record.transitionDuration))")
+                            }
+                            if !record.pauses.isEmpty { Text("已扣除主动暂停") }
+                        }.font(.caption).foregroundStyle(.secondary)
                     }
                     TrainingRecordStatusView(record)
                 }
@@ -113,30 +156,61 @@ public struct TrainingDetailView: View {
                     recordedInterval: record.startedAt...record.conclusion.recordedThrough, rounds: record.rounds,
                     selectionEnabled: !exporting
                 )
+                if record.heartRate.isSharded { ReviewNotice("原始心率曲线暂不可用") }
             case .failure:
                 Text("\(record.startedAt.formatted(date: .omitted, time: .shortened)) – \(record.conclusion.recordedThrough.formatted(date: .omitted, time: .shortened))").font(.headline)
                 TrainingRecordStatusView(record)
                 ReviewNotice("统计暂不可用，原始记录仍保留。未用 0 替代缺失结果。")
             }
+            if !record.heartRate.gaps.isEmpty {
+                ReviewNotice("检测到传感器断档，曲线在断档处留空。均值仅按有效实测样本计算，未填 0。")
+            }
+            let laps = LapSplitAnalyzer.analyze(record: record)
+            if !laps.isEmpty || record.rounds?.isEmpty == false {
+                LapSplitCard(analyses: laps, record: record)
+            }
+            #if os(iOS)
+            if !exporting { WhiteboardPhotosView(ids: record.whiteboardImages) }
+            #endif
             HeartRateLoadCard(snapshot: record.heartRateLoad).id("heart-rate-load")
-            if !exporting, record.localSave == .saved,
-               record.hasStrengthAndSkillSegment {
+            if record.localSave == .saved {
+                completionSummary(record, exporting: exporting)
+            }
+            let unassigned = record.segments.filter { $0.kind == .active && FreeWorkoutBinder.isUnmapped($0.stageID) }
+            if !unassigned.isEmpty {
+                ReviewCard {
+                    Text("未匹配的实测分段").font(.headline)
+                    ForEach(Array(unassigned.enumerated()), id: \.offset) { _, segment in
+                        DurationSummaryView(.available(seconds: segment.totalDuration(excluding: record.pauses),
+                            completeness: record.conclusion.isInterrupted ? .incomplete : .complete), showCompleteness: false)
+                    }
+                }
+            }
+            if !record.segments.filter({ $0.kind == .transition }).isEmpty {
+                ReviewCard {
+                    Text("阶段过渡").font(.headline)
+                    ForEach(Array(record.segments.filter { $0.kind == .transition }.enumerated()), id: \.offset) { _, segment in
+                        DurationSummaryView(.available(seconds: segment.totalDuration(excluding: record.pauses),
+                            completeness: record.conclusion.isInterrupted ? .incomplete : .complete), showCompleteness: false)
+                    }
+                }
+            }
+            if !exporting, let log = record.strengthLog, record.hasStrengthAndSkillSegment {
                 ReviewCard {
                     Text("力量／技巧 · 相对容量").font(.headline)
-                    if let log = record.strengthLog {
-                        StrengthVolumeSummary(log: log, catalog: catalog)
-                        if strengthRepository != nil {
-                            Button("编辑核对") { editingStrength = true }
-                            Button("清除核对", role: .destructive) { clearingStrength = true }
-                        }
-                    } else if strengthRepository != nil {
-                        Button("核对实际完成") { editingStrength = true }
-                    }
-                    if let strengthIssue { ReviewNotice(strengthIssue) }
+                    StrengthVolumeSummary(log: log, catalog: catalog)
                 }.id("strength-volume")
             }
             partReviews(record, review: try? result.get(), exporting: exporting)
             ReviewCard { TrainingHealthStatusView(record.conclusion) }
+            if !exporting, onRepeat != nil, record.localSave == .saved,
+               record.startSnapshot.content.effectiveStages.contains(where: {
+                   !$0.isWarmup && !$0.text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+               }) {
+                Button("用此课表再练一次", systemImage: "arrow.clockwise") { choosingRepeatDay = true }
+                    .buttonStyle(DesignButtonStyle(primary: false))
+                if let repeatMessage { Text(repeatMessage).font(.footnote).foregroundStyle(.secondary) }
+            }
             if !exporting, onDelete != nil {
                 Button("删除训练记录", role: .destructive) { confirmingDelete = true }
                     .disabled(deleting)
@@ -202,9 +276,13 @@ public struct TrainingDetailView: View {
         }
         ForEach(TrainingPart.allCases, id: \.self) { part in
             if !snapshot.content[part].text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
-                let segments = review?.segments.filter { $0.segment.part == part } ?? []
-                let roundCount = record.rounds?.filter { $0.part == part }.count ?? 0
-                let skipped = !record.segments.contains { $0.part == part } && roundCount == 0
+                let segments = review?.segments.filter {
+                    $0.segment.kind == .active && $0.segment.part == part && !FreeWorkoutBinder.isUnmapped($0.segment.stageID)
+                } ?? []
+                let roundCount = record.rounds?.filter { $0.part == part && !FreeWorkoutBinder.isUnmapped($0.stageID) }.count ?? 0
+                let skipped = !record.segments.contains {
+                    $0.kind == .active && $0.part == part && !FreeWorkoutBinder.isUnmapped($0.stageID)
+                } && roundCount == 0
                 let note = ReviewText.notes(record.notes, part: part)
                     .flatMap { $0.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty ? nil : $0 }
                 ReviewCard {
@@ -243,21 +321,7 @@ public struct TrainingDetailView: View {
                     }
                     Divider()
                     VStack(alignment: .leading, spacing: 4) {
-                        HStack(alignment: .center) {
-                            Text("实际完成").font(.caption.bold()).foregroundStyle(.secondary)
-                            Spacer(minLength: 4)
-                            if !exporting {
-                                Button { onNotes(record) } label: {
-                                    Text(note == nil ? "补记" : "编辑")
-                                        .frame(minWidth: 44, minHeight: 44)
-                                        .contentShape(Rectangle())
-                                }
-                                .buttonStyle(.plain)
-                                .foregroundStyle(SlashWODColor.accent.color(for: scheme))
-                                // 保留 44pt 命中区，仅压缩参与排版的上下留白。
-                                .padding(.vertical, -12)
-                            }
-                        }
+                        Text("实际完成").font(.caption.bold()).foregroundStyle(.secondary)
                         Text(note ?? "未补记")
                             .foregroundStyle(note == nil ? .secondary : .primary)
                     }
@@ -267,6 +331,42 @@ public struct TrainingDetailView: View {
                     if let unitNote = snapshot.content[part].weightUnitNote { ReviewNotice(unitNote) }
                     PartAdviceView(recommendations: snapshot.recommendations, part: part, catalog: catalog)
                 }
+            }
+        }
+    }
+
+    private func completionSummary(_ record: TrainingRecord, exporting: Bool) -> some View {
+        ReviewCard {
+            Text("练后复盘").font(.headline)
+            if let rpe = record.completionRPE ?? record.wodScore?.rpe {
+                LabeledContent("体感吃力程度", value: "RPE \(rpe)")
+            }
+            if !record.prHighlights.isEmpty, !exporting, strengthRepository != nil, catalog != nil {
+                Button("查看 PR 高光") { reviewRoute = .highlights(record) }
+            }
+            if !exporting {
+                Button("记录实际完成") {
+                    if strengthRepository != nil, catalog != nil { reviewRoute = .completion(record) }
+                    else { onNotes(record) }
+                }.buttonStyle(DesignButtonStyle())
+                #if os(iOS)
+                if record.isFreeWorkout, strengthRepository != nil, catalog != nil {
+                    Button("补绑课表") { reviewRoute = .binding(record) }
+                        .buttonStyle(DesignButtonStyle(primary: false))
+                }
+                #endif
+            }
+        }
+    }
+
+    private enum ReviewRoute: Identifiable {
+        case completion(TrainingRecord), binding(TrainingRecord), highlights(TrainingRecord)
+
+        var id: String {
+            switch self {
+            case .completion: "completion"
+            case .binding: "binding"
+            case .highlights: "highlights"
             }
         }
     }
