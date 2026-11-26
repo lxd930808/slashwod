@@ -104,10 +104,11 @@ private func source(_ id: String, _ text: String, occurrence: String? = nil,
     func exactlyThreeSectionsNoWarmupField() throws {
         let r = try CaptureRig(); defer { r.cleanup() }; try r.begin()
         #expect(TrainingPart.allCases == [.strengthAndSkill, .wod, .conditioning])
-        #expect(Mirror(reflecting: r.flow.draft!.content).children.compactMap(\.label) == ["strengthAndSkill", "wod", "conditioning"])
+        #expect(r.flow.draft?.content.effectiveStages.isEmpty == true)
         try r.flow.edit(.wod, text: "双摇")
         let plan = try r.flow.confirm()
         #expect(plan.content.strengthAndSkill.text.isEmpty && plan.content.conditioning.text.isEmpty)
+        #expect(plan.content.effectiveStages.map(\.partRole) == [.wod])
     }
     @Test("缺单位：确认时冻结默认 kg 并传到正式课表、T06 报文与训练快照")
     func missingUnitSurvivesConfirmationSyncAndSnapshot() throws {
