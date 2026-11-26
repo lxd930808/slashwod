@@ -40,10 +40,8 @@ extension TrainingStatistics {
                 wodTypeCounts[type, default: 0] += 1
             }
             includesInterruptions = includesInterruptions || record.conclusion.isInterrupted
-            for segment in record.segments {
-                seconds += segment.totalDuration(excluding: record.pauses)
-                guard seconds.isFinite else { throw StatisticsError.numericOverflow }
-            }
+            seconds += record.activeWorkoutDuration
+            guard seconds.isFinite else { throw StatisticsError.numericOverflow }
             let summary = try activeEnergy(for: record)
             if case .available(let estimate) = summary, let value = estimate.kilocalories {
                 energy = try add(energy, value)

@@ -115,6 +115,12 @@ public struct HeartRateLoad: Codable, Equatable, Sendable {
     public static func reliablePeak(_ records: [TrainingRecord]) -> Double? {
         var peak: Double?
         for record in records {
+            if record.heartRate.isSharded {
+                if let sustainedPeak = record.heartRate.shardedSustainedPeak {
+                    peak = max(peak ?? 0, sustainedPeak)
+                }
+                continue
+            }
             let intervals = observedIntervals(record)
             for start in intervals.indices {
                 var duration = 0.0

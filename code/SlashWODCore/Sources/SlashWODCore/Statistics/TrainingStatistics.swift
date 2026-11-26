@@ -12,6 +12,11 @@ public enum TrainingStatistics {
             guard lower < upper else { return nil }
             return HeartRateGap(interval: try RecordedInterval(start: lower, end: upper))
         }
+        if record.heartRate.isSharded, let summary = record.heartRate.shardedSummary {
+            return HeartRateReview(summary: summary, runs: [], gaps: gaps, pauses: record.pauses,
+                segments: record.segments, completeness: record.heartRate.shardedCompleteness ?? .incomplete,
+                includesInterruption: record.conclusion.isInterrupted)
+        }
         let holes = gaps.map(\.interval) + record.pauses.map(\.interval)
         var incomplete = record.conclusion.isInterrupted || !gaps.isEmpty
         var unique: [Date: HeartRateSample] = [:]

@@ -10,6 +10,9 @@ public struct AbilityCandidateForm: View {
     let enteredOn: CalendarDay
     let initial: AbilityRecord?
     let prefill: AbilityFormPrefill?
+    let initialSkill: SkillPerformance?
+    let requireSkillTier: Bool
+    let submitTitle: String
     let chooseMovement: (() -> Void)?
     let add: (AbilityPerformance, CalendarDay?) throws -> Void
     @State private var amount = ""
@@ -18,6 +21,7 @@ public struct AbilityCandidateForm: View {
     @State private var distanceUnit: DistanceUnit?
     @State private var seconds = ""
     @State private var mastery = SkillMastery.unknown
+    @State private var skillTier: SkillMasteryTier?
     @State private var includeLevel = false
     @State private var oneRepMax = false
     @State private var machineCalories = false
@@ -26,9 +30,13 @@ public struct AbilityCandidateForm: View {
     @State private var performedDate = Date()
     @State private var failure: String?
     @State private var loadedInitial = false
-    public init(movement: CatalogMovement, enteredOn: CalendarDay, initial: AbilityRecord? = nil, prefill: AbilityFormPrefill? = nil, chooseMovement: (() -> Void)? = nil,
+    public init(movement: CatalogMovement, enteredOn: CalendarDay, initial: AbilityRecord? = nil,
+                prefill: AbilityFormPrefill? = nil, initialSkill: SkillPerformance? = nil,
+                requireSkillTier: Bool = false, submitTitle: String = "加入核对", chooseMovement: (() -> Void)? = nil,
                 add: @escaping (AbilityPerformance, CalendarDay?) throws -> Void) {
-        self.movement = movement; self.enteredOn = enteredOn; self.initial = initial; self.prefill = prefill; self.chooseMovement = chooseMovement; self.add = add
+        self.movement = movement; self.enteredOn = enteredOn; self.initial = initial
+        self.prefill = prefill; self.initialSkill = initialSkill; self.requireSkillTier = requireSkillTier
+        self.submitTitle = submitTitle; self.chooseMovement = chooseMovement; self.add = add
     }
     public var body: some View {
         NavigationStack {
@@ -51,6 +59,11 @@ public struct AbilityCandidateForm: View {
                         if Int(repetitions.trimmingCharacters(in: .whitespacesAndNewlines)) == 1 {
                             Toggle("单次最大", isOn: $oneRepMax)
                         }
+                    case .skill(preset: .continuousRepetitions):
+                        if !requireSkillTier && skillTier == nil {
+                            Text("原掌握情况 · \(ReviewText.mastery(mastery))").font(.caption).foregroundStyle(.secondary)
+                        }
+                        SkillTierEditorView(tier: $skillTier, repetitions: $repetitions)
                     case .skill(let preset):
                         Picker("掌握情况", selection: $mastery) {
                             ForEach(SkillMastery.allCases, id: \.self) { Text(ReviewText.mastery($0)).tag($0) }
@@ -60,9 +73,9 @@ public struct AbilityCandidateForm: View {
                             if includeLevel { skillFields(preset) }
                         }
                     case .aerobic(let machine):
-                        if machine != nil { Toggle("记录器械 cal 目标", isOn: $machineCalories) }
-                        TextField(machineCalories ? "器械 cal（不是活动热量）" : "距离", text: $amount).textFieldStyle(.roundedBorder)
-                        if !machineCalories { distancePicker }
+                        if machine != nil && machine != .other { Toggle("记录器械 cal 目标", isOn: $machineCalories) }
+                        TextField(recordsCalories ? "器械 cal（不是活动热量）" : "距离", text: $amount).textFieldStyle(.roundedBorder)
+                        if !recordsCalories { distancePicker }
                         TextField("完成用时（秒）", text: $seconds).textFieldStyle(.roundedBorder)
                         if machine != nil { TextField("器械型号备注（可留空）", text: $machineModel).textFieldStyle(.roundedBorder) }
                     }
@@ -71,9 +84,9 @@ public struct AbilityCandidateForm: View {
                     Text("录入日期：\(ReviewText.day(enteredOn))").font(.caption)
                 }
                 if let failure { ReviewNotice(failure) }
-                Button("加入核对") { submit() }.buttonStyle(AccessibleButtonStyle(bordered: true)).frame(minHeight: 44)
-                    .disabled(missingWeightUnit)
-                    .accessibilityHint("核对确认后才会写入能力档案")
+                Button(submitTitle) { submit() }.buttonStyle(AccessibleButtonStyle(bordered: true)).frame(minHeight: 44)
+                    .disabled(missingWeightUnit || (requireSkillTier && movement.capability == .skill(preset: .continuousRepetitions)
+                        && skillTier == nil))
             }.navigationTitle("填写能力指标")
                 .toolbar { ToolbarItem(placement: .cancellationAction) { Button("取消") { dismiss() } } }
         }
@@ -86,9 +99,17 @@ public struct AbilityCandidateForm: View {
         if case .strength = movement.capability { return weightUnit == nil }
         return false
     }
+    private var recordsCalories: Bool {
+        guard case .aerobic(let machine) = movement.capability else { return false }
+        return machine == .other || (machine != nil && machineCalories)
+    }
     private func loadInitial() {
         guard let initial else {
-            if let prefill {
+            if let initialSkill {
+                mastery = initialSkill.mastery
+                skillTier = initialSkill.tier
+                repetitions = initialSkill.maxUnbroken.map { String($0.value) } ?? ""
+            } else if let prefill {
                 amount = prefill.amount.map(ReviewText.decimal) ?? ""
                 repetitions = prefill.repetitions.map(String.init) ?? (prefill.oneRepMax == true ? "1" : "")
                 weightUnit = prefill.weightUnit; distanceUnit = prefill.distanceUnit
@@ -113,7 +134,7 @@ public struct AbilityCandidateForm: View {
         case .strength(.oneRepMax(let weight)):
             amount = ReviewText.decimal(weight.value); weightUnit = weight.unit; repetitions = "1"; oneRepMax = true
         case .skill(let value):
-            mastery = value.mastery; includeLevel = value.level != nil
+            mastery = value.mastery; skillTier = value.tier; includeLevel = value.level != nil
             if let level = value.level {
                 switch level {
                 case .continuousRepetitions(let count): repetitions = String(count.value)
@@ -145,22 +166,11 @@ public struct AbilityCandidateForm: View {
             TextField("\(ReviewText.duration(duration.value)) 内次数", text: $repetitions).textFieldStyle(.roundedBorder)
         }
     }
-    private func decimal(_ text: String) throws -> Decimal {
-        guard let value = Decimal(string: text.trimmingCharacters(in: .whitespacesAndNewlines), locale: Locale(identifier: "en_US_POSIX")),
-              // Decimal(string:) 可接受带尾部垃圾的前缀；输入须为完整十进制字符串。
-              text.trimmingCharacters(in: .whitespacesAndNewlines).range(of: #"^\d+(\.\d+)?$"#, options: .regularExpression) != nil else {
-            throw ContractError.invalidValue("number")
-        }
-        return value
-    }
-    private func count() throws -> RepetitionCount {
-        guard let number = Int(repetitions.trimmingCharacters(in: .whitespacesAndNewlines)) else { throw ContractError.invalidValue("repetitions") }
-        return try RepetitionCount(number)
-    }
-    private func time() throws -> PositiveDuration { try PositiveDuration(NSDecimalNumber(decimal: decimal(seconds)).doubleValue) }
+    private func count() throws -> RepetitionCount { try ReviewText.inputRepetitions(repetitions) }
+    private func time() throws -> PositiveDuration { try ReviewText.inputSeconds(seconds) }
     private func distance() throws -> Distance {
         guard let distanceUnit else { throw ContractError.invalidValue("distance unit") }
-        return try Distance(value: decimal(amount), unit: distanceUnit)
+        return try Distance(value: ReviewText.inputDecimal(amount), unit: distanceUnit)
     }
     private func submit() {
         do {
@@ -168,10 +178,14 @@ public struct AbilityCandidateForm: View {
             switch movement.capability {
             case .strength:
                 guard let weightUnit else { throw ContractError.invalidValue("weight unit") }
-                let weight = try Weight(value: decimal(amount), unit: weightUnit)
+                let weight = try Weight(value: ReviewText.inputDecimal(amount), unit: weightUnit)
                 let repetitions = try count()
                 guard !oneRepMax || repetitions.value == 1 else { throw ContractError.invalidValue("one rep max") }
                 performance = .strength(oneRepMax ? .oneRepMax(weight: weight) : .repetitions(weight: weight, count: repetitions))
+            case .skill(preset: .continuousRepetitions):
+                if requireSkillTier, skillTier == nil { throw ContractError.invalidValue("choose skill tier") }
+                let level = try ReviewText.optionalInputRepetitions(repetitions).map(SkillLevel.continuousRepetitions)
+                performance = .skill(SkillPerformance(mastery: skillTier?.legacyMastery ?? mastery, level: level, tier: skillTier))
             case .skill(let preset):
                 let level: SkillLevel?
                 if includeLevel, let preset {
@@ -182,11 +196,16 @@ public struct AbilityCandidateForm: View {
                     case .repetitionsInTime(let duration): level = try .repetitionsInTime(count: count(), seconds: duration)
                     }
                 } else { level = nil }
-                performance = .skill(SkillPerformance(mastery: mastery, level: level))
-            case .aerobic(let machine):
+                var tier: SkillMasteryTier?
+                if let initial, initial.movement.id == movement.id,
+                   case .skill(let original) = initial.performance, original.mastery == mastery {
+                    tier = original.tier
+                }
+                performance = .skill(SkillPerformance(mastery: mastery, level: level, tier: tier))
+            case .aerobic:
                 let model = machineModel.isEmpty ? nil : machineModel
-                if machineCalories, machine != nil {
-                    performance = try .aerobic(.machineCalories(MachineCalories(value: decimal(amount)), elapsed: time(), machineModel: model))
+                if recordsCalories {
+                    performance = try .aerobic(.machineCalories(MachineCalories(value: ReviewText.inputDecimal(amount)), elapsed: time(), machineModel: model))
                 } else { performance = try .aerobic(.distance(distance(), elapsed: time(), machineModel: model)) }
             }
             var day: CalendarDay?
@@ -194,9 +213,11 @@ public struct AbilityCandidateForm: View {
                 let components = Calendar(identifier: .gregorian).dateComponents([.year, .month, .day], from: performedDate)
                 day = try CalendarDay(year: components.year!, month: components.month!, day: components.day!)
             }
-            try add(performance, day)
-            dismiss()
-        } catch { failure = "请核对必填数值、单位与次数；缺单位不能确认，单次最大只能填写 1 次。" }
+            do {
+                try add(performance, day)
+                dismiss()
+            } catch { failure = "能力未能登记，请核对当前档案后重试。" }
+        } catch { failure = "请核对数值、单位与次数，单次最大只能填写 1 次。" }
     }
 }
 
