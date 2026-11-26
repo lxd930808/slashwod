@@ -1,0 +1,66 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<title>Watch 右页 · 多段课表与调降建议</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<style>
+body{margin:0;font-family:-apple-system,"SF Pro Rounded","SF Pro Text","PingFang SC",system-ui,sans-serif;background:#0B0B0D;color:#F5F3EF;-webkit-font-smoothing:antialiased}
+a{color:inherit;text-decoration:none}
+*{box-sizing:border-box}
+</style>
+</helmet>
+<div style="width: 410px; height: 520px; background: #0B0B0D; color: #F5F3EF; border-radius: 44px; border: 2px solid #26262B; padding: 20px 18px; display: flex; flex-direction: column; gap: 11px; overflow-y: auto;">
+
+  <div style="display: flex; align-items: center; justify-content: space-between;">
+    <span style="font-size: 13px; font-weight: 700; color: #A8A49C;">课表浏览（不切阶段）</span>
+    <div style="display: flex; align-items: center; gap: 6px;">
+      <a href="WatchLiveControl.dc.html" aria-label="滑到左页控制" style="width: 8px; height: 8px; border-radius: 4px; background: #3A3A40;"></a>
+      <a href="WatchLiveFocus.dc.html" aria-label="滑到中页专注屏" style="width: 8px; height: 8px; border-radius: 4px; background: #3A3A40;"></a>
+      <span style="width: 8px; height: 8px; border-radius: 4px; background: #FF6A3D;"></span>
+    </div>
+  </div>
+
+  <div style="background: #17171A; border: 1.5px solid #FF6A3D; border-radius: 20px; padding: 13px 14px; display: flex; flex-direction: column; gap: 7px;">
+    <div style="display: flex; align-items: center; justify-content: space-between;">
+      <span style="font-size: 14px; font-weight: 800; color: #FF6A3D;">进行中 · Part B WOD</span>
+      <span style="font-size: 12px; font-weight: 700; color: #F5F3EF; font-variant-numeric: tabular-nums;">剩余 04:22</span>
+    </div>
+    <div style="font-size: 15px; font-weight: 700; line-height: 1.45;">
+      12 Cal Row<br>
+      10 Toes-to-Bar<br>
+      8 Thrusters (Rx 43 / Sc 30 kg)
+    </div>
+    <div style="border-top: 1px solid #2A2A30; padding-top: 7px; font-size: 13px; line-height: 1.45; color: #F5B93F;">
+      <strong>今日调降：</strong>每轮稳在 2:05，TTB 拆 6+4，火箭推用 35kg 不断组。
+    </div>
+  </div>
+
+  <div style="background: #17171A; border-radius: 18px; padding: 12px 14px; display: flex; flex-direction: column; gap: 5px;">
+    <div style="display: flex; align-items: center; justify-content: space-between;">
+      <span style="font-size: 13px; font-weight: 700; color: #A8A49C;">下一段 · Part C 核心素质</span>
+      <span style="font-size: 11px; color: #A8A49C;">3 Sets</span>
+    </div>
+    <div style="font-size: 13px; color: #F5F3EF; line-height: 1.4;">
+      15 GHD Sit-ups + 45s Sorenson Hold（组间休 60s）
+    </div>
+  </div>
+
+  <div style="background: #131316; border-radius: 16px; padding: 10px 14px; display: flex; align-items: center; justify-content: space-between; margin-top: auto;">
+    <span style="font-size: 12px; color: #8FD7AE; font-weight: 700;">已完成 · Part A 举重</span>
+    <span style="font-size: 12px; color: #A8A49C; font-variant-numeric: tabular-nums;">纯训练 12:04 · 过渡 03:18</span>
+  </div>
+
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":410,"height":520}}'>
+class Component extends DCLogic {
+  renderVals() { return {}; }
+}
+</script>
+</body>
+</html>

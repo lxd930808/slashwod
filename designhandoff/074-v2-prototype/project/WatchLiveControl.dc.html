@@ -1,0 +1,87 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<title>Watch 左页 · 控制与完赛拍表</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<style>
+body{margin:0;font-family:-apple-system,"SF Pro Rounded","SF Pro Text","PingFang SC",system-ui,sans-serif;background:#0B0B0D;color:#F5F3EF;-webkit-font-smoothing:antialiased}
+a{color:inherit;text-decoration:none}
+button{font:inherit;cursor:pointer;border:none;background:none;padding:0}
+*{box-sizing:border-box}
+</style>
+</helmet>
+<div style="width: 410px; height: 520px; background: #0B0B0D; color: #F5F3EF; border-radius: 44px; border: 2px solid #26262B; padding: 20px 18px; display: flex; flex-direction: column; gap: 12px;">
+
+  <div style="display: flex; align-items: center; justify-content: space-between;">
+    <span style="font-size: 13px; font-weight: 700; color: #A8A49C;">控制 · Part B WOD</span>
+    <div style="display: flex; align-items: center; gap: 6px;">
+      <span style="width: 8px; height: 8px; border-radius: 4px; background: #FF6A3D;"></span>
+      <a href="WatchLiveFocus.dc.html" aria-label="滑到中页专注屏" style="width: 8px; height: 8px; border-radius: 4px; background: #3A3A40;"></a>
+      <a href="WatchLiveCourse.dc.html" aria-label="滑到右页课表" style="width: 8px; height: 8px; border-radius: 4px; background: #3A3A40;"></a>
+    </div>
+  </div>
+
+  <div style="display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px;">
+    <button type="button" onClick="{{ togglePause }}" style="min-height: 86px; border-radius: 22px; background: #2D2615; color: #F5B93F; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 5px;">
+      <svg aria-hidden="true" width="22" height="22" viewBox="0 0 24 24" fill="currentColor"><rect x="6" y="4" width="4" height="16" rx="1"/><rect x="14" y="4" width="4" height="16" rx="1"/></svg>
+      <span style="font-size: 15px; font-weight: 800;">{{ pauseLabel }}</span>
+    </button>
+
+    <a href="UnifiedCompletionSheet.dc.html" style="min-height: 86px; border-radius: 22px; background: #1B2B21; color: #8FD7AE; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 5px;">
+      <svg aria-hidden="true" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M4 15s1-1 4-1 5 2 8 2 4-1 4-1V3s-1 1-4 1-5-2-8-2-4 1-4 1z"/><line x1="4" y1="22" x2="4" y2="15"/></svg>
+      <span style="font-size: 15px; font-weight: 800;">WOD 完赛拍表</span>
+      <span style="font-size: 10px; color: #A8A49C;">锁定纯成绩 · 转入过渡</span>
+    </a>
+
+    <button type="button" style="min-height: 82px; border-radius: 22px; background: #FF6A3D; color: #0B0B0D; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px;">
+      <svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14M13 5l7 7-7 7"/></svg>
+      <span style="font-size: 14px; font-weight: 800;">切到 Part C</span>
+      <span style="font-size: 10px; font-weight: 700;">支持 Action 键</span>
+    </button>
+
+    <a href="UnifiedCompletionSheet.dc.html" style="min-height: 82px; border-radius: 22px; background: #2B1717; color: #FF7B72; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 5px;">
+      <svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="currentColor"><rect x="6" y="6" width="12" height="12" rx="2"/></svg>
+      <span style="font-size: 15px; font-weight: 800;">结束训练</span>
+    </a>
+  </div>
+
+  <div style="background: #17171A; border-radius: 20px; padding: 11px 13px; display: flex; flex-direction: column; gap: 8px; margin-top: auto;">
+    <div style="display: flex; align-items: center; justify-content: space-between;">
+      <span style="font-size: 12px; font-weight: 700; color: #A8A49C;">组间休息震动倒计时</span>
+      <span style="font-size: 12px; font-weight: 800; color: #FF6A3D; font-variant-numeric: tabular-nums;">{{ restStatus }}</span>
+    </div>
+    <div style="display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px;">
+      <button type="button" onClick="{{ set60 }}" style="min-height: 52px; border-radius: 14px; background: #26262B; color: #F5F3EF; font-size: 14px; font-weight: 800; font-variant-numeric: tabular-nums;">60s</button>
+      <button type="button" onClick="{{ set90 }}" style="min-height: 52px; border-radius: 14px; background: #FF6A3D; color: #0B0B0D; font-size: 14px; font-weight: 800; font-variant-numeric: tabular-nums;">90s</button>
+      <button type="button" onClick="{{ set120 }}" style="min-height: 52px; border-radius: 14px; background: #26262B; color: #F5F3EF; font-size: 14px; font-weight: 800; font-variant-numeric: tabular-nums;">120s</button>
+    </div>
+  </div>
+
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":410,"height":520}}'>
+class Component extends DCLogic {
+  constructor(p) {
+    super(p);
+    this.state = { paused: false, rest: '01:18 倒数中' };
+  }
+  renderVals() {
+    const p = !!this.state.paused;
+    return {
+      pauseLabel: p ? '继续训练' : '主动暂停',
+      restStatus: this.state.rest || '01:18 倒数中',
+      togglePause: () => this.setState({ paused: !p }),
+      set60: () => this.setState({ rest: '01:00 震动提醒' }),
+      set90: () => this.setState({ rest: '01:30 震动提醒' }),
+      set120: () => this.setState({ rest: '02:00 震动提醒' })
+    };
+  }
+}
+</script>
+</body>
+</html>

@@ -1,0 +1,182 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<title>今日空状态 · 四入口与一键 AI 授权</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<style>
+body{margin:0;font-family:-apple-system,"SF Pro Text","PingFang SC",system-ui,sans-serif;background:#F4F2EE;color:#16150F;-webkit-font-smoothing:antialiased}
+a{color:inherit;text-decoration:none}
+button{font:inherit;cursor:pointer;border:none;background:none;padding:0}
+*{box-sizing:border-box}
+</style>
+</helmet>
+<div style="width: 393px; height: 1020px; background: #F4F2EE; color: #16150F; position: relative; overflow: hidden; display: flex; flex-direction: column;">
+  <div style="flex: 1; overflow-y: auto; padding: 44px 18px 96px 18px; display: flex; flex-direction: column; gap: 14px;">
+
+    <div style="display: flex; align-items: center; justify-content: space-between; gap: 8px;">
+      <div style="display: flex; flex-direction: column; gap: 3px;">
+        <span style="font-size: 12px; font-weight: 600; color: #5B5850;">11月25日 周三 · 尚未排定今日课表</span>
+        <h1 style="margin: 0; font-size: 30px; font-weight: 800; letter-spacing: -0.5px;">今日训练</h1>
+      </div>
+      <button type="button" onClick="{{ toggleConsent }}" style="min-height: 44px; padding: 0 12px; border-radius: 13px; background: #FFFFFF; color: #C2431C; font-size: 12px; font-weight: 700; box-shadow: 0 1px 2px rgba(22,21,15,0.06);">
+        {{ consentBtnLabel }}
+      </button>
+    </div>
+
+    <div style="background: #FFFFFF; border-radius: 20px; padding: 14px 16px; display: flex; align-items: center; justify-content: space-between; gap: 10px; box-shadow: 0 1px 3px rgba(22,21,15,0.05);">
+      <div style="display: flex; flex-direction: column; gap: 3px;">
+        <div style="display: flex; align-items: center; gap: 6px;">
+          <span style="width: 8px; height: 8px; border-radius: 4px; background: #1F6B39;"></span>
+          <span style="font-size: 14px; font-weight: 700; color: #1F6B39;">准备状态：身体恢复良好</span>
+        </div>
+        <span style="font-size: 12px; color: #5B5850; font-variant-numeric: tabular-nums;">睡眠 7h42m · 静息心率 52 bpm · 适合正常冲击强度</span>
+      </div>
+      <a href="WidgetsAndSync.dc.html" style="min-height: 44px; padding: 0 10px; display: inline-flex; align-items: center; font-size: 12px; font-weight: 700; color: #5B5850;">
+        详情 ›
+      </a>
+    </div>
+
+    <div style="background: #FFFFFF; border-radius: 24px; padding: 20px 16px; display: flex; flex-direction: column; gap: 14px; box-shadow: 0 1px 3px rgba(22,21,15,0.05);">
+      <div style="display: flex; flex-direction: column; gap: 4px;">
+        <span style="font-size: 18px; font-weight: 800; color: #16150F;">今天怎么练？</span>
+        <span style="font-size: 13px; line-height: 1.5; color: #5B5850;">拍白板秒识别赛制与重量建议，来不及录课表也能直接抬腕开练，练完再补绑。</span>
+      </div>
+
+      <div style="display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px;">
+        <a href="CaptureMultimodal.dc.html" style="min-height: 118px; border-radius: 18px; background: #FCEAE3; padding: 14px; display: flex; flex-direction: column; justify-content: space-between; gap: 8px;">
+          <div style="width: 36px; height: 36px; border-radius: 11px; background: #C2431C; color: #FFFFFF; display: flex; align-items: center; justify-content: center;">
+            <svg aria-hidden="true" width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><path d="M23 19a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4l2-3h6l2 3h4a2 2 0 0 1 2 2z"/><circle cx="12" cy="13" r="4"/></svg>
+          </div>
+          <div style="display: flex; flex-direction: column; gap: 2px;">
+            <span style="font-size: 15px; font-weight: 800; color: #16150F;">拍白板原图直解</span>
+            <span style="font-size: 11px; font-weight: 600; color: #5B5850;">连笔手写与男女重量秒懂</span>
+          </div>
+        </a>
+
+        <a href="CaptureMultimodal.dc.html" style="min-height: 118px; border-radius: 18px; background: #F4F2EE; padding: 14px; display: flex; flex-direction: column; justify-content: space-between; gap: 8px;">
+          <div style="width: 36px; height: 36px; border-radius: 11px; background: #16150F; color: #FFFFFF; display: flex; align-items: center; justify-content: center;">
+            <svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="13" height="13" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>
+          </div>
+          <div style="display: flex; flex-direction: column; gap: 2px;">
+            <span style="font-size: 15px; font-weight: 800; color: #16150F;">粘微信群课表</span>
+            <span style="font-size: 11px; font-weight: 600; color: #5B5850;">自动读取剪贴板整段排期</span>
+          </div>
+        </a>
+
+        <a href="BoxChannelAndShare.dc.html" style="min-height: 118px; border-radius: 18px; background: #F4F2EE; padding: 14px; display: flex; flex-direction: column; justify-content: space-between; gap: 8px;">
+          <div style="width: 36px; height: 36px; border-radius: 11px; background: #1F6B39; color: #FFFFFF; display: flex; align-items: center; justify-content: center;">
+            <svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M23 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></svg>
+          </div>
+          <div style="display: flex; flex-direction: column; gap: 2px;">
+            <span style="font-size: 15px; font-weight: 800; color: #16150F;">同馆频道 / 口令</span>
+            <span style="font-size: 11px; font-weight: 600; color: #5B5850;">输 6 位码同步搭子课表</span>
+          </div>
+        </a>
+
+        <a href="BenchmarkAndQueue.dc.html" style="min-height: 118px; border-radius: 18px; background: #F4F2EE; padding: 14px; display: flex; flex-direction: column; justify-content: space-between; gap: 8px;">
+          <div style="width: 36px; height: 36px; border-radius: 11px; background: #7A5410; color: #FFFFFF; display: flex; align-items: center; justify-content: center;">
+            <svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"/></svg>
+          </div>
+          <div style="display: flex; flex-direction: column; gap: 2px;">
+            <span style="font-size: 15px; font-weight: 800; color: #16150F;">经典 Benchmark</span>
+            <span style="font-size: 11px; font-weight: 600; color: #5B5850;">Fran / Murph 对比历史 PR</span>
+          </div>
+        </a>
+      </div>
+
+      <div style="border-top: 1px solid #EFECE6; padding-top: 12px; display: grid; grid-template-columns: 1.25fr 1fr; gap: 8px;">
+        <a href="WatchFreeAndStart.dc.html" style="min-height: 50px; border-radius: 15px; background: #C2431C; color: #FFFFFF; font-size: 14px; font-weight: 800; display: flex; align-items: center; justify-content: center; gap: 6px;">
+          <svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="currentColor"><polygon points="6 4 20 12 6 20 6 4"/></svg>
+          <span>无课表直接开练</span>
+        </a>
+        <a href="PhoneSoloAndBLE.dc.html" style="min-height: 50px; border-radius: 15px; background: #16150F; color: #FFFFFF; font-size: 13px; font-weight: 700; display: flex; align-items: center; justify-content: center;">
+          纯手机计时 (BLE)
+        </a>
+      </div>
+    </div>
+
+    <div style="background: #FFFFFF; border-radius: 18px; padding: 13px 16px; display: flex; align-items: center; justify-content: space-between; gap: 10px;">
+      <div style="display: flex; flex-direction: column; gap: 2px;">
+        <span style="font-size: 13px; font-weight: 700; color: #16150F;">已关注「Reebok CF 静安」频道</span>
+        <span style="font-size: 12px; color: #5B5850;">今日早班课表发布后将自动置顶提醒</span>
+      </div>
+      <a href="BoxSearchAndClassSwitch.dc.html" style="min-height: 44px; padding: 0 12px; border-radius: 11px; background: #F4F2EE; color: #16150F; font-size: 12px; font-weight: 700; display: inline-flex; align-items: center;">
+        切换场馆
+      </a>
+    </div>
+
+  </div>
+
+  <sc-if value="{{ showConsent }}" hint-placeholder-val="{{ true }}">
+    <div style="position: absolute; inset: 0; background: rgba(22,21,15,0.46); display: flex; flex-direction: column; justify-content: flex-end; padding: 12px;">
+      <div style="background: #FFFFFF; border-radius: 28px; padding: 22px 20px 20px 20px; display: flex; flex-direction: column; gap: 14px; box-shadow: 0 16px 40px rgba(22,21,15,0.28);">
+        <div style="display: flex; align-items: center; justify-content: space-between;">
+          <span style="padding: 4px 10px; border-radius: 99px; background: #FCEAE3; color: #C2431C; font-size: 11px; font-weight: 800;">首次启用引导 · 合并极简授权</span>
+          <button type="button" onClick="{{ closeConsent }}" aria-label="关闭引导弹窗" style="width: 44px; height: 44px; border-radius: 22px; background: #F4F2EE; color: #5B5850; display: flex; align-items: center; justify-content: center;">
+            <svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M18 6 6 18M6 6l12 12"/></svg>
+          </button>
+        </div>
+
+        <div style="display: flex; flex-direction: column; gap: 5px;">
+          <h2 style="margin: 0; font-size: 21px; font-weight: 800; color: #16150F;">一键开启智能训练助手</h2>
+          <p style="margin: 0; font-size: 13px; line-height: 1.5; color: #5B5850;">不再分拆繁琐开关。开启后即可直连阿里云百炼视觉大模型识读白板，并结合个人能力与睡眠状态生成配重拆组建议。</p>
+        </div>
+
+        <div style="background: #F7F5F0; border-radius: 16px; padding: 12px 14px; display: flex; flex-direction: column; gap: 8px; font-size: 12px; color: #16150F;">
+          <div style="display: flex; align-items: center; gap: 8px;">
+            <span style="width: 7px; height: 7px; border-radius: 4px; background: #C2431C;"></span>
+            <span><strong>上传范围透明：</strong>白板图片、课表文本及你录入的动作 1RM / 准备状态摘要</span>
+          </div>
+          <div style="display: flex; align-items: center; gap: 8px;">
+            <span style="width: 7px; height: 7px; border-radius: 4px; background: #1F6B39;"></span>
+            <span><strong>离线自动兜底：</strong>地下室无网或关闭图片上传时，自动降级为本机离线 OCR</span>
+          </div>
+        </div>
+
+        <button type="button" onClick="{{ togglePhotoScope }}" style="min-height: 46px; padding: 0 14px; border-radius: 14px; background: #F4F2EE; display: flex; align-items: center; justify-content: space-between; width: 100%;">
+          <span style="font-size: 13px; font-weight: 700; color: #16150F;">允许上传白板原图做多模态直解</span>
+          <span style="padding: 4px 10px; border-radius: 99px; background: {{ photoBadgeBg }}; color: {{ photoBadgeFg }}; font-size: 11px; font-weight: 800;">{{ photoBadgeText }}</span>
+        </button>
+
+        <div style="display: grid; grid-template-columns: 1.4fr 1fr; gap: 8px;">
+          <button type="button" onClick="{{ closeConsent }}" style="min-height: 50px; border-radius: 15px; background: #C2431C; color: #FFFFFF; font-size: 15px; font-weight: 800;">
+            同意并开启
+          </button>
+          <button type="button" onClick="{{ closeConsent }}" style="min-height: 50px; border-radius: 15px; background: #F4F2EE; color: #5B5850; font-size: 13px; font-weight: 700;">
+            仅用本机离线版
+          </button>
+        </div>
+      </div>
+    </div>
+  </sc-if>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"consentOpenDefault":{"editor":"boolean","default":true},"$preview":{"width":393,"height":1020}}'>
+class Component extends DCLogic {
+  constructor(p) {
+    super(p);
+    this.state = { open: undefined, allowPhoto: true };
+  }
+  renderVals() {
+    const showConsent = this.state.open ?? (this.props.consentOpenDefault ?? true);
+    const allowPhoto = this.state.allowPhoto ?? true;
+    return {
+      showConsent: showConsent,
+      consentBtnLabel: showConsent ? '收起授权弹窗' : '预览首次 AI 授权',
+      photoBadgeBg: allowPhoto ? '#E4F0E7' : '#EFECE6',
+      photoBadgeFg: allowPhoto ? '#1F6B39' : '#5B5850',
+      photoBadgeText: allowPhoto ? '已开启推荐' : '仅传脱敏文字',
+      toggleConsent: () => this.setState({ open: !showConsent }),
+      closeConsent: () => this.setState({ open: false }),
+      togglePhotoScope: () => this.setState({ allowPhoto: !allowPhoto })
+    };
+  }
+}
+</script>
+</body>
+</html>

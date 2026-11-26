@@ -1,0 +1,146 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<title>实拍叠图编辑器 · 透明贴纸反色与显隐</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<style>
+body{margin:0;font-family:-apple-system,"SF Pro Display","SF Pro Text","PingFang SC",system-ui,sans-serif;background:#121214;color:#F5F3EF;-webkit-font-smoothing:antialiased}
+a{color:inherit;text-decoration:none}
+button{font:inherit;cursor:pointer;border:none;background:none;padding:0}
+*{box-sizing:border-box}
+</style>
+</helmet>
+<div style="width: 393px; height: 980px; background: #121214; color: #F5F3EF; position: relative; overflow: hidden; display: flex; flex-direction: column; padding: 38px 18px 24px 18px; gap: 14px;">
+
+  <div style="display: flex; align-items: center; justify-content: space-between;">
+    <a href="SocialPosterAndSticker.dc.html" style="min-height: 44px; display: inline-flex; align-items: center; gap: 5px; font-size: 13px; font-weight: 700; color: #A8A49C;">
+      <svg aria-hidden="true" width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="m15 18-6-6 6-6"/></svg>
+      <span>返回海报样式</span>
+    </a>
+    <span style="font-size: 14px; font-weight: 800; color: #F5F3EF;">实拍照片叠放贴纸</span>
+    <button type="button" onClick="{{ toggleScene }}" style="min-height: 44px; padding: 0 10px; border-radius: 10px; background: #222227; color: #FF6A3D; font-size: 12px; font-weight: 700;">
+      {{ sceneBtn }}
+    </button>
+  </div>
+
+  <div style="height: 490px; border-radius: 26px; background: {{ photoBg }}; border: 1px solid #2E2E34; position: relative; overflow: hidden; padding: 18px; display: flex; flex-direction: column; justify-content: {{ posJustify }};">
+    <svg aria-hidden="true" width="320" height="220" viewBox="0 0 320 220" style="position: absolute; right: -10px; top: 48px; opacity: 0.24;">
+      <rect x="20" y="96" width="280" height="12" rx="6" fill="#8A867E" />
+      <rect x="48" y="42" width="26" height="120" rx="8" fill="#1D5FA7" />
+      <rect x="80" y="56" width="20" height="92" rx="6" fill="#1F7A44" />
+      <rect x="246" y="42" width="26" height="120" rx="8" fill="#1D5FA7" />
+      <rect x="220" y="56" width="20" height="92" rx="6" fill="#1F7A44" />
+    </svg>
+
+    <div style="position: relative; background: {{ stickerCardBg }}; color: {{ stickerFg }}; border-radius: 20px; padding: 15px 16px; display: flex; flex-direction: column; gap: 10px; backdrop-filter: blur(8px); border: 1px solid {{ stickerBorder }}; max-width: 315px;">
+      <div style="display: flex; align-items: center; justify-content: space-between;">
+        <span style="font-size: 11px; font-weight: 900; letter-spacing: 0.8px; color: {{ accentInk }};">SLASHWOD · 11.25</span>
+        <sc-if value="{{ showPr }}" hint-placeholder-val="{{ true }}">
+          <span style="padding: 2px 7px; border-radius: 6px; background: #F5B93F; color: #16150F; font-size: 10px; font-weight: 900;">NEW PR · 前蹲 90kg</span>
+        </sc-if>
+      </div>
+
+      <div style="display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; font-variant-numeric: tabular-nums;">
+        <div style="display: flex; flex-direction: column;">
+          <span style="font-size: 10px; font-weight: 700; opacity: 0.78;">12' AMRAP</span>
+          <span style="font-size: 24px; font-weight: 900; line-height: 1.1;">5+8</span>
+        </div>
+        <div style="display: flex; flex-direction: column;">
+          <span style="font-size: 10px; font-weight: 700; opacity: 0.78;">峰值心率</span>
+          <span style="font-size: 24px; font-weight: 900; line-height: 1.1; color: {{ accentInk }};">184</span>
+        </div>
+        <div style="display: flex; flex-direction: column;">
+          <span style="font-size: 10px; font-weight: 700; opacity: 0.78;">有效消耗</span>
+          <span style="font-size: 24px; font-weight: 900; line-height: 1.1;">386</span>
+        </div>
+      </div>
+
+      <sc-if value="{{ showCurve }}" hint-placeholder-val="{{ true }}">
+        <svg role="img" aria-label="本场心率轨迹曲线" width="280" height="36" viewBox="0 0 280 36" fill="none">
+          <path d="M2 30 L34 24 L68 18 L98 25 L132 11 L168 14 L204 7 L242 9 L278 4" stroke="{{ accentInk }}" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" />
+        </svg>
+      </sc-if>
+
+      <div style="font-size: 11px; font-weight: 700; opacity: 0.85;">
+        12 Cal Row · 10 TTB · 8 Thrusters · Reebok CF 静安
+      </div>
+    </div>
+  </div>
+
+  <div style="background: #1B1B1F; border-radius: 22px; padding: 14px 15px; display: flex; flex-direction: column; gap: 11px;">
+    <div style="display: flex; align-items: center; justify-content: space-between; gap: 8px;">
+      <span style="font-size: 12px; font-weight: 700; color: #A8A49C;">贴纸反色（适配明暗实拍底图）</span>
+      <div style="display: flex; gap: 6px;">
+        <button type="button" onClick="{{ inkGlass }}" style="min-height: 44px; padding: 0 11px; border-radius: 10px; background: #2A2A30; color: #F5F3EF; font-size: 12px; font-weight: 800;">磨砂暗底</button>
+        <button type="button" onClick="{{ inkLight }}" style="min-height: 44px; padding: 0 11px; border-radius: 10px; background: #F4F2EE; color: #16150F; font-size: 12px; font-weight: 800;">纯白亮卡</button>
+      </div>
+    </div>
+
+    <div style="display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px;">
+      <button type="button" onClick="{{ togglePos }}" style="min-height: 44px; border-radius: 11px; background: #26262C; color: #F5F3EF; font-size: 12px; font-weight: 700;">
+        位置：{{ posLabel }}
+      </button>
+      <button type="button" onClick="{{ toggleCurve }}" style="min-height: 44px; border-radius: 11px; background: {{ curveBtnBg }}; color: {{ curveBtnFg }}; font-size: 12px; font-weight: 700;">
+        心率轨迹
+      </button>
+      <button type="button" onClick="{{ togglePr }}" style="min-height: 44px; border-radius: 11px; background: {{ prBtnBg }}; color: {{ prBtnFg }}; font-size: 12px; font-weight: 700;">
+        PR 金标
+      </button>
+    </div>
+
+    <div style="display: grid; grid-template-columns: 1.25fr 1fr; gap: 8px;">
+      <button type="button" style="min-height: 50px; border-radius: 14px; background: #FF6A3D; color: #0B0B0D; font-size: 14px; font-weight: 900;">
+        保存合成照片
+      </button>
+      <button type="button" style="min-height: 50px; border-radius: 14px; background: #2A2A30; color: #F5F3EF; font-size: 12px; font-weight: 800;">
+        仅存透明 PNG 贴纸
+      </button>
+    </div>
+  </div>
+
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":393,"height":980}}'>
+class Component extends DCLogic {
+  constructor(p) {
+    super(p);
+    this.state = { lightScene: false, ink: 'glass', topPos: false, curve: true, pr: true };
+  }
+  renderVals() {
+    const ls = !!this.state.lightScene;
+    const isLightInk = (this.state.ink ?? 'glass') === 'light';
+    const topPos = !!this.state.topPos;
+    const curve = this.state.curve ?? true;
+    const pr = this.state.pr ?? true;
+    return {
+      photoBg: ls ? '#D9D4C9' : '#23201E',
+      sceneBtn: ls ? '切暗调馆内底图' : '测试亮色白墙底图',
+      stickerCardBg: isLightInk ? 'rgba(255,255,255,0.94)' : 'rgba(15,15,18,0.82)',
+      stickerFg: isLightInk ? '#16150F' : '#F5F3EF',
+      stickerBorder: isLightInk ? 'rgba(22,21,15,0.12)' : 'rgba(255,255,255,0.14)',
+      accentInk: isLightInk ? '#C2431C' : '#FF6A3D',
+      posJustify: topPos ? 'flex-start' : 'flex-end',
+      posLabel: topPos ? '顶部' : '底部',
+      showCurve: curve,
+      showPr: pr,
+      curveBtnBg: curve ? '#FF6A3D' : '#26262C',
+      curveBtnFg: curve ? '#0B0B0D' : '#A8A49C',
+      prBtnBg: pr ? '#F5B93F' : '#26262C',
+      prBtnFg: pr ? '#0B0B0D' : '#A8A49C',
+      toggleScene: () => this.setState({ lightScene: !ls }),
+      inkGlass: () => this.setState({ ink: 'glass' }),
+      inkLight: () => this.setState({ ink: 'light' }),
+      togglePos: () => this.setState({ topPos: !topPos }),
+      toggleCurve: () => this.setState({ curve: !curve }),
+      togglePr: () => this.setState({ pr: !pr })
+    };
+  }
+}
+</script>
+</body>
+</html>

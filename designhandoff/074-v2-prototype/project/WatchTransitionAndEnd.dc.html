@@ -1,0 +1,111 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<title>Watch 过渡休息 · 分段锁定与结束确认</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<style>
+body{margin:0;font-family:-apple-system,"SF Pro Rounded","SF Pro Text","PingFang SC",system-ui,sans-serif;background:#0B0B0D;color:#F5F3EF;-webkit-font-smoothing:antialiased}
+a{color:inherit;text-decoration:none}
+button{font:inherit;cursor:pointer;border:none;background:none;padding:0}
+*{box-sizing:border-box}
+</style>
+</helmet>
+<div style="width: 410px; height: 520px; background: #0B0B0D; color: #F5F3EF; border-radius: 44px; border: 2px solid #26262B; padding: 18px; display: flex; flex-direction: column; gap: 10px;">
+
+  <div style="display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px; background: #17171A; padding: 4px; border-radius: 16px;">
+    <button type="button" onClick="{{ showTrans }}" style="min-height: 44px; border-radius: 12px; background: {{ transTabBg }}; color: {{ transTabFg }}; font-size: 12px; font-weight: 800;">
+      阶段过渡休息态
+    </button>
+    <button type="button" onClick="{{ showConfirm }}" style="min-height: 44px; border-radius: 12px; background: {{ confTabBg }}; color: {{ confTabFg }}; font-size: 12px; font-weight: 800;">
+      两步结束防误触
+    </button>
+  </div>
+
+  <sc-if value="{{ isTrans }}" hint-placeholder-val="{{ true }}">
+    <div style="flex: 1; display: flex; flex-direction: column; gap: 10px;">
+      <div style="background: #14241B; border: 1px solid #254733; border-radius: 16px; padding: 9px 13px; display: flex; align-items: center; justify-content: space-between;">
+        <span style="font-size: 12px; font-weight: 800; color: #8FD7AE;">Part B 已完赛锁表：11:24（共 5 轮）</span>
+        <span style="font-size: 11px; font-weight: 700; color: #8FD7AE;">成绩已存</span>
+      </div>
+
+      <div style="background: #17171A; border-radius: 22px; padding: 13px 16px; display: flex; flex-direction: column; gap: 5px;">
+        <div style="display: flex; align-items: center; justify-content: space-between;">
+          <span style="font-size: 12px; font-weight: 800; color: #F5B93F;">阶段间换片与喘息（不混入正式段）</span>
+        </div>
+        <div style="display: flex; align-items: baseline; justify-content: space-between;">
+          <span style="font-size: 48px; font-weight: 800; line-height: 1.02; color: #F5B93F; font-variant-numeric: tabular-nums;">02:18</span>
+          <div style="display: flex; flex-direction: column; align-items: flex-end; gap: 2px;">
+            <span style="font-size: 11px; color: #A8A49C;">心率回落恢复</span>
+            <span style="font-size: 18px; font-weight: 800; color: #8FD7AE; font-variant-numeric: tabular-nums;">178 → 134</span>
+          </div>
+        </div>
+      </div>
+
+      <div style="background: #17171A; border-radius: 16px; padding: 10px 14px; display: flex; flex-direction: column; gap: 2px;">
+        <span style="font-size: 11px; font-weight: 700; color: #A8A49C;">下一阶段预览 · Part C 核心素质</span>
+        <span style="font-size: 13px; font-weight: 700; color: #F5F3EF;">3 Sets: 15 GHD Sit-ups + 45s Hold</span>
+      </div>
+
+      <div style="display: grid; grid-template-columns: 1.45fr 1fr; gap: 8px; margin-top: auto;">
+        <a href="WatchLiveFocus.dc.html" style="min-height: 60px; border-radius: 20px; background: #FF6A3D; color: #0B0B0D; font-size: 17px; font-weight: 900; display: flex; align-items: center; justify-content: center;">
+          开始 Part C
+        </a>
+        <button type="button" onClick="{{ showConfirm }}" style="min-height: 60px; border-radius: 20px; background: #26262B; color: #F5F3EF; font-size: 13px; font-weight: 800;">
+          提前收工
+        </button>
+      </div>
+    </div>
+  </sc-if>
+
+  <sc-if value="{{ isConfirm }}" hint-placeholder-val="{{ false }}">
+    <div style="flex: 1; display: flex; flex-direction: column; justify-content: space-between; gap: 10px;">
+      <div style="background: #17171A; border-radius: 22px; padding: 16px; display: flex; flex-direction: column; gap: 8px;">
+        <span style="font-size: 18px; font-weight: 800; color: #F5F3EF;">确认结束整场训练？</span>
+        <span style="font-size: 13px; line-height: 1.45; color: #A8A49C;">防汗水误触确认：已完成 Part A (12:00) 与 Part B (11:24 · 5轮)，累计有效运动 23:24，消耗 316 kcal。</span>
+        <div style="padding: 8px 11px; border-radius: 12px; background: #14241B; color: #8FD7AE; font-size: 11px; font-weight: 700;">
+          本机检查点已秒级落盘：即使此刻手机不在身边，数据也绝不丢失
+        </div>
+      </div>
+
+      <div style="display: flex; flex-direction: column; gap: 8px;">
+        <a href="UnifiedCompletionSheet.dc.html" style="min-height: 58px; border-radius: 20px; background: #FF6A3D; color: #0B0B0D; font-size: 16px; font-weight: 900; display: flex; align-items: center; justify-content: center;">
+          结束并同步到 iPhone 复盘
+        </a>
+        <button type="button" onClick="{{ showTrans }}" style="min-height: 54px; border-radius: 18px; background: #26262B; color: #F5F3EF; font-size: 14px; font-weight: 800;">
+          点错了 · 返回继续训练
+        </button>
+      </div>
+    </div>
+  </sc-if>
+
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"viewDefault":{"editor":"enum","options":["transition","confirm"],"default":"transition"},"$preview":{"width":410,"height":520}}'>
+class Component extends DCLogic {
+  constructor(p) {
+    super(p);
+    this.state = { view: undefined };
+  }
+  renderVals() {
+    const v = this.state.view ?? (this.props.viewDefault ?? 'transition');
+    const isTrans = v === 'transition';
+    return {
+      isTrans: isTrans,
+      isConfirm: !isTrans,
+      transTabBg: isTrans ? '#F5B93F' : 'transparent',
+      transTabFg: isTrans ? '#0B0B0D' : '#A8A49C',
+      confTabBg: !isTrans ? '#FF6A3D' : 'transparent',
+      confTabFg: !isTrans ? '#0B0B0D' : '#A8A49C',
+      showTrans: () => this.setState({ view: 'transition' }),
+      showConfirm: () => this.setState({ view: 'confirm' })
+    };
+  }
+}
+</script>
+</body>
+</html>

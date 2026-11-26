@@ -1,0 +1,223 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<title>临场抽屉 · 快捷配片与伤病替换</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<style>
+body{margin:0;font-family:-apple-system,"SF Pro Text","PingFang SC",system-ui,sans-serif;background:#F4F2EE;color:#16150F;-webkit-font-smoothing:antialiased}
+a{color:inherit;text-decoration:none}
+button{font:inherit;cursor:pointer;border:none;background:none;padding:0}
+*{box-sizing:border-box}
+</style>
+</helmet>
+<div style="width: 393px; height: 1040px; background: #F4F2EE; color: #16150F; position: relative; overflow: hidden; display: flex; flex-direction: column;">
+  <div style="padding: 36px 18px 14px 18px; display: flex; flex-direction: column; gap: 10px; opacity: 0.78;">
+    <div style="display: flex; align-items: center; justify-content: space-between;">
+      <span style="font-size: 22px; font-weight: 800;">今日训练 · 临场抽屉态</span>
+      <a href="Main.dc.html" style="min-height: 44px; padding: 0 12px; border-radius: 12px; background: #FFFFFF; color: #C2431C; font-size: 12px; font-weight: 700; display: inline-flex; align-items: center;">
+        返回主视图
+      </a>
+    </div>
+    <div style="background: #FFFFFF; border-radius: 16px; padding: 12px 14px; display: flex; flex-direction: column; gap: 4px;">
+      <span style="font-size: 11px; font-weight: 800; color: #C2431C;">Part A · E2MOM × 6 轮</span>
+      <span style="font-size: 14px; font-weight: 700;">1 Power Clean + 2 Front Squat @ 75%–82% 1RM</span>
+    </div>
+  </div>
+
+  <div style="flex: 1; background: #FFFFFF; border-radius: 28px 28px 0 0; box-shadow: 0 -10px 30px rgba(22,21,15,0.14); padding: 16px 18px 24px 18px; display: flex; flex-direction: column; gap: 14px;">
+    <div style="width: 42px; height: 5px; border-radius: 3px; background: #D8D3C8; align-self: center;"></div>
+
+    <div style="display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px; background: #F4F2EE; padding: 4px; border-radius: 14px;">
+      <button type="button" onClick="{{ selectPlateDrawer }}" style="min-height: 44px; border-radius: 11px; background: {{ plateTabBg }}; color: {{ plateTabFg }}; font-size: 13px; font-weight: 800;">
+        动作内嵌 · 快速配片
+      </button>
+      <button type="button" onClick="{{ selectScaleDrawer }}" style="min-height: 44px; border-radius: 11px; background: {{ scaleTabBg }}; color: {{ scaleTabFg }}; font-size: 13px; font-weight: 800;">
+        伤病受限 · 器械替换
+      </button>
+    </div>
+
+    <sc-if value="{{ isPlateDrawer }}" hint-placeholder-val="{{ true }}">
+      <div style="display: flex; flex-direction: column; gap: 13px;">
+        <div style="display: flex; align-items: center; justify-content: space-between;">
+          <div style="display: flex; flex-direction: column; gap: 2px;">
+            <span style="font-size: 17px; font-weight: 800;">Front Squat 前蹲配片速算</span>
+            <span style="font-size: 12px; color: #5B5850; font-variant-numeric: tabular-nums;">当前档案 1RM：110 kg · 无需跳离今日页</span>
+          </div>
+          <button type="button" onClick="{{ toggleBar }}" style="min-height: 44px; padding: 0 12px; border-radius: 11px; background: #16150F; color: #FFFFFF; font-size: 12px; font-weight: 800; font-variant-numeric: tabular-nums;">
+            {{ barLabel }}
+          </button>
+        </div>
+
+        <div style="display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 7px;">
+          <button type="button" onClick="{{ pick70 }}" style="min-height: 54px; border-radius: 13px; background: {{ p70Bg }}; color: {{ p70Fg }}; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; font-variant-numeric: tabular-nums;">
+            <span style="font-size: 11px; font-weight: 700;">70% 热身</span>
+            <span style="font-size: 15px; font-weight: 800;">77.5 kg</span>
+          </button>
+          <button type="button" onClick="{{ pick75 }}" style="min-height: 54px; border-radius: 13px; background: {{ p75Bg }}; color: {{ p75Fg }}; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; font-variant-numeric: tabular-nums;">
+            <span style="font-size: 11px; font-weight: 700;">75% 调降</span>
+            <span style="font-size: 15px; font-weight: 800;">82.5 kg</span>
+          </button>
+          <button type="button" onClick="{{ pick80 }}" style="min-height: 54px; border-radius: 13px; background: {{ p80Bg }}; color: {{ p80Fg }}; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; font-variant-numeric: tabular-nums;">
+            <span style="font-size: 11px; font-weight: 700;">80% 主力</span>
+            <span style="font-size: 15px; font-weight: 800;">87.5 kg</span>
+          </button>
+          <button type="button" onClick="{{ pick85 }}" style="min-height: 54px; border-radius: 13px; background: {{ p85Bg }}; color: {{ p85Fg }}; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; font-variant-numeric: tabular-nums;">
+            <span style="font-size: 11px; font-weight: 700;">85% 冲重</span>
+            <span style="font-size: 15px; font-weight: 800;">92.5 kg</span>
+          </button>
+        </div>
+
+        <div style="background: #F7F5F0; border-radius: 20px; padding: 16px; display: flex; flex-direction: column; gap: 12px;">
+          <div style="display: flex; align-items: baseline; justify-content: space-between;">
+            <span style="font-size: 13px; font-weight: 700; color: #5B5850;">目标总重（含杠铃杆）</span>
+            <span style="font-size: 28px; font-weight: 900; color: #C2431C; font-variant-numeric: tabular-nums;">{{ targetTotal }}</span>
+          </div>
+
+          <div style="display: flex; align-items: center; justify-content: center; gap: 6px; height: 110px; background: #FFFFFF; border-radius: 16px; padding: 0 14px;">
+            <div style="width: 58px; height: 12px; border-radius: 3px; background: #8A867E; display: flex; align-items: center; justify-content: center; color: #FFFFFF; font-size: 9px; font-weight: 800;">{{ barShort }}</div>
+            <div style="width: 10px; height: 34px; border-radius: 3px; background: #4A4843;"></div>
+            <div style="width: 28px; height: 88px; border-radius: 6px; background: #1D5FA7; color: #FFFFFF; display: flex; align-items: center; justify-content: center; font-size: 11px; font-weight: 800;">20</div>
+            <div style="width: 24px; height: 74px; border-radius: 6px; background: #1F7A44; color: #FFFFFF; display: flex; align-items: center; justify-content: center; font-size: 11px; font-weight: 800;">10</div>
+            <div style="width: 20px; height: 56px; border-radius: 5px; background: #16150F; color: #FFFFFF; display: flex; align-items: center; justify-content: center; font-size: 10px; font-weight: 800;">{{ smallPlate }}</div>
+            <div style="width: 16px; height: 42px; border-radius: 4px; background: #6E6A60; color: #FFFFFF; display: flex; align-items: center; justify-content: center; font-size: 9px; font-weight: 800;">1.25</div>
+            <div style="width: 28px; height: 12px; border-radius: 3px; background: #8A867E;"></div>
+          </div>
+
+          <div style="font-size: 13px; font-weight: 700; color: #16150F; text-align: center; font-variant-numeric: tabular-nums;">
+            {{ perSideDesc }}
+          </div>
+        </div>
+
+        <a href="Main.dc.html" style="min-height: 50px; border-radius: 15px; background: #C2431C; color: #FFFFFF; font-size: 15px; font-weight: 800; display: flex; align-items: center; justify-content: center;">
+          锁定此重量并同步到 Watch 提示
+        </a>
+      </div>
+    </sc-if>
+
+    <sc-if value="{{ isScaleDrawer }}" hint-placeholder-val="{{ false }}">
+      <div style="display: flex; flex-direction: column; gap: 12px;">
+        <div style="display: flex; flex-direction: column; gap: 4px;">
+          <span style="font-size: 17px; font-weight: 800;">临场动作保护与器械替换</span>
+          <span style="font-size: 12px; color: #5B5850;">点选受限部位或满员器械，AI 即时重算本节动作与目标次数，不污染长期能力档案。</span>
+        </div>
+
+        <div style="display: flex; flex-direction: column; gap: 7px;">
+          <span style="font-size: 12px; font-weight: 800; color: #5B5850;">今日不适或保护部位</span>
+          <div style="display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 6px;">
+            <button type="button" onClick="{{ pickWrist }}" style="min-height: 44px; border-radius: 11px; background: {{ wristBg }}; color: {{ wristFg }}; font-size: 13px; font-weight: 700;">手腕</button>
+            <button type="button" onClick="{{ pickShoulder }}" style="min-height: 44px; border-radius: 11px; background: {{ shoulderBg }}; color: {{ shoulderFg }}; font-size: 13px; font-weight: 700;">肩关节</button>
+            <button type="button" onClick="{{ pickBack }}" style="min-height: 44px; border-radius: 11px; background: {{ backBg }}; color: {{ backFg }}; font-size: 13px; font-weight: 700;">下背部</button>
+            <button type="button" onClick="{{ pickKnee }}" style="min-height: 44px; border-radius: 11px; background: {{ kneeBg }}; color: {{ kneeFg }}; font-size: 13px; font-weight: 700;">膝前侧</button>
+          </div>
+        </div>
+
+        <div style="background: #FBF6EE; border-radius: 16px; padding: 13px 14px; display: flex; flex-direction: column; gap: 6px;">
+          <span style="font-size: 12px; font-weight: 800; color: #7A5410;">{{ scaleTitle }}</span>
+          <span style="font-size: 13px; line-height: 1.5; color: #16150F;">{{ scaleDetail }}</span>
+        </div>
+
+        <div style="background: #F7F5F0; border-radius: 16px; padding: 13px 14px; display: flex; flex-direction: column; gap: 8px;">
+          <span style="font-size: 12px; font-weight: 800; color: #5B5850;">高峰期有氧器械等效换算（原：12 Cal Row）</span>
+          <div style="display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; font-variant-numeric: tabular-nums;">
+            <div style="padding: 9px; border-radius: 11px; background: #FFFFFF; display: flex; flex-direction: column; gap: 2px;">
+              <span style="font-size: 11px; color: #5B5850;">Echo 风阻车</span>
+              <span style="font-size: 14px; font-weight: 800; color: #C2431C;">9 Cal</span>
+            </div>
+            <div style="padding: 9px; border-radius: 11px; background: #FFFFFF; display: flex; flex-direction: column; gap: 2px;">
+              <span style="font-size: 11px; color: #5B5850;">SkiErg 滑雪机</span>
+              <span style="font-size: 14px; font-weight: 800; color: #16150F;">12 Cal</span>
+            </div>
+            <div style="padding: 9px; border-radius: 11px; background: #FFFFFF; display: flex; flex-direction: column; gap: 2px;">
+              <span style="font-size: 11px; color: #5B5850;">室外折返跑</span>
+              <span style="font-size: 14px; font-weight: 800; color: #16150F;">200 m</span>
+            </div>
+          </div>
+        </div>
+
+        <a href="Main.dc.html" style="min-height: 50px; border-radius: 15px; background: #16150F; color: #FFFFFF; font-size: 14px; font-weight: 800; display: flex; align-items: center; justify-content: center;">
+          应用今日临时替换（标记为 Scaled）
+        </a>
+      </div>
+    </sc-if>
+
+  </div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"drawerDefault":{"editor":"enum","options":["plate","scale"],"default":"plate"},"$preview":{"width":393,"height":1040}}'>
+class Component extends DCLogic {
+  constructor(p) {
+    super(p);
+    this.state = { drawer: undefined, bar: 20, pct: 80, joint: 'wrist' };
+  }
+  renderVals() {
+    const drawer = this.state.drawer ?? (this.props.drawerDefault ?? 'plate');
+    const isPlate = drawer === 'plate';
+    const bar = this.state.bar ?? 20;
+    const pct = this.state.pct ?? 80;
+    const totals = { 70: 77.5, 75: 82.5, 80: 87.5, 85: 92.5 };
+    const total = totals[pct] ?? 87.5;
+    const perSide = ((total - bar) / 2).toFixed(2).replace(/\.00$/, '');
+    const joint = this.state.joint ?? 'wrist';
+    const jointMap = {
+      wrist: {
+        t: '手腕背伸受限 · 替换方案',
+        d: 'Part A 高翻前蹲改为「双手哑铃高翻前蹲 (2×22.5kg)」或交叉抱杠前蹲；Part B 火箭推改为单臂哑铃火箭推。'
+      },
+      shoulder: {
+        t: '肩关节过顶受限 · 替换方案',
+        d: 'Part B Toes-to-Bar 改为仰卧 V-ups × 12；Thrusters 去掉推举段改为 Front Squat 前蹲 × 10。'
+      },
+      back: {
+        t: '下背部疲劳保护 · 替换方案',
+        d: 'Part A 取消地面拉起高翻，直接从深蹲架出杠做前蹲 @ 70% 控速；Part C 取消 GHD 改为死虫式核心抗伸展。'
+      },
+      knee: {
+        t: '膝前侧保护 · 替换方案',
+        d: '蹲类深度改为平行箱式深蹲（Box Squat 控停 1 秒），Part B 划船改用对膝冲击更小的 SkiErg 滑雪机。'
+      }
+    };
+    const jm = jointMap[joint] ?? jointMap.wrist;
+    return {
+      isPlateDrawer: isPlate,
+      isScaleDrawer: !isPlate,
+      plateTabBg: isPlate ? '#FFFFFF' : 'transparent',
+      plateTabFg: isPlate ? '#16150F' : '#5B5850',
+      scaleTabBg: !isPlate ? '#FFFFFF' : 'transparent',
+      scaleTabFg: !isPlate ? '#16150F' : '#5B5850',
+      barLabel: bar === 20 ? '男杆 20kg（点切 15kg）' : '女杆 15kg（点切 20kg）',
+      barShort: bar + 'kg',
+      p70Bg: pct === 70 ? '#C2431C' : '#F4F2EE', p70Fg: pct === 70 ? '#FFFFFF' : '#16150F',
+      p75Bg: pct === 75 ? '#C2431C' : '#F4F2EE', p75Fg: pct === 75 ? '#FFFFFF' : '#16150F',
+      p80Bg: pct === 80 ? '#C2431C' : '#F4F2EE', p80Fg: pct === 80 ? '#FFFFFF' : '#16150F',
+      p85Bg: pct === 85 ? '#C2431C' : '#F4F2EE', p85Fg: pct === 85 ? '#FFFFFF' : '#16150F',
+      targetTotal: total + ' kg',
+      smallPlate: bar === 20 ? '2.5' : '5',
+      perSideDesc: '单侧上片共计 ' + perSide + ' kg（蓝20 + 绿10 + 小片微调）',
+      wristBg: joint === 'wrist' ? '#16150F' : '#F4F2EE', wristFg: joint === 'wrist' ? '#FFFFFF' : '#16150F',
+      shoulderBg: joint === 'shoulder' ? '#16150F' : '#F4F2EE', shoulderFg: joint === 'shoulder' ? '#FFFFFF' : '#16150F',
+      backBg: joint === 'back' ? '#16150F' : '#F4F2EE', backFg: joint === 'back' ? '#FFFFFF' : '#16150F',
+      kneeBg: joint === 'knee' ? '#16150F' : '#F4F2EE', kneeFg: joint === 'knee' ? '#FFFFFF' : '#16150F',
+      scaleTitle: jm.t,
+      scaleDetail: jm.d,
+      selectPlateDrawer: () => this.setState({ drawer: 'plate' }),
+      selectScaleDrawer: () => this.setState({ drawer: 'scale' }),
+      toggleBar: () => this.setState({ bar: bar === 20 ? 15 : 20 }),
+      pick70: () => this.setState({ pct: 70 }),
+      pick75: () => this.setState({ pct: 75 }),
+      pick80: () => this.setState({ pct: 80 }),
+      pick85: () => this.setState({ pct: 85 }),
+      pickWrist: () => this.setState({ joint: 'wrist' }),
+      pickShoulder: () => this.setState({ joint: 'shoulder' }),
+      pickBack: () => this.setState({ joint: 'back' }),
+      pickKnee: () => this.setState({ joint: 'knee' })
+    };
+  }
+}
+</script>
+</body>
+</html>
