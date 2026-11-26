@@ -1,0 +1,220 @@
+import Foundation
+
+@MainActor public protocol BoxChannelHTTPTransport {
+    func send(_ request: URLRequest) async throws -> (Data, HTTPURLResponse)
+}
+
+private final class BoxChannelRedirectPolicy: NSObject, URLSessionTaskDelegate {
+    func urlSession(_ session: URLSession, task: URLSessionTask, willPerformHTTPRedirection response: HTTPURLResponse,
+                    newRequest request: URLRequest) async -> URLRequest? {
+        nil
+    }
+}
+
+private final class BoxChannelSessionTransport: BoxChannelHTTPTransport {
+    private let session: URLSession
+
+    nonisolated init() {
+        let configuration = URLSessionConfiguration.ephemeral
+        configuration.timeoutIntervalForRequest = 4
+        configuration.timeoutIntervalForResource = 8
+        configuration.urlCache = nil
+        configuration.httpShouldSetCookies = false
+        self.session = URLSession(configuration: configuration, delegate: BoxChannelRedirectPolicy(), delegateQueue: nil)
+    }
+
+    deinit {
+        session.invalidateAndCancel()
+    }
+
+    func send(_ request: URLRequest) async throws -> (Data, HTTPURLResponse) {
+        let (data, response) = try await session.data(for: request)
+        guard let response = response as? HTTPURLResponse else { throw BoxChannelError.invalidResponse }
+        return (data, response)
+    }
+}
+
+@MainActor public final class URLSessionBoxChannelGateway: BoxChannelGateway {
+    private let baseURL: URL
+    private let transport: any BoxChannelHTTPTransport
+    private let local: LocalSeededBoxChannelGateway
+    private var store: BoxChannelStore { local.store }
+
+    public convenience init(baseURL: URL, storageURL: URL? = nil) throws {
+        try self.init(baseURL: baseURL, storageURL: storageURL, transport: BoxChannelSessionTransport())
+    }
+
+    public init(baseURL: URL, storageURL: URL? = nil, transport: any BoxChannelHTTPTransport) throws {
+        guard let url = URLComponents(url: baseURL, resolvingAgainstBaseURL: false),
+              ["https", "http"].contains(url.scheme?.lowercased()), let host = url.host, !host.isEmpty,
+              url.user == nil, url.password == nil, url.query == nil, url.fragment == nil else {
+            throw BoxChannelError.invalidLink
+        }
+        self.baseURL = baseURL
+        self.transport = transport
+        self.local = .init(storageURL: storageURL)
+        try store.selectOrigin(baseURL)
+    }
+
+    public var subscriptions: [SubscribedBox] { store.state.subscriptions }
+    public var currentBox: SubscribedBox? { subscriptions.first }
+
+    public func subscribe(to box: BoxChannel) throws { try local.subscribe(to: box) }
+
+    public func search(_ query: String) async throws -> BoxChannelRead<[BoxChannel]> {
+        struct Response: Decodable { let boxes: [BoxChannel] }
+        let demos = try local.localMatches(query)
+        do {
+            let response: Response = try await request(["boxes"], query: [.init(name: "q", value: query)])
+            try? store.update { state in
+                for box in response.boxes { state.remoteBoxes[box.id] = box }
+            }
+            return .init(response.boxes + demos)
+        } catch BoxChannelError.unavailable {
+            let cached = store.state.remoteBoxes.values.filter { BoxChannelInput.matches(query, box: $0) }
+                .sorted { ($0.name, $0.city, $0.id) < ($1.name, $1.city, $1.id) }
+            return .init(cached + demos, isCached: true)
+        }
+    }
+
+    public func create(_ input: NewBoxChannel, locally: Bool) async throws -> BoxChannel {
+        if locally { return try await local.create(input) }
+        let box: BoxChannel = try await request(["boxes"], body: input)
+        try? store.update { $0.remoteBoxes[box.id] = box }
+        return box
+    }
+
+    public func box(id: String) async throws -> BoxChannel {
+        if id.hasPrefix("local-") { return try await local.box(id: id) }
+        guard BoxChannelInput.validID(id) else { throw BoxChannelError.invalidLink }
+        do {
+            let box: BoxChannel = try await request(["boxes", id])
+            try? store.update { $0.remoteBoxes[box.id] = box }
+            return box
+        } catch BoxChannelError.unavailable {
+            guard let box = store.state.remoteBoxes[id] else { throw BoxChannelError.unavailable }
+            return box
+        }
+    }
+
+    public func daily(boxID: String, day: CalendarDay) async throws -> BoxChannelRead<BoxDailySchedule> {
+        if boxID.hasPrefix("local-") { return try await local.daily(boxID: boxID, day: day) }
+        guard BoxChannelInput.validID(boxID) else { throw BoxChannelError.invalidLink }
+        let date = BoxChannelInput.date(day)
+        let key = "\(boxID)/\(date)"
+        do {
+            let schedule: BoxDailySchedule = try await request(["boxes", boxID, "daily"], query: [.init(name: "date", value: date)])
+            guard schedule.box.id == boxID, schedule.workoutDate == date else { throw BoxChannelError.invalidResponse }
+            try? store.update { state in
+                state.remoteSchedules[key] = schedule
+                state.remoteBoxes[boxID] = schedule.box
+                store.cache(schedule.tracks.flatMap { [$0.latest].compactMap { $0 } + $0.history }, in: &state)
+            }
+            return .init(schedule)
+        } catch BoxChannelError.unavailable {
+            let snapshot = store.state.remoteSchedules[key]
+            let versions = store.state.remoteVersions.values.filter { $0.boxID == boxID && $0.workoutDate == date }
+            guard let box = snapshot?.box ?? store.state.remoteBoxes[boxID], snapshot != nil || !versions.isEmpty else {
+                throw BoxChannelError.unavailable
+            }
+            return .init(BoxDailySchedule.grouping(versions, for: box, date: date), isCached: true)
+        }
+    }
+
+    public func publish(boxID: String, publication: BoxWorkoutPublication) async throws -> BoxWorkoutVersion {
+        if boxID.hasPrefix("local-") { return try await local.publish(boxID: boxID, publication: publication) }
+        guard BoxChannelInput.validID(boxID) else { throw BoxChannelError.invalidLink }
+        let version: BoxWorkoutVersion = try await request(["boxes", boxID, "daily"], body: publication)
+        guard version.boxID == boxID, version.id == publication.publicationID else { throw BoxChannelError.invalidResponse }
+        try? store.update { store.cache([version], in: &$0) }
+        return version
+    }
+
+    public func preview(_ code: BoxShareCode) async throws -> BoxWorkoutVersion {
+        try await resolve(code, claim: false)
+    }
+
+    public func claim(_ code: BoxShareCode) async throws -> BoxWorkoutVersion {
+        try await resolve(code, claim: true)
+    }
+
+    private func resolve(_ code: BoxShareCode, claim: Bool) async throws -> BoxWorkoutVersion {
+        struct Claim: Encodable {}
+        if code.isLocal { return try await (claim ? local.claim(code) : local.preview(code)) }
+        do {
+            let path = ["share-codes", code.value]
+            let version: BoxWorkoutVersion = if claim {
+                try await request(path + ["claim"], body: Claim())
+            } else {
+                try await request(path)
+            }
+            guard version.shareCode == code.value else { throw BoxChannelError.invalidResponse }
+            try? store.update { store.cache([version], in: &$0) }
+            return version
+        } catch BoxChannelError.unavailable {
+            guard let version = store.state.remoteVersions[code.value] else { throw BoxChannelError.unavailable }
+            return version
+        }
+    }
+
+    public func shareURL(for link: BoxChannelLink) -> URL {
+        switch link {
+        case .share(let code) where !code.isLocal: url(["s", code.value])
+        case .invitation(let id) where !id.hasPrefix("local-"): url(["b", id])
+        default: link.appURL
+        }
+    }
+
+    public func parseLink(_ url: URL) -> BoxChannelLink? {
+        if let link = BoxChannelLink(appURL: url) { return link }
+        guard let components = URLComponents(url: url, resolvingAgainstBaseURL: false),
+              components.query == nil, components.fragment == nil else { return nil }
+        let last = url.lastPathComponent
+        if let code = try? BoxShareCode(last), !code.isLocal, url == shareURL(for: .share(code)) { return .share(code) }
+        if BoxChannelInput.validID(last), url == shareURL(for: .invitation(last)) { return .invitation(last) }
+        return nil
+    }
+
+    private func url(_ path: [String]) -> URL {
+        path.reduce(baseURL) { $0.appendingPathComponent($1, isDirectory: false) }
+    }
+
+    private func request<T: Decodable>(_ path: [String], query: [URLQueryItem] = [],
+                                        body: (any Encodable)? = nil) async throws -> T {
+        var components = URLComponents(url: url(["api", "v1"] + path), resolvingAgainstBaseURL: false)!
+        if !query.isEmpty {
+            components.queryItems = query
+            components.percentEncodedQuery = components.percentEncodedQuery?.replacingOccurrences(of: "+", with: "%2B")
+        }
+        var request = URLRequest(url: components.url!, cachePolicy: .reloadIgnoringLocalCacheData, timeoutInterval: 4)
+        request.setValue("application/json", forHTTPHeaderField: "Accept")
+        if let body {
+            request.httpMethod = "POST"
+            request.httpBody = try JSONEncoder().encode(body)
+            request.setValue("application/json", forHTTPHeaderField: "Content-Type")
+        }
+        let data: Data, response: HTTPURLResponse
+        do {
+            (data, response) = try await transport.send(request)
+        } catch let error as BoxChannelError {
+            throw error
+        } catch {
+            try Task.checkCancellation()
+            throw BoxChannelError.unavailable
+        }
+        try Task.checkCancellation()
+        switch response.statusCode {
+        case 200...299: break
+        case 404: throw BoxChannelError.notFound
+        case 409: throw BoxChannelError.conflict
+        case 413: throw BoxChannelError.payloadTooLarge
+        case 408, 429, 500...599: throw BoxChannelError.unavailable
+        case 400, 422: throw BoxChannelError.invalidText
+        default: throw BoxChannelError.invalidResponse
+        }
+        let decoder = JSONDecoder()
+        decoder.dateDecodingStrategy = .iso8601
+        do { return try decoder.decode(T.self, from: data) }
+        catch { throw BoxChannelError.invalidResponse }
+    }
+}
