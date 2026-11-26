@@ -1,0 +1,155 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<title>录入 · 多模态直解与多段编辑</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<style>
+body{margin:0;font-family:-apple-system,"SF Pro Text","PingFang SC",system-ui,sans-serif;background:#F4F2EE;color:#16150F;-webkit-font-smoothing:antialiased}
+a{color:inherit;text-decoration:none}
+button,input,textarea{font:inherit}
+button{cursor:pointer;border:none;background:none;padding:0}
+*{box-sizing:border-box}
+</style>
+</helmet>
+<div style="width: 393px; height: 1080px; background: #F4F2EE; color: #16150F; position: relative; overflow: hidden; display: flex; flex-direction: column;">
+  <div style="flex: 1; overflow-y: auto; padding: 52px 18px 96px 18px; display: flex; flex-direction: column; gap: 12px;">
+
+    <div style="display: flex; align-items: center; justify-content: space-between;">
+      <a href="Main.dc.html" style="min-height: 44px; min-width: 44px; display: inline-flex; align-items: center; font-size: 15px; font-weight: 600; color: #5B5850;">取消</a>
+      <span style="font-size: 16px; font-weight: 700;">录入与多段编排</span>
+      <a href="BoxChannelAndShare.dc.html" style="min-height: 44px; display: inline-flex; align-items: center; font-size: 13px; font-weight: 700; color: #C2431C;">口令导入</a>
+    </div>
+
+    <div style="display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; background: #E9E5DD; padding: 4px; border-radius: 14px;">
+      <button type="button" onClick="{{ tabPhoto }}" style="min-height: 44px; border-radius: 11px; background: {{ photoBg }}; color: {{ photoFg }}; font-size: 12px; font-weight: 700;">白板识图</button>
+      <button type="button" onClick="{{ tabText }}" style="min-height: 44px; border-radius: 11px; background: {{ textBg }}; color: {{ textFg }}; font-size: 12px; font-weight: 700;">微信文字直解</button>
+      <button type="button" onClick="{{ tabCode }}" style="min-height: 44px; border-radius: 11px; background: {{ codeBg }}; color: {{ codeFg }}; font-size: 12px; font-weight: 700;">场馆频道</button>
+    </div>
+
+    <sc-if value="{{ isPhoto }}" hint-placeholder-val="{{ true }}">
+      <div style="background: #FFFFFF; border-radius: 18px; padding: 13px 14px; display: flex; flex-direction: column; gap: 10px;">
+        <div style="display: flex; align-items: center; justify-content: space-between;">
+          <div style="display: flex; align-items: center; gap: 6px;">
+            <span style="padding: 2px 7px; border-radius: 6px; background: #E4F0E7; color: #1F6B39; font-size: 11px; font-weight: 700;">百炼视觉模型直读</span>
+            <span style="font-size: 12px; color: #5B5850;">已识别手写双栏与赛制</span>
+          </div>
+          <span style="font-size: 11px; color: #5B5850; font-variant-numeric: tabular-nums;">2 / 5 张 · 保留缩略图</span>
+        </div>
+        <div style="display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px;">
+          <div style="height: 76px; border-radius: 12px; background: #222428; color: #F5F3EF; padding: 8px; display: flex; flex-direction: column; justify-content: space-between;">
+            <span style="font-size: 9px; color: #8FD7AE; font-weight: 700;">白板全景 · 已解析</span>
+            <span style="font-size: 10px; font-family: monospace;">A: E2MOMx6<br>B: 12' AMRAP</span>
+          </div>
+          <div style="height: 76px; border-radius: 12px; background: #2D2F34; color: #F5F3EF; padding: 8px; display: flex; flex-direction: column; justify-content: space-between;">
+            <span style="font-size: 9px; color: #8FD7AE; font-weight: 700;">Rx/Scaled 特写</span>
+            <span style="font-size: 10px; font-family: monospace;">43/30kg<br>Scaled 30/20</span>
+          </div>
+          <button type="button" style="height: 76px; border-radius: 12px; border: 1.5px dashed #B5B0A6; color: #5B5850; font-size: 12px; font-weight: 600; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px;">
+            <span>+ 补拍照片</span>
+          </button>
+        </div>
+      </div>
+    </sc-if>
+
+    <sc-if value="{{ isText }}" hint-placeholder-val="{{ false }}">
+      <div style="background: #FFFFFF; border-radius: 18px; padding: 14px; display: flex; flex-direction: column; gap: 8px;">
+        <label for="wx-paste" style="font-size: 13px; font-weight: 700;">粘贴微信群或小程序课表全文</label>
+        <textarea id="wx-paste" rows="3" style="width: 100%; border-radius: 12px; border: 1px solid #DFDBD2; background: #F7F5F0; padding: 10px; font-size: 13px; color: #16150F;">周三馆课：热身8分钟；A. 高翻+前蹲 E2MOMx6；B. 12min AMRAP 12cal划船 10TTB 8火箭推43/30kg</textarea>
+        <button type="button" style="min-height: 44px; border-radius: 12px; background: #16150F; color: #FFFFFF; font-size: 13px; font-weight: 700;">AI 一键拆段并提取计时规则</button>
+      </div>
+    </sc-if>
+
+    <div style="display: flex; align-items: center; justify-content: space-between; padding: 2px 2px 0 2px;">
+      <span style="font-size: 14px; font-weight: 800;">灵活阶段列表（可增删排序）</span>
+      <span style="font-size: 11px; color: #5B5850;">默认重量单位：kg</span>
+    </div>
+
+    <div style="background: #FFFFFF; border-radius: 18px; padding: 13px 14px; display: flex; flex-direction: column; gap: 8px;">
+      <div style="display: flex; align-items: center; justify-content: space-between;">
+        <div style="display: flex; align-items: center; gap: 6px;">
+          <span style="padding: 2px 7px; border-radius: 6px; background: #EFECE6; color: #5B5850; font-size: 11px; font-weight: 700;">热身参考</span>
+          <span style="font-size: 12px; color: #5B5850;">仅开练前浏览，不生成计时分段</span>
+        </div>
+        <button type="button" aria-label="移除热身段" style="min-width: 44px; min-height: 44px; font-size: 12px; color: #5B5850;">移除</button>
+      </div>
+      <label for="sec-warm" style="font-size: 11px; color: #5B5850;">热身内容</label>
+      <input id="sec-warm" type="text" value="2 Rounds: 250m Row + 10 PVC 绕肩 + 8 高脚杯深蹲" style="min-height: 44px; border-radius: 10px; border: 1px solid #E5E1D8; background: #FAF9F6; padding: 0 10px; font-size: 13px; color: #16150F;">
+    </div>
+
+    <div style="background: #FFFFFF; border-radius: 18px; padding: 14px; display: flex; flex-direction: column; gap: 9px;">
+      <div style="display: flex; align-items: center; justify-content: space-between;">
+        <div style="display: flex; align-items: center; gap: 6px;">
+          <span style="padding: 3px 8px; border-radius: 6px; background: #FCEAE3; color: #C2431C; font-size: 11px; font-weight: 800;">Part A · 举重技术</span>
+          <span style="padding: 3px 8px; border-radius: 6px; background: #16150F; color: #FFFFFF; font-size: 11px; font-weight: 700;">计时：E2MOM × 6</span>
+        </div>
+        <span style="font-size: 11px; color: #1F6B39; font-weight: 700;">已关联 2 动作</span>
+      </div>
+      <label for="sec-a" style="font-size: 11px; color: #5B5850;">阶段要求</label>
+      <textarea id="sec-a" rows="2" style="width: 100%; border-radius: 10px; border: 1px solid #E5E1D8; background: #FAF9F6; padding: 9px 10px; font-size: 13px; color: #16150F;">Every 2:00 × 6 Sets: 1 Power Clean + 2 Front Squat @ 75%–82%</textarea>
+      <div style="display: flex; align-items: center; gap: 6px; flex-wrap: wrap;">
+        <span style="padding: 4px 9px; border-radius: 8px; background: #F4F2EE; font-size: 11px; font-weight: 600;">高翻 Power Clean</span>
+        <span style="padding: 4px 9px; border-radius: 8px; background: #F4F2EE; font-size: 11px; font-weight: 600;">前蹲 Front Squat</span>
+      </div>
+    </div>
+
+    <div style="background: #FFFFFF; border-radius: 18px; padding: 14px; display: flex; flex-direction: column; gap: 9px;">
+      <div style="display: flex; align-items: center; justify-content: space-between;">
+        <div style="display: flex; align-items: center; gap: 6px;">
+          <span style="padding: 3px 8px; border-radius: 6px; background: #FCEAE3; color: #C2431C; font-size: 11px; font-weight: 800;">Part B · WOD</span>
+          <span style="padding: 3px 8px; border-radius: 6px; background: #16150F; color: #FFFFFF; font-size: 11px; font-weight: 700;">计时：AMRAP 12:00</span>
+        </div>
+        <span style="font-size: 11px; color: #1F6B39; font-weight: 700;">双栏 Rx/Scaled 已拆清</span>
+      </div>
+      <label for="sec-b" style="font-size: 11px; color: #5B5850;">阶段要求</label>
+      <textarea id="sec-b" rows="2" style="width: 100%; border-radius: 10px; border: 1px solid #E5E1D8; background: #FAF9F6; padding: 9px 10px; font-size: 13px; color: #16150F;">12 min AMRAP: 12 Cal Row · 10 Toes-to-Bar · 8 Thrusters (Rx 43/30kg · Sc 30/20kg)</textarea>
+    </div>
+
+    <div style="display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px;">
+      <button type="button" style="min-height: 44px; border-radius: 12px; background: #FFFFFF; border: 1px dashed #B5B0A6; font-size: 12px; font-weight: 700; color: #16150F;">+ 力量/体操段</button>
+      <button type="button" style="min-height: 44px; border-radius: 12px; background: #FFFFFF; border: 1px dashed #B5B0A6; font-size: 12px; font-weight: 700; color: #16150F;">+ WOD 段</button>
+      <button type="button" style="min-height: 44px; border-radius: 12px; background: #FFFFFF; border: 1px dashed #B5B0A6; font-size: 12px; font-weight: 700; color: #16150F;">+ 素质段</button>
+    </div>
+
+  </div>
+
+  <div style="position: absolute; left: 0; right: 0; bottom: 0; padding: 12px 18px 20px 18px; background: rgba(244,242,238,0.95); border-top: 1px solid rgba(22,21,15,0.08); display: grid; grid-template-columns: 1fr 1.6fr; gap: 8px;">
+    <a href="BenchmarkAndQueue.dc.html" style="min-height: 50px; border-radius: 15px; background: #FFFFFF; color: #16150F; font-size: 13px; font-weight: 700; display: flex; align-items: center; justify-content: center; border: 1px solid #DFDBD2;">
+      排入明日待练
+    </a>
+    <a href="Main.dc.html" style="min-height: 50px; border-radius: 15px; background: #C2431C; color: #FFFFFF; font-size: 14px; font-weight: 700; display: flex; align-items: center; justify-content: center;">
+      确认并同步 Watch + 云频道
+    </a>
+  </div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":393,"height":1080}}'>
+class Component extends DCLogic {
+  constructor(p) {
+    super(p);
+    this.state = { mode: 'photo' };
+  }
+  renderVals() {
+    const m = this.state.mode || 'photo';
+    return {
+      isPhoto: m === 'photo',
+      isText: m === 'text',
+      photoBg: m === 'photo' ? '#FFFFFF' : 'transparent',
+      photoFg: m === 'photo' ? '#16150F' : '#5B5850',
+      textBg: m === 'text' ? '#FFFFFF' : 'transparent',
+      textFg: m === 'text' ? '#16150F' : '#5B5850',
+      codeBg: m === 'code' ? '#FFFFFF' : 'transparent',
+      codeFg: m === 'code' ? '#16150F' : '#5B5850',
+      tabPhoto: () => this.setState({ mode: 'photo' }),
+      tabText: () => this.setState({ mode: 'text' }),
+      tabCode: () => this.setState({ mode: 'photo' })
+    };
+  }
+}
+</script>
+</body>
+</html>

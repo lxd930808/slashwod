@@ -1,0 +1,181 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<title>同馆频道 · 搜索新建与多班次纠错</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<style>
+body{margin:0;font-family:-apple-system,"SF Pro Text","PingFang SC",system-ui,sans-serif;background:#F4F2EE;color:#16150F;-webkit-font-smoothing:antialiased}
+a{color:inherit;text-decoration:none}
+button{font:inherit;cursor:pointer;border:none;background:none;padding:0}
+input{font:inherit}
+*{box-sizing:border-box}
+</style>
+</helmet>
+<div style="width: 393px; height: 1020px; background: #F4F2EE; color: #16150F; position: relative; overflow: hidden; display: flex; flex-direction: column;">
+  <div style="flex: 1; overflow-y: auto; padding: 44px 18px 32px 18px; display: flex; flex-direction: column; gap: 13px;">
+
+    <div style="display: flex; align-items: center; justify-content: space-between;">
+      <a href="BoxChannelAndShare.dc.html" style="min-height: 44px; display: inline-flex; align-items: center; gap: 5px; font-size: 14px; font-weight: 700; color: #C2431C;">
+        <svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="m15 18-6-6 6-6"/></svg>
+        <span>返回云频道</span>
+      </a>
+      <span style="font-size: 13px; font-weight: 700; color: #5B5850;">多班次与场馆管理</span>
+    </div>
+
+    <div style="display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px; background: #E6E2DA; padding: 4px; border-radius: 14px;">
+      <button type="button" onClick="{{ showTrackTab }}" style="min-height: 44px; border-radius: 11px; background: {{ trackTabBg }}; color: {{ trackTabFg }}; font-size: 13px; font-weight: 800;">
+        同日多班次 / 纠错版
+      </button>
+      <button type="button" onClick="{{ showSearchTab }}" style="min-height: 44px; border-radius: 11px; background: {{ searchTabBg }}; color: {{ searchTabFg }}; font-size: 13px; font-weight: 800;">
+        搜索或新建 Box
+      </button>
+    </div>
+
+    <sc-if value="{{ isTrackTab }}" hint-placeholder-val="{{ true }}">
+      <div style="display: flex; flex-direction: column; gap: 12px;">
+        <div style="background: #FFFFFF; border-radius: 20px; padding: 16px; display: flex; flex-direction: column; gap: 10px; box-shadow: 0 1px 3px rgba(22,21,15,0.05);">
+          <div style="display: flex; align-items: center; justify-content: space-between;">
+            <span style="font-size: 16px; font-weight: 800; color: #16150F;">Reebok CF 静安 · 11月25日</span>
+            <span style="padding: 3px 8px; border-radius: 99px; background: #E4F0E7; color: #1F6B39; font-size: 11px; font-weight: 700;">共 3 套今日课表</span>
+          </div>
+          <span style="font-size: 12px; color: #5B5850; line-height: 1.45;">同一场馆支持区分常规团课、专项课与竞争组；若首位上传者识别有笔误，搭子可发布修订版本。</span>
+
+          <div style="display: flex; flex-direction: column; gap: 8px;">
+            <button type="button" onClick="{{ pickWodClass }}" style="min-height: 68px; border-radius: 16px; padding: 12px 14px; background: {{ wodCardBg }}; border: 2px solid {{ wodCardBorder }}; display: flex; flex-direction: column; gap: 4px; text-align: left; width: 100%;">
+              <div style="display: flex; align-items: center; justify-content: space-between; width: 100%;">
+                <span style="font-size: 14px; font-weight: 800; color: #16150F;">常规团课 WOD（v2 教练已纠错）</span>
+                <span style="padding: 2px 7px; border-radius: 6px; background: #FCEAE3; color: #C2431C; font-size: 11px; font-weight: 800;">28 人已同步</span>
+              </div>
+              <span style="font-size: 12px; color: #5B5850;">Part A 高翻前蹲 E2MOM · Part B 12' AMRAP · 09:18 修正女款重量为 30kg</span>
+            </button>
+
+            <button type="button" onClick="{{ pickOlyClass }}" style="min-height: 68px; border-radius: 16px; padding: 12px 14px; background: {{ olyCardBg }}; border: 2px solid {{ olyCardBorder }}; display: flex; flex-direction: column; gap: 4px; text-align: left; width: 100%;">
+              <div style="display: flex; align-items: center; justify-content: space-between; width: 100%;">
+                <span style="font-size: 14px; font-weight: 800; color: #16150F;">午间举重专班 Weightlifting</span>
+                <span style="padding: 2px 7px; border-radius: 6px; background: #EFECE6; color: #5B5850; font-size: 11px; font-weight: 700;">9 人已同步</span>
+              </div>
+              <span style="font-size: 12px; color: #5B5850;">Snatch Pull + Squat Snatch 85% × 5 组 · Clean Jerk 复合组</span>
+            </button>
+
+            <button type="button" onClick="{{ pickCompClass }}" style="min-height: 68px; border-radius: 16px; padding: 12px 14px; background: {{ compCardBg }}; border: 2px solid {{ compCardBorder }}; display: flex; flex-direction: column; gap: 4px; text-align: left; width: 100%;">
+              <div style="display: flex; align-items: center; justify-content: space-between; width: 100%;">
+                <span style="font-size: 14px; font-weight: 800; color: #16150F;">晚间 Open Gym 竞争组加练</span>
+                <span style="padding: 2px 7px; border-radius: 6px; background: #EFECE6; color: #5B5850; font-size: 11px; font-weight: 700;">6 人已同步</span>
+              </div>
+              <span style="font-size: 12px; color: #5B5850;">Bar Muscle-up 容量 EMOM + Echo Bike 冲刺间歇</span>
+            </button>
+          </div>
+        </div>
+
+        <div style="background: #FFFFFF; border-radius: 20px; padding: 15px 16px; display: flex; flex-direction: column; gap: 10px;">
+          <div style="display: flex; align-items: center; justify-content: space-between;">
+            <span style="font-size: 14px; font-weight: 800; color: #16150F;">发现识别笔误或新增班次？</span>
+            <span style="font-size: 11px; font-weight: 700; color: #7A5410;">保留版本记录防误改</span>
+          </div>
+          <div style="background: #FBF3E2; border-radius: 12px; padding: 10px 12px; font-size: 12px; line-height: 1.45; color: #5C400C;">
+            v2 修订说明：搭子 @Kevin 将 Part B 女子火箭推重量从 25kg 修正为白板原图中的 <strong>30kg</strong>（附白板原图核验）。
+          </div>
+          <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 8px;">
+            <a href="CaptureMultimodal.dc.html" style="min-height: 46px; border-radius: 13px; background: #F4F2EE; color: #16150F; font-size: 13px; font-weight: 700; display: flex; align-items: center; justify-content: center;">
+              提交纠错修订版
+            </a>
+            <a href="Main.dc.html" style="min-height: 46px; border-radius: 13px; background: #C2431C; color: #FFFFFF; font-size: 13px; font-weight: 800; display: flex; align-items: center; justify-content: center;">
+              同步所选班次到今日
+            </a>
+          </div>
+        </div>
+      </div>
+    </sc-if>
+
+    <sc-if value="{{ isSearchTab }}" hint-placeholder-val="{{ false }}">
+      <div style="display: flex; flex-direction: column; gap: 12px;">
+        <div style="background: #FFFFFF; border-radius: 20px; padding: 16px; display: flex; flex-direction: column; gap: 12px;">
+          <label for="box-search-input" style="font-size: 13px; font-weight: 800; color: #16150F;">搜索城市或场馆名称</label>
+          <input id="box-search-input" type="text" value="上海 静安 / CrossFit" style="min-height: 46px; border-radius: 13px; border: 1px solid #D8D3C8; background: #F9F8F5; padding: 0 14px; font-size: 14px; color: #16150F;" />
+
+          <div style="display: flex; flex-direction: column; gap: 8px;">
+            <div style="padding: 12px; border-radius: 14px; background: #F7F5F0; display: flex; align-items: center; justify-content: space-between; gap: 8px;">
+              <div style="display: flex; flex-direction: column; gap: 2px;">
+                <span style="font-size: 14px; font-weight: 800;">Reebok CrossFit 静安</span>
+                <span style="font-size: 12px; color: #5B5850;">上海市静安区 · 142 位活跃训练者 · 今日已更</span>
+              </div>
+              <span style="padding: 6px 11px; border-radius: 10px; background: #E4F0E7; color: #1F6B39; font-size: 12px; font-weight: 800;">已订阅</span>
+            </div>
+
+            <div style="padding: 12px; border-radius: 14px; background: #F7F5F0; display: flex; align-items: center; justify-content: space-between; gap: 8px;">
+              <div style="display: flex; flex-direction: column; gap: 2px;">
+                <span style="font-size: 14px; font-weight: 800;">CrossFit Slash 徐汇滨江</span>
+                <span style="font-size: 12px; color: #5B5850;">上海市徐汇区 · 89 位活跃训练者 · 今日已更</span>
+              </div>
+              <button type="button" style="min-height: 44px; padding: 0 13px; border-radius: 10px; background: #16150F; color: #FFFFFF; font-size: 12px; font-weight: 700;">
+                切换订阅
+              </button>
+            </div>
+          </div>
+        </div>
+
+        <div style="background: #FFFFFF; border-radius: 20px; padding: 16px; display: flex; flex-direction: column; gap: 11px;">
+          <div style="display: flex; flex-direction: column; gap: 3px;">
+            <span style="font-size: 16px; font-weight: 800; color: #16150F;">没搜到你的训练馆？</span>
+            <span style="font-size: 12px; color: #5B5850;">10 秒创建专属 Box 频道，生成邀请码贴在馆内白板旁，全班扫码即入。</span>
+          </div>
+
+          <div style="display: flex; flex-direction: column; gap: 5px;">
+            <label for="new-box-name" style="font-size: 12px; font-weight: 700; color: #5B5850;">场馆 / 社群名称</label>
+            <input id="new-box-name" type="text" value=" IronForge CF 浦东世纪公园" style="min-height: 44px; border-radius: 12px; border: 1px solid #D8D3C8; background: #F9F8F5; padding: 0 12px; font-size: 14px; color: #16150F;" />
+          </div>
+
+          <div style="display: flex; flex-direction: column; gap: 5px;">
+            <label for="new-box-tracks" style="font-size: 12px; font-weight: 700; color: #5B5850;">默认每日课表分组</label>
+            <input id="new-box-tracks" type="text" value="常规团课 WOD / 举重专项 / Open Gym" style="min-height: 44px; border-radius: 12px; border: 1px solid #D8D3C8; background: #F9F8F5; padding: 0 12px; font-size: 13px; color: #16150F;" />
+          </div>
+
+          <button type="button" onClick="{{ showTrackTab }}" style="min-height: 48px; border-radius: 14px; background: #C2431C; color: #FFFFFF; font-size: 14px; font-weight: 800;">
+            创建场馆频道并生成白板桌贴码
+          </button>
+        </div>
+      </div>
+    </sc-if>
+
+  </div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"tabDefault":{"editor":"enum","options":["tracks","search"],"default":"tracks"},"$preview":{"width":393,"height":1020}}'>
+class Component extends DCLogic {
+  constructor(p) {
+    super(p);
+    this.state = { tab: undefined, picked: 'wod' };
+  }
+  renderVals() {
+    const tab = this.state.tab ?? (this.props.tabDefault ?? 'tracks');
+    const isTrack = tab === 'tracks';
+    const picked = this.state.picked ?? 'wod';
+    return {
+      isTrackTab: isTrack,
+      isSearchTab: !isTrack,
+      trackTabBg: isTrack ? '#FFFFFF' : 'transparent',
+      trackTabFg: isTrack ? '#16150F' : '#5B5850',
+      searchTabBg: !isTrack ? '#FFFFFF' : 'transparent',
+      searchTabFg: !isTrack ? '#16150F' : '#5B5850',
+      wodCardBg: picked === 'wod' ? '#FFF8F5' : '#F7F5F0',
+      wodCardBorder: picked === 'wod' ? '#C2431C' : 'transparent',
+      olyCardBg: picked === 'oly' ? '#FFF8F5' : '#F7F5F0',
+      olyCardBorder: picked === 'oly' ? '#C2431C' : 'transparent',
+      compCardBg: picked === 'comp' ? '#FFF8F5' : '#F7F5F0',
+      compCardBorder: picked === 'comp' ? '#C2431C' : 'transparent',
+      showTrackTab: () => this.setState({ tab: 'tracks' }),
+      showSearchTab: () => this.setState({ tab: 'search' }),
+      pickWodClass: () => this.setState({ picked: 'wod' }),
+      pickOlyClass: () => this.setState({ picked: 'oly' }),
+      pickCompClass: () => this.setState({ picked: 'comp' })
+    };
+  }
+}
+</script>
+</body>
+</html>

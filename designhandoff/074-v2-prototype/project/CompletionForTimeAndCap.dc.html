@@ -1,0 +1,184 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<title>成绩录入分支 · 完赛用时与关门 Cap</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<style>
+body{margin:0;font-family:-apple-system,"SF Pro Text","PingFang SC",system-ui,sans-serif;background:#F4F2EE;color:#16150F;-webkit-font-smoothing:antialiased}
+a{color:inherit;text-decoration:none}
+button{font:inherit;cursor:pointer;border:none;background:none;padding:0}
+input{font:inherit}
+*{box-sizing:border-box}
+</style>
+</helmet>
+<div style="width: 393px; height: 1020px; background: #F4F2EE; color: #16150F; position: relative; overflow: hidden; display: flex; flex-direction: column;">
+  <div style="flex: 1; overflow-y: auto; padding: 42px 18px 28px 18px; display: flex; flex-direction: column; gap: 13px;">
+
+    <div style="display: flex; align-items: center; justify-content: space-between;">
+      <a href="UnifiedCompletionSheet.dc.html" style="min-height: 44px; display: inline-flex; align-items: center; gap: 5px; font-size: 13px; font-weight: 700; color: #C2431C;">
+        <svg aria-hidden="true" width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="m15 18-6-6 6-6"/></svg>
+        <span>返回合一录入页</span>
+      </a>
+      <span style="font-size: 12px; font-weight: 700; color: #5B5850;">For Time / EMOM 成绩分支</span>
+    </div>
+
+    <div style="display: flex; flex-direction: column; gap: 4px;">
+      <h1 style="margin: 0; font-size: 24px; font-weight: 800;">按赛制智能切换成绩表单</h1>
+      <span style="font-size: 12px; color: #5B5850;">不再把所有 WOD 塞进同一个文本框，支持按时完赛、被 Cap 关门折算次数与 EMOM 达成率。</span>
+    </div>
+
+    <div style="display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 5px; background: #E6E2DA; padding: 4px; border-radius: 14px;">
+      <button type="button" onClick="{{ pickFinished }}" style="min-height: 44px; border-radius: 10px; background: {{ finBg }}; color: {{ finFg }}; font-size: 12px; font-weight: 800;">
+        按时完赛
+      </button>
+      <button type="button" onClick="{{ pickCapped }}" style="min-height: 44px; border-radius: 10px; background: {{ capBg }}; color: {{ capFg }}; font-size: 12px; font-weight: 800;">
+        被 Cap 关门
+      </button>
+      <button type="button" onClick="{{ pickEmom }}" style="min-height: 44px; border-radius: 10px; background: {{ emomBg }}; color: {{ emomFg }}; font-size: 12px; font-weight: 800;">
+        EMOM 达成
+      </button>
+    </div>
+
+    <div style="background: #FFFFFF; border-radius: 20px; padding: 15px 16px; display: flex; flex-direction: column; gap: 8px;">
+      <div style="display: flex; align-items: center; justify-content: space-between;">
+        <span style="padding: 3px 8px; border-radius: 7px; background: #FCEAE3; color: #C2431C; font-size: 11px; font-weight: 800;">Benchmark · Fran 变式 (Cap 15:00)</span>
+        <button type="button" onClick="{{ toggleRx }}" style="min-height: 44px; padding: 0 12px; border-radius: 10px; background: {{ rxBg }}; color: {{ rxFg }}; font-size: 12px; font-weight: 800;">
+          {{ rxLabel }}
+        </button>
+      </div>
+      <span style="font-size: 13px; font-weight: 600; color: #5B5850; font-variant-numeric: tabular-nums;">21-15-9 × (Thrusters 43/30kg + Pull-ups) + 400m Run 收尾 · 共 120 次动作</span>
+    </div>
+
+    <sc-if value="{{ isFinished }}" hint-placeholder-val="{{ true }}">
+      <div style="background: #FFFFFF; border-radius: 22px; padding: 18px 16px; display: flex; flex-direction: column; gap: 14px; box-shadow: 0 1px 3px rgba(22,21,15,0.05);">
+        <div style="display: flex; align-items: center; justify-content: space-between;">
+          <span style="font-size: 15px; font-weight: 800;">完赛净用时（已从手表拍表带入）</span>
+          <span style="padding: 3px 9px; border-radius: 99px; background: #E4F0E7; color: #1F6B39; font-size: 11px; font-weight: 800;">刷新历史最快 -41s</span>
+        </div>
+
+        <div style="display: grid; grid-template-columns: 1fr auto 1fr; align-items: center; gap: 10px;">
+          <div style="display: flex; flex-direction: column; gap: 4px;">
+            <label for="ft-min" style="font-size: 11px; font-weight: 700; color: #5B5850;">分钟 (Min)</label>
+            <input id="ft-min" type="text" value="11" style="min-height: 58px; border-radius: 15px; border: 2px solid #C2431C; background: #FFF8F5; text-align: center; font-size: 30px; font-weight: 900; color: #16150F; font-variant-numeric: tabular-nums;" />
+          </div>
+          <span style="font-size: 28px; font-weight: 900; color: #5B5850; padding-top: 18px;">:</span>
+          <div style="display: flex; flex-direction: column; gap: 4px;">
+            <label for="ft-sec" style="font-size: 11px; font-weight: 700; color: #5B5850;">秒数 (Sec)</label>
+            <input id="ft-sec" type="text" value="24" style="min-height: 58px; border-radius: 15px; border: 2px solid #C2431C; background: #FFF8F5; text-align: center; font-size: 30px; font-weight: 900; color: #16150F; font-variant-numeric: tabular-nums;" />
+          </div>
+        </div>
+
+        <div style="background: #F7F5F0; border-radius: 14px; padding: 11px 13px; font-size: 12px; line-height: 1.5; color: #16150F; font-variant-numeric: tabular-nums;">
+          手表自动分段：21 轮段 <strong>3:18</strong> · 15 轮段 <strong>4:02</strong> · 9 轮段+跑 <strong>4:04</strong>。过渡休息 2:18 已自动剔除。
+        </div>
+      </div>
+    </sc-if>
+
+    <sc-if value="{{ isCapped }}" hint-placeholder-val="{{ false }}">
+      <div style="background: #FFFFFF; border-radius: 22px; padding: 18px 16px; display: flex; flex-direction: column; gap: 13px; box-shadow: 0 1px 3px rgba(22,21,15,0.05);">
+        <div style="display: flex; align-items: center; justify-content: space-between;">
+          <span style="font-size: 15px; font-weight: 800;">触发 15:00 关门时间 (Time Cap)</span>
+          <span style="padding: 3px 9px; border-radius: 99px; background: #FBF3E2; color: #7A5410; font-size: 11px; font-weight: 800;">计分格式：CAP + 完成次数</span>
+        </div>
+
+        <div style="display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px;">
+          <div style="display: flex; flex-direction: column; gap: 4px;">
+            <label for="cap-done" style="font-size: 11px; font-weight: 700; color: #5B5850;">已完成总次数 (Reps)</label>
+            <input id="cap-done" type="text" value="82 / 90" style="min-height: 54px; border-radius: 14px; border: 2px solid #7A5410; background: #FBF6EE; text-align: center; font-size: 24px; font-weight: 900; color: #16150F; font-variant-numeric: tabular-nums;" />
+          </div>
+          <div style="display: flex; flex-direction: column; gap: 4px;">
+            <label for="cap-left" style="font-size: 11px; font-weight: 700; color: #5B5850;">或填还差几次完赛</label>
+            <input id="cap-left" type="text" value="差 8 次引体" style="min-height: 54px; border-radius: 14px; border: 1px solid #D8D3C8; background: #F9F8F5; text-align: center; font-size: 18px; font-weight: 800; color: #16150F;" />
+          </div>
+        </div>
+
+        <div style="background: #FBF6EE; border-radius: 14px; padding: 11px 13px; font-size: 12px; line-height: 1.5; color: #5C400C;">
+          <strong>自动折算榜单成绩：</strong>记录为 <strong>CAP 15:00 (82 reps)</strong>。下次再练同名课表若完赛或推进至 85 次，依然能精准触发突破对比！
+        </div>
+      </div>
+    </sc-if>
+
+    <sc-if value="{{ isEmom }}" hint-placeholder-val="{{ false }}">
+      <div style="background: #FFFFFF; border-radius: 22px; padding: 18px 16px; display: flex; flex-direction: column; gap: 13px; box-shadow: 0 1px 3px rgba(22,21,15,0.05);">
+        <div style="display: flex; align-items: center; justify-content: space-between;">
+          <span style="font-size: 15px; font-weight: 800;">EMOM 整点守住轮数与最高配重</span>
+          <span style="padding: 3px 9px; border-radius: 99px; background: #E4F0E7; color: #1F6B39; font-size: 11px; font-weight: 800;">10 / 10 轮达成</span>
+        </div>
+
+        <div style="display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px;">
+          <div style="display: flex; flex-direction: column; gap: 4px;">
+            <label for="emom-rounds" style="font-size: 11px; font-weight: 700; color: #5B5850;">按时完成轮数</label>
+            <input id="emom-rounds" type="text" value="10 / 10 轮" style="min-height: 54px; border-radius: 14px; border: 1px solid #D8D3C8; background: #F9F8F5; text-align: center; font-size: 20px; font-weight: 900; color: #16150F;" />
+          </div>
+          <div style="display: flex; flex-direction: column; gap: 4px;">
+            <label for="emom-peak" style="font-size: 11px; font-weight: 700; color: #5B5850;">尾轮成功最重负荷</label>
+            <input id="emom-peak" type="text" value="92.5 kg" style="min-height: 54px; border-radius: 14px; border: 2px solid #C2431C; background: #FFF8F5; text-align: center; font-size: 22px; font-weight: 900; color: #C2431C;" />
+          </div>
+        </div>
+
+        <div style="background: #F7F5F0; border-radius: 14px; padding: 11px 13px; font-size: 12px; line-height: 1.5; color: #16150F;">
+          第 7 轮曾降速至 48 秒完成，尾轮 92.5 kg 成功锁住，已超过历史高翻复合组最佳（90 kg）。
+        </div>
+      </div>
+    </sc-if>
+
+    <div style="background: #FFFFFF; border-radius: 18px; padding: 14px 16px; display: flex; flex-direction: column; gap: 8px;">
+      <span style="font-size: 13px; font-weight: 800;">体感吃力程度 (RPE)</span>
+      <div style="display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 6px; font-variant-numeric: tabular-nums;">
+        <button type="button" onClick="{{ rpe7 }}" style="min-height: 44px; border-radius: 10px; background: {{ r7Bg }}; color: {{ r7Fg }}; font-size: 12px; font-weight: 800;">RPE 7 稳</button>
+        <button type="button" onClick="{{ rpe8 }}" style="min-height: 44px; border-radius: 10px; background: {{ r8Bg }}; color: {{ r8Fg }}; font-size: 12px; font-weight: 800;">RPE 8 顶</button>
+        <button type="button" onClick="{{ rpe9 }}" style="min-height: 44px; border-radius: 10px; background: {{ r9Bg }}; color: {{ r9Fg }}; font-size: 12px; font-weight: 800;">RPE 9 极限</button>
+        <button type="button" onClick="{{ rpe10 }}" style="min-height: 44px; border-radius: 10px; background: {{ r10Bg }}; color: {{ r10Fg }}; font-size: 12px; font-weight: 800;">RPE 10 力竭</button>
+      </div>
+    </div>
+
+    <a href="PRCelebrationModal.dc.html" style="min-height: 52px; border-radius: 16px; background: #C2431C; color: #FFFFFF; font-size: 15px; font-weight: 800; display: flex; align-items: center; justify-content: center; margin-top: auto;">
+      保存结构化成绩并检验新 PR
+    </a>
+
+  </div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"branchDefault":{"editor":"enum","options":["finished","capped","emom"],"default":"capped"},"$preview":{"width":393,"height":1020}}'>
+class Component extends DCLogic {
+  constructor(p) {
+    super(p);
+    this.state = { branch: undefined, rx: true, rpe: 9 };
+  }
+  renderVals() {
+    const b = this.state.branch ?? (this.props.branchDefault ?? 'capped');
+    const rx = this.state.rx ?? true;
+    const rpe = this.state.rpe ?? 9;
+    return {
+      isFinished: b === 'finished',
+      isCapped: b === 'capped',
+      isEmom: b === 'emom',
+      finBg: b === 'finished' ? '#FFFFFF' : 'transparent', finFg: b === 'finished' ? '#16150F' : '#5B5850',
+      capBg: b === 'capped' ? '#FFFFFF' : 'transparent', capFg: b === 'capped' ? '#7A5410' : '#5B5850',
+      emomBg: b === 'emom' ? '#FFFFFF' : 'transparent', emomFg: b === 'emom' ? '#16150F' : '#5B5850',
+      rxBg: rx ? '#16150F' : '#FBF3E2',
+      rxFg: rx ? '#FFFFFF' : '#7A5410',
+      rxLabel: rx ? 'Rx 标准配重' : 'Scaled 降阶',
+      r7Bg: rpe === 7 ? '#16150F' : '#F4F2EE', r7Fg: rpe === 7 ? '#FFFFFF' : '#16150F',
+      r8Bg: rpe === 8 ? '#16150F' : '#F4F2EE', r8Fg: rpe === 8 ? '#FFFFFF' : '#16150F',
+      r9Bg: rpe === 9 ? '#C2431C' : '#F4F2EE', r9Fg: rpe === 9 ? '#FFFFFF' : '#16150F',
+      r10Bg: rpe === 10 ? '#C2431C' : '#F4F2EE', r10Fg: rpe === 10 ? '#FFFFFF' : '#16150F',
+      pickFinished: () => this.setState({ branch: 'finished' }),
+      pickCapped: () => this.setState({ branch: 'capped' }),
+      pickEmom: () => this.setState({ branch: 'emom' }),
+      toggleRx: () => this.setState({ rx: !rx }),
+      rpe7: () => this.setState({ rpe: 7 }),
+      rpe8: () => this.setState({ rpe: 8 }),
+      rpe9: () => this.setState({ rpe: 9 }),
+      rpe10: () => this.setState({ rpe: 10 })
+    };
+  }
+}
+</script>
+</body>
+</html>

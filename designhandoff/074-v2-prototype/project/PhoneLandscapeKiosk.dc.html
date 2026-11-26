@@ -1,0 +1,110 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<title>iPhone 横屏全屏看板 · 地面远距大字</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<style>
+body{margin:0;font-family:-apple-system,"SF Pro Rounded","SF Pro Text","PingFang SC",system-ui,sans-serif;background:#0B0B0D;color:#F5F3EF;-webkit-font-smoothing:antialiased}
+a{color:inherit;text-decoration:none}
+button{font:inherit;cursor:pointer;border:none;background:none;padding:0}
+*{box-sizing:border-box}
+</style>
+</helmet>
+<div style="width: 852px; height: 393px; background: #0B0B0D; color: #F5F3EF; border-radius: 38px; border: 2px solid #26262B; padding: 20px 26px; display: grid; grid-template-columns: 1.35fr 1fr; gap: 20px;">
+
+  <div style="display: flex; flex-direction: column; justify-content: space-between; gap: 12px;">
+    <div style="display: flex; align-items: center; justify-content: space-between;">
+      <div style="display: flex; align-items: center; gap: 8px;">
+        <span style="padding: 4px 10px; border-radius: 8px; background: rgba(255,106,61,0.22); color: #FF6A3D; font-size: 13px; font-weight: 800;">地面常亮看板 · 横屏防熄屏</span>
+        <span style="font-size: 13px; font-weight: 700; color: #A8A49C;">Part B · 12 min AMRAP</span>
+      </div>
+      <span style="padding: 4px 9px; border-radius: 8px; background: #2B2214; color: #F5B93F; font-size: 12px; font-weight: 800; font-variant-numeric: tabular-nums;">上轮 1:58 · +6s</span>
+    </div>
+
+    <div style="background: #17171A; border-radius: 26px; padding: 16px 22px; display: flex; align-items: center; justify-content: space-between; gap: 16px;">
+      <div style="display: flex; flex-direction: column;">
+        <span style="font-size: 12px; font-weight: 700; color: #A8A49C;">3 米外远距可读 · 剩余时间</span>
+        <span style="font-size: 92px; font-weight: 900; line-height: 0.96; letter-spacing: -3px; color: #FF6A3D; font-variant-numeric: tabular-nums;">04:22</span>
+      </div>
+      <div style="display: flex; flex-direction: column; align-items: flex-end; gap: 6px;">
+        <span style="font-size: 13px; font-weight: 700; color: #A8A49C;">已完成轮数</span>
+        <span style="font-size: 52px; font-weight: 900; line-height: 1; color: #F5F3EF; font-variant-numeric: tabular-nums;">R{{ rounds }}</span>
+      </div>
+    </div>
+
+    <div style="display: grid; grid-template-columns: 1fr auto; gap: 10px;">
+      <button type="button" onClick="{{ addRound }}" style="min-height: 74px; border-radius: 22px; background: #FF6A3D; color: #0B0B0D; display: flex; align-items: center; justify-content: center; gap: 10px;">
+        <span style="font-size: 26px; font-weight: 900;">拍屏幕计轮 +1</span>
+        <span style="font-size: 13px; font-weight: 800; padding: 3px 8px; border-radius: 7px; background: rgba(11,11,13,0.14);">与手表实时双向同步</span>
+      </button>
+      <button type="button" onClick="{{ undoRound }}" style="min-width: 92px; min-height: 74px; border-radius: 22px; background: #17171A; color: #A8A49C; font-size: 14px; font-weight: 800; padding: 0 16px;">
+        撤回
+      </button>
+    </div>
+  </div>
+
+  <div style="display: flex; flex-direction: column; justify-content: space-between; gap: 12px;">
+    <div style="display: grid; grid-template-columns: 1.15fr 1fr; gap: 10px;">
+      <div style="background: #17171A; border-radius: 20px; padding: 14px 16px; display: flex; flex-direction: column; gap: 4px;">
+        <div style="display: flex; align-items: center; justify-content: space-between;">
+          <span style="font-size: 12px; font-weight: 700; color: #A8A49C;">实时心率</span>
+          <span style="padding: 2px 7px; border-radius: 5px; background: rgba(255,106,61,0.22); color: #FF6A3D; font-size: 11px; font-weight: 800;">Z4 无氧</span>
+        </div>
+        <div style="display: flex; align-items: baseline; gap: 5px;">
+          <span style="font-size: 44px; font-weight: 900; line-height: 1.05; color: #FF6A3D; font-variant-numeric: tabular-nums;">174</span>
+          <span style="font-size: 13px; font-weight: 700; color: #A8A49C;">bpm</span>
+        </div>
+        <span style="font-size: 11px; font-weight: 600; color: #8FD7AE;">数据源：Apple Watch 联动</span>
+      </div>
+
+      <div style="background: #17171A; border-radius: 20px; padding: 14px 16px; display: flex; flex-direction: column; justify-content: space-between;">
+        <span style="font-size: 12px; font-weight: 700; color: #A8A49C;">目标拆组提醒</span>
+        <span style="font-size: 14px; font-weight: 800; color: #F5B93F; line-height: 1.4;">脚触杠拆 6+4<br/>火箭推一气呵成</span>
+        <span style="font-size: 11px; color: #A8A49C; font-variant-numeric: tabular-nums;">预计冲刺 6 轮</span>
+      </div>
+    </div>
+
+    <div style="background: #17171A; border-radius: 20px; padding: 14px 16px; display: flex; flex-direction: column; gap: 7px; flex: 1; justify-content: center;">
+      <span style="font-size: 11px; font-weight: 800; color: #A8A49C;">本轮动作清单（Scaled 35kg）</span>
+      <div style="display: flex; flex-direction: column; gap: 5px; font-size: 15px; font-weight: 800; font-variant-numeric: tabular-nums;">
+        <span>1. 12 Cal Concept2 划船</span>
+        <span style="color: #FF6A3D;">2. 10 Toes-to-Bar 悬垂脚触杠</span>
+        <span>3. 8 Thrusters 杠铃火箭推 (35 kg)</span>
+      </div>
+    </div>
+
+    <div style="display: grid; grid-template-columns: 1.2fr 1fr; gap: 10px;">
+      <a href="WatchTransitionAndEnd.dc.html" style="min-height: 50px; border-radius: 16px; background: #26262B; color: #8FD7AE; font-size: 14px; font-weight: 800; display: flex; align-items: center; justify-content: center;">
+        本段完赛锁表
+      </a>
+      <a href="PhoneFloorKiosk.dc.html" style="min-height: 50px; border-radius: 16px; background: #17171A; color: #F5F3EF; font-size: 13px; font-weight: 700; display: flex; align-items: center; justify-content: center;">
+        切回竖屏看板
+      </a>
+    </div>
+  </div>
+
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":852,"height":393}}'>
+class Component extends DCLogic {
+  constructor(p) {
+    super(p);
+    this.state = { rounds: 4 };
+  }
+  renderVals() {
+    const r = this.state.rounds ?? 4;
+    return {
+      rounds: r,
+      addRound: () => this.setState({ rounds: r + 1 }),
+      undoRound: () => this.setState({ rounds: Math.max(0, r - 1) })
+    };
+  }
+}
+</script>
+</body>
+</html>

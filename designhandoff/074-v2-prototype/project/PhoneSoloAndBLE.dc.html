@@ -1,0 +1,128 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<title>纯手机独立训练 · 蓝牙心率带配对</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<style>
+body{margin:0;font-family:-apple-system,"SF Pro Rounded","SF Pro Text","PingFang SC",system-ui,sans-serif;background:#0B0B0D;color:#F5F3EF;-webkit-font-smoothing:antialiased}
+a{color:inherit;text-decoration:none}
+button{font:inherit;cursor:pointer;border:none;background:none;padding:0}
+*{box-sizing:border-box}
+</style>
+</helmet>
+<div style="width: 393px; height: 960px; background: #0B0B0D; color: #F5F3EF; position: relative; overflow: hidden; display: flex; flex-direction: column;">
+  <div style="padding: 40px 18px 16px 18px; display: flex; flex-direction: column; gap: 12px;">
+    <div style="display: flex; align-items: center; justify-content: space-between;">
+      <a href="Main.dc.html" style="min-height: 44px; display: inline-flex; align-items: center; gap: 5px; font-size: 13px; font-weight: 700; color: #A8A49C;">
+        <svg aria-hidden="true" width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="m15 18-6-6 6-6"/></svg>
+        <span>返回今日</span>
+      </a>
+      <span style="padding: 4px 10px; border-radius: 99px; background: #14241B; color: #8FD7AE; font-size: 11px; font-weight: 800;">摘表戴护腕 / 忘戴表专享</span>
+    </div>
+
+    <div style="background: #17171A; border-radius: 24px; padding: 16px 18px; display: flex; flex-direction: column; gap: 8px;">
+      <div style="display: flex; align-items: center; justify-content: space-between;">
+        <span style="font-size: 12px; font-weight: 800; color: #FF6A3D;">纯手机独立会话 · 壶铃抓举测试</span>
+        <span style="font-size: 12px; color: #A8A49C; font-variant-numeric: tabular-nums;">10' EMOM</span>
+      </div>
+      <div style="display: flex; align-items: baseline; justify-content: space-between;">
+        <span style="font-size: 54px; font-weight: 900; color: #F5F3EF; font-variant-numeric: tabular-nums;">06:18</span>
+        <div style="display: flex; flex-direction: column; align-items: flex-end; gap: 2px;">
+          <span style="font-size: 11px; color: #A8A49C;">{{ hrSourceLabel }}</span>
+          <span style="font-size: 28px; font-weight: 900; color: {{ hrColor }}; font-variant-numeric: tabular-nums;">{{ hrValue }}</span>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div style="flex: 1; background: #17171A; border-radius: 28px 28px 0 0; border-top: 1px solid #2A2A30; padding: 18px 18px 24px 18px; display: flex; flex-direction: column; gap: 13px;">
+    <div style="width: 42px; height: 5px; border-radius: 3px; background: #3A3A40; align-self: center;"></div>
+
+    <div style="display: flex; flex-direction: column; gap: 4px;">
+      <span style="font-size: 18px; font-weight: 800; color: #F5F3EF;">心率数据源与蓝牙胸带配对</span>
+      <span style="font-size: 12px; line-height: 1.5; color: #A8A49C;">壶铃砸腕、双力臂缠护腕时可摘下 Apple Watch，直连标准 BLE 心率带采集毫秒级心率并写入 Apple 健康；无设备亦可纯计时。</span>
+    </div>
+
+    <div style="display: flex; flex-direction: column; gap: 9px;">
+      <button type="button" onClick="{{ selectPolar }}" style="min-height: 70px; border-radius: 18px; padding: 12px 14px; background: {{ polarBg }}; border: 2px solid {{ polarBorder }}; display: flex; align-items: center; justify-content: space-between; width: 100%; text-align: left;">
+        <div style="display: flex; flex-direction: column; gap: 3px;">
+          <div style="display: flex; align-items: center; gap: 7px;">
+            <span style="font-size: 15px; font-weight: 800; color: #F5F3EF;">Polar H10 胸带 · #8A4F</span>
+            <span style="padding: 2px 7px; border-radius: 6px; background: #14241B; color: #8FD7AE; font-size: 11px; font-weight: 800;">信号极佳</span>
+          </div>
+          <span style="font-size: 12px; color: #A8A49C; font-variant-numeric: tabular-nums;">电量 88% · 实时 168 bpm · 支持写入 HealthKit</span>
+        </div>
+        <span style="font-size: 12px; font-weight: 800; color: #FF6A3D;">{{ polarStatus }}</span>
+      </button>
+
+      <button type="button" onClick="{{ selectGarmin }}" style="min-height: 66px; border-radius: 18px; padding: 12px 14px; background: {{ garminBg }}; border: 2px solid {{ garminBorder }}; display: flex; align-items: center; justify-content: space-between; width: 100%; text-align: left;">
+        <div style="display: flex; flex-direction: column; gap: 3px;">
+          <span style="font-size: 15px; font-weight: 800; color: #F5F3EF;">Garmin HRM-Pro Plus</span>
+          <span style="font-size: 12px; color: #A8A49C;">附近可连接蓝牙外设 · 信号 -58 dBm</span>
+        </div>
+        <span style="font-size: 12px; font-weight: 800; color: #A8A49C;">{{ garminStatus }}</span>
+      </button>
+
+      <button type="button" onClick="{{ selectNone }}" style="min-height: 66px; border-radius: 18px; padding: 12px 14px; background: {{ noneBg }}; border: 2px solid {{ noneBorder }}; display: flex; align-items: center; justify-content: space-between; width: 100%; text-align: left;">
+        <div style="display: flex; flex-direction: column; gap: 3px;">
+          <span style="font-size: 15px; font-weight: 800; color: #F5F3EF;">无心率设备 · 纯计时与计轮</span>
+          <span style="font-size: 12px; color: #A8A49C;">统计口径诚实：心率与热量留空展示「—」，绝不填 0 污染均值</span>
+        </div>
+        <span style="font-size: 12px; font-weight: 800; color: #F5B93F;">{{ noneStatus }}</span>
+      </button>
+    </div>
+
+    <div style="background: #222227; border-radius: 16px; padding: 12px 14px; display: flex; align-items: center; justify-content: space-between; gap: 10px;">
+      <div style="display: flex; flex-direction: column; gap: 2px;">
+        <span style="font-size: 13px; font-weight: 700; color: #F5F3EF;">锁屏灵动岛与外放语音报时</span>
+        <span style="font-size: 11px; color: #A8A49C;">每分钟最后 3 秒「滴-滴-滴」不压低馆内音乐（Ducking 混音）</span>
+      </div>
+      <span style="padding: 4px 9px; border-radius: 8px; background: #14241B; color: #8FD7AE; font-size: 11px; font-weight: 800;">已开启</span>
+    </div>
+
+    <div style="display: grid; grid-template-columns: 1.3fr 1fr; gap: 8px; margin-top: auto;">
+      <a href="PhoneLandscapeKiosk.dc.html" style="min-height: 52px; border-radius: 16px; background: #FF6A3D; color: #0B0B0D; font-size: 14px; font-weight: 900; display: flex; align-items: center; justify-content: center;">
+        进入全屏地面看板
+      </a>
+      <a href="UnifiedCompletionSheet.dc.html" style="min-height: 52px; border-radius: 16px; background: #2A2A30; color: #F5F3EF; font-size: 13px; font-weight: 800; display: flex; align-items: center; justify-content: center;">
+        结束并记录成绩
+      </a>
+    </div>
+  </div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"sourceDefault":{"editor":"enum","options":["polar","garmin","none"],"default":"polar"},"$preview":{"width":393,"height":960}}'>
+class Component extends DCLogic {
+  constructor(p) {
+    super(p);
+    this.state = { src: undefined };
+  }
+  renderVals() {
+    const src = this.state.src ?? (this.props.sourceDefault ?? 'polar');
+    return {
+      hrSourceLabel: src === 'none' ? '未挂心率传感器' : (src === 'polar' ? 'Polar H10 实时心率' : 'Garmin 胸带心率'),
+      hrValue: src === 'none' ? '— bpm' : (src === 'polar' ? '168 bpm' : '165 bpm'),
+      hrColor: src === 'none' ? '#A8A49C' : '#FF6A3D',
+      polarBg: src === 'polar' ? '#241B19' : '#222227',
+      polarBorder: src === 'polar' ? '#FF6A3D' : 'transparent',
+      polarStatus: src === 'polar' ? '已连接' : '点按连接',
+      garminBg: src === 'garmin' ? '#241B19' : '#222227',
+      garminBorder: src === 'garmin' ? '#FF6A3D' : 'transparent',
+      garminStatus: src === 'garmin' ? '已连接' : '点按连接',
+      noneBg: src === 'none' ? '#262218' : '#222227',
+      noneBorder: src === 'none' ? '#F5B93F' : 'transparent',
+      noneStatus: src === 'none' ? '当前启用' : '切换',
+      selectPolar: () => this.setState({ src: 'polar' }),
+      selectGarmin: () => this.setState({ src: 'garmin' }),
+      selectNone: () => this.setState({ src: 'none' })
+    };
+  }
+}
+</script>
+</body>
+</html>

@@ -1,0 +1,162 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<title>训练详情 · 每轮掉速分析与白板原图</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<style>
+body{margin:0;font-family:-apple-system,"SF Pro Text","PingFang SC",system-ui,sans-serif;background:#F4F2EE;color:#16150F;-webkit-font-smoothing:antialiased}
+a{color:inherit;text-decoration:none}
+button{font:inherit;cursor:pointer;border:none;background:none;padding:0}
+*{box-sizing:border-box}
+</style>
+</helmet>
+<div style="width: 393px; height: 1140px; background: #F4F2EE; color: #16150F; position: relative; overflow: hidden; display: flex; flex-direction: column;">
+  <div style="flex: 1; overflow-y: auto; padding: 52px 18px 40px 18px; display: flex; flex-direction: column; gap: 12px;">
+
+    <div style="display: flex; align-items: center; justify-content: space-between;">
+      <a href="StatsSearchAndFilter.dc.html" style="min-height: 44px; display: inline-flex; align-items: center; font-size: 15px; font-weight: 600; color: #5B5850;">‹ 统计</a>
+      <span style="font-size: 16px; font-weight: 700;">11月25日 周三</span>
+      <a href="SocialPosterAndSticker.dc.html" style="min-height: 44px; display: inline-flex; align-items: center; gap: 4px; font-size: 13px; font-weight: 700; color: #C2431C;">海报/贴纸</a>
+    </div>
+
+    <div style="background: #FFFFFF; border-radius: 20px; padding: 15px; display: flex; flex-direction: column; gap: 10px; box-shadow: 0 1px 3px rgba(22,21,15,0.05);">
+      <div style="display: flex; align-items: center; justify-content: space-between;">
+        <span style="font-size: 12px; font-weight: 600; color: #5B5850; font-variant-numeric: tabular-nums;">18:10 – 18:54 · Reebok CF 静安</span>
+        <span style="padding: 3px 8px; border-radius: 99px; background: #FBF3E2; color: #7A5410; font-size: 11px; font-weight: 800;">高翻 PR 95kg</span>
+      </div>
+      <div style="display: flex; align-items: baseline; justify-content: space-between;">
+        <div style="display: flex; align-items: baseline; gap: 6px;">
+          <span style="font-size: 34px; font-weight: 900; font-variant-numeric: tabular-nums;">36:12</span>
+          <span style="font-size: 12px; color: #5B5850;">纯运动时长（另含阶段过渡 7:48）</span>
+        </div>
+      </div>
+      <div style="display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 6px; border-top: 1px solid #EFECE6; padding-top: 10px; font-variant-numeric: tabular-nums;">
+        <div style="display: flex; flex-direction: column; gap: 2px;">
+          <span style="font-size: 10px; color: #5B5850;">平均心率</span>
+          <span style="font-size: 16px; font-weight: 800;">156 <small style="font-size: 10px; font-weight: 600;">bpm</small></span>
+        </div>
+        <div style="display: flex; flex-direction: column; gap: 2px;">
+          <span style="font-size: 10px; color: #5B5850;">最高心率</span>
+          <span style="font-size: 16px; font-weight: 800; color: #C2431C;">183 <small style="font-size: 10px; font-weight: 600;">bpm</small></span>
+        </div>
+        <div style="display: flex; flex-direction: column; gap: 2px;">
+          <span style="font-size: 10px; color: #5B5850;">活动热量</span>
+          <span style="font-size: 16px; font-weight: 800;">412 <small style="font-size: 10px; font-weight: 600;">kcal</small></span>
+        </div>
+        <div style="display: flex; flex-direction: column; gap: 2px;">
+          <span style="font-size: 10px; color: #5B5850;">心率负荷</span>
+          <span style="font-size: 16px; font-weight: 800;">128 <small style="font-size: 10px; font-weight: 600;">AU</small></span>
+        </div>
+      </div>
+    </div>
+
+    <div style="background: #FFFFFF; border-radius: 20px; padding: 15px; display: flex; flex-direction: column; gap: 10px;">
+      <div style="display: flex; align-items: center; justify-content: space-between;">
+        <span style="font-size: 15px; font-weight: 800;">心率曲线与阶段边界</span>
+        <span style="font-size: 11px; color: #5B5850;">灰色带为阶段间过渡</span>
+      </div>
+      <svg role="img" aria-label="训练心率曲线：Part A 举重、过渡休息、Part B WOD 峰值183bpm、Part C 素质" width="327" height="118" viewBox="0 0 327 118">
+        <rect x="108" y="8" width="24" height="90" fill="#F2EFE9" rx="3"/>
+        <line x1="108" y1="8" x2="108" y2="98" stroke="#CFCBC2" stroke-dasharray="3 2"/>
+        <line x1="132" y1="8" x2="132" y2="98" stroke="#C2431C" stroke-dasharray="3 2"/>
+        <line x1="252" y1="8" x2="252" y2="98" stroke="#CFCBC2" stroke-dasharray="3 2"/>
+        <path d="M8 76 L26 62 L44 68 L62 54 L80 60 L98 44 L118 68 L136 62 L156 38 L178 30 L202 22 L226 18 L248 16 L272 48 L298 56 L320 52" fill="none" stroke="#C2431C" stroke-width="2.4" stroke-linecap="round"/>
+        <text x="52" y="112" text-anchor="middle" font-size="10" fill="#5B5850">Part A 举重</text>
+        <text x="120" y="112" text-anchor="middle" font-size="9" fill="#5B5850">过渡</text>
+        <text x="192" y="112" text-anchor="middle" font-size="10" font-weight="700" fill="#C2431C">Part B WOD</text>
+        <text x="288" y="112" text-anchor="middle" font-size="10" fill="#5B5850">Part C</text>
+      </svg>
+    </div>
+
+    <div style="background: #FFFFFF; border-radius: 20px; padding: 15px; display: flex; flex-direction: column; gap: 10px;">
+      <div style="display: flex; align-items: center; justify-content: space-between;">
+        <div style="display: flex; flex-direction: column; gap: 2px;">
+          <span style="font-size: 15px; font-weight: 800;">WOD 每轮耗时拆解（Lap Splits）</span>
+          <span style="font-size: 11px; color: #5B5850;">成绩：5 轮 + 14 次 · Scaled (35kg)</span>
+        </div>
+        <span style="padding: 3px 8px; border-radius: 7px; background: #FBF3E2; color: #7A5410; font-size: 11px; font-weight: 700;">R4 最大掉速 +16s</span>
+      </div>
+
+      <div style="display: flex; flex-direction: column; gap: 7px; font-variant-numeric: tabular-nums;">
+        <div style="display: grid; grid-template-columns: 34px 1fr 78px; align-items: center; gap: 8px; font-size: 12px;">
+          <span style="font-weight: 700;">R1</span>
+          <div style="height: 12px; border-radius: 6px; background: #F4F2EE;"><div style="width: 68%; height: 100%; border-radius: 6px; background: #2C7A46;"></div></div>
+          <span style="text-align: right; font-weight: 700; color: #1F6B39;">1:48 最快</span>
+        </div>
+        <div style="display: grid; grid-template-columns: 34px 1fr 78px; align-items: center; gap: 8px; font-size: 12px;">
+          <span style="font-weight: 700;">R2</span>
+          <div style="height: 12px; border-radius: 6px; background: #F4F2EE;"><div style="width: 73%; height: 100%; border-radius: 6px; background: #16150F;"></div></div>
+          <span style="text-align: right; color: #5B5850;">1:54 (+6s)</span>
+        </div>
+        <div style="display: grid; grid-template-columns: 34px 1fr 78px; align-items: center; gap: 8px; font-size: 12px;">
+          <span style="font-weight: 700;">R3</span>
+          <div style="height: 12px; border-radius: 6px; background: #F4F2EE;"><div style="width: 78%; height: 100%; border-radius: 6px; background: #16150F;"></div></div>
+          <span style="text-align: right; color: #5B5850;">1:59 (+5s)</span>
+        </div>
+        <div style="display: grid; grid-template-columns: 34px 1fr 78px; align-items: center; gap: 8px; font-size: 12px;">
+          <span style="font-weight: 800; color: #C2431C;">R4</span>
+          <div style="height: 12px; border-radius: 6px; background: #F4F2EE;"><div style="width: 92%; height: 100%; border-radius: 6px; background: #C2431C;"></div></div>
+          <span style="text-align: right; font-weight: 700; color: #C2431C;">2:15 (+16s)</span>
+        </div>
+        <div style="display: grid; grid-template-columns: 34px 1fr 78px; align-items: center; gap: 8px; font-size: 12px;">
+          <span style="font-weight: 700;">R5</span>
+          <div style="height: 12px; border-radius: 6px; background: #F4F2EE;"><div style="width: 80%; height: 100%; border-radius: 6px; background: #16150F;"></div></div>
+          <span style="text-align: right; color: #5B5850;">2:02 (-13s)</span>
+        </div>
+      </div>
+    </div>
+
+    <div style="background: #FFFFFF; border-radius: 18px; padding: 13px 15px; display: flex; flex-direction: column; gap: 8px;">
+      <button type="button" onClick="{{ togglePhoto }}" style="min-height: 44px; display: flex; align-items: center; justify-content: space-between; width: 100%;">
+        <span style="font-size: 14px; font-weight: 700;">当天白板原图留档（2 张）</span>
+        <span style="font-size: 12px; font-weight: 700; color: #C2431C;">{{ photoAction }}</span>
+      </button>
+      <sc-if value="{{ showPhoto }}" hint-placeholder-val="{{ true }}">
+        <div style="display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px;">
+          <div style="height: 78px; border-radius: 11px; background: #222428; color: #F5F3EF; padding: 8px 10px; font-size: 11px; font-family: monospace; display: flex; flex-direction: column; justify-content: space-between;">
+            <span style="color: #8FD7AE;">白板全景</span>
+            <span>A: 1PC+2FS E2MOMx6 · B: 12m AMRAP</span>
+          </div>
+          <div style="height: 78px; border-radius: 11px; background: #2C2F35; color: #F5F3EF; padding: 8px 10px; font-size: 11px; font-family: monospace; display: flex; flex-direction: column; justify-content: space-between;">
+            <span style="color: #8FD7AE;">Rx / Scaled 细节</span>
+            <span>Rx 43/30kg · Sc 30/20kg</span>
+          </div>
+        </div>
+      </sc-if>
+    </div>
+
+    <div style="display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px;">
+      <a href="UnifiedCompletionSheet.dc.html" style="min-height: 48px; border-radius: 14px; background: #FFFFFF; border: 1px solid #DFDBD2; color: #16150F; font-size: 13px; font-weight: 700; display: flex; align-items: center; justify-content: center;">
+        修改完成成绩
+      </a>
+      <a href="Main.dc.html" style="min-height: 48px; border-radius: 14px; background: #16150F; color: #FFFFFF; font-size: 13px; font-weight: 700; display: flex; align-items: center; justify-content: center;">
+        沿用课表 · 再练一次
+      </a>
+    </div>
+
+  </div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":393,"height":1140}}'>
+class Component extends DCLogic {
+  constructor(p) {
+    super(p);
+    this.state = { showPhoto: true };
+  }
+  renderVals() {
+    const s = this.state.showPhoto !== false;
+    return {
+      showPhoto: s,
+      photoAction: s ? '收起缩略图' : '展开查看',
+      togglePhoto: () => this.setState({ showPhoto: !s })
+    };
+  }
+}
+</script>
+</body>
+</html>
