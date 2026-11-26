@@ -60,6 +60,7 @@ public final class WorkoutMirrorBinding {
     private var revision: UInt64 = 0
     private var receivedRevision: UInt64 = 0
     private var connected = true
+    public var isReachable: Bool { connected && wire.isReachable }
     private let clock: @MainActor () -> Date
 
     public init(wire: any WorkoutMirrorChannel, coordinator: SyncCoordinator, receiver: SyncReceiver,

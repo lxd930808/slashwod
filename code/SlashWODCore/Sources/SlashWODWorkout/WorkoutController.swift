@@ -1,6 +1,15 @@
 import Foundation
 import SlashWODCore
 
+public enum WorkoutRestPreset: Int, CaseIterable, Codable, Sendable {
+    case seconds60 = 60, seconds90 = 90, seconds120 = 120
+}
+
+@MainActor
+public protocol WorkoutRestFeedback {
+    func restTimerDidExpire()
+}
+
 /// 训练状态仅使用 T03 的值；忙碌／恢复标记只保护输入输出，不定义训练规则。
 @MainActor
 public final class WorkoutController {
@@ -9,6 +18,7 @@ public final class WorkoutController {
     public private(set) var lastIssue: String?
     public private(set) var requiresRecovery: Bool
     public private(set) var latestHeartRate: HeartRateSample?
+    public private(set) var restTimerEndAt: Date?
     public var onLocalCompletion: (@MainActor (SessionID) async -> Void)?
     public var onFinalSnapshot: (@MainActor () async -> Void)?
     private var defersEndCleanup = false
@@ -18,6 +28,8 @@ public final class WorkoutController {
     private let repository: (any TrainingRepository)?
     private let routinePersistInterval: TimeInterval
     private let clock: @MainActor () -> Date
+    private let restFeedback: (any WorkoutRestFeedback)?
+    private var restTask: Task<Void, Never>?
     private var hasUnpersistedJournal = false
     private var lastPersistedAt: Date?
     private struct HeartRateKey: Hashable {
@@ -41,11 +53,13 @@ public final class WorkoutController {
 
     public init(plan: ConfirmedPlan, device: any WorkoutSessionDevice, store: WorkoutJournalStore,
                 repository: (any TrainingRepository)? = nil, routinePersistInterval: TimeInterval = 0,
+                restFeedback: (any WorkoutRestFeedback)? = nil, phoneSolo: Bool = false,
                 clock: @escaping @MainActor () -> Date = Date.init) throws {
         self.device = device; self.store = store; self.repository = repository; self.clock = clock
+        self.restFeedback = restFeedback
         self.routinePersistInterval = routinePersistInterval
-        journal = try store.load() ?? WorkoutJournal(plan: plan)
-        guard journal.plan == plan else { throw WorkoutDeviceError.identityMismatch }
+        journal = try store.load() ?? WorkoutJournal(plan: plan, phoneSolo: phoneSolo)
+        guard journal.plan == plan, (journal.phoneSolo == true) == phoneSolo else { throw WorkoutDeviceError.identityMismatch }
         state = try journal.replay()
         requiresRecovery = state.phase == .active || state.phase == .awaitingRecovery || journal.pending != nil
         latestHeartRate = journal.heartRate.max { $0.timestamp < $1.timestamp }
@@ -80,19 +94,86 @@ public final class WorkoutController {
         let authorization = device.authorization()
         guard authorization == .available else { throw WorkoutDeviceError.authorization(authorization) }
         try await execute(.start(id), at: date)
+        guard journal.phoneSolo != true else { return }
         do { try await device.startMirroring() }
         catch { lastIssue = "手机镜像尚未连接；请在手表上操作。"; onChange?() }
     }
 
     public func selectStart(_ part: TrainingPart, at date: Date) async throws { try await execute(.select(part), at: date) }
+    public func selectStartStage(_ id: String, at date: Date) async throws { try await execute(.selectStage(id), at: date) }
     public func advance(to part: TrainingPart, at date: Date) async throws { try await execute(.advance(part), at: date) }
+    public func advance(toStage id: String, at date: Date) async throws { try await execute(.advanceStage(id), at: date) }
     /// 屏幕按钮与 Action 按钮调用同一入口。
     public func switchToNextPart(at date: Date) async throws {
-        guard let part = state.currentPart, let index = state.availableParts.firstIndex(of: part),
-              index + 1 < state.availableParts.count else { throw WorkoutDeviceError.noNextPart }
-        try await advance(to: state.availableParts[index + 1], at: date)
+        guard let open = state.openSegment, let next = state.nextStage, let part = next.partRole else {
+            throw WorkoutDeviceError.noNextPart
+        }
+        if state.isFreeWorkout || open.kind == .transition { try await startNextActiveSegment(at: date) }
+        else if open.stageID != nil { try await advance(toStage: next.id, at: date) }
+        else { try await advance(to: part, at: date) }
+    }
+    public func finishCurrentStageAndEnterTransition(at date: Date) async throws {
+        let sample = state.openSegment.flatMap { open in
+            journal.heartRate.lazy.filter { $0.timestamp >= open.startedAt && $0.timestamp <= date }
+                .max { $0.timestamp < $1.timestamp }
+        }
+        try await execute(.finishCurrentStageAndEnterTransition(heartRate: sample), at: date)
+    }
+    public func resumeFromTransition(to part: TrainingPart, at date: Date) async throws {
+        try await execute(.resumeFromTransition(to: part), at: date)
+    }
+    public func startNextActiveSegment(at date: Date) async throws {
+        try await execute(.startNextActiveSegment, at: date)
+    }
+    public var transitionStartHeartRate: HeartRateSample? {
+        guard let open = state.openSegment, open.kind == .transition,
+              let entry = journal.entries.last(where: {
+                  if case .finishCurrentStageAndEnterTransition = $0.input { return true }
+                  return false
+              }), case .finishCurrentStageAndEnterTransition(let sample) = entry.input else { return nil }
+        return sample
+    }
+
+    public func startRestTimer(_ preset: WorkoutRestPreset) throws {
+        guard state.phase == .active, !state.endConfirmationPending, !requiresRecovery, !busy else {
+            throw WorkoutDeviceError.busy
+        }
+        restTask?.cancel()
+        restTimerEndAt = clock().addingTimeInterval(TimeInterval(preset.rawValue))
+        restTask = Task { [weak self] in
+            while !Task.isCancelled {
+                guard let end = self?.restTimerEndAt, let now = self?.clock() else { return }
+                let remaining = end.timeIntervalSince(now)
+                if remaining <= 0 {
+                    self?.checkRestTimer()
+                    return
+                }
+                do { try await Task.sleep(for: .seconds(remaining)) } catch { return }
+            }
+        }
+        onChange?()
+    }
+
+    public func cancelRestTimer() {
+        guard restTimerEndAt != nil else { return }
+        clearRestTimer()
+        onChange?()
+    }
+
+    public func checkRestTimer() {
+        guard state.phase == .active, !requiresRecovery, let end = restTimerEndAt, clock() >= end else { return }
+        clearRestTimer()
+        restFeedback?.restTimerDidExpire()
+        onChange?()
+    }
+
+    private func clearRestTimer() {
+        restTask?.cancel()
+        restTask = nil
+        restTimerEndAt = nil
     }
     public func undo(at date: Date) async throws { try await execute(.undo, at: date) }
+    public func completeStrengthSet(at date: Date) async throws { try await execute(.completeStrengthSet, at: date) }
     public func countRound(at date: Date) async throws { try await execute(.countRound, at: date) }
     public func undoLastRound(at date: Date) async throws { try await execute(.undoLastRound, at: date) }
     public func pause(at date: Date) async throws { try await execute(.pause, at: date) }
@@ -109,9 +190,18 @@ public final class WorkoutController {
         defer { defersEndCleanup = false }
         do {
             switch command {
-            case .start: return .rejected(.explained("M1 请在手表上开始训练"))
+            case .start: return .rejected(.explained("此镜像训练已开练"))
             case .advance(let part): try await advance(to: part, at: date)
             case .undoLastAdvance: try await undo(at: date)
+            case .countRound(let start), .undoLastRound(let start), .finishStage(let start), .startNextStage(let start):
+                guard state.openSegment?.startedAt == start else { return .rejected(.explained("训练阶段已变化")) }
+                switch command {
+                case .countRound: try await countRound(at: date)
+                case .undoLastRound: try await undoLastRound(at: date)
+                case .finishStage: try await finishCurrentStageAndEnterTransition(at: date)
+                case .startNextStage: try await startNextActiveSegment(at: date)
+                default: break
+                }
             case .pause: try await pause(at: date)
             case .resume: try await resume(at: date)
             case .confirmEnd:
@@ -131,7 +221,7 @@ public final class WorkoutController {
             let permission = device.authorization()
             guard permission == .available else { throw WorkoutDeviceError.authorization(permission) }
         }
-        let preview = try TrainingSessionStateMachine.reduce(state, event: input.event(in: state), at: date)
+        let preview = try TrainingSessionStateMachine.reduce(state, event: input.event(in: state, source: journal.controlSource), at: date)
         if state.phase == .active {
             guard valid(device.evidence(for: state, at: date), at: date) else {
                 device.abandon()
@@ -145,6 +235,8 @@ public final class WorkoutController {
             guard let part = preview.state.currentPart, let version = state.plan?.version else { throw WorkoutDeviceError.invalidJournal }
             effect = .begin(WorkoutIdentity(id: id, version: version, startedAt: date), part)
         case .advance(let part): effect = .advance(part)
+        case .advanceStage, .resumeFromTransition, .startNextActiveSegment:
+            effect = state.isFreeWorkout ? nil : preview.state.currentPart.map(WorkoutEffect.advance)
         case .undo: effect = preview.state.currentPart.map(WorkoutEffect.undo)
         case .pause: effect = .pause
         case .resume: effect = .resume
@@ -238,8 +330,10 @@ public final class WorkoutController {
         try accept(.recovered, at: date)
         requiresRecovery = false
         // 崩溃间隙表示传感数据覆盖未知，不填零值样本。
-        do { try await device.startMirroring() }
-        catch { lastIssue = "训练已恢复，手机镜像尚未连接。" }
+        if journal.phoneSolo != true {
+            do { try await device.startMirroring() }
+            catch { lastIssue = "训练已恢复，手机镜像尚未连接。" }
+        }
         onChange?()
     }
 
@@ -272,7 +366,13 @@ public final class WorkoutController {
         if input == .recovered, let oldCutoff, date > oldCutoff {
             next.gaps.append(HeartRateGap(interval: try RecordedInterval(start: oldCutoff, end: date)))
         }
-        // 轮次没有系统效果，先落盘再公布；失败仍保留原计数，可明确重试。
+        // 打点没有系统效果，先落盘再公布；失败时可以安全重试。
+        if input == .completeStrengthSet {
+            try persist(next, at: date)
+            state = nextState; journal = next
+            onChange?()
+            return
+        }
         if input == .countRound || input == .undoLastRound {
             do { try persist(next, at: date) }
             catch { lastIssue = "轮次保存失败，请重试。"; onChange?(); throw WorkoutDeviceError.roundSaveFailed }
@@ -284,6 +384,7 @@ public final class WorkoutController {
         // 此写入失败时，在内存保留已接纳的结果，并明确标记需要恢复。
         // 磁盘保留预留操作；重启后不得重放系统效果。
         state = nextState; journal = next
+        if state.phase != .active { clearRestTimer() }
         hasUnpersistedJournal = true
         do {
             if input == .checkpoint { try persistRoutine(at: date) }
@@ -292,6 +393,29 @@ public final class WorkoutController {
         catch { requiresRecovery = true; lastIssue = "训练检查点保存失败，需核对状态。"; onChange?(); throw error }
         if state.completion != nil { try preserveCompletion() }
         onChange?()
+    }
+
+    func recordPhoneHeartRate(_ sample: HeartRateSample, source: HeartRateSourceMetadata) {
+        guard journal.phoneSolo == true, state.phase == .active, state.timing == .running,
+              !requiresRecovery, let start = state.startedAt, sample.timestamp >= start else { return }
+        journal.heartRateSource = source
+        receive(.heartRate(sample))
+    }
+
+    func recordPhoneHeartRateGap(from start: Date, to end: Date) {
+        guard journal.phoneSolo == true, state.phase == .active, end > start,
+              let interval = try? RecordedInterval(start: start, end: end) else { return }
+        if let last = journal.gaps.last, last.interval.end == start,
+           let merged = try? RecordedInterval(start: last.interval.start, end: end) {
+            journal.gaps[journal.gaps.count - 1] = HeartRateGap(interval: merged)
+        } else {
+            journal.gaps.append(HeartRateGap(interval: interval))
+        }
+    }
+
+    func recordPhoneEnergy(_ sample: WorkoutEnergySample) {
+        guard journal.phoneSolo == true, state.timing == .running else { return }
+        receive(.energy(sample))
     }
 
     public func recordedActiveEnergy() throws -> EstimatedActiveEnergy {
@@ -327,14 +451,17 @@ public final class WorkoutController {
                 coverage: .incomplete).recordValue()
         } else { energy = try EstimatedActiveEnergy(kilocalories: nil, completeness: .missingSamples) }
         let result = try completion.makeRecord(heartRate: HeartRateSeries(samples: samples, gaps: gaps), activeEnergy: energy,
-            notes: TrainingNotes(strengthAndSkill: nil, wod: nil, conditioning: nil), localSave: .notSaved, phoneSync: .notRequested)
+            notes: TrainingNotes(strengthAndSkill: nil, wod: nil, conditioning: nil), localSave: .notSaved, phoneSync: .notRequested,
+            heartRateSource: journal.phoneSolo == true ? (journal.heartRateSource ?? HeartRateSourceMetadata.none) : nil)
         if let repository, let durable = try repository.durableRecord(id: completion.id), durable.localSave == .saved {
             // 健康结果与补记可独立更新；不可借同 ID 接纳另一份结束/过程数据。
             guard durable.startedAt == result.startedAt, durable.recordedThrough == result.recordedThrough,
                   durable.conclusion.isInterrupted == result.conclusion.isInterrupted,
                   durable.startSnapshot == result.startSnapshot, durable.segments == result.segments,
                   durable.pauses == result.pauses, durable.rounds == result.rounds, durable.heartRate == result.heartRate,
-                  durable.activeEnergy == result.activeEnergy else { throw PersistenceError.identityConflict(result.id) }
+                  durable.activeEnergy == result.activeEnergy, durable.heartRateSource == result.heartRateSource, durable.isFreeWorkout == result.isFreeWorkout else {
+                throw PersistenceError.identityConflict(result.id)
+            }
             return durable
         }
         return result
