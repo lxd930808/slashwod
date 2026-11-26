@@ -8,6 +8,11 @@ import SlashWODWorkout
 import SlashWODPersistence
 import SlashWODUI
 import WatchKit
+import WidgetKit
+
+private struct WatchRestFeedback: WorkoutRestFeedback {
+    func restTimerDidExpire() { WKInterfaceDevice.current().play(.notification) }
+}
 
 @MainActor @Observable
 final class WatchWorkoutRuntime {
@@ -36,11 +41,19 @@ final class WatchWorkoutRuntime {
     private var startID: SessionID?
     private var preparedFromSessionID: SessionID?
     private var heartbeat: Task<Void, Never>?
+    private var maximumHeartRate: HeartRateValue?
+    @ObservationIgnored private var stageFeedbackCursor = LiveStageFeedbackCursor()
     private var storageReady = false
+    private var widgetPlan: ConfirmedPlan?
+    private var widgetSnapshotDay: CalendarDay?
+    private var widgetRecordIDs: Set<SessionID>?
+    private let widgetStore = WidgetSnapshotStore.shared()
     private var wasAbleToReceiveBackgroundPlan = false
     private var launching = false
     private var lastAuthorization: WorkoutAuthorization?
     private var requestingAuthorization = false
+    private var starting = false
+    private var startCountdown: Int?
     private let directory = URL.applicationSupportDirectory.appending(path: "WorkoutDevice", directoryHint: .isDirectory)
 
     private init() {
@@ -86,7 +99,8 @@ final class WatchWorkoutRuntime {
                transfer.packet.message.sessionID != self.preparationReceiver?.context.sessionID {
                 throw SessionRejection.planNotConfirmed
             }
-            if let controller = self.controller, controller.state.phase != .ready, let version = controller.state.plan?.version {
+            if let controller = self.controller, controller.state.phase != .ready, !controller.state.isFreeWorkout,
+               let version = controller.state.plan?.version {
                 try pendingPreparation.markConsumed(version)
             }
             return try await self.feedback.synchronize {
@@ -94,6 +108,19 @@ final class WatchWorkoutRuntime {
                 guard let receiver = pendingPreparation.receiver else { throw SyncError.invalidInbox }
                 try self.prepare(from: receiver)
                 return receipt
+            }
+        }
+        preparation.receiveWorkoutStart = { [weak self] session, planID, version in
+            guard let self, let controller = self.controller, self.startID == session,
+                  controller.state.plan?.id == planID, controller.state.plan?.version == version else { return false }
+            if controller.state.phase == .active { return controller.state.id == session }
+            guard self.hasInstalledPreparation, self.presentation.canStart else { return false }
+            do {
+                try await self.start()
+                return controller.state.phase == .active && controller.state.id == session
+            } catch {
+                self.report(error, category: .start)
+                return false
             }
         }
         preparation.receiveHealthDeletion = { [weak self] id, expected in
@@ -104,6 +131,7 @@ final class WatchWorkoutRuntime {
             try await health.deleteTraining(id, expected: expected)
             return repository.snapshot().contents.deletedTrainings.first { $0.id == id }?.healthDeletion ?? .awaitingConfirmation(workout: expected)
         }
+        preparation.onReachabilityChange = { [weak self] in self?.revision += 1 }
         preparation.reportIssue = { [weak self] _ in self?.feedback[.preparation] = "消息接收或持久化失败，未确认同步。请点“检查同步”重试。" }
         retryContinuationDelivery()
         preparation.activate()
@@ -182,8 +210,36 @@ final class WatchWorkoutRuntime {
             hasNewerPreparation: storageReady && WatchWorkoutPresentation.hasNewerPreparation(
                 currentSession: pendingPreparation?.current?.packet.message.sessionID,
                 preparedSession: preparedFromSessionID),
-            preparationFailed: feedback.preparationFailed)
+            preparationFailed: feedback.preparationFailed,
+            permitsFreeWorkout: storageReady && !requestingAuthorization,
+            authorization: lastAuthorization, isStarting: starting, startCountdown: startCountdown,
+            maximumHeartRate: pendingPreparation?.current?.maximumHeartRate ?? maximumHeartRate)
     }
+    var independentRecordingNotice: String? {
+        _ = revision
+        guard controller?.state.phase == .active, mirror?.isReachable != true, !preparation.isReachable else { return nil }
+        return "手表独立守护记录中，靠近 iPhone 后自动合并。"
+    }
+
+    private func refreshWorkoutWidget(force: Bool = false) {
+        guard storageReady, let widgetStore, let repository else { return }
+        let plan = controller?.state.phase == .ready && hasInstalledPreparation ? controller?.state.plan : nil
+        let trainings = repository.snapshot().contents.trainings
+        let savedIDs = Set(trainings.filter { $0.localSave == .saved }.map(\.id))
+        let calendar = Calendar.current
+        let now = Date.now
+        let day = calendar.dateComponents([.year, .month, .day], from: now)
+        guard let year = day.year, let month = day.month, let dayOfMonth = day.day,
+              let today = try? CalendarDay(year: year, month: month, day: dayOfMonth),
+              force || widgetPlan != plan || widgetSnapshotDay != today || widgetRecordIDs != savedIDs else { return }
+        guard let snapshot = try? WidgetDashboardSnapshot(records: trainings, pendingPlan: plan,
+                readiness: nil, at: now, calendar: calendar), let changed = try? widgetStore.save(snapshot) else { return }
+        widgetPlan = plan
+        widgetSnapshotDay = today
+        widgetRecordIDs = savedIDs
+        if changed { WidgetCenter.shared.reloadAllTimelines() }
+    }
+
     var completionDisposition: WatchCompletionDisposition {
         guard let controller, controller.state.phase == .finished, let id = controller.state.id else { return .unresolved }
         return .resolve(localSave: controller.completionSaveStatus,
@@ -204,7 +260,7 @@ final class WatchWorkoutRuntime {
         }
     }
     private var canReceiveBackgroundPlan: Bool {
-        storageReady && controller?.requiresRecovery != true && controller?.isPerformingOperation != true
+        storageReady && !starting && controller?.requiresRecovery != true && controller?.isPerformingOperation != true
             && (controller == nil || controller?.canUpdatePreparedPlan == true || controller?.state.phase == .finished)
     }
     private var hasInstalledPreparation: Bool {
@@ -216,11 +272,12 @@ final class WatchWorkoutRuntime {
     }
     /// T11 仅在课表回执持久化后，使用当前准备接收器调用。
     func prepare(from receiver: SyncReceiver) throws {
-        guard receiver.channel == .preparation, let plan = receiver.acceptedPlan,
+        guard !starting, receiver.channel == .preparation, let plan = receiver.acceptedPlan,
               pendingPreparation?.matches(plan) == true,
               pendingPreparation?.current?.packet.message.sessionID == receiver.context.sessionID else {
             throw SessionRejection.planNotConfirmed
         }
+        defer { refreshWorkoutWidget() }
         if let controller {
             guard (controller.state.phase == .ready || controller.state.phase == .finished),
                   !controller.requiresRecovery, !controller.isPerformingOperation else { throw WorkoutDeviceError.busy }
@@ -248,9 +305,14 @@ final class WatchWorkoutRuntime {
         // 续练 Slot 已提交但控制器安装失败时仍恢复新日志，不能退回中断来源。
         let targetID = preparedFromSessionID == receiver.context.sessionID ? (startID ?? receiver.context.sessionID) : receiver.context.sessionID
         let store = try journalStore(id: targetID)
-        if let existing = try store.load(), existing.plan != plan { throw WorkoutDeviceError.identityMismatch }
+        let journal: WorkoutJournal
+        if let existing = try store.load() {
+            journal = existing.plan == plan ? existing : try existing.updatingPreparedPlan(plan)
+        } else {
+            journal = WorkoutJournal(plan: plan)
+        }
         preparationReceiver = nil // 换槽失败时阻止旧控制器冒充新准备身份。
-        try store.save(try store.load() ?? WorkoutJournal(plan: plan))
+        try store.save(journal)
         try saveSlot(targetID, preparationSession: receiver.context.sessionID)
         startID = targetID
         preparedFromSessionID = receiver.context.sessionID
@@ -261,16 +323,20 @@ final class WatchWorkoutRuntime {
     private func install(plan: ConfirmedPlan, store: WorkoutJournalStore) throws {
         if repository == nil { try openHealthRepository() }
         guard let repository else { throw PersistenceError.storageUnavailable }
-        let next = try WorkoutController(plan: plan, device: device, store: store, repository: repository, routinePersistInterval: 5)
+        let next = try WorkoutController(plan: plan, device: device, store: store, repository: repository,
+            routinePersistInterval: 5, restFeedback: WatchRestFeedback())
         next.onLocalCompletion = { [weak self] id in
+            self?.refreshWorkoutWidget(force: true)
             self?.retainCompletedRecords() // 本地已保存即可交付，不等待健康写入或完成页按钮。
             do { try await self?.health?.localTrainingEnded(id) }
             catch { self?.feedback[.health] = "App 记录已保留，健康保存尚未确认：\(WatchWorkoutError.message(error))" }
             self?.retainCompletedRecords()
         }
-        next.onChange = { [weak self] in
-            guard let self else { return }
+        next.onChange = { [weak self, weak next] in
+            guard let self, let next, self.controller === next else { return }
+            self.updateStageFeedback(next)
             self.refreshFinishedReview()
+            self.refreshWorkoutWidget()
             self.revision += 1
             let wasAble = self.wasAbleToReceiveBackgroundPlan
             let canReceive = self.canReceiveBackgroundPlan
@@ -282,14 +348,21 @@ final class WatchWorkoutRuntime {
             if self.controller?.state.completion?.conclusion.isInterrupted == true { self.retainCompletedRecords() }
         }
         controller = next
+        stageFeedbackCursor = LiveStageFeedbackCursor()
+        let contents = repository.snapshot().contents
+        maximumHeartRate = LiveHeartRateZone.reference(profile: contents.personalProfile,
+            records: contents.trainings, at: Date(), calendar: .current)
         wasAbleToReceiveBackgroundPlan = canReceiveBackgroundPlan
         finishedReviewID = nil
         refreshFinishedReview()
         if storageReady { Task { [weak self] in await self?.retryHealthWrites() } }
-        if let id = next.state.id ?? startID {
+        if !plan.isFreeWorkout, let id = next.state.id ?? startID {
             coordinator = try SyncCoordinator(plan: plan, sessionID: id, preparation: preparation)
             receiver = try SyncReceiver(channel: .mirror(instance: UUID()), sessionID: id, planVersion: plan.version,
                 store: WorkoutFileStore(url: directory.appending(path: "mirror-inbox.json")))
+        } else {
+            coordinator = nil
+            receiver = nil
         }
     }
     private func retryHealthWrites() async {
@@ -359,15 +432,81 @@ final class WatchWorkoutRuntime {
         revision += 1
     }
     private func bindMirror(_ channel: HealthKitMirrorChannel) {
-        guard let controller, let coordinator, let receiver else { return }
+        guard let controller, !controller.state.isFreeWorkout, let coordinator, let receiver else { return }
         mirror?.disconnect()
-        mirror = WorkoutMirrorBinding(wire: channel, coordinator: coordinator, receiver: receiver, watchController: controller)
+        let binding = WorkoutMirrorBinding(wire: channel, coordinator: coordinator, receiver: receiver, watchController: controller)
+        binding.onChange = { [weak self] in self?.revision += 1 }
+        mirror = binding
     }
-    func start() async throws {
-        guard !presentation.isProcessing else { return }
+    func start(usesCountdown: Bool = false) async throws {
+        let preparation = presentation
+        guard !starting, !requestingAuthorization, !preparation.isProcessing else { return }
+        guard preparation.canStart, let controller, let startID else { throw SessionRejection.planNotConfirmed }
+        guard controller.authorization == .available else { throw WorkoutDeviceError.authorization(controller.authorization) }
+        starting = true
+        defer { finishStarting() }
+        if controller.state.plan?.content.stages?.isEmpty == false,
+           controller.state.selectedStartStageID == nil, let stageID = preparation.selectedStageID {
+            try await controller.selectStartStage(stageID, at: Date())
+        }
+        if usesCountdown {
+            for seconds in (1...3).reversed() {
+                startCountdown = seconds
+                WKInterfaceDevice.current().play(.click)
+                try await Task.sleep(for: .seconds(1))
+            }
+            startCountdown = nil
+        }
+        try await begin(controller, id: startID)
+    }
+    func startFree() async throws {
+        guard presentation.canStartFree, !requestingAuthorization else { return }
+        guard device.authorization() == .available else { throw WorkoutDeviceError.authorization(device.authorization()) }
+        starting = true
+        defer { finishStarting() }
+        if let controller, let startID, controller.state.phase == .ready, controller.state.isFreeWorkout {
+            try await begin(controller, id: startID)
+            return
+        }
+        guard let repository else { throw PersistenceError.storageUnavailable }
+        if let controller, controller.state.phase == .finished {
+            try WatchCompletionReplacement.prepare(controller, repository: repository)
+            retainCompletedRecords()
+            if !controller.state.isFreeWorkout, let version = controller.state.plan?.version {
+                try pendingPreparation?.markConsumed(version)
+            }
+        }
+        let id = SessionID(UUID())
+        let plan = try ConfirmedPlan.freeWorkout(on: CalendarDay(date: Date(), calendar: .current))
+        let store = try journalStore(id: id)
+        try store.save(WorkoutJournal(plan: plan))
+        try saveSlot(id, preparationSession: nil)
+        startID = id
+        preparedFromSessionID = nil
+        preparationReceiver = nil
+        mirror?.disconnect()
+        mirror = nil
+        coordinator = nil
+        receiver = nil
+        do { try install(plan: plan, store: store) }
+        catch {
+            controller = nil; coordinator = nil; receiver = nil
+            throw error
+        }
+        guard let controller else { throw WorkoutDeviceError.invalidJournal }
+        try await begin(controller, id: id)
+    }
+    private func finishStarting() {
+        starting = false
+        startCountdown = nil
+        wasAbleToReceiveBackgroundPlan = canReceiveBackgroundPlan
+        if canReceiveBackgroundPlan {
+            Task { [weak self] in await self?.preparation.retryReceivedPlanContext() }
+        }
+    }
+    private func begin(_ controller: WorkoutController, id: SessionID) async throws {
         try await feedback.start {
-            guard let startID else { throw SessionRejection.planNotConfirmed }
-            try await presentation.start(id: startID, at: Date())
+            try await controller.start(id: id, at: Date())
         }
         startHeartbeat()
         do { try await NextTrainingPartIntent().donate() }
@@ -378,19 +517,23 @@ final class WatchWorkoutRuntime {
     }
     func perform(_ command: WatchWorkoutCommand) async throws {
         guard let controller else { throw SessionRejection.notStarted }
+        guard !starting || controller.state.phase == .active else { return }
         let previousRevision = revision
         try await feedback.perform { try await command.perform(on: controller, at: Date()) }
         if command == .countRound || command == .undoLastRound { feedback[.round] = nil }
         feedback.clearResolvedAuthorization(controller.authorization)
         if revision == previousRevision { revision += 1 }
-        mirror?.publishWatchSnapshot(checkpointIfNeeded: false)
+        switch command {
+        case .startRestTimer, .cancelRestTimer: break
+        default: mirror?.publishWatchSnapshot(checkpointIfNeeded: false)
+        }
     }
     func authorize() async throws {
-        guard !requestingAuthorization else { return }
+        guard !requestingAuthorization, !starting else { return }
         requestingAuthorization = true
         defer { requestingAuthorization = false }
-        guard let controller else { throw SessionRejection.planNotConfirmed }
-        let result = try await controller.requestAuthorization()
+        let authorization = device.authorization()
+        let result = authorization == .workoutWriteNotDetermined ? try await device.requestAuthorization() : authorization
         lastAuthorization = result
         feedback[.authorization] = result.guidance; revision += 1
     }
@@ -400,10 +543,16 @@ final class WatchWorkoutRuntime {
         preparation.activate()
         Task { [weak self] in await self?.preparation.retryReceivedPlanContext(); await self?.restorePreparation() }
     }
+    func restoreCourseAfterFreeWorkout() {
+        guard controller?.state.isFreeWorkout == true, let pendingPreparation, let current = pendingPreparation.current,
+              !pendingPreparation.isObsolete(current) else { return }
+        Task { [weak self] in await self?.restorePreparation() }
+    }
     private func restorePreparation() async {
         guard canReceiveBackgroundPlan, !hasInstalledPreparation else { return }
         do {
-            guard let pendingPreparation, let current = pendingPreparation.current else {
+            guard let pendingPreparation, let current = pendingPreparation.current,
+                  !pendingPreparation.isObsolete(current) else {
                 feedback[.preparation] = "等待 iPhone 课表；已发出的课表将在连接恢复后送达。"; return
             }
             try await feedback.synchronize {
@@ -416,6 +565,7 @@ final class WatchWorkoutRuntime {
         } catch { revision += 1 } // synchronize 已按类别记录失败，并退出等待状态。
     }
     func ordinaryLaunch() async {
+        controller?.checkRestTimer()
         let authorization = device.authorization()
         if authorization != lastAuthorization {
             lastAuthorization = authorization
@@ -424,7 +574,7 @@ final class WatchWorkoutRuntime {
         if feedback[.authorization] != nil { feedback.clearResolvedAuthorization(authorization) }
         guard !launching else { return }
         launching = true
-        defer { launching = false }
+        defer { launching = false; refreshWorkoutWidget(force: true) }
         retainCompletedRecords() // 启动／回到前台均补发，包括已有新课表的情况。
         if recoveryDispatch.ordinaryLaunch(controller) == .awaitingSystemEvidence {
             feedback[.recovery] = "训练状态待核对：尚未收到系统恢复结果，不能判定训练已中断。"
@@ -484,12 +634,23 @@ final class WatchWorkoutRuntime {
     func flushPendingJournal() {
         try? controller?.flushPendingJournal()
     }
+    private func updateStageFeedback(_ controller: WorkoutController) {
+        switch stageFeedbackCursor.update(using: controller.state, canPlay: !controller.requiresRecovery) {
+        case .intervalStart: WKInterfaceDevice.current().play(.start)
+        case .tabataRest: WKInterfaceDevice.current().play(.stop)
+        case .finished: WKInterfaceDevice.current().play(.notification)
+        case .finalCountdown, .capWarning: WKInterfaceDevice.current().play(.directionDown)
+        case nil: break
+        }
+    }
+
     private func startHeartbeat() {
         heartbeat?.cancel()
         heartbeat = Task { [weak self] in
             while !Task.isCancelled {
                 do { try await Task.sleep(for: .seconds(1)) } catch { return }
                 guard let self, let controller, controller.state.phase == .active else { return }
+                controller.checkRestTimer()
                 guard !controller.isPerformingOperation, !controller.requiresRecovery else { continue }
                 do {
                     try controller.checkpoint(at: Date())
@@ -508,5 +669,4 @@ final class WorkoutApplicationDelegate: NSObject, WKApplicationDelegate {
     func handleActiveWorkoutRecovery() {
         Task { @MainActor in await WatchWorkoutRuntime.shared.recoverFromSystemCallback() }
     }
-    // D-04：不接入手机开始所需的 handleWorkoutConfiguration／startWatchApp 流程。
 }

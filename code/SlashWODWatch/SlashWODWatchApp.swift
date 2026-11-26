@@ -12,57 +12,21 @@ struct SlashWODWatchApp: App {
     var body: some Scene {
         WindowGroup {
             NavigationStack {
-                ScrollView {
-                    VStack(alignment: .leading, spacing: 16) {
-                        let presentation = workout.presentation
-                        let disposition = workout.completionDisposition
-                        WatchWorkoutView(presentation: presentation,
-                            command: { command in
-                                run {
-                                    if command == .switchPart { try await workout.switchPart() }
-                                    else { try await workout.perform(command) }
-                                }
-                            },
-                            start: { run(category: .start) { try await workout.start() } },
-                            checkSync: workout.checkSync,
-                            continueInterrupted: { run { try workout.continueInterrupted() } },
-                            retrySave: workout.retryLocalSave,
-                            requestAuthorization: { run { try await workout.authorize() } },
-                            deferSave: workout.deferLocalSave,
-                            done: { completionToShow = nil },
-                            showsUnsyncedHome: presentation.showsUnsyncedHome(
-                                completionToShow: completionToShow,
-                                disposition: disposition),
-                            completionDisposition: disposition,
-                            finishedReview: workout.finishedReview)
-                            .equatable() // 045：按训练状态快照判断重绘，控制器引用不变也能刷新。
-                        ForEach(workout.pendingSaves, id: \.id) { record in
-                            NavigationLink("待处理保存 · \(record.startedAt.formatted(date: .abbreviated, time: .shortened))") {
-                                ScrollView {
-                                    VStack(alignment: .leading, spacing: 12) {
-                                        Text("训练已停止，本地保存尚未完成。")
-                                        Text("结束于 \(record.recordedThrough.formatted())")
-                                        Button("重试保存") { workout.retryPendingSave(record.id) }
-                                    }.padding()
-                                }
-                            }.accessibilityIdentifier("Watch.pendingSave")
-                        }
-                        ForEach(Array(workout.feedback.notices.enumerated()), id: \.offset) { _, notice in
-                            ReviewNotice(notice)
-                        }
-                        if let issue = WatchWorkoutError.controllerNotice(workout.controller?.lastIssue) {
-                            ReviewNotice(issue)
-                        }
-                        if let delivery = workout.continuationDelivery {
-                            ContinuationDeliveryView(delivery: delivery, retry: workout.retryContinuationDelivery)
-                        }
-                        if let delivery = workout.healthDelivery { HealthStatusDeliveryView(delivery: delivery) }
-                        if let delivery = workout.recordDelivery {
-                            RecordDeliveryList(delivery: delivery, retry: workout.retryRecordDelivery)
+                let presentation = workout.presentation
+                let disposition = workout.completionDisposition
+                Group {
+                    if presentation.usesLivePages {
+                        workoutScreen(presentation, disposition: disposition, liveNotices: notices)
+                    } else {
+                        ScrollView {
+                            VStack(alignment: .leading, spacing: 16) {
+                                workoutScreen(presentation, disposition: disposition)
+                                statusViews
+                            }
+                            .frame(maxWidth: .infinity, alignment: .leading)
+                            .padding(.horizontal, 8).padding(.vertical, 12)
                         }
                     }
-                    .frame(maxWidth: .infinity, alignment: .leading)
-                    .padding(.horizontal, 8).padding(.vertical, 12)
                 }
                 .background(SlashWODColor.watchBackground.color(for: .dark).ignoresSafeArea())
             }
@@ -74,6 +38,11 @@ struct SlashWODWatchApp: App {
                 if phase == .active { Task { await workout.ordinaryLaunch() } }
                 else { workout.flushPendingJournal() }
             }
+            .onOpenURL { url in
+                guard url == WidgetDashboardSnapshot.watchStartURL else { return }
+                completionToShow = nil
+                Task { await workout.ordinaryLaunch() }
+            }
             .onChange(of: workout.controller?.state.phase) { oldPhase, newPhase in
                 completionToShow = WatchCompletionNavigation.visibleCompletion(
                     current: completionToShow, from: oldPhase, to: newPhase,
@@ -82,6 +51,61 @@ struct SlashWODWatchApp: App {
             }
         }
     }
+    private var notices: [String] {
+        workout.feedback.notices + [workout.independentRecordingNotice,
+            WatchWorkoutError.controllerNotice(workout.controller?.lastIssue)].compactMap { $0 }
+    }
+
+    private func workoutScreen(_ presentation: WatchWorkoutPresentation, disposition: WatchCompletionDisposition,
+                               liveNotices: [String] = []) -> some View {
+        WatchWorkoutView(presentation: presentation,
+            command: { command in
+                run {
+                    if command == .switchPart { try await workout.switchPart() }
+                    else { try await workout.perform(command) }
+                }
+            },
+            start: { run(category: .start) { try await workout.start(usesCountdown: false) } },
+            checkSync: workout.checkSync,
+            continueInterrupted: { run { try workout.continueInterrupted() } },
+            retrySave: workout.retryLocalSave,
+            requestAuthorization: { run { try await workout.authorize() } },
+            deferSave: workout.deferLocalSave,
+            done: {
+                completionToShow = nil
+                workout.restoreCourseAfterFreeWorkout()
+            },
+            showsUnsyncedHome: presentation.showsUnsyncedHome(completionToShow: completionToShow, disposition: disposition),
+            completionDisposition: disposition,
+            finishedReview: workout.finishedReview,
+            startWithCountdown: { enabled in run(category: .start) { try await workout.start(usesCountdown: enabled) } },
+            startFree: { run(category: .start) { try await workout.startFree() } },
+            liveNotices: liveNotices)
+            .equatable()
+    }
+
+    @ViewBuilder private var statusViews: some View {
+        ForEach(workout.pendingSaves, id: \.id) { record in
+            NavigationLink("待处理保存 · \(record.startedAt.formatted(date: .abbreviated, time: .shortened))") {
+                ScrollView {
+                    VStack(alignment: .leading, spacing: 12) {
+                        Text("训练已停止，本地保存尚未完成。")
+                        Text("结束于 \(record.recordedThrough.formatted())")
+                        Button("重试保存") { workout.retryPendingSave(record.id) }
+                    }.padding()
+                }
+            }.accessibilityIdentifier("Watch.pendingSave")
+        }
+        ForEach(Array(notices.enumerated()), id: \.offset) { _, notice in ReviewNotice(notice) }
+        if let delivery = workout.continuationDelivery {
+            ContinuationDeliveryView(delivery: delivery, retry: workout.retryContinuationDelivery)
+        }
+        if let delivery = workout.healthDelivery { HealthStatusDeliveryView(delivery: delivery) }
+        if let delivery = workout.recordDelivery {
+            RecordDeliveryList(delivery: delivery, retry: workout.retryRecordDelivery)
+        }
+    }
+
     private func run(category: WatchWorkoutFeedback.Category = .operation, _ action: @escaping @MainActor () async throws -> Void) {
         Task { @MainActor in
             do { try await action() }
