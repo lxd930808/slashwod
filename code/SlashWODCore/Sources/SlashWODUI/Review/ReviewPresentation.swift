@@ -8,6 +8,27 @@ public enum ReviewText {
     }
     public static func day(_ day: CalendarDay) -> String { "\(day.year)年\(day.month)月\(day.day)日" }
     public static func decimal(_ value: Decimal) -> String { NSDecimalNumber(decimal: value).stringValue }
+    static func inputDecimal(_ text: String) throws -> Decimal {
+        let trimmed = text.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard trimmed.range(of: #"^[0-9]+(\.[0-9]+)?$"#, options: .regularExpression) != nil,
+              let value = Decimal(string: trimmed, locale: Locale(identifier: "en_US_POSIX")), !value.isNaN else {
+            throw ContractError.invalidValue("number")
+        }
+        return value
+    }
+    static func inputRepetitions(_ text: String) throws -> RepetitionCount {
+        guard let count = Int(text.trimmingCharacters(in: .whitespacesAndNewlines)) else {
+            throw ContractError.invalidValue("repetitions")
+        }
+        return try RepetitionCount(count)
+    }
+    static func optionalInputRepetitions(_ text: String) throws -> RepetitionCount? {
+        guard !text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else { return nil }
+        return try inputRepetitions(text)
+    }
+    static func inputSeconds(_ text: String) throws -> PositiveDuration {
+        try PositiveDuration(NSDecimalNumber(decimal: inputDecimal(text)).doubleValue)
+    }
     /// 活动热量仅在展示边界向下取整；不把底层样本或月度累加提前截断。
     public static func kilocalories(_ value: Decimal) -> String {
         var source = value, rounded = Decimal()
@@ -60,7 +81,8 @@ public enum ReviewText {
         case .strength(.repetitions(let weight, let count)): "\(weightText(weight)) × \(count.value) 次（连续完成）"
         case .strength(.oneRepMax(let weight)): "\(weightText(weight))（单次最大）"
         case .skill(let skill):
-            mastery(skill.mastery) + (skill.level.map { " · \(level($0))" } ?? "")
+            (skill.tier.map { "\($0.code) · \($0.title)" } ?? mastery(skill.mastery))
+                + (skill.level.map { " · \(level($0))" } ?? "")
         case .aerobic(.distance(let distance, let elapsed, let model)):
             "\(decimal(distance.value)) \(distance.unit.rawValue) · \(duration(elapsed.value))\(model.map { " · \($0)" } ?? "")"
         case .aerobic(.machineCalories(let calories, let elapsed, let model)):

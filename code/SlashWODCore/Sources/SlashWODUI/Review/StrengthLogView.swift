@@ -45,7 +45,7 @@ public struct StrengthLogEditorView: View {
                         if let source = row.source { Text(source.label).font(.caption).foregroundStyle(.secondary) }
                         Picker("动作", selection: $row.movement) {
                             Text("选择动作").tag(Optional<MovementID>.none)
-                            ForEach(catalog.movements.filter { $0.capability == .strength }, id: \.id) { movement in
+                            ForEach(catalog.movements.filter { !$0.isCustom && $0.capability == .strength }, id: \.id) { movement in
                                 Text(movement.chineseName).tag(Optional(movement.id))
                             }
                         }
@@ -128,9 +128,10 @@ public struct StrengthLogEditorView: View {
     }
 }
 
-private struct StrengthLogAIStatus: View {
+struct StrengthLogAIStatus: View {
     let prefill: StrengthLogPrefillCoordinator
     @ObservedObject var settings: SettingsCoordinator
+    var draftNotes: String? = nil
     @State private var consentIssue: String?
     static func authorized(_ settings: SettingsCoordinator) -> Bool {
         settings.isEnabled && settings.consent.abilityParsing && !settings.needsServiceConfirmation
@@ -147,7 +148,7 @@ private struct StrengthLogAIStatus: View {
                 Text("补记识别失败，已按课表预填").font(.footnote)
                 Text(failure.message).font(.caption).foregroundStyle(.secondary)
                 if failure.offersManualRetry {
-                    Button("重试") { prefill.start(authorized: authorized) }.disabled(!authorized)
+                    Button("重试") { prefill.start(authorized: authorized, notes: draftNotes) }.disabled(!authorized)
                 }
             }
             if !authorized {
@@ -161,9 +162,12 @@ private struct StrengthLogAIStatus: View {
                     do {
                         try settings.setConsent(.abilityParsing, to: true)
                         if !settings.isEnabled { try settings.setEnabled(true) }
-                        prefill.start(authorized: authorized)
+                        prefill.start(authorized: authorized, notes: draftNotes)
                     } catch { consentIssue = "授权选择未能保存，尚未发送文字。" }
                 }
+            }
+            if authorized, let draftNotes, !prefill.parsing {
+                Button("从力量备注识别") { prefill.start(authorized: true, notes: draftNotes) }
             }
             if let consentIssue { Text(consentIssue) }
         }
