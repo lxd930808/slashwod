@@ -2,7 +2,7 @@ import Foundation
 import Combine
 
 public enum AIConsentPurpose: String, Codable, CaseIterable, Identifiable, Sendable {
-    case courseParsing, abilityParsing, abilityRecommendations, bodyInformation, providerModelTraining, recoveryWording
+    case courseParsing, abilityParsing, abilityRecommendations, bodyInformation, providerModelTraining, recoveryWording, whiteboardImageUpload
     public var id: String { rawValue }
     public func value(in consent: AIConsent) -> Bool {
         switch self {
@@ -12,6 +12,7 @@ public enum AIConsentPurpose: String, Codable, CaseIterable, Identifiable, Senda
         case .bodyInformation: consent.bodyInformation
         case .providerModelTraining: consent.providerModelTraining
         case .recoveryWording: consent.recoveryWording
+        case .whiteboardImageUpload: consent.whiteboardImageUpload
         }
     }
     public func setting(_ value: Bool, in c: AIConsent) -> AIConsent {
@@ -20,7 +21,8 @@ public enum AIConsentPurpose: String, Codable, CaseIterable, Identifiable, Senda
             bodyInformation: self == .bodyInformation ? value : c.bodyInformation,
             providerModelTraining: self == .providerModelTraining ? value : c.providerModelTraining,
             abilityParsing: self == .abilityParsing ? value : c.abilityParsing,
-            recoveryWording: self == .recoveryWording ? value : c.recoveryWording)
+            recoveryWording: self == .recoveryWording ? value : c.recoveryWording,
+            whiteboardImageUpload: self == .whiteboardImageUpload ? value : c.whiteboardImageUpload)
     }
 }
 
@@ -33,7 +35,9 @@ public struct AIConsentReceipt: Codable, Equatable, Sendable {
     public let consent: AIConsent
     public let enabled: Bool
     public let reviewedPurposes: Set<AIConsentPurpose>?
-    public init(grant: AIConsentGrant, enabled: Bool, reviewedPurposes: Set<AIConsentPurpose>? = nil, companionService: String? = nil) {
+    public let quickOnboardingCompleted: Bool?
+    public init(grant: AIConsentGrant, enabled: Bool, reviewedPurposes: Set<AIConsentPurpose>? = nil, companionService: String? = nil, quickOnboardingCompleted: Bool? = nil) {
+        self.quickOnboardingCompleted = quickOnboardingCompleted
         self.companionService = companionService
         self.reviewedPurposes = reviewedPurposes
         service = grant.service.service; scopeVersion = grant.service.scopeVersion
@@ -62,6 +66,12 @@ public struct AIConsentReceipt: Codable, Equatable, Sendable {
     @Published public var recommendationRevocation: AIRecommendationRevocationHandling
     @Published public private(set) var importNotices: [String]?
     @Published public private(set) var reviewedPurposes: Set<AIConsentPurpose>
+    @Published public private(set) var quickOnboardingCompleted: Bool
+    private static let quickPurposes: Set<AIConsentPurpose> = [.courseParsing, .abilityParsing, .abilityRecommendations]
+    public var needsQuickOnboarding: Bool {
+        !quickOnboardingCompleted && !Self.quickPurposes.isSubset(of: reviewedPurposes)
+    }
+    public var sendsCourseTextToJev: Bool { service == .jev }
     public func needsExplanation(_ purpose: AIConsentPurpose) -> Bool { !reviewedPurposes.contains(purpose) }
     public var recoveryGrant: AIConsentGrant? {
         guard !needsServiceConfirmation, consent.recoveryWording, reviewedPurposes.contains(.recoveryWording) else { return nil }
@@ -105,6 +115,7 @@ public struct AIConsentReceipt: Codable, Equatable, Sendable {
         let valid = receipt?.matches(service, consent: local, companionService: companionService) == true
         reviewedPurposes = valid ? (receipt?.reviewedPurposes ?? Set(AIConsentPurpose.allCases.filter { $0.value(in: local) })) : []
         consent = valid ? local : Self.noConsent
+        quickOnboardingCompleted = valid && receipt?.quickOnboardingCompleted == true
         isEnabled = valid ? receipt!.enabled : true
         needsServiceConfirmation = !valid
         advice.updateConsent(AIConsentGrant(service: service, consent: consent), recommendationRevocation: recommendationRevocation)
@@ -114,17 +125,38 @@ public struct AIConsentReceipt: Codable, Equatable, Sendable {
     public func setConsent(_ purpose: AIConsentPurpose, to value: Bool) throws {
         let next = purpose.setting(value, in: consent)
         guard next != consent || needsServiceConfirmation || needsExplanation(purpose) else { return }
-        // 本机 bool + 服务收据都提交后才放行新同意；中途失败时重启比对不符，保守要求重确认。
-        try repository.saveAIConsent(next)
-        do { try saveReceipt(consent: next, enabled: isEnabled, reviewed: reviewedPurposes.union([purpose])) }
+        try applyConsent(next, enabled: isEnabled, reviewed: reviewedPurposes.union([purpose]),
+            quickCompleted: quickOnboardingCompleted)
+    }
+
+    public func enableQuickAI(whiteboardImageUpload: Bool) throws {
+        let essentials = Self.quickPurposes.reduce(consent) { $1.setting(true, in: $0) }
+        try applyConsent(AIConsentPurpose.whiteboardImageUpload.setting(whiteboardImageUpload, in: essentials),
+            enabled: true, reviewed: reviewedPurposes.union(Self.quickPurposes).union([.whiteboardImageUpload]),
+            quickCompleted: true)
+    }
+
+    public func keepQuickAIOffline() throws {
+        try applyConsent(consent, enabled: false, reviewed: reviewedPurposes, quickCompleted: true)
+    }
+
+    private func applyConsent(_ next: AIConsent, enabled: Bool, reviewed: Set<AIConsentPurpose>, quickCompleted: Bool) throws {
+        let previous = repository.snapshot().contents.aiConsent
+        if next != previous { try repository.saveAIConsent(next) }
+        do { try saveReceipt(consent: next, enabled: enabled, reviewed: reviewed, quickCompleted: quickCompleted) }
         catch {
-            // 尽力恢复旧 bool，防止界面与本机快照不一致；失败也不能让新授权进入网关。
-            try? repository.saveAIConsent(consent)
+            if next != previous { try? repository.saveAIConsent(previous) }
             throw error
         }
-        consent = next; needsServiceConfirmation = false; reviewedPurposes.insert(purpose)
-        refreshRecoveryWording()
+        consent = next
+        needsServiceConfirmation = false
+        reviewedPurposes = reviewed
+        quickOnboardingCompleted = quickCompleted
+        let enabledChanged = isEnabled != enabled
+        isEnabled = enabled
         advice.updateConsent(AIConsentGrant(service: service, consent: next), recommendationRevocation: recommendationRevocation)
+        if enabledChanged { advice.setEnabled(enabled) }
+        refreshRecoveryWording()
         didChangeAdvice()
     }
 
@@ -164,8 +196,9 @@ public struct AIConsentReceipt: Codable, Equatable, Sendable {
         do { try didImport() }
         catch { importNotices?.append("备份已合并；待练连接尚未恢复，请重新打开 App 后同步 Watch。") }
     }
-    private func saveReceipt(consent: AIConsent, enabled: Bool, reviewed: Set<AIConsentPurpose>? = nil) throws {
-        let bytes = try JSONEncoder().encode(AIConsentReceipt(grant: AIConsentGrant(service: service, consent: consent), enabled: enabled, reviewedPurposes: reviewed ?? reviewedPurposes, companionService: companionService))
+    private func saveReceipt(consent: AIConsent, enabled: Bool, reviewed: Set<AIConsentPurpose>? = nil, quickCompleted: Bool? = nil) throws {
+        let bytes = try JSONEncoder().encode(AIConsentReceipt(grant: AIConsentGrant(service: service, consent: consent), enabled: enabled, reviewedPurposes: reviewed ?? reviewedPurposes, companionService: companionService,
+            quickOnboardingCompleted: quickCompleted ?? quickOnboardingCompleted))
         try receiptStore.replace(with: bytes, expecting: receiptBytes)
         receiptBytes = bytes
     }
