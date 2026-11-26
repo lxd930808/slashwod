@@ -11,6 +11,7 @@ extension AIConsentPurpose {
         case .bodyInformation: "用身体资料生成建议"
         case .providerModelTraining: "允许供应商用于模型训练"
         case .recoveryWording: "上传恢复数据用于 AI 建议"
+        case .whiteboardImageUpload: "允许上传白板原图"
         }
     }
     var settingsTitle: String {
@@ -23,17 +24,19 @@ extension AIConsentPurpose {
     }
     var disclosure: String {
         switch self {
-        case .courseParsing: "你选定课表识别出的文字。图片在本机识别，不上传。"
+        case .courseParsing: "你粘贴的课表文字或本机 OCR 提取的文字。白板图片上传需要单独授权。"
         case .abilityParsing: "本次输入或选中的文字，以及公开动作目录；不含已有档案和健康数据。"
         case .abilityRecommendations: "本次课表和相关动作的能力，不发送整份档案。"
         case .bodyInformation: "已填写的出生年月、性别、身高、体重；用到时会写进建议依据。"
         case .providerModelTraining: "供应商可以用你已同意发送的课表和能力来训练模型。"
+        case .whiteboardImageUpload: "在课表解析已获授权时，将你选中的白板照片压缩后发给阿里云百炼，直接读取课表。"
         case .recoveryWording: "仅近 7 天 HRV、静息心率和睡眠时长均值与基线偏离度，不含原始序列、整夜样本、姓名或 Apple ID。"
         }
     }
     var alternative: String {
         switch self {
-        case .courseParsing: "手动录入和修改课表。"
+        case .courseParsing: "在本机识别白板文字，或手动录入和修改课表。"
+        case .whiteboardImageUpload: "继续在本机识别图片。"
         case .abilityParsing: "在本机提取或手动填写。"
         case .abilityRecommendations: "不生成个人建议，照常按课表训练。"
         case .bodyInformation: "建议只参考动作能力。"

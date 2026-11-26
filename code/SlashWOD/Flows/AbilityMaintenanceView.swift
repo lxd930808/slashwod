@@ -26,7 +26,8 @@ struct AbilityMaintenanceView: View {
     var body: some View {
         ReviewPage {
             if let movementID, let movement = catalog.movement(id: movementID) {
-                Text("\(movement.englishName) · 内置动作库").font(.footnote).foregroundStyle(.secondary)
+                Text(movement.isCustom ? "自建动作" : "\(movement.englishName) · 内置动作库")
+                    .font(.footnote).foregroundStyle(.secondary)
             }
             HStack {
                 Text("当前能力").font(.subheadline.bold()).foregroundStyle(.secondary)

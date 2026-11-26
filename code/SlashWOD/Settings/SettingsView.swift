@@ -1,6 +1,7 @@
 import SwiftUI
 import UniformTypeIdentifiers
 import SlashWODCore
+import SlashWODPersistence
 import SlashWODUI
 
 struct SettingsView: View {
@@ -17,9 +18,11 @@ struct SettingsView: View {
     @State private var importingMerge = false
     @State private var importFilename = "备份文件"
     @ObservedObject private var model: SettingsCoordinator
+    @ObservedObject private var cloud: CloudSyncCoordinator
     init(services: CaptureServices) {
         self.services = services
         _model = ObservedObject(wrappedValue: services.settings)
+        _cloud = ObservedObject(wrappedValue: services.cloudSync)
     }
 
     var body: some View {
@@ -53,6 +56,7 @@ struct SettingsView: View {
                 Text("暂停后不再发起新请求，已有建议保留。").font(.footnote).foregroundStyle(.secondary)
                 Divider()
                 ConsentChoiceLink(purpose: .courseParsing, model: model)
+                ConsentChoiceLink(purpose: .whiteboardImageUpload, model: model)
                 Divider()
                 ConsentChoiceLink(purpose: .abilityParsing, model: model)
                 Divider()
@@ -88,8 +92,18 @@ struct SettingsView: View {
                 }.pickerStyle(.segmented)
                 Text("录入时未标单位的重量按此单位理解；切换只换算显示，不改原始记录。").font(.footnote)
             }
-            Text("备份").font(.headline)
+            Text("iCloud 与备份").font(.headline)
             ReviewCard {
+                Toggle("iCloud 自动同步", isOn: Binding(get: { cloud.isEnabled }, set: services.setCloudSyncEnabled))
+                Text("开启后，课表、训练成绩与能力历史自动同步到你的 iCloud 私有库。心率、热量、身体资料与个人建议保存在本机，可随本地备份导出。")
+                    .font(.footnote).foregroundStyle(.secondary)
+                Divider()
+                cloudStatus
+                if cloud.isEnabled {
+                    Button("立即同步") { Task { await cloud.syncNow() } }
+                        .buttonStyle(DesignButtonStyle(primary: false)).disabled(cloud.status == .syncing)
+                }
+                Divider()
                 AdaptiveRow {
                     Button("导出备份") { beginExport() }.buttonStyle(DesignButtonStyle(primary: false)).disabled(exporting || importingMerge)
                     Button("导入备份") { failure = nil; importing = true }.buttonStyle(DesignButtonStyle(primary: false)).disabled(importingMerge || exporting)
@@ -143,6 +157,27 @@ struct SettingsView: View {
             Text("补入本机缺少的记录，冲突时保留本机数据。恢复的课表需要重新同步到 Watch。")
         }
     }
+    @ViewBuilder private var cloudStatus: some View {
+        let title: String = switch cloud.status {
+        case .disabled: "自动同步已关闭"
+        case .syncing: "正在同步 iCloud"
+        case .synced(let date): "最近同步 · \(date.formatted(date: .abbreviated, time: .shortened))"
+        case .queuedOffline(let count): count > 0 ? "离线待传 \(count) 项 · 联网后自动补传" : "等待网络 · 联网后自动同步"
+        case .unavailable(let reason): reason
+        }
+        let icon: String = switch cloud.status {
+        case .disabled: "icloud"
+        case .syncing: "arrow.triangle.2.circlepath"
+        case .synced: "checkmark.icloud"
+        case .queuedOffline: "wifi.slash"
+        case .unavailable: "exclamationmark.icloud"
+        }
+        Label(title, systemImage: icon).font(.subheadline)
+        if case .unavailable = cloud.status, cloud.pendingCount > 0 {
+            Text("本机已保存 · \(cloud.pendingCount) 项待传").font(.footnote).foregroundStyle(.secondary)
+        }
+    }
+
     private func beginExport() {
         failure = nil; exportProgress.cancelled()
         do {

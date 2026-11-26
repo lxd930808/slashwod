@@ -43,7 +43,7 @@ struct ProfileInfoView: View {
             ReviewCard {
                 Text("心率负荷 · 最大心率").font(.headline)
                 field("手动值（bpm）", text: binding(\.manualMaximumHeartRate), numeric: true)
-                Text("手动值优先；清空后恢复自动取值。只用于本机心率负荷估算，不发送给 AI。已有训练数值不变。").font(.footnote)
+                Text("手动值优先，清空后恢复自动取值。参考值用于心率负荷估算，也随新课表同步到配对的 Apple Watch，用于实练心率分区。历史训练保留当时使用的参考值。").font(.footnote)
                 if let profile = try? draft?.confirmed(),
                    let reference = HeartRateLoad.maximum(profile: profile,
                         records: services.repository.snapshot().contents.trainings, at: Date(), calendar: .current) {
@@ -60,7 +60,7 @@ struct ProfileInfoView: View {
                 ConsentChoiceLink(purpose: .bodyInformation, model: services.settings)
                 Text("同意后，已填写的出生年月、性别、身高、体重会随建议请求发送。").font(.footnote)
             }
-            Text("资料只保存在本机。").font(.footnote)
+            Text("昵称、出生年月、性别、身高和体重由这台 iPhone 保存。").font(.footnote)
             if let failure { ReviewNotice(failure) }
         }
         .navigationTitle("个人资料")

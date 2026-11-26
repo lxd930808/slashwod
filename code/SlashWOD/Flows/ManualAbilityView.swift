@@ -14,8 +14,8 @@ struct ManualAbilityView: View {
     @Environment(\.dismiss) private var dismiss
     var body: some View {
         ReviewPage {
-            Text("选择内置动作，填写后核对保存；未填写能力表示未知。")
-            NavigationLink("选择内置动作") {
+            Text("选择动作并填写成绩，核对后保存。")
+            NavigationLink("选择动作") {
                 MovementSelectionView(catalog: catalog) { movement = AbilityMovementRoute(movement: $0) }
             }
             if let review, let selected = catalog.movement(id: review.record.movement.id) {
@@ -29,7 +29,7 @@ struct ManualAbilityView: View {
             if let failure { ReviewNotice(failure) }
         }.navigationTitle("填写能力")
         .sheet(item: $movement) { item in
-            AbilityCandidateForm(movement: item.movement, enteredOn: enteredOn) { performance, date in
+            AbilityCandidateForm(movement: item.movement, enteredOn: enteredOn, requireSkillTier: true) { performance, date in
                 let profile = services.repository.snapshot().contents.abilities
                 let editor = try AbilityProfileEditor(profile: profile, catalog: catalog)
                 review = try editor.review(movementID: item.movement.id, performance: performance, performedOn: date, enteredOn: enteredOn)
