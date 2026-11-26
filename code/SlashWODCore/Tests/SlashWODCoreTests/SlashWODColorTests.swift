@@ -20,7 +20,16 @@ func paletteMatchesHandoff() {
         (.watchBackground, 0x000000, 0x000000),
         (.watchCard, 0x1C1C1F, 0x1C1C1F),
         (.watchText, 0xFFFFFF, 0xFFFFFF),
-        (.watchSecondary, 0x8A8780, 0x8A8780)
+        (.watchSecondary, 0x8A8780, 0x8A8780),
+        (.heartRatePeak, 0xAA2359, 0xFF79A7),
+        (.barbellSleeve, 0x9CA1AA, 0x9CA1AA),
+        (.plateRed, 0xBF3039, 0xBF3039),
+        (.plateBlue, 0x1D63B8, 0x1D63B8),
+        (.plateYellow, 0xE9BE37, 0xE9BE37),
+        (.plateGreen, 0x247B43, 0x247B43),
+        (.plateWhite, 0xF5F3EF, 0xF5F3EF),
+        (.plateBlack, 0x33343A, 0x33343A),
+        (.plateFractional, 0xADB4BF, 0xADB4BF)
     ]
     #expect(expected.count == SlashWODColor.allCases.count)
     for (token, light, dark) in expected {

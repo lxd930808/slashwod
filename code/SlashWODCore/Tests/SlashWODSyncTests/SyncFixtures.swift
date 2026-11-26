@@ -97,6 +97,10 @@ final class SyncRig {
             case .resume: action = .resume
             case .advance(let part): action = .advance(to: part)
             case .undoLastAdvance: action = .undoLastSwitch
+            case .countRound: action = .countRound
+            case .undoLastRound: action = .undoLastRound
+            case .finishStage: action = .finishCurrentStageAndEnterTransition
+            case .startNextStage: action = .startNextActiveSegment
             case .start: return .rejected(.explained("手机开始由 T07 真机门禁控制"))
             case .confirmEnd:
                 // 已在操作端确认的传输命令；在同一次纯转换中映射 T03 两步入口。
