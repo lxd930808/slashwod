@@ -29,13 +29,28 @@ public struct ActivePause: Codable, Equatable, Sendable {
     }
 }
 
+public enum SegmentKind: String, Codable, Sendable { case active, transition }
+
 public struct TimedSegment: Codable, Equatable, Sendable {
     public let part: TrainingPart
     public let interval: RecordedInterval
+    public let kind: SegmentKind
+    public let stageID: String?
 
-    public init(part: TrainingPart, interval: RecordedInterval) {
+    public init(part: TrainingPart, interval: RecordedInterval, kind: SegmentKind = .active, stageID: String? = nil) {
         self.part = part
         self.interval = interval
+        self.kind = kind
+        self.stageID = stageID
+    }
+
+    private enum CodingKeys: String, CodingKey { case part, interval, kind, stageID }
+    public init(from decoder: any Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        try self.init(part: c.decode(TrainingPart.self, forKey: .part),
+            interval: c.decode(RecordedInterval.self, forKey: .interval),
+            kind: c.decodeIfPresent(SegmentKind.self, forKey: .kind) ?? .active,
+            stageID: c.decodeIfPresent(String.self, forKey: .stageID))
     }
     /// 时长不可写入或编码；包含正常休息，按交集与并集扣除主动暂停。
     /// 此区间口径属于 T02 契约；心率与热量统计算法由 T04 实现。
@@ -52,6 +67,12 @@ public struct TimedSegment: Codable, Equatable, Sendable {
             lastEnd = end
         }
         return interval.end.timeIntervalSince(interval.start) - paused
+    }
+}
+
+extension Array where Element == TimedSegment {
+    func duration(of kind: SegmentKind, excluding pauses: [ActivePause]) -> TimeInterval {
+        reduce(0) { $1.kind == kind ? $0 + $1.totalDuration(excluding: pauses) : $0 }
     }
 }
 
@@ -83,10 +104,54 @@ public struct HeartRateGap: Codable, Equatable, Sendable {
 public struct HeartRateSeries: Codable, Equatable, Sendable {
     public let samples: [HeartRateSample]
     public let gaps: [HeartRateGap]
+    public let shardedSummary: HeartRateSummary?
+    public let shardedCompleteness: DataCompleteness?
+    public let shardedSampleCount: Int?
+    let shardedSustainedPeak: Double?
+
+    public var isSharded: Bool { samples.isEmpty && (shardedSampleCount ?? 0) > 0 }
 
     public init(samples: [HeartRateSample], gaps: [HeartRateGap]) {
+        self.init(samples: samples, gaps: gaps, summary: nil, completeness: nil, sampleCount: nil, sustainedPeak: nil)
+    }
+
+    private init(samples: [HeartRateSample], gaps: [HeartRateGap], summary: HeartRateSummary?,
+                 completeness: DataCompleteness?, sampleCount: Int?, sustainedPeak: Double?) {
         self.samples = samples
         self.gaps = gaps
+        self.shardedSummary = summary
+        self.shardedCompleteness = completeness
+        self.shardedSampleCount = sampleCount
+        self.shardedSustainedPeak = sustainedPeak
+    }
+
+    private enum CodingKeys: String, CodingKey {
+        case samples, gaps, shardedSummary, shardedCompleteness, shardedSampleCount, shardedSustainedPeak
+    }
+
+    public init(from decoder: any Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        try self.init(samples: c.decode([HeartRateSample].self, forKey: .samples),
+            gaps: c.decode([HeartRateGap].self, forKey: .gaps),
+            summary: c.decodeIfPresent(HeartRateSummary.self, forKey: .shardedSummary),
+            completeness: c.decodeIfPresent(DataCompleteness.self, forKey: .shardedCompleteness),
+            sampleCount: c.decodeIfPresent(Int.self, forKey: .shardedSampleCount),
+            sustainedPeak: c.decodeIfPresent(Double.self, forKey: .shardedSustainedPeak))
+    }
+
+    public func hydrated(samples: [HeartRateSample]) -> HeartRateSeries {
+        HeartRateSeries(samples: samples, gaps: gaps)
+    }
+
+    public func compacted(summary: HeartRateSummary, completeness: DataCompleteness, sampleCount: Int) -> HeartRateSeries {
+        compacted(summary: summary, completeness: completeness, sampleCount: sampleCount, sustainedPeak: nil)
+    }
+
+    /// 持续峰值沿用心率负荷的最大心率口径，普通峰值仍由 summary 提供。
+    public func compacted(summary: HeartRateSummary, completeness: DataCompleteness, sampleCount: Int,
+                          sustainedPeak: Double?) -> HeartRateSeries {
+        HeartRateSeries(samples: [], gaps: gaps, summary: summary, completeness: completeness,
+                        sampleCount: sampleCount, sustainedPeak: sustainedPeak)
     }
 }
 
@@ -200,10 +265,12 @@ public struct TrainingNotes: Codable, Equatable, Sendable {
 public struct TrainingRound: Codable, Equatable, Sendable {
     public let part: TrainingPart
     public let timestamp: Date
+    public let stageID: String?
 
-    public init(part: TrainingPart, timestamp: Date) {
+    public init(part: TrainingPart, timestamp: Date, stageID: String? = nil) {
         self.part = part
         self.timestamp = timestamp
+        self.stageID = stageID
     }
 }
 
@@ -223,15 +290,30 @@ public struct TrainingRecord: Codable, Equatable, Sendable {
     public let rounds: [TrainingRound]?
     public let strengthLog: StrengthLog?
     public let heartRateLoad: HeartRateLoadSnapshot?
+    public let wodScore: WODScore?
+    public let completionRPE: Int?
+    public let prHighlights: [PRHighlight]
+    public let whiteboardImages: [ImageID]
+    public let heartRateSource: HeartRateSourceMetadata?
+    public let isFreeWorkout: Bool
 
-    public init(id: SessionID, startedAt: Date, conclusion: TrainingConclusion, segments: [TimedSegment], pauses: [ActivePause], heartRate: HeartRateSeries, activeEnergy: EstimatedActiveEnergy, startSnapshot: TrainingStartSnapshot, notes: TrainingNotes, localSave: LocalSaveStatus, phoneSync: WatchToPhoneSyncStatus, rounds: [TrainingRound]? = nil, strengthLog: StrengthLog? = nil, heartRateLoad: HeartRateLoadSnapshot? = nil) throws {
+    public init(id: SessionID, startedAt: Date, conclusion: TrainingConclusion, segments: [TimedSegment],
+                pauses: [ActivePause], heartRate: HeartRateSeries, activeEnergy: EstimatedActiveEnergy,
+                startSnapshot: TrainingStartSnapshot, notes: TrainingNotes, localSave: LocalSaveStatus,
+                phoneSync: WatchToPhoneSyncStatus, rounds: [TrainingRound]? = nil, strengthLog: StrengthLog? = nil,
+                heartRateLoad: HeartRateLoadSnapshot? = nil, wodScore: WODScore? = nil, prHighlights: [PRHighlight] = [],
+                whiteboardImages: [ImageID] = [], heartRateSource: HeartRateSourceMetadata? = nil,
+                isFreeWorkout: Bool = false, completionRPE: Int? = nil) throws {
         guard startedAt.timeIntervalSinceReferenceDate.isFinite, conclusion.recordedThrough.timeIntervalSinceReferenceDate.isFinite, conclusion.recordedThrough >= startedAt else { throw ContractError.invalidValue("record end precedes start") }
+        let usesLegacyPartOrder = segments.allSatisfy { $0.kind == .active && $0.stageID == nil }
         var previousEnd = startedAt
         var previousPart = -1
         for segment in segments {
             let partIndex = TrainingPart.allCases.firstIndex(of: segment.part)!
             guard segment.interval.start == previousEnd, segment.interval.end <= conclusion.recordedThrough,
-                  partIndex > previousPart else { throw ContractError.invalidValue("segments must be contiguous and progress without duplicates") }
+                  !usesLegacyPartOrder || partIndex > previousPart else {
+                throw ContractError.invalidValue("segments must be contiguous and legacy parts must progress without duplicates")
+            }
             previousEnd = segment.interval.end
             previousPart = partIndex
         }
@@ -245,14 +327,20 @@ public struct TrainingRecord: Codable, Equatable, Sendable {
         for round in rounds ?? [] {
             // 刚开始或切换的同一时刻计数后中断，可能只有轮次点、尚无正时长尾段。
             // 保留该点，不能为满足校验伪造分段时长。
-            let isZeroLengthTail = round.timestamp == conclusion.recordedThrough
+            let isZeroLengthTail = usesLegacyPartOrder && round.timestamp == conclusion.recordedThrough
                 && TrainingPart.allCases.firstIndex(of: round.part)! > previousPart
                 && !startSnapshot.content[round.part].text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+            let isZeroLengthStageTail = round.timestamp == conclusion.recordedThrough && round.stageID != nil
+                && (startSnapshot.isFreeWorkout || FreeWorkoutBinder.isUnmapped(round.stageID) || startSnapshot.content.effectiveStages.contains {
+                    $0.id == round.stageID && $0.partRole == round.part && !$0.isWarmup
+                })
             guard round.timestamp.timeIntervalSinceReferenceDate.isFinite,
                   round.timestamp >= previousRoundAt, round.timestamp <= conclusion.recordedThrough,
                   segments.contains(where: {
-                      $0.part == round.part && round.timestamp >= $0.interval.start && round.timestamp <= $0.interval.end
-                  }) || isZeroLengthTail else {
+                      $0.kind == .active && $0.part == round.part
+                          && (round.stageID == nil || round.stageID == $0.stageID)
+                          && round.timestamp >= $0.interval.start && round.timestamp <= $0.interval.end
+                  }) || isZeroLengthTail || isZeroLengthStageTail else {
                 throw ContractError.invalidValue("round outside its recorded segment or out of order")
             }
             previousRoundAt = round.timestamp
@@ -271,9 +359,19 @@ public struct TrainingRecord: Codable, Equatable, Sendable {
         self.notes = notes
         self.localSave = localSave
         self.phoneSync = phoneSync
+        self.wodScore = wodScore
+        self.completionRPE = completionRPE
+        self.prHighlights = prHighlights
+        self.whiteboardImages = whiteboardImages
+        self.heartRateSource = heartRateSource
+        self.isFreeWorkout = isFreeWorkout
     }
 
-    private enum CodingKeys: String, CodingKey { case id, startedAt, conclusion, segments, pauses, heartRate, activeEnergy, startSnapshot, notes, localSave, phoneSync, rounds, strengthLog, heartRateLoad }
+    private enum CodingKeys: String, CodingKey {
+        case id, startedAt, conclusion, segments, pauses, heartRate, activeEnergy, startSnapshot, notes
+        case localSave, phoneSync, rounds, strengthLog, heartRateLoad, wodScore, prHighlights, whiteboardImages
+        case heartRateSource, isFreeWorkout, completionRPE
+    }
     public init(from decoder: any Decoder) throws {
         let c = try decoder.container(keyedBy: CodingKeys.self)
         try self.init(
@@ -290,18 +388,32 @@ public struct TrainingRecord: Codable, Equatable, Sendable {
             phoneSync: c.decode(WatchToPhoneSyncStatus.self, forKey: .phoneSync),
             rounds: c.decodeIfPresent([TrainingRound].self, forKey: .rounds),
             strengthLog: c.decodeIfPresent(StrengthLog.self, forKey: .strengthLog),
-            heartRateLoad: c.decodeIfPresent(HeartRateLoadSnapshot.self, forKey: .heartRateLoad)
+            heartRateLoad: c.decodeIfPresent(HeartRateLoadSnapshot.self, forKey: .heartRateLoad),
+            wodScore: c.decodeIfPresent(WODScore.self, forKey: .wodScore),
+            prHighlights: c.decodeIfPresent([PRHighlight].self, forKey: .prHighlights) ?? [],
+            whiteboardImages: c.decodeIfPresent([ImageID].self, forKey: .whiteboardImages) ?? [],
+            heartRateSource: c.decodeIfPresent(HeartRateSourceMetadata.self, forKey: .heartRateSource),
+            isFreeWorkout: c.decodeIfPresent(Bool.self, forKey: .isFreeWorkout) ?? false,
+            completionRPE: c.decodeIfPresent(Int.self, forKey: .completionRPE)
         )
     }
     /// 相对容量核对与统计只针对实际记录了力量／技巧分段的训练。
-    public var hasStrengthAndSkillSegment: Bool { segments.contains { $0.part == .strengthAndSkill } }
+    public var hasStrengthAndSkillSegment: Bool { segments.contains { $0.kind == .active && $0.part == .strengthAndSkill } }
+    public var activeWorkoutDuration: TimeInterval { segments.duration(of: .active, excluding: pauses) }
+    public var transitionDuration: TimeInterval { segments.duration(of: .transition, excluding: pauses) }
     public var endedAt: Date? { conclusion.endedAt }
     public var recordedThrough: Date { conclusion.recordedThrough }
     public var healthWrite: HealthWriteStatus { conclusion.healthWrite }
     public var isDataIncomplete: Bool {
-        conclusion.isInterrupted || !heartRate.gaps.isEmpty || heartRate.samples.isEmpty ||
-        activeEnergy.isDataIncomplete
+        let missingHeartRate = heartRate.isSharded
+            ? heartRate.shardedCompleteness == .incomplete : heartRate.samples.isEmpty
+        return conclusion.isInterrupted || !heartRate.gaps.isEmpty || missingHeartRate || activeEnergy.isDataIncomplete
     }
+
+    public func replacingHeartRate(_ series: HeartRateSeries) throws -> TrainingRecord {
+        try deliveryCopy(localSave: localSave, phoneSync: phoneSync, heartRate: series)
+    }
+
     /// 记录归属只取开始时间；日历与时区由调用方提供。
     /// 跨时区产品规则不在本契约中决定（P-04）。
     public func attributionDay(in calendar: Calendar) throws -> CalendarDay {
