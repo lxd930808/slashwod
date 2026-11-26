@@ -2,7 +2,7 @@ import Foundation
 import Combine
 import SlashWODCore
 
-/// 手机只投影 Watch 已核实的状态；菜单类型刻意不包含阶段切换。
+/// Watch 为镜像训练的权威来源。手机操作在确认后由快照投影。
 @MainActor public final class PhoneLiveWorkout: ObservableObject {
     public enum Control: String, CaseIterable { case pause, resume, requestEnd }
     @Published public private(set) var state: TrainingSessionState?
@@ -12,6 +12,11 @@ import SlashWODCore
     @Published public private(set) var energy: EstimatedActiveEnergy?
     @Published public private(set) var endConfirmation = false
     @Published public private(set) var notice: String?
+    @Published public private(set) var roundOperationPending = false
+    public var onActivityChange: (@MainActor (PhoneWorkoutActivitySnapshot?) -> Void)?
+    private var kioskCommand: MessageID?
+    private var heartbeat: Task<Void, Never>?
+    private var lastAlignedCutoff: Date?
     private var coordinator: SyncCoordinator?
     private var binding: WorkoutMirrorBinding?
 
@@ -30,10 +35,18 @@ import SlashWODCore
     }
     public func attach(_ binding: WorkoutMirrorBinding, coordinator: SyncCoordinator) {
         self.binding?.onChange = nil
+        heartbeat?.cancel()
+        kioskCommand = nil
+        roundOperationPending = false
+        lastAlignedCutoff = nil
         if self.coordinator?.sessionID != coordinator.sessionID { state = nil; endConfirmation = false }
         self.binding = binding; self.coordinator = coordinator
         binding.onChange = { [weak self] in self?.refresh() }
-        coordinator.onDeliveryChange = { [weak self] _, delivery in self?.show(delivery); self?.refresh() }
+        coordinator.onDeliveryChange = { [weak self] id, delivery in
+            self?.finishKioskCommand(id: id, delivery: delivery)
+            self?.show(delivery)
+            self?.refresh()
+        }
         refresh()
     }
     private func refresh() {
@@ -45,6 +58,21 @@ import SlashWODCore
         heartRateChanged = binding?.heartRateChangedInLastSnapshot == true
         if disconnected { endConfirmation = false }
         if !isActive { endConfirmation = false }
+        if disconnected { kioskCommand = nil; roundOperationPending = false }
+        if !isActive || connection != .aligned {
+            heartbeat?.cancel()
+            heartbeat = nil
+            lastAlignedCutoff = nil
+        } else if lastAlignedCutoff != state?.reliableThrough || heartbeat == nil {
+            lastAlignedCutoff = state?.reliableThrough
+            heartbeat?.cancel()
+            heartbeat = Task { [weak self] in
+                do { try await Task.sleep(for: .seconds(6)) } catch { return }
+                guard !Task.isCancelled else { return }
+                self?.binding?.markDataNotUpdated()
+            }
+        }
+        publishActivity()
     }
     public func perform(_ control: Control) {
         guard isActive else { return }
@@ -55,6 +83,28 @@ import SlashWODCore
         case .requestEnd: endConfirmation = true
         }
     }
+    public var kioskControlsAvailable: Bool { isActive && connection == .aligned && !roundOperationPending }
+    public func recentHeartRate(at date: Date = .now) -> HeartRateSample? {
+        guard connection == .aligned, state?.timing == .running, let heartRate,
+              abs(date.timeIntervalSince(heartRate.timestamp)) <= 5 else { return nil }
+        return heartRate
+    }
+    public func publishActivity() {
+        onActivityChange?(state.flatMap {
+            PhoneWorkoutActivitySnapshot(state: $0, bpm: recentHeartRate()?.beatsPerMinute, synchronized: connection == .aligned)
+        })
+    }
+    public enum KioskControl { case countRound, undoLastRound, finishStage, startNextStage }
+
+    public func performKiosk(_ control: KioskControl) {
+        guard kioskControlsAvailable, let open = state?.openSegment else { return }
+        switch control {
+        case .countRound: send(.countRound(stageStartedAt: open.startedAt), kiosk: true)
+        case .undoLastRound: send(.undoLastRound(stageStartedAt: open.startedAt), kiosk: true)
+        case .finishStage: send(.finishStage(stageStartedAt: open.startedAt), kiosk: true)
+        case .startNextStage: send(.startNextStage(transitionStartedAt: open.startedAt), kiosk: true)
+        }
+    }
     public func cancelEnd() { endConfirmation = false }
     public func confirmEnd() {
         guard endConfirmation else { return }
@@ -62,10 +112,33 @@ import SlashWODCore
         send(.confirmEnd)
     }
     public func retryAlignment() { binding?.retryAlignment() }
-    private func send(_ command: SessionCommand) {
+    private func send(_ command: SessionCommand, kiosk: Bool = false) {
         guard let coordinator else { return }
-        do { show(try coordinator.sendCommand(command, id: MessageID(UUID()))) }
-        catch { notice = "训练状态尚未核实，请在手表上操作。" }
+        let id = MessageID(UUID())
+        if kiosk { kioskCommand = id; roundOperationPending = true }
+        do {
+            let delivery = try coordinator.sendCommand(command, id: id)
+            finishKioskCommand(id: id, delivery: delivery)
+            show(delivery)
+            if kiosk, case .awaitingAcknowledgement = delivery {
+                Task { [weak self] in
+                    do { try await Task.sleep(for: .seconds(4)) } catch { return }
+                    guard let self, self.kioskCommand == id else { return }
+                    self.kioskCommand = nil
+                    self.roundOperationPending = false
+                    self.notice = "操作结果未确认，请先核对轮数或手表状态。"
+                }
+            }
+        } catch {
+            if kiosk { kioskCommand = nil; roundOperationPending = false }
+            notice = "训练状态尚未核实，请在手表上操作。"
+        }
+    }
+    private func finishKioskCommand(id: MessageID, delivery: CommandDelivery) {
+        guard kioskCommand == id else { return }
+        if case .awaitingAcknowledgement = delivery { return }
+        kioskCommand = nil
+        roundOperationPending = false
     }
     private func show(_ delivery: CommandDelivery) {
         switch delivery {
