@@ -87,6 +87,8 @@ public struct PartAdviceTexts: Codable, Equatable, Sendable {
 }
 
 public struct RecommendationSet: Codable, Equatable, Sendable {
+    static let personalDataOmitted = Self(items: [], insufficient: [], freshness: .current, generation: .notRequested)
+
     public let introduction: String?
     public let partTexts: PartAdviceTexts?
     public var hasAdvice: Bool { introduction != nil || !items.isEmpty || partTexts?.isEmpty == false }
@@ -111,13 +113,42 @@ public struct TrainingStartSnapshot: Codable, Equatable, Sendable {
     public let enteredOn: CalendarDay
     public let content: TrainingContent
     public let recommendations: RecommendationSet
+    public let whiteboardImages: [ImageID]
+    public let isFreeWorkout: Bool
+    public let boxReference: BoxPlanReference?
 
-    public init(planID: PlanID, planVersion: PlanVersionID, enteredOn: CalendarDay, content: TrainingContent, recommendations: RecommendationSet) {
+    public init(planID: PlanID, planVersion: PlanVersionID, enteredOn: CalendarDay, content: TrainingContent,
+                recommendations: RecommendationSet, whiteboardImages: [ImageID] = [], isFreeWorkout: Bool = false,
+                boxReference: BoxPlanReference? = nil) {
         self.planID = planID
         self.planVersion = planVersion
         self.enteredOn = enteredOn
         self.content = content
         self.recommendations = recommendations
+        self.whiteboardImages = whiteboardImages
+        self.isFreeWorkout = isFreeWorkout
+        self.boxReference = boxReference
+    }
+
+    public func omittingPersonalRecommendations() -> Self {
+        Self(planID: planID, planVersion: planVersion, enteredOn: enteredOn, content: content,
+            recommendations: .personalDataOmitted, whiteboardImages: whiteboardImages,
+            isFreeWorkout: isFreeWorkout, boxReference: boxReference)
+    }
+
+    private enum CodingKeys: String, CodingKey {
+        case planID, planVersion, enteredOn, content, recommendations, whiteboardImages, isFreeWorkout, boxReference
+    }
+    public init(from decoder: any Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        try self.init(planID: c.decode(PlanID.self, forKey: .planID),
+            planVersion: c.decode(PlanVersionID.self, forKey: .planVersion),
+            enteredOn: c.decode(CalendarDay.self, forKey: .enteredOn),
+            content: c.decode(TrainingContent.self, forKey: .content),
+            recommendations: c.decode(RecommendationSet.self, forKey: .recommendations),
+            whiteboardImages: c.decodeIfPresent([ImageID].self, forKey: .whiteboardImages) ?? [],
+            isFreeWorkout: c.decodeIfPresent(Bool.self, forKey: .isFreeWorkout) ?? false,
+            boxReference: c.decodeIfPresent(BoxPlanReference.self, forKey: .boxReference))
     }
 }
 

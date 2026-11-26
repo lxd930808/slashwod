@@ -4,6 +4,10 @@ public enum SessionCommand: Codable, Equatable, Sendable {
     case start(part: TrainingPart)
     case advance(to: TrainingPart)
     case undoLastAdvance
+    case countRound(stageStartedAt: Date)
+    case undoLastRound(stageStartedAt: Date)
+    case finishStage(stageStartedAt: Date)
+    case startNextStage(transitionStartedAt: Date)
     case pause
     case resume
     /// 仅在用户于操作设备上确认后发送。

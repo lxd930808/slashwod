@@ -10,7 +10,8 @@ public enum BackupService {
     public static func export(_ data: LocalData) throws -> Data {
         let file = BackupFile(contents: try BackupContents(trainings: data.trainings.filter { $0.localSave == .saved },
             deletedTrainings: data.deletedTrainings, abilities: data.abilities, personalProfile: data.personalProfile,
-            pendingPlan: data.preparation.pendingPlan, retiredPlans: data.retiredPlans))
+            pendingPlan: data.preparation.pendingPlan, retiredPlans: data.retiredPlans,
+            queuedPlans: data.preparation.queuedPlans))
         let encoder = JSONEncoder(); encoder.outputFormatting = [.sortedKeys]
         return try encoder.encode(file)
     }
@@ -34,6 +35,13 @@ public enum BackupService {
                 else { notices.append("训练 \(item.id.rawValue)：重复记录，未再添加") }
             } else { trainings.append(item) }
         }
+        var customMovements = local.abilities.customMovements
+        var movementIDs = Set(customMovements.map(\.id))
+        for movement in incoming.abilities.customMovements where movementIDs.insert(movement.id).inserted {
+            customMovements.append(movement)
+        }
+        let catalog = try MovementCatalog(customMovements: customMovements)
+        let localCustomIDs = Set(local.abilities.customMovements.map(\.id))
         var abilities = local.abilities.records
         // 相同身份的本机有效记录与备份墓碑冲突也保留本机。
         let incomingDeleted = incoming.abilities.deletedRecordIDs.subtracting(abilities.map(\.id))
@@ -46,6 +54,9 @@ public enum BackupService {
             else if let existing = abilities.first(where: { $0.id == item.id }) {
                 if existing != item { notices.append("能力 \(item.id.rawValue)：冲突，保留本机") }
                 else { notices.append("能力 \(item.id.rawValue)：重复记录，未再添加") }
+            } else if localCustomIDs.contains(item.movement.id),
+                      catalog.movement(id: item.movement.id)?.definition != item.movement {
+                notices.append("能力 \(item.id.rawValue)：自建动作能力类型冲突，保留本机定义")
             } else { abilities.append(item) }
         }
         var selections = local.abilities.selections
@@ -73,16 +84,18 @@ public enum BackupService {
                 notices.append("当前能力 \(choice.key.movement.rawValue)：恢复备份明确选择的当前记录")
             }
         }
-        let profile = try AbilityProfile(records: abilities, selections: selections, deletedRecordIDs: deletedAbilities)
+        let profile = try AbilityProfile(records: abilities, selections: selections, deletedRecordIDs: deletedAbilities,
+            customMovements: customMovements)
         var retired = local.retiredPlans
+        let localPlanIDs = Set(local.preparation.queuedPlans.map(\.id) + [local.preparation.pendingPlan?.id].compactMap { $0 })
         for item in incoming.retiredPlans where !retired.contains(where: { $0.id == item.id }) {
-            if local.preparation.pendingPlan?.id == item.id {
+            if localPlanIDs.contains(item.id) {
                 notices.append("课表 \(item.id.rawValue)：状态冲突，保留本机待练")
             } else { retired.append(item) }
         }
         // 完成记录也是课表已使用的可靠证据，旧格式未带 retired 时同样防复活。
         for record in trainings where !retired.contains(where: { $0.id == record.startSnapshot.planID })
-            && local.preparation.pendingPlan?.id != record.startSnapshot.planID {
+            && !localPlanIDs.contains(record.startSnapshot.planID) {
             retired.append(RetiredPlan(id: record.startSnapshot.planID, version: record.startSnapshot.planVersion, reason: .used))
         }
         var pending = local.preparation.pendingPlan
@@ -92,11 +105,17 @@ public enum BackupService {
                 else { notices.append("待练课表 \(plan.id.rawValue)：重复记录，未再添加") }
             } else if let old = retired.first(where: { $0.id == plan.id }) {
                 notices.append("待练课表 \(plan.id.rawValue)：\(old.reason == .used ? "已使用" : "已替换")，跳过")
+            } else if localPlanIDs.contains(plan.id) {
+                notices.append("待练课表 \(plan.id.rawValue)：已有本机排期，跳过备份版本")
             } else {
-                pending = try ConfirmedPlan(id: plan.id, version: plan.version, enteredOn: plan.enteredOn,
-                    content: plan.content, watchSync: .notRequested, recommendations: plan.recommendations, subjects: plan.subjects)
+                pending = try plan.withSyncStatus(.notRequested)
                 notices.append("已恢复待练课表，须重新同步 Watch；不会自动开始训练")
             }
+        }
+        var queuedPlans = local.preparation.queuedPlans
+        let unavailablePlanIDs = localPlanIDs.union(retired.map(\.id))
+        for plan in incoming.queuedPlans where !unavailablePlanIDs.contains(plan.id) {
+            queuedPlans.append(try plan.withSyncStatus(.notRequested))
         }
         // 个人资料没有“主动清空”标记；不能将全空误当新设备。由仓储确认库从未建立。
         let personal = isNewLibrary ? incoming.personalProfile : local.personalProfile
@@ -107,7 +126,6 @@ public enum BackupService {
         if !incoming.trainings.isEmpty {
             notices.append("恢复的健康状态是原设备备份时的历史信息，尚未核对当前健康数据库；导入不会补写健康或重建补存任务")
         }
-        let catalog = try MovementCatalog()
         notices = notices.map { notice in
             var text = notice
             for record in incoming.trainings {
@@ -124,7 +142,8 @@ public enum BackupService {
             return text
         }
         return BackupMergeResult(data: LocalData(trainings: trainings, deletedTrainings: deleted, abilities: profile,
-            personalProfile: personal, preparation: TrainingPreparation(draft: local.preparation.draft, pendingPlan: pending),
+            personalProfile: personal, preparation: TrainingPreparation(draft: local.preparation.draft, pendingPlan: pending,
+                queuedPlans: queuedPlans),
             retiredPlans: retired, aiConsent: local.aiConsent, displayPreferences: local.displayPreferences), notices: notices)
     }
 }

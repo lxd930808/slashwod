@@ -1,6 +1,6 @@
 import Foundation
 
-/// 由内置动作库分配标识，不使用用户自建名称；动作库内容由 T13 落实。
+/// 动作身份独立于可编辑名称。
 public struct MovementID: Codable, Hashable, Sendable {
     public let rawValue: String
 
@@ -10,6 +10,52 @@ public struct MovementID: Codable, Hashable, Sendable {
 }
 
 public enum SkillMastery: String, Codable, CaseIterable, Sendable { case unknown, cannot, can }
+public enum SkillMasteryTier: String, Codable, CaseIterable, Sendable {
+    case unmastered, assisted, singleBreakthrough, fatigueUnbroken
+
+    public var code: String {
+        switch self {
+        case .unmastered: "L1"
+        case .assisted: "L2"
+        case .singleBreakthrough: "L3"
+        case .fatigueUnbroken: "L4"
+        }
+    }
+
+    public var title: String {
+        switch self {
+        case .unmastered: "暂未掌握"
+        case .assisted: "弹力带辅助或跳箱降阶可做"
+        case .singleBreakthrough: "鲜体力单次突破（1–2 个）"
+        case .fatigueUnbroken: "高心率疲劳下稳定连做"
+        }
+    }
+
+    /// 同一套规则可在本机即时预览。连续次数是鲜体力记录，疲劳时仍需留余量。
+    public func advicePreview(maxUnbroken: RepetitionCount? = nil) -> String {
+        switch self {
+        case .unmastered:
+            return "WOD 中建议用已掌握的前置动作替代，技巧段先练基础。"
+        case .assisted:
+            return "技巧段用弹力带或跳箱练习，WOD 选已熟练的辅助变式，以稳定动作和节奏。"
+        case .singleBreakthrough:
+            return "避免会做就推大组。WOD 遇到大次数，建议减少总次数、分成少量单下完成。疲劳后动作变形时改用熟练的降阶动作。"
+        case .fatigueUnbroken:
+            if let maxUnbroken {
+                let firstSet = max(1, Int(Double(maxUnbroken.value) * 0.45))
+                return "可考虑保留原版动作。按最大连做 \(maxUnbroken.value) 次的约 45% 规划首组，可先试 \(firstSet) 个，疲劳后再缩小组次。"
+            }
+            return "可考虑保留原版动作。按最大连续次数安排保守拆组，疲劳后缩小组次。"
+        }
+    }
+
+    public var legacyMastery: SkillMastery {
+        switch self {
+        case .unmastered, .assisted: .cannot
+        case .singleBreakthrough, .fatigueUnbroken: .can
+        }
+    }
+}
 public enum SkillMetric: Codable, Equatable, Sendable {
     case continuousRepetitions
     case continuousDistance
@@ -31,7 +77,7 @@ public enum SkillLevel: Codable, Equatable, Sendable {
         }
     }
 }
-public enum AerobicMachine: String, Codable, Sendable { case rower, airBike, skiErg }
+public enum AerobicMachine: String, Codable, Sendable { case rower, airBike, skiErg, other }
 public enum MovementCapability: Codable, Equatable, Sendable {
     case strength
     /// nil 表示动作库指标映射尚未确认，此时不接受数值水平。
@@ -48,6 +94,25 @@ public struct MovementDefinition: Codable, Equatable, Sendable {
     }
 }
 
+public struct CustomMovementDefinition: Codable, Equatable, Identifiable, Sendable {
+    public let id: MovementID
+    public let chineseName: String
+    public let englishName: String
+    public let aliases: [String]
+    public let category: String
+    public let capability: MovementCapability
+
+    public init(id: MovementID, chineseName: String, englishName: String, aliases: [String] = [],
+                category: String, capability: MovementCapability) {
+        self.id = id
+        self.chineseName = chineseName
+        self.englishName = englishName
+        self.aliases = aliases
+        self.category = category
+        self.capability = capability
+    }
+}
+
 public enum StrengthPerformance: Codable, Equatable, Sendable {
     case repetitions(weight: Weight, count: RepetitionCount)
     case oneRepMax(weight: Weight)
@@ -55,10 +120,30 @@ public enum StrengthPerformance: Codable, Equatable, Sendable {
 public struct SkillPerformance: Codable, Equatable, Sendable {
     public let mastery: SkillMastery
     public let level: SkillLevel?
+    public let tier: SkillMasteryTier?
 
-    public init(mastery: SkillMastery, level: SkillLevel?) {
+    public init(mastery: SkillMastery, level: SkillLevel?, tier: SkillMasteryTier? = nil) {
         self.mastery = mastery
         self.level = level
+        self.tier = tier
+    }
+
+    public init(tier: SkillMasteryTier, level: SkillLevel? = nil) {
+        self.init(mastery: tier.legacyMastery, level: level, tier: tier)
+    }
+
+    public var effectiveTier: SkillMasteryTier {
+        if let tier { return tier }
+        guard mastery == .can else { return .unmastered }
+        if case .continuousRepetitions(let repetitions) = level, repetitions.value <= 2 {
+            return .singleBreakthrough
+        }
+        return .fatigueUnbroken
+    }
+
+    public var maxUnbroken: RepetitionCount? {
+        guard case .continuousRepetitions(let count) = level else { return nil }
+        return count
     }
 }
 
@@ -158,8 +243,10 @@ public struct AbilityProfile: Codable, Equatable, Sendable {
     public let records: [AbilityRecord]
     public let selections: [AbilitySelection]
     public let deletedRecordIDs: Set<AbilityRecordID>
+    public let customMovements: [CustomMovementDefinition]
 
-    public init(records: [AbilityRecord], selections: [AbilitySelection], deletedRecordIDs: Set<AbilityRecordID>) throws {
+    public init(records: [AbilityRecord], selections: [AbilitySelection], deletedRecordIDs: Set<AbilityRecordID>,
+                customMovements: [CustomMovementDefinition] = []) throws {
         guard Set(records.map(\.id)).count == records.count,
               Set(selections.map(\.key)).count == selections.count,
               deletedRecordIDs.isDisjoint(with: records.map(\.id)) else {
@@ -172,18 +259,23 @@ public struct AbilityProfile: Codable, Equatable, Sendable {
                 }
             }
         }
+        guard Set(customMovements.map(\.id)).count == customMovements.count else {
+            throw ContractError.invalidValue("duplicate custom movement")
+        }
         self.records = records
         self.selections = selections
         self.deletedRecordIDs = deletedRecordIDs
+        self.customMovements = customMovements
     }
 
-    private enum CodingKeys: String, CodingKey { case records, selections, deletedRecordIDs }
+    private enum CodingKeys: String, CodingKey { case records, selections, deletedRecordIDs, customMovements }
     public init(from decoder: any Decoder) throws {
         let c = try decoder.container(keyedBy: CodingKeys.self)
         try self.init(
             records: c.decode([AbilityRecord].self, forKey: .records),
             selections: c.decode([AbilitySelection].self, forKey: .selections),
-            deletedRecordIDs: c.decode(Set<AbilityRecordID>.self, forKey: .deletedRecordIDs)
+            deletedRecordIDs: c.decode(Set<AbilityRecordID>.self, forKey: .deletedRecordIDs),
+            customMovements: c.decodeIfPresent([CustomMovementDefinition].self, forKey: .customMovements) ?? []
         )
     }
 }

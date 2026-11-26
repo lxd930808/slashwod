@@ -59,6 +59,14 @@ public struct CalendarDay: Codable, Hashable, Sendable {
     public let month: Int
     public let day: Int
 
+    public init(date: Date, calendar: Calendar) throws {
+        let components = calendar.dateComponents([.year, .month, .day], from: date)
+        guard let year = components.year, let month = components.month, let day = components.day else {
+            throw ContractError.invalidValue("calendar day")
+        }
+        try self.init(year: year, month: month, day: day)
+    }
+
     public init(year: Int, month: Int, day: Int) throws {
         var c = Calendar(identifier: .gregorian)
         c.timeZone = TimeZone(secondsFromGMT: 0)!
@@ -184,8 +192,10 @@ public struct AIConsent: Codable, Equatable, Sendable {
     public let bodyInformation: Bool
     public let providerModelTraining: Bool
     public let recoveryWording: Bool
+    public let whiteboardImageUpload: Bool
 
-    public init(courseParsing: Bool, abilityRecommendations: Bool, bodyInformation: Bool, providerModelTraining: Bool, abilityParsing: Bool = false, recoveryWording: Bool = false) {
+    public init(courseParsing: Bool, abilityRecommendations: Bool, bodyInformation: Bool, providerModelTraining: Bool, abilityParsing: Bool = false, recoveryWording: Bool = false, whiteboardImageUpload: Bool = false) {
+        self.whiteboardImageUpload = whiteboardImageUpload
         self.recoveryWording = recoveryWording
         self.abilityParsing = abilityParsing
         self.courseParsing = courseParsing
@@ -194,7 +204,7 @@ public struct AIConsent: Codable, Equatable, Sendable {
         self.providerModelTraining = providerModelTraining
     }
     private enum CodingKeys: String, CodingKey {
-        case courseParsing, abilityParsing, abilityRecommendations, bodyInformation, providerModelTraining, recoveryWording
+        case courseParsing, abilityParsing, abilityRecommendations, bodyInformation, providerModelTraining, recoveryWording, whiteboardImageUpload
     }
     public init(from decoder: any Decoder) throws {
         let c = try decoder.container(keyedBy: CodingKeys.self)
@@ -204,6 +214,7 @@ public struct AIConsent: Codable, Equatable, Sendable {
         bodyInformation = try c.decode(Bool.self, forKey: .bodyInformation)
         providerModelTraining = try c.decode(Bool.self, forKey: .providerModelTraining)
         recoveryWording = try c.decodeIfPresent(Bool.self, forKey: .recoveryWording) ?? false
+        whiteboardImageUpload = try c.decodeIfPresent(Bool.self, forKey: .whiteboardImageUpload) ?? false
     }
 }
 

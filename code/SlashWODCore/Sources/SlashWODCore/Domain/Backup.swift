@@ -1,6 +1,6 @@
 import Foundation
 
-/// 备份采用白名单；不含草稿或图片，ConfirmedPlan 也不间接包含这些字段。
+/// 备份采用白名单。已确认的白板缩略图只保留引用，草稿和图片文件不导出。
 /// 健康及同步状态只保留历史事实，不能作为可执行的重试任务。
 public struct BackupContents: Codable, Equatable, Sendable {
     public let trainings: [TrainingRecord]
@@ -9,16 +9,20 @@ public struct BackupContents: Codable, Equatable, Sendable {
     public let personalProfile: PersonalProfile
     public let pendingPlan: ConfirmedPlan?
     public let retiredPlans: [RetiredPlan]
+    public let queuedPlans: [ConfirmedPlan]
 
-    public init(trainings: [TrainingRecord], deletedTrainings: [DeletedTraining], abilities: AbilityProfile, personalProfile: PersonalProfile, pendingPlan: ConfirmedPlan?, retiredPlans: [RetiredPlan]) throws {
+    public init(trainings: [TrainingRecord], deletedTrainings: [DeletedTraining], abilities: AbilityProfile,
+                personalProfile: PersonalProfile, pendingPlan: ConfirmedPlan?, retiredPlans: [RetiredPlan],
+                queuedPlans: [ConfirmedPlan] = []) throws {
         guard Set(trainings.map(\.id)).count == trainings.count,
               Set(deletedTrainings.map(\.id)).count == deletedTrainings.count,
               Set(trainings.map(\.id)).isDisjoint(with: deletedTrainings.map(\.id)),
               trainings.allSatisfy({ $0.localSave == .saved }) else {
             throw ContractError.invalidValue("backup must contain unique locally saved live records and tombstones")
         }
-        if let pendingPlan, retiredPlans.contains(where: { $0.id == pendingPlan.id }) {
-            throw ContractError.invalidValue("retired plan cannot be pending")
+        let planIDs = queuedPlans.map(\.id) + [pendingPlan?.id].compactMap { $0 }
+        guard Set(planIDs).count == planIDs.count, Set(planIDs).isDisjoint(with: retiredPlans.map(\.id)) else {
+            throw ContractError.invalidValue("pending and queued plans must be unique and not retired")
         }
         self.trainings = trainings
         self.deletedTrainings = deletedTrainings
@@ -26,9 +30,12 @@ public struct BackupContents: Codable, Equatable, Sendable {
         self.personalProfile = personalProfile
         self.pendingPlan = pendingPlan
         self.retiredPlans = retiredPlans
+        self.queuedPlans = queuedPlans
     }
 
-    private enum CodingKeys: String, CodingKey { case trainings, deletedTrainings, abilities, personalProfile, pendingPlan, retiredPlans }
+    private enum CodingKeys: String, CodingKey {
+        case trainings, deletedTrainings, abilities, personalProfile, pendingPlan, retiredPlans, queuedPlans
+    }
     public init(from decoder: any Decoder) throws {
         let c = try decoder.container(keyedBy: CodingKeys.self)
         try self.init(
@@ -37,12 +44,13 @@ public struct BackupContents: Codable, Equatable, Sendable {
             abilities: c.decode(AbilityProfile.self, forKey: .abilities),
             personalProfile: c.decode(PersonalProfile.self, forKey: .personalProfile),
             pendingPlan: c.decodeIfPresent(ConfirmedPlan.self, forKey: .pendingPlan),
-            retiredPlans: c.decode([RetiredPlan].self, forKey: .retiredPlans)
+            retiredPlans: c.decode([RetiredPlan].self, forKey: .retiredPlans),
+            queuedPlans: c.decodeIfPresent([ConfirmedPlan].self, forKey: .queuedPlans) ?? []
         )
     }
 }
 
-/// 本地结构仅包含一个可空草稿槽和一个可空待练槽。
+/// 本地结构包含草稿、当前待练和排期队列。
 /// 导出须显式构造 BackupContents；序列化 LocalData 不等于备份。
 public struct LocalData: Codable, Equatable, Sendable {
     public let trainings: [TrainingRecord]
