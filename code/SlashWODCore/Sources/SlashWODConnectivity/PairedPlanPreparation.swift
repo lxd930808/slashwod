@@ -8,9 +8,12 @@ public struct ConfirmedPlanTransfer: Codable, Equatable, Sendable {
     public let source: UUID
     public let revision: UInt64
     public let packet: SyncPacket
+    /// 只传已计算的区间参考值，配对摘要不包含出生年月或历史样本。
+    public let maximumHeartRate: HeartRateValue?
 
-    public init(source: UUID, revision: UInt64, packet: SyncPacket) {
+    public init(source: UUID, revision: UInt64, packet: SyncPacket, maximumHeartRate: HeartRateValue? = nil) {
         format = 1; self.source = source; self.revision = revision; self.packet = packet
+        self.maximumHeartRate = maximumHeartRate
     }
 
     fileprivate var plan: ConfirmedPlan? {
@@ -60,7 +63,8 @@ public final class PhonePlanConfirmationOrder {
         raw = data; document = next
     }
 
-    public func transfer(_ packet: SyncPacket, currentPlan: ConfirmedPlan?) throws -> ConfirmedPlanTransfer {
+    public func transfer(_ packet: SyncPacket, currentPlan: ConfirmedPlan?,
+                         maximumHeartRate: HeartRateValue? = nil) throws -> ConfirmedPlanTransfer {
         guard packet.channel == .preparation, packet.sequence > 0,
               case .plan(let plan) = packet.message.payload, let currentPlan,
               plan.id == currentPlan.id, plan.version == currentPlan.version,
@@ -74,7 +78,8 @@ public final class PhonePlanConfirmationOrder {
         if let entry = document.entries.last(where: {
             $0.session == packet.message.sessionID && $0.version == plan.version
         }) {
-            return ConfirmedPlanTransfer(source: document.source, revision: entry.revision, packet: packet)
+            return ConfirmedPlanTransfer(source: document.source, revision: entry.revision, packet: packet,
+                                         maximumHeartRate: maximumHeartRate)
         }
         let last = document.entries.last?.revision ?? 0
         guard last < UInt64.max else { throw SyncError.invalidSequence }
@@ -83,7 +88,8 @@ public final class PhonePlanConfirmationOrder {
         let data = try JSONEncoder().encode(next)
         try store.replace(with: data, expecting: raw)
         raw = data; document = next
-        return ConfirmedPlanTransfer(source: next.source, revision: last + 1, packet: packet)
+        return ConfirmedPlanTransfer(source: next.source, revision: last + 1, packet: packet,
+                                     maximumHeartRate: maximumHeartRate)
     }
 }
 

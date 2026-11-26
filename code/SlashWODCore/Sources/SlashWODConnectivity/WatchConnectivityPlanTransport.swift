@@ -9,10 +9,12 @@ import SlashWODCore
 public final class WatchConnectivityPlanTransport: NSObject, DeviceSyncTransport, HealthDeletionTransport, HealthStatusTransport, WCSessionDelegate {
     public let channel = SyncChannel.preparation
     public var receiveHealthUpdate: (@MainActor (ConfirmedHealthUpdate) throws -> Bool)?
+    public var onReachabilityChange: (@MainActor () -> Void)?
     public var onReachable: (@MainActor () -> Void)?
     public var receiveHealthDeletion: (@MainActor (SessionID, HealthWorkoutID?) async throws -> HealthDeletionStatus)?
     public var receiveContinuation: (@MainActor (SyncPacket) throws -> SyncPacket?)?
     public var receiveRecord: (@MainActor (SyncPacket) throws -> SyncPacket?)?
+    public var receiveWorkoutStart: (@MainActor (SessionID, PlanID, PlanVersionID) async -> Bool)?
     public var receivePlan: (@MainActor (ConfirmedPlanTransfer) async throws -> SyncPacket?)?
     public var preparePlanTransfer: (@MainActor (SyncPacket) throws -> ConfirmedPlanTransfer)?
     public var reportIssue: (@MainActor (OperationFailure) -> Void)?
@@ -81,6 +83,28 @@ public final class WatchConnectivityPlanTransport: NSObject, DeviceSyncTransport
         switch payload { case .plan, .record, .continuation: true; case .command, .receipt: false }
     }
 
+    private struct WorkoutStartRequest: Codable, Equatable, Sendable {
+        let kind: String
+        let nonce: UUID
+        let sentAt: Date
+        let session: SessionID
+        let plan: PlanID
+        let version: PlanVersionID
+    }
+
+    /// Immediate request only. If delivery is uncertain the caller waits for the verified mirror.
+    public func startWorkoutOnWatch(session id: SessionID, plan: ConfirmedPlan) async -> Bool {
+        guard isReachable, plan.watchSync == .acknowledged(version: plan.version) else { return false }
+        let request = WorkoutStartRequest(kind: "workout-start-v1", nonce: UUID(), sentAt: .now,
+            session: id, plan: plan.id, version: plan.version)
+        guard let data = try? JSONEncoder().encode(request) else { return false }
+        return await withCheckedContinuation { continuation in
+            session.sendMessageData(data, replyHandler: { @Sendable data in
+                continuation.resume(returning: (try? JSONDecoder().decode(WorkoutStartRequest.self, from: data)) == request)
+            }, errorHandler: { @Sendable _ in continuation.resume(returning: false) })
+        }
+    }
+
     public func sendHealthUpdate(_ update: ConfirmedHealthUpdate) async -> Bool {
         guard isReachable, let bytes = try? JSONEncoder().encode(update) else { return false }
         return await withCheckedContinuation { continuation in
@@ -92,7 +116,9 @@ public final class WatchConnectivityPlanTransport: NSObject, DeviceSyncTransport
     }
     nonisolated public func sessionReachabilityDidChange(_ session: WCSession) {
         Task { @MainActor [weak self] in
-            guard let self, self.isReachable else { return }
+            guard let self else { return }
+            self.onReachabilityChange?()
+            guard self.isReachable else { return }
             self.onReachable?() // 用于记录／关联／健康状态数据回传，不重放训练控制。
         }
     }
@@ -123,6 +149,14 @@ public final class WatchConnectivityPlanTransport: NSObject, DeviceSyncTransport
         Task { @MainActor [weak self] in
             guard let self else { return }
             do {
+                if let start = try? JSONDecoder().decode(WorkoutStartRequest.self, from: messageData),
+                   start.kind == "workout-start-v1" {
+                    let isFresh = abs(start.sentAt.timeIntervalSinceNow) < 15
+                    if isFresh, await receiveWorkoutStart?(start.session, start.plan, start.version) == true {
+                        reply.call(messageData)
+                    } else { reply.call(Data()) }
+                    return
+                }
                 if let update = try? JSONDecoder().decode(ConfirmedHealthUpdate.self, from: messageData), update.kind == "confirmed-health-v1" {
                     if try receiveHealthUpdate?(update) == true { reply.call(try JSONEncoder().encode(update)) }
                     else { reply.call(Data()) } // 记录未到或落盘未确认，保留出站箱。
@@ -170,6 +204,7 @@ public final class WatchConnectivityPlanTransport: NSObject, DeviceSyncTransport
             Task { @MainActor [weak self] in
                 guard let self else { return }
                 await self.backgroundPlans.activationCompleted()
+                self.onReachabilityChange?()
                 if self.isReachable { self.onReachable?() }
             }
             return
