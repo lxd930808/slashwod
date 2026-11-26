@@ -27,9 +27,16 @@ targets:
         SlashWODBailianAPIKey: $(SLASHWOD_BAILIAN_API_KEY)
         SlashWODBailianModel: $(SLASHWOD_BAILIAN_MODEL)
         SlashWODParseProvider: $(SLASHWOD_PARSE_PROVIDER)
+        SlashWODBoxServerURL: $(SLASHWOD_BOX_SERVER_URL)
+        SlashWODCloudKitContainer: iCloud.com.slashwod.SlashWOD
+        CFBundleURLTypes:
+          - CFBundleURLName: com.slashwod.SlashWOD.box-channel
+            CFBundleURLSchemes: [slashwod]
         SlashWODOpenRouterAPIKey: $(SLASHWOD_OPENROUTER_API_KEY)
         # 仅经系统 URLSession 使用 HTTPS，无自有加密；免去每次上传回答出口合规问题。
         ITSAppUsesNonExemptEncryption: false
+        NSSupportsLiveActivities: true
+        UIBackgroundModes: [bluetooth-central]
     type: application
     platform: iOS
     sources:
@@ -41,6 +48,9 @@ targets:
       path: SlashWOD/SlashWOD.entitlements
       properties:
         com.apple.developer.healthkit: true
+        com.apple.developer.icloud-container-identifiers: [iCloud.com.slashwod.SlashWOD]
+        com.apple.developer.icloud-services: [CloudKit]
+        com.apple.security.application-groups: [group.com.slashwod.SlashWOD]
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: com.slashwod.SlashWOD
@@ -48,12 +58,14 @@ targets:
         TARGETED_DEVICE_FAMILY: "1"
         GENERATE_INFOPLIST_FILE: YES
         INFOPLIST_KEY_CFBundleDisplayName: SlashWOD
+        INFOPLIST_KEY_NSPhotoLibraryAddUsageDescription: 将你主动导出的训练海报、贴纸或合成照片保存到相册。
         INFOPLIST_KEY_NSCameraUsageDescription: 拍摄本次训练课表，用于核对训练内容。
         INFOPLIST_KEY_NSHealthShareUsageDescription: 读取训练中的心率与活动热量用于展示和复盘；使用准备状态时另行请求读取睡眠、心率变异性、静息心率与睡眠腕温，用于本地训练强度参考。
-        INFOPLIST_KEY_NSHealthUpdateUsageDescription: 使用体能训练会话在手表后台可靠记录，并按授权保存训练到健康。
+        INFOPLIST_KEY_NSHealthUpdateUsageDescription: 允许 SlashWOD 在 iPhone 启动系统体能训练会话，用于独立训练期间的记录。
         INFOPLIST_KEY_UILaunchScreen_Generation: YES
         INFOPLIST_KEY_UIApplicationSceneManifest_Generation: YES
-        INFOPLIST_KEY_UISupportedInterfaceOrientations: UIInterfaceOrientationPortrait
+        INFOPLIST_KEY_NSBluetoothAlwaysUsageDescription: 连接蓝牙心率胸带或臂带，在摘下手表训练时采集实时心率。
+        INFOPLIST_KEY_UISupportedInterfaceOrientations: UIInterfaceOrientationPortrait UIInterfaceOrientationLandscapeLeft UIInterfaceOrientationLandscapeRight
     dependencies:
       - package: SlashWODCore
         product: SlashWODUI
@@ -67,6 +79,10 @@ targets:
         product: SlashWODWorkout
       - target: SlashWODWatch
         embed: true
+      - target: SlashWODShareExtension
+        embed: true
+      - target: SlashWODWidgets
+        embed: true
     # 测试都在 SlashWODCore 包里；挂到 scheme 上 Xcode Cloud 的 Test 动作才跑得到。
     scheme:
       testTargets:
@@ -75,6 +91,72 @@ targets:
         - package: SlashWODCore/SlashWODPersistenceTests
         - package: SlashWODCore/SlashWODSyncTests
         - package: SlashWODCore/SlashWODWorkoutTests
+  SlashWODShareExtension:
+    type: app-extension
+    platform: iOS
+    configFiles:
+      Debug: Config/Signing.xcconfig
+      Release: Config/Signing.xcconfig
+    sources:
+      - path: SlashWODShareExtension
+    entitlements:
+      path: SlashWODShareExtension/SlashWODShareExtension.entitlements
+      properties:
+        com.apple.security.application-groups: [group.com.slashwod.SlashWOD]
+    info:
+      path: SlashWODShareExtension/Info.plist
+      properties:
+        CFBundleDisplayName: SlashWOD
+        CFBundleShortVersionString: $(MARKETING_VERSION)
+        CFBundleVersion: $(CURRENT_PROJECT_VERSION)
+        NSExtension:
+          NSExtensionPointIdentifier: com.apple.share-services
+          NSExtensionPrincipalClass: $(PRODUCT_MODULE_NAME).ShareViewController
+          NSExtensionAttributes:
+            NSExtensionActivationRule:
+              NSExtensionActivationSupportsText: true
+              NSExtensionActivationSupportsImageWithMaxCount: 5
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.slashwod.SlashWOD.ShareExtension
+        TARGETED_DEVICE_FAMILY: "1"
+        GENERATE_INFOPLIST_FILE: YES
+        APPLICATION_EXTENSION_API_ONLY: YES
+    dependencies:
+      - package: SlashWODCore
+        product: SlashWODCore
+      - package: SlashWODCore
+        product: SlashWODUI
+  SlashWODWidgets:
+    type: app-extension
+    platform: iOS
+    configFiles:
+      Debug: Config/Signing.xcconfig
+      Release: Config/Signing.xcconfig
+    sources: [SlashWODWidgets]
+    entitlements:
+      path: SlashWODWidgets/SlashWODWidgets.entitlements
+      properties:
+        com.apple.security.application-groups: [group.com.slashwod.SlashWOD]
+    info:
+      path: SlashWODWidgets/Info.plist
+      properties:
+        CFBundleDisplayName: SlashWOD
+        CFBundleShortVersionString: $(MARKETING_VERSION)
+        CFBundleVersion: $(CURRENT_PROJECT_VERSION)
+        NSExtension:
+          NSExtensionPointIdentifier: com.apple.widgetkit-extension
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.slashwod.SlashWOD.widgets
+        TARGETED_DEVICE_FAMILY: "1"
+        GENERATE_INFOPLIST_FILE: YES
+        APPLICATION_EXTENSION_API_ONLY: YES
+    dependencies:
+      - package: SlashWODCore
+        product: SlashWODUI
+      - package: SlashWODCore
+        product: SlashWODWorkout
   SlashWODWatch:
     configFiles:
       Debug: Config/Signing.xcconfig
@@ -90,10 +172,14 @@ targets:
       path: SlashWODWatch/SlashWODWatch.entitlements
       properties:
         com.apple.developer.healthkit: true
+        com.apple.security.application-groups: [group.com.slashwod.SlashWOD]
     info:
       path: SlashWODWatch/Info.plist
       properties:
         WKBackgroundModes: [workout-processing]
+        CFBundleURLTypes:
+          - CFBundleURLName: com.slashwod.SlashWOD.watchkitapp.start
+            CFBundleURLSchemes: [slashwod]
         NSHealthShareUsageDescription: 读取训练中的心率与活动热量用于展示和复盘；使用准备状态时另行请求读取睡眠、心率变异性、静息心率与睡眠腕温，用于本地训练强度参考。
         NSHealthUpdateUsageDescription: 使用体能训练会话在手表后台可靠记录，并按授权保存训练到健康。
         CFBundleShortVersionString: $(MARKETING_VERSION)
@@ -120,4 +206,34 @@ targets:
         product: SlashWODHealthKit
       - package: SlashWODCore
         product: SlashWODWorkout
+      - target: SlashWODWatchWidgets
+        embed: true
     scheme: {}
+  SlashWODWatchWidgets:
+    type: app-extension
+    platform: watchOS
+    configFiles:
+      Debug: Config/Signing.xcconfig
+      Release: Config/Signing.xcconfig
+    sources: [SlashWODWatchWidgets]
+    entitlements:
+      path: SlashWODWatchWidgets/SlashWODWatchWidgets.entitlements
+      properties:
+        com.apple.security.application-groups: [group.com.slashwod.SlashWOD]
+    info:
+      path: SlashWODWatchWidgets/Info.plist
+      properties:
+        CFBundleDisplayName: SlashWOD
+        CFBundleShortVersionString: $(MARKETING_VERSION)
+        CFBundleVersion: $(CURRENT_PROJECT_VERSION)
+        NSExtension:
+          NSExtensionPointIdentifier: com.apple.widgetkit-extension
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.slashwod.SlashWOD.watchkitapp.widgets
+        GENERATE_INFOPLIST_FILE: YES
+        APPLICATION_EXTENSION_API_ONLY: YES
+        SKIP_INSTALL: YES
+    dependencies:
+      - package: SlashWODCore
+        product: SlashWODCore

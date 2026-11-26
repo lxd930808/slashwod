@@ -46,7 +46,7 @@ check_colors() {
     raw="$(rg --line-number --no-heading --color never \
         --glob '*.swift' --glob '!SlashWODColor.swift' --glob '!SlashWODColor+SwiftUI.swift' \
         '#colorLiteral\s*\(|\b(?:Color|UIColor|NSColor|CGColor)\s*(?:\.\s*init\s*)?\(\s*(?:red|white|hue|displayP3Red|srgbRed|gray|colorSpace)\s*:|\.\s*init\s*\(\s*(?:(?:red|white|hue|displayP3Red|srgbRed|gray|colorSpace)\s*:|\.(?:sRGB|sRGBLinear|displayP3)\s*,)' \
-        SlashWOD SlashWODWatch SlashWODCore/Sources/SlashWODUI)" || result=$?
+        SlashWOD SlashWODWatch SlashWODShareExtension SlashWODWidgets SlashWODWatchWidgets SlashWODCore/Sources/SlashWODUI)" || result=$?
     case "$result" in
         0)
             matches="$(printf '%s\n' "$raw" | grep -Ev '^[^:]+:[0-9]+:[[:space:]]*//' || true)"
