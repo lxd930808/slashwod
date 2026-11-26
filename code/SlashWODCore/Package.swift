@@ -42,12 +42,13 @@ let package = Package(
         .target(name: "SlashWODConnectivity", dependencies: ["SlashWODCore"]),
         .target(name: "SlashWODSyncTestSupport", dependencies: ["SlashWODCore"]),
         .testTarget(name: "SlashWODSyncTests", dependencies: ["SlashWODCore", "SlashWODSyncTestSupport", "SlashWODPersistenceTestSupport"]),
-        .target(name: "SlashWODPersistence", dependencies: ["SlashWODCore"]),
+        .target(name: "SlashWODCloudKitGuard"),
+        .target(name: "SlashWODPersistence", dependencies: ["SlashWODCore", "SlashWODCloudKitGuard"]),
         .target(name: "SlashWODPersistenceTestSupport", dependencies: ["SlashWODCore", "SlashWODPersistence"]),
         .target(name: "SlashWODUI", dependencies: ["SlashWODCore", "SlashWODWorkout"]),
-        .testTarget(name: "SlashWODCoreTests", dependencies: ["SlashWODRepositoryTestSupport", "SlashWODCore"]),
+        .testTarget(name: "SlashWODCoreTests", dependencies: ["SlashWODRepositoryTestSupport", "SlashWODCore", "SlashWODPersistence", "SlashWODPersistenceTestSupport", "SlashWODSyncTestSupport"]),
         .testTarget(name: "SlashWODUITests", dependencies: ["SlashWODConnectivity", "SlashWODUI", "SlashWODWorkoutTestSupport", "SlashWODPersistenceTestSupport"]),
-        .testTarget(name: "SlashWODPersistenceTests", dependencies: ["SlashWODPersistence", "SlashWODPersistenceTestSupport", "SlashWODSyncTestSupport", "SlashWODHealthTestSupport"])
+        .testTarget(name: "SlashWODPersistenceTests", dependencies: ["SlashWODPersistence", "SlashWODPersistenceTestSupport", "SlashWODSyncTestSupport", "SlashWODHealthTestSupport", "SlashWODUI"])
     ],
     swiftLanguageModes: [.v6]
 )
