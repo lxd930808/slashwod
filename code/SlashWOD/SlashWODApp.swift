@@ -33,6 +33,7 @@ private struct RootView: View {
     @State private var deletionResult: DeletionResultRoute?
     @AppStorage("T19.welcomeCompleted") private var welcomeCompleted = false
     @State private var selectedTab = AppTab.today
+    @State private var incomingBoxLink: BoxChannelLinkRoute?
     private let calendar: Calendar = {
         var value = Calendar(identifier: .gregorian)
         value.timeZone = .current
@@ -72,7 +73,14 @@ private struct RootView: View {
         .fullScreenCover(isPresented: Binding(get: { !welcomeCompleted && CaptureServices.visualAuditScenario == nil }, set: { _ in })) {
             WelcomeView { welcomeCompleted = true }
         }
+        .environment(\.whiteboardThumbnails, services?.thumbnails)
         .environment(\.strengthLogAI, services.map { StrengthLogAIServices(gateway: $0.abilityGateway, settings: $0.settings) })
+        .environment(\.freeWorkoutBoxChannel, services?.boxChannel)
+        .environment(\.completionAbilitiesDidChange, {
+            guard let services else { return }
+            services.coordinator.advice.abilitiesConfirmed(services.repository.snapshot().contents.abilities)
+            services.coordinator.refreshConfirmedEffects()
+        })
         .tint(SlashWODColor.accent.color(for: colorScheme))
         .buttonStyle(AccessibleButtonStyle())
         .monospacedDigit()
@@ -85,18 +93,35 @@ private struct RootView: View {
             #endif
             await refreshReadiness()
         }
-        .onChange(of: scenePhase) { _, phase in
+        .onOpenURL { url in
+            if url == WidgetDashboardSnapshot.todayURL {
+                selectedTab = .today
+                return
+            }
+            guard let link = BoxChannelLink(appURL: url) else { return }
+            selectedTab = .today
+            incomingBoxLink = BoxChannelLinkRoute(link: link)
+        }
+        .onChange(of: scenePhase, initial: true) { _, phase in
+            services?.workoutSceneDidChange(active: phase == .active)
             if phase == .active && CaptureServices.visualAuditScenario == nil {
+                importSharedCourses()
                 Task {
                     try? await services?.health.retryRecoverableWrites()
                     await refreshReadiness()
                 }
             }
         }
+        .onChange(of: services?.repository.snapshot().contents.preparation.draft?.id) { _, id in
+            if id == nil, scenePhase == .active { importSharedCourses() }
+        }
         .onChange(of: services?.repository.snapshot().contents.trainings) { _, _ in
             guard let services else { return }
             services.readiness.recalculate(records: services.repository.snapshot().contents.trainings, at: Date(), calendar: calendar)
             services.settings.refreshRecoveryWording()
+        }
+        .onChange(of: services?.repository.snapshot().contents.abilities.customMovements) { _, movements in
+            if let movements, let updated = try? MovementCatalog(customMovements: movements) { catalog = updated }
         }
         .sheet(item: $deletionResult) { result in
             if let services { DeletionResultView(services: services, id: result.id) }
@@ -114,7 +139,9 @@ private struct RootView: View {
                 TabView(selection: $selectedTab) {
                     Tab("今日", systemImage: "bolt", value: AppTab.today) {
                         NavigationStack {
-                            CaptureEntryView(services: services, catalog: catalog, calendar: calendar, onReadiness: { selectedTab = .readiness })
+                            CaptureEntryView(services: services, catalog: catalog, calendar: calendar, incomingBoxLink: $incomingBoxLink,
+                                canOpenBoxLink: welcomeCompleted || CaptureServices.visualAuditScenario != nil,
+                                onReadiness: { selectedTab = .readiness })
                                 .safeAreaInset(edge: .bottom) { designTabs }
                         }.toolbar(.hidden, for: .tabBar)
                     }
@@ -122,7 +149,7 @@ private struct RootView: View {
                         NavigationStack {
                             TrainingStatisticsView(records: services.repository.snapshot().contents.trainings.filter { $0.localSave == .saved },
                                 calendar: calendar, initialDate: Date(), catalog: catalog, strengthRepository: services.repository,
-                                currentRecord: { id in services.repository.snapshot().contents.trainings.first { $0.id == id } },
+                                currentRecord: { id in services.repository.detailedRecord(id: id) },
                                 onDelete: { record in
                                     do { try await services.health.deleteTraining(record.id) }
                                     catch {
@@ -130,6 +157,15 @@ private struct RootView: View {
                                         if services.repository.snapshot().contents.trainings.contains(where: { $0.id == record.id }) { throw error }
                                     }
                                     deletionResult = DeletionResultRoute(id: record.id)
+                                }, onRepeat: { record, destination in
+                                    let now = Date()
+                                    let today = try todayCalendarDay(now, calendar: calendar)
+                                    guard let date = calendar.date(byAdding: .day, value: destination == .tomorrow ? 1 : 0, to: now) else {
+                                        throw CaptureError.invalidMode
+                                    }
+                                    let day = try todayCalendarDay(date, calendar: calendar)
+                                    try services.coordinator.repeatTraining(record, on: day, today: today)
+                                    if destination == .today { selectedTab = .today }
                                 }) { record in
                                     notesRoute = NotesRoute(record: record, services: services, catalog: catalog, enteredOn: today)
                                 }
@@ -186,7 +222,7 @@ private struct RootView: View {
                 NavigationStack {
                     ScrollViewReader { proxy in
                         TrainingDetailView(record: record, calendar: calendar, catalog: catalog, strengthRepository: services.repository,
-                            currentRecord: { id in services.repository.snapshot().contents.trainings.first { $0.id == id } }, onNotes: { _ in })
+                            currentRecord: { id in services.repository.detailedRecord(id: id) }, onNotes: { _ in })
                             .task { proxy.scrollTo("strength-volume", anchor: .top) }
                     }
                 }
@@ -232,12 +268,20 @@ private struct RootView: View {
         return try! CalendarDay(year: components.year!, month: components.month!, day: components.day!)
     }
     private func load() {
+        let reopening = services == nil
         do {
-            let catalog = try MovementCatalog()
             let services = try services ?? CaptureServices()
+            let catalog = try MovementCatalog(customMovements: services.repository.snapshot().contents.abilities.customMovements)
             self.catalog = catalog; self.services = services; failure = nil
+            if reopening, scenePhase == .active { importSharedCourses() }
         } catch { failure = "本机资料未能打开，请重试；不会清空原有资料。" }
     }
+    private func importSharedCourses() {
+        guard let services, CaptureServices.visualAuditScenario == nil else { return }
+        do { try services.coordinator.consume(SharedCourseInbox.systemInboxes(), today: today) }
+        catch { services.coordinator.reportShareInboxUnavailable() }
+    }
+
     private func refreshReadiness() async {
         guard let services else { return }
         var date = Date()

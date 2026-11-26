@@ -16,17 +16,38 @@
 	<string>APPL</string>
 	<key>CFBundleShortVersionString</key>
 	<string>$(MARKETING_VERSION)</string>
+	<key>CFBundleURLTypes</key>
+	<array>
+		<dict>
+			<key>CFBundleURLName</key>
+			<string>com.slashwod.SlashWOD.box-channel</string>
+			<key>CFBundleURLSchemes</key>
+			<array>
+				<string>slashwod</string>
+			</array>
+		</dict>
+	</array>
 	<key>CFBundleVersion</key>
 	<string>$(CURRENT_PROJECT_VERSION)</string>
 	<key>ITSAppUsesNonExemptEncryption</key>
 	<false/>
+	<key>NSSupportsLiveActivities</key>
+	<true/>
 	<key>SlashWODBailianAPIKey</key>
 	<string>$(SLASHWOD_BAILIAN_API_KEY)</string>
 	<key>SlashWODBailianModel</key>
 	<string>$(SLASHWOD_BAILIAN_MODEL)</string>
+	<key>SlashWODBoxServerURL</key>
+	<string>$(SLASHWOD_BOX_SERVER_URL)</string>
+	<key>SlashWODCloudKitContainer</key>
+	<string>iCloud.com.slashwod.SlashWOD</string>
 	<key>SlashWODOpenRouterAPIKey</key>
 	<string>$(SLASHWOD_OPENROUTER_API_KEY)</string>
 	<key>SlashWODParseProvider</key>
 	<string>$(SLASHWOD_PARSE_PROVIDER)</string>
+	<key>UIBackgroundModes</key>
+	<array>
+		<string>bluetooth-central</string>
+	</array>
 </dict>
 </plist>
