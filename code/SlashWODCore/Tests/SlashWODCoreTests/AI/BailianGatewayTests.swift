@@ -75,6 +75,11 @@ struct BailianGatewayTests {
         for model in ["", "$(SLASHWOD_BAILIAN_MODEL)", "qwen\nother", "https://other", "qwen max"] {
             #expect(throws: AIGatewayFailure.missingConfiguration) { try BailianLocalConfiguration(apiKey: "fictional", model: model) }
         }
+        #expect(try BailianLocalConfiguration(apiKey: "fictional", model: "qwen3.8-max", visionModel: "").visionModel == "qwen3.8-max")
+        #expect(try BailianLocalConfiguration(apiKey: "fictional", model: "qwen3.8-max", visionModel: "  \n ").visionModel == "qwen3.8-max")
+        #expect(throws: AIGatewayFailure.missingConfiguration) {
+            try BailianLocalConfiguration(apiKey: "fictional", model: "qwen3.8-max", visionModel: "https://other")
+        }
     }
 
     @Test(arguments: [400, 401, 403, 429, 500, 503, 307])

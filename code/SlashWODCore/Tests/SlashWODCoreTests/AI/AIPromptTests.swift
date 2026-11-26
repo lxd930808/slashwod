@@ -10,7 +10,7 @@ struct AIPromptTests {
         let template = PromptTemplate(directory: TestRepository.codeURL("Prompts"))
         let advice = try template.messages(for: f.adviceRequest())
         let parse = try template.messages(for: f.parseRequest())
-        #expect(advice.system.contains("advice.zh v3.2.0"))
+        #expect(advice.system.contains("advice.zh v3.3.0"))
         #expect(parse.system.contains("parse-workout.zh v1.4.0"))
         #expect(!advice.system.contains("{{OUTPUT_SCHEMA}}"))
         #expect(advice.system.contains("additionalProperties"))
