@@ -44,6 +44,9 @@ public final class TrainingRecordDelivery: ObservableObject {
                   existing.record.startSnapshot == record.startSnapshot,
                   existing.record.segments == record.segments, existing.record.rounds == record.rounds, existing.record.pauses == record.pauses,
                   existing.record.heartRate == record.heartRate, existing.record.activeEnergy == record.activeEnergy,
+                  existing.record.wodScore == record.wodScore, existing.record.prHighlights == record.prHighlights,
+                  existing.record.whiteboardImages == record.whiteboardImages,
+                  existing.record.heartRateSource == record.heartRateSource, existing.record.isFreeWorkout == record.isFreeWorkout,
                   existing.record.conclusion.isInterrupted == record.conclusion.isInterrupted else {
                 throw PersistenceError.identityConflict(record.id)
             }
@@ -129,9 +132,15 @@ public final class TrainingRecordDelivery: ObservableObject {
 /// 复制保留冻结依据；手机维护的补记、力量核对、心率负荷可显式替换。
 extension TrainingRecord {
     public func deliveryCopy(localSave: LocalSaveStatus, phoneSync: WatchToPhoneSyncStatus,
-                             notes: TrainingNotes? = nil, strengthLog: StrengthLog?? = nil, heartRateLoad: HeartRateLoadSnapshot?? = nil) throws -> TrainingRecord {
-        try TrainingRecord(id: id, startedAt: startedAt, conclusion: conclusion, segments: segments,
-            pauses: pauses, heartRate: heartRate, activeEnergy: activeEnergy, startSnapshot: startSnapshot,
-            notes: notes ?? self.notes, localSave: localSave, phoneSync: phoneSync, rounds: rounds, strengthLog: strengthLog ?? self.strengthLog, heartRateLoad: heartRateLoad ?? self.heartRateLoad)
+                             notes: TrainingNotes? = nil, strengthLog: StrengthLog?? = nil,
+                             heartRateLoad: HeartRateLoadSnapshot?? = nil, heartRate: HeartRateSeries? = nil,
+                             conclusion: TrainingConclusion? = nil,
+                             review: CompletionReview? = nil) throws -> TrainingRecord {
+        try TrainingRecord(id: id, startedAt: startedAt, conclusion: conclusion ?? self.conclusion, segments: segments,
+            pauses: pauses, heartRate: heartRate ?? self.heartRate, activeEnergy: activeEnergy, startSnapshot: startSnapshot,
+            notes: review?.notes ?? notes ?? self.notes, localSave: localSave, phoneSync: phoneSync, rounds: rounds,
+            strengthLog: review == nil ? strengthLog ?? self.strengthLog : review?.strengthLog, heartRateLoad: heartRateLoad ?? self.heartRateLoad,
+            wodScore: review == nil ? wodScore : review?.wodScore, prHighlights: review?.prHighlights ?? prHighlights, whiteboardImages: whiteboardImages,
+            heartRateSource: heartRateSource, isFreeWorkout: isFreeWorkout, completionRPE: review == nil ? completionRPE : review?.rpe)
     }
 }

@@ -177,11 +177,10 @@ public final class SyncReceiver {
             try commit(reserved)
         }
         let staged = try record.deliveryCopy(localSave: .notSaved, phoneSync: .acknowledged)
-        // 若训练库已提交但回执账本提交失败，允许核对持久事实后完成回执。
-        // 忽略手机可编辑的补记和力量核对；其余字段必须与收到的快照一致。
+        // 若训练库先于回执账本提交，核对实测内容后补发回执，保留手机上的复盘与补绑。
         if let durable = try repository.durableRecord(id: record.id), durable.localSave == .saved,
-           try durable.deliveryCopy(localSave: .notSaved, phoneSync: .acknowledged, notes: record.notes, strengthLog: .some(record.strengthLog), heartRateLoad: .some(record.heartRateLoad)) == staged {
-            _ = try repository.stage(durable.deliveryCopy(localSave: .notSaved, phoneSync: .acknowledged))
+           try matchesDeliveredRecord(staged, durable: durable) {
+            // 已持久化，可直接补写回执。
         } else {
             _ = try repository.stage(staged)
             _ = try repository.retry(id: record.id)
@@ -194,6 +193,18 @@ public final class SyncReceiver {
         completed.entries[index].receipt = .applied
         try commit(completed)
         return try reply(packet, .applied)
+    }
+
+    private func matchesDeliveredRecord(_ staged: TrainingRecord, durable: TrainingRecord) throws -> Bool {
+        guard durable.conclusion.isInterrupted == staged.conclusion.isInterrupted,
+              durable.recordedThrough == staged.recordedThrough else { return false }
+        let comparable = try durable.deliveryCopy(localSave: .notSaved, phoneSync: .acknowledged,
+            heartRateLoad: .some(staged.heartRateLoad), conclusion: staged.conclusion, review: CompletionReview(record: staged))
+        if comparable == staged { return true }
+        guard staged.isFreeWorkout, !durable.isFreeWorkout else { return false }
+        return [false, true].contains { swapped in
+            (try? FreeWorkoutBinder.alignSegments(record: staged, snapshot: durable.startSnapshot, swapped: swapped)) == comparable
+        }
     }
 
     /// 关联通知也是幂等数据写入。身份校验由持久的当前关联负责，不能信任裸入站快照。

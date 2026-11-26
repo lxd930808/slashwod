@@ -51,13 +51,6 @@ public enum MirrorDataStatus: Equatable, Sendable {
     case disconnected, awaitingAlignment, aligned, notUpdated
 }
 
-extension ConfirmedPlan {
-    func withSyncStatus(_ status: PlanSyncStatus) throws -> ConfirmedPlan {
-        try ConfirmedPlan(id: id, version: version, enteredOn: enteredOn, content: content,
-                          watchSync: status, recommendations: recommendations, subjects: subjects)
-    }
-}
-
 public extension DeviceSyncTransport {
     var supportsBackgroundPlans: Bool { false }
 }
