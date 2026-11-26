@@ -27,17 +27,16 @@ func watchStartsIndependently() throws {
 }
 
 @Test("手机已有当天训练、手表尚未收到时，不能启动训练，应提示先完成同步；同步完成后，两端均可发起开始。不能用手表里的旧训练内容冒充当天内容已就绪。")
-func syncIsRequiredWithM1WatchStartBoundary() throws {
+func syncIsRequiredForLinkedStart() throws {
     for sync in [PlanSyncStatus.notRequested, .awaitingAcknowledgement(Fixture.messageID), .failed(.unknown)] {
         var d = SessionDriver(plan: try SessionFixture.plan(sync: sync))
         for source in [SessionControlSource.watch, .phone(watchReachable: true)] {
             d.rejects(.start(id: Fixture.session, authorization: .ready), 0, .planNotSynced(sync), source: source)
         }
         try d.event(.prepare(SessionFixture.plan()), 1)
-        // D-04 将需求中的手机开始延至真机验证通过后开放。
-        d.rejects(.start(id: Fixture.session, authorization: .ready), 2, .phoneStartNotEnabled,
-                  source: .phone(watchReachable: true))
-        try d.start(2)
+        d.rejects(.start(id: Fixture.session, authorization: .ready), 2, .watchUnavailable,
+                  source: .phone(watchReachable: false))
+        try d.command(.start(id: Fixture.session, authorization: .ready), 2, source: .phone(watchReachable: true))
         #expect(d.state.snapshot?.planVersion == Fixture.version)
     }
     #expect(throws: (any Error).self) {

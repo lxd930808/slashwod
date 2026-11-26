@@ -44,10 +44,10 @@ struct RoundCounterTests {
         d.rejects(.countRound, time + 2, .sessionFinished)
     }
 
-    @Test("暂停、手机命令、结束确认、恢复核对期间拒绝计数，原轮次不变")
+    @Test("暂停、手机镜像断连、结束确认、恢复核对期间拒绝计数，原轮次不变")
     func rejectsUnavailableControls() throws {
         var d = SessionDriver(); try d.start(); try d.command(.countRound, 10)
-        d.rejects(.countRound, 11, .phoneRoundNotEnabled, source: .phone(watchReachable: true))
+        d.rejects(.countRound, 11, .watchUnavailable, source: .phone(watchReachable: false))
         try d.command(.pause, 20)
         d.rejects(.countRound, 21, .roundWhilePaused)
         d.rejects(.undoLastRound, 21, .roundWhilePaused)
