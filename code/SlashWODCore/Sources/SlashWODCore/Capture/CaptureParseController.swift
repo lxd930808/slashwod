@@ -29,19 +29,24 @@ public protocol CaptureImageOCR: Sendable {
     private var backgroundTask: (any BackgroundExecutionTask)?
     private var recognition: Task<Void, Never>?
     private var attempt: UUID?
+    private var deadline: Task<Void, Never>?
+    private let visualTimeout: Duration
+    @Published public private(set) var usingVision = false
 
     public init(coordinator: CaptureCoordinator, ocr: any CaptureImageOCR,
-                backgroundExecution: (any BackgroundExecutionProvider)? = nil) {
+                backgroundExecution: (any BackgroundExecutionProvider)? = nil, visualTimeout: Duration = .seconds(12)) {
         self.coordinator = coordinator
         self.ocr = ocr
+        self.visualTimeout = visualTimeout
         self.backgroundExecution = backgroundExecution ?? NoBackgroundExecution()
     }
 
-    public func startParsing() {
+    public func startParsing(localOnly: Bool = false, fallbackToLocal: Bool = false) {
         guard !isParsing, let draft = coordinator.draft, coordinator.review != nil,
               !draft.images.references.isEmpty else { return }
         let token = UUID()
         attempt = token
+        usingVision = !localOnly && coordinator.canParseImages
         progress = ParsingProgress(imageCount: draft.images.references.count)
         coordinator.showRecognitionProgress()
         showingProgress = true
@@ -50,12 +55,35 @@ public protocol CaptureImageOCR: Sendable {
         let protection = backgroundExecution.beginTask(named: "SlashWOD.CaptureParse") { [weak self] in
             expired = true
             guard let self, self.attempt == token else { return }
-            // 系统窗口仅保护本机工作。百炼上传交给后台 URLSession 继续。
+            // 系统窗口保护本机工作。百炼上传可由后台 URLSession 继续。
             self.endBackgroundTask()
         }
         if expired { protection.end() } else { backgroundTask = protection }
         recognition = Task { [weak self] in
-            await self?.recognizeAndParse(draft, token: token)
+            guard let self else { return }
+            if self.usingVision {
+                await self.startVision(draft, token: token)
+            } else {
+                await self.recognizeAndParse(draft, token: token, localOnly: localOnly, fallbackToLocal: fallbackToLocal)
+            }
+        }
+    }
+
+    public func startTextParsing(_ text: String, useAI: Bool) throws {
+        guard !isParsing else { return }
+        let token = UUID()
+        attempt = token
+        progress = ParsingProgress(imageCount: 0)
+        if useAI { progress.beginAI(at: Date()) }
+        showingProgress = true
+        isParsing = true
+        do {
+            try coordinator.parsePastedText(text, useAI: useAI) { [weak self] in
+                self?.completeReview(token: token)
+            }
+        } catch {
+            cancel()
+            throw error
         }
     }
 
@@ -63,14 +91,53 @@ public protocol CaptureImageOCR: Sendable {
         attempt = nil
         recognition?.cancel()
         recognition = nil
+        deadline?.cancel()
+        deadline = nil
+        usingVision = false
         coordinator.cancel()
         endBackgroundTask()
         showingProgress = false
         isParsing = false
     }
 
-    private func recognizeAndParse(_ draft: TrainingDraft, token: UUID) async {
+    private func startVision(_ draft: TrainingDraft, token: UUID) async {
+        do {
+            let originals = try draft.images.references.map { try coordinator.image($0) }
+            let images = try await Task.detached(priority: .userInitiated) {
+                try originals.map { try WhiteboardImage.jpeg(from: $0, maximumEdge: 2560, quality: 0.82) }
+            }.value
+            guard attempt == token, coordinator.draft?.version == draft.version else { return }
+            recognition = nil
+            try coordinator.parseImages(images, onFailure: { [weak self] error in
+                self?.fallBackFromVision(draft, token: token, error: error)
+            }, onComplete: { [weak self] in
+                self?.completeReview(token: token)
+            })
+            guard attempt == token, usingVision else { return }
+            armDeadline(token: token) { [weak self] in
+                self?.fallBackFromVision(draft, token: token, error: .timeout)
+            }
+        } catch {
+            fallBackFromVision(draft, token: token, error: .generationFailed)
+        }
+    }
+
+    private func fallBackFromVision(_ draft: TrainingDraft, token: UUID, error: AIGatewayFailure) {
+        guard attempt == token, usingVision, coordinator.draft?.version == draft.version else { return }
+        deadline?.cancel()
+        deadline = nil
+        usingVision = false
+        coordinator.showRecognitionProgress()
+        progress = ParsingProgress(imageCount: draft.images.references.count)
+        recognition = Task { [weak self] in
+            await self?.recognizeAndParse(draft, token: token, localOnly: true, fallbackToLocal: true, fallback: .init(error))
+        }
+    }
+
+    private func recognizeAndParse(_ draft: TrainingDraft, token: UUID, localOnly: Bool, fallbackToLocal: Bool,
+                                   fallback: CaptureParseFallback? = nil) async {
         guard attempt == token, coordinator.draft?.version == draft.version else { return }
+        let canReuseLocalReview = coordinator.review?.reviewedUsingLocalOCR == true && coordinator.review?.recognizedSources != nil
         let sources: [WorkoutSource]
         do {
             if let cached = coordinator.review?.recognizedSources {
@@ -91,22 +158,57 @@ public protocol CaptureImageOCR: Sendable {
             return
         }
         recognition = nil
+        if localOnly {
+            do {
+                if fallback != nil, canReuseLocalReview {
+                    try coordinator.resume()
+                } else {
+                    try coordinator.reviewRecognizedText(sources, fallback: fallback)
+                }
+                progress.complete()
+                showingProgress = false
+            } catch {
+                progress.fail(.organizing, reason: "本机识别没有可核对的文字，可尝试重拍或手动填写。")
+            }
+            finishAttempt()
+            return
+        }
         progress.beginAI(at: Date())
         do {
-            try coordinator.parse(sources: sources) { [weak self] in
-                guard let self, self.attempt == token else { return }
-                if self.coordinator.screen == .review {
-                    self.progress.complete()
-                    self.showingProgress = false
-                } else if let failure = self.coordinator.failure {
-                    self.progress.receiveFailure(failure)
+            try coordinator.parse(sources: sources, fallbackToLocal: fallbackToLocal) { [weak self] in
+                self?.completeReview(token: token)
+            }
+            if fallbackToLocal, attempt == token {
+                armDeadline(token: token) { [weak self] in
+                    guard let self else { return }
+                    do { try self.coordinator.reviewRecognizedText(sources, fallback: .timeout) }
+                    catch { self.coordinator.reportRecognitionFailure() }
+                    self.completeReview(token: token)
                 }
-                self.finishAttempt()
             }
         } catch {
             progress.fail(.organizing, reason: "未能开始整理，请重试。")
             finishAttempt()
         }
+    }
+
+    private func armDeadline(token: UUID, action: @escaping @MainActor () -> Void) {
+        deadline = Task { [weak self, visualTimeout] in
+            do { try await Task.sleep(for: visualTimeout) } catch { return }
+            guard self?.attempt == token else { return }
+            action()
+        }
+    }
+
+    private func completeReview(token: UUID) {
+        guard attempt == token else { return }
+        if coordinator.screen == .review {
+            progress.complete()
+            showingProgress = false
+        } else if let failure = coordinator.failure {
+            progress.receiveFailure(failure)
+        }
+        finishAttempt()
     }
 
     private func recognized(_ count: Int, token: UUID) {
@@ -115,6 +217,9 @@ public protocol CaptureImageOCR: Sendable {
     }
 
     private func finishAttempt() {
+        deadline?.cancel()
+        deadline = nil
+        usingVision = false
         attempt = nil
         recognition = nil
         endBackgroundTask()

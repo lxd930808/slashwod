@@ -8,8 +8,12 @@ public struct CaptureReviewState: Codable, Equatable, Sendable {
     public var basePlan: ConfirmedPlan?
     public var editing = false
     public var supplementing = false
+    public var supplementalParsedStages: [TrainingPart: [WorkoutStage]]?
     public var supplementalParsedText: [TrainingPart: String] = [:]
     public var recognizedSources: [WorkoutSource]?
+    public var reviewedUsingLocalOCR: Bool?
+    public var parseFallback: CaptureParseFallback?
+    public var reviewedUsingVision: Bool?
     public var reviewed = false
     public init(basePlan: ConfirmedPlan?, editing: Bool = false, supplementing: Bool = false) {
         self.basePlan = basePlan
@@ -25,10 +29,35 @@ public struct CaptureReviewState: Codable, Equatable, Sendable {
         editing = try values.decode(Bool.self, forKey: .editing)
         reviewed = try values.decode(Bool.self, forKey: .reviewed)
         supplementing = try values.decodeIfPresent(Bool.self, forKey: .supplementing) ?? false
+        supplementalParsedStages = try values.decodeIfPresent([TrainingPart: [WorkoutStage]].self, forKey: .supplementalParsedStages)
         supplementalParsedText = try values.decodeIfPresent([TrainingPart: String].self, forKey: .supplementalParsedText) ?? [:]
         recognizedSources = try values.decodeIfPresent([WorkoutSource].self, forKey: .recognizedSources)
+        parseFallback = try values.decodeIfPresent(CaptureParseFallback.self, forKey: .parseFallback)
+        reviewedUsingVision = try values.decodeIfPresent(Bool.self, forKey: .reviewedUsingVision)
+        reviewedUsingLocalOCR = try values.decodeIfPresent(Bool.self, forKey: .reviewedUsingLocalOCR)
     }
 }
+public enum CaptureParseFallback: String, Codable, Sendable {
+    case offline, timeout, unavailable
+
+    init(_ error: AIGatewayFailure) {
+        switch error {
+        case .offline: self = .offline
+        case .timeout: self = .timeout
+        default: self = .unavailable
+        }
+    }
+
+    public func notice(images: Bool) -> String {
+        let reason = switch self {
+        case .offline: "网络不可用"
+        case .timeout: "AI 解析超时"
+        case .unavailable: "AI 暂未完成解析"
+        }
+        return reason + (images ? "，已自动切换本机离线 OCR。" : "，已在本机拆分课表。")
+    }
+}
+
 public struct CaptureCandidate: Codable, Equatable, Identifiable, Sendable {
     public let id: UUID
     public let part: TrainingPart
@@ -37,10 +66,18 @@ public struct CaptureCandidate: Codable, Equatable, Identifiable, Sendable {
     public var selectedSourceIDs: Set<String>
     public var appliedText: String
     public var dismissedByManualEdit = false
+    let stageID: String?
+    var stageLine: Int?
     public init(part: TrainingPart, sources: [WorkoutSource]) {
+        self.init(part: part, sources: sources, stageID: nil, stageLine: nil)
+    }
+
+    init(part: TrainingPart, sources: [WorkoutSource], stageID: String?, stageLine: Int?) {
         id = UUID()
         self.part = part
         self.sources = sources
+        self.stageID = stageID
+        self.stageLine = stageLine
         resolved = false
         let selected = Self.defaultSelectedSourceIDs(from: sources)
         selectedSourceIDs = selected
@@ -52,6 +89,8 @@ public struct CaptureCandidate: Codable, Equatable, Identifiable, Sendable {
         part = try values.decode(TrainingPart.self, forKey: .part)
         sources = try values.decode([WorkoutSource].self, forKey: .sources)
         resolved = try values.decode(Bool.self, forKey: .resolved)
+        stageID = try values.decodeIfPresent(String.self, forKey: .stageID)
+        stageLine = try values.decodeIfPresent(Int.self, forKey: .stageLine)
         selectedSourceIDs = try values.decodeIfPresent(Set<String>.self, forKey: .selectedSourceIDs) ?? []
         appliedText = try values.decodeIfPresent(String.self, forKey: .appliedText) ?? ""
         // 旧版已处理候选没有记录所选段落，保留当时已经写入的正文。
@@ -147,9 +186,5 @@ extension TrainingContent {
     static var emptyCapture: Self {
         let empty = TrainingSection(text: "", unitStatus: .notApplicable)
         return Self(strengthAndSkill: empty, wod: empty, conditioning: empty)
-    }
-    func replacing(_ part: TrainingPart, with section: TrainingSection) -> Self {
-        Self(strengthAndSkill: part == .strengthAndSkill ? section : strengthAndSkill,
-             wod: part == .wod ? section : wod, conditioning: part == .conditioning ? section : conditioning)
     }
 }
