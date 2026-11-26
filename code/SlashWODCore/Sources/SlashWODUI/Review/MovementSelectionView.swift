@@ -8,7 +8,9 @@ public struct MovementIdentityView: View {
     public var body: some View {
         VStack(alignment: .leading, spacing: 6) {
             Text(movement.chineseName).font(.headline)
-            Text(movement.englishName).font(.subheadline)
+            if !movement.englishName.isEmpty && movement.englishName != movement.chineseName {
+                Text(movement.englishName).font(.subheadline)
+            }
             Text(movement.category).font(.caption)
             if movement.variantNotes != "—" && !movement.variantNotes.isEmpty {
                 Text(movement.variantNotes).font(.footnote)
@@ -23,11 +25,12 @@ public struct MovementSelectionView: View {
     @Environment(\.dismiss) private var dismiss
     @State private var browse: MovementBrowse
     @State private var confirmedChoice: CatalogMovement?
+    private let catalog: MovementCatalog
     private let forAbility: Bool
     private let choose: (CatalogMovement) -> Void
     public init(catalog: MovementCatalog, forAbility: Bool = true, choose: @escaping (CatalogMovement) -> Void) {
         _browse = State(initialValue: MovementBrowse(catalog: catalog))
-        self.forAbility = forAbility; self.choose = choose
+        self.catalog = catalog; self.forAbility = forAbility; self.choose = choose
     }
     public var body: some View {
         ReviewPage {
@@ -56,8 +59,9 @@ public struct MovementSelectionView: View {
             }
             Button("取消选择") { dismiss() }
         }
-        .navigationTitle(browse.selected == nil ? "选择内置动作" : "核对所选动作")
+        .navigationTitle(browse.selected == nil ? "选择动作" : "核对所选动作")
         .searchable(text: $browse.query, prompt: "搜索中英文名或别名")
+        .onChange(of: catalog.movements) { _, _ in browse.refresh(using: catalog) }
         .onDisappear {
             // 等选择器退出后再让调用方打开指标面板，避免两次导航相互抢占。
             if let confirmedChoice { self.confirmedChoice = nil; choose(confirmedChoice) }

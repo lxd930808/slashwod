@@ -138,7 +138,7 @@ public struct AbilityTextReviewView: View {
                     Button("更多指标与日期") { editing = DraftRoute(id: draft.id) }
                 }.font(.footnote).frame(minHeight: 44)
             } else {
-                Text("请从内置动作中选择准确变式，再填写指标。").font(.footnote)
+                Text("请选择准确的动作变式，再填写指标。").font(.footnote)
                 Button("选择动作") { choosing = DraftRoute(id: draft.id) }.frame(minHeight: 44)
             }
         }

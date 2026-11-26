@@ -51,7 +51,7 @@ public struct HeartRateReviewView: View {
     }
     private var intervalAccessibilityText: String {
         let segments = review.segments.map {
-            "\(ReviewText.part($0.part))：\($0.interval.start.formatted(date: .omitted, time: .shortened))至\($0.interval.end.formatted(date: .omitted, time: .shortened))"
+            "\(segmentTitle($0))：\($0.interval.start.formatted(date: .omitted, time: .shortened))至\($0.interval.end.formatted(date: .omitted, time: .shortened))"
         }
         let pauses = review.pauses.map {
             "主动暂停：\($0.interval.start.formatted(date: .omitted, time: .shortened))至\($0.interval.end.formatted(date: .omitted, time: .shortened))"
@@ -88,7 +88,7 @@ public struct HeartRateReviewView: View {
                     .frame(height: dynamicTypeSize.isAccessibilitySize ? 350 + bandHeight : 250 + bandHeight)
                 if needsPartKey {
                     ForEach(Array(review.segments.enumerated()), id: \.offset) { index, segment in
-                        Text("\(index + 1) · \(ReviewText.part(segment.part))")
+                        Text("\(index + 1) · \(segmentTitle(segment))")
                             .font(.caption).fixedSize(horizontal: false, vertical: true)
                     }
                 }
@@ -128,6 +128,14 @@ public struct HeartRateReviewView: View {
     }
     private var chart: some View {
         Chart {
+            ForEach(Array(review.segments.enumerated()), id: \.offset) { _, segment in
+                if segment.kind == .transition {
+                    RectangleMark(xStart: .value("过渡开始", segment.interval.start),
+                                  xEnd: .value("过渡结束", segment.interval.end))
+                        .foregroundStyle(SlashWODColor.unknown.color(for: scheme).opacity(0.15))
+                        .accessibilityHidden(true)
+                }
+            }
             boundaries
             readings
             if case .available(let average, _, _) = review.summary {
@@ -271,9 +279,11 @@ public struct HeartRateReviewView: View {
         ForEach(Array(review.segments.enumerated()), id: \.offset) { index, segment in
             if let start = proxy.position(forX: segment.interval.start), let end = proxy.position(forX: segment.interval.end) {
                 RoundedRectangle(cornerRadius: 4)
-                    .fill(SlashWODColor.accent.color(for: scheme).opacity(partOpacity(segment.part)))
+                    .fill(segment.kind == .transition
+                          ? SlashWODColor.unknown.color(for: scheme).opacity(0.22)
+                          : SlashWODColor.accent.color(for: scheme).opacity(partOpacity(segment.part)))
                     .overlay {
-                        Text(needsPartKey ? "\(index + 1)" : ReviewText.part(segment.part))
+                        Text(needsPartKey ? "\(index + 1)" : segmentTitle(segment))
                             .font(.caption2.bold())
                     }
                     .frame(width: max(1, end - start - 1), height: bandHeight)
@@ -299,7 +309,9 @@ public struct HeartRateReviewView: View {
         VStack(spacing: 3) {
             Text(selection.valueText).font(.callout.bold())
             Text(selection.valueTimestamp, format: .dateTime.hour().minute().second()).font(.caption)
-            if let part = selection.part {
+            if selection.isTransition {
+                Text("阶段过渡").font(.caption)
+            } else if let part = selection.part {
                 Text(ReviewText.part(part) + (selection.round.map { " · \($0.label)" } ?? ""))
                     .font(.caption)
             }
@@ -307,6 +319,10 @@ public struct HeartRateReviewView: View {
         .multilineTextAlignment(.center).padding(8)
         .foregroundStyle(SlashWODColor.background.color(for: scheme))
         .background(SlashWODColor.textPrimary.color(for: scheme), in: RoundedRectangle(cornerRadius: 9))
+    }
+
+    private func segmentTitle(_ segment: TimedSegment) -> String {
+        segment.kind == .transition ? "阶段过渡" : ReviewText.part(segment.part)
     }
 
     private func partOpacity(_ part: TrainingPart) -> Double {
@@ -319,19 +335,26 @@ public struct HeartRateReviewView: View {
 
 }
 
-/// 每部分从 R1 起编号，使用日志顺序；撤销后的记录不会产生标记。
+/// 每阶段从 R1 起编号。缺少阶段 ID 的旧记录沿用按部分编号。
 public struct HeartRateRoundMarker: Identifiable, Equatable {
     public let id: Int
     public let part: TrainingPart
     public let timestamp: Date
     public let number: Int
+    let stageID: String?
     public var label: String { "R\(number)" }
 
     public static func make(_ rounds: [TrainingRound]) -> [Self] {
-        var counts: [TrainingPart: Int] = [:]
+        struct Stage: Hashable {
+            let part: TrainingPart
+            let id: String?
+        }
+        var counts: [Stage: Int] = [:]
         return rounds.enumerated().map { index, round in
-            counts[round.part, default: 0] += 1
-            return Self(id: index, part: round.part, timestamp: round.timestamp, number: counts[round.part]!)
+            let stage = Stage(part: round.part, id: round.stageID)
+            counts[stage, default: 0] += 1
+            return Self(id: index, part: round.part, timestamp: round.timestamp,
+                        number: counts[stage, default: 0], stageID: round.stageID)
         }
     }
 }
@@ -401,6 +424,7 @@ struct HeartRateSelection: Equatable {
     let value: Value
     let part: TrainingPart?
     let round: HeartRateRoundMarker?
+    let isTransition: Bool
 
     /// 竖线跟随手指，数值提示则使用实际采样时刻，避免把邻近读数冒充为此刻的测量。
     var valueTimestamp: Date {
@@ -439,11 +463,14 @@ struct HeartRateSelection: Equatable {
         let contextDate: Date
         if case .reading(let sample) = value { contextDate = sample.timestamp }
         else { contextDate = date }
-        let part = review.segments.last(where: { $0.interval.start <= contextDate && contextDate < $0.interval.end })?.part
-            ?? review.segments.last(where: { $0.interval.end == contextDate })?.part
-        let round = rounds.filter { $0.part == part && $0.timestamp <= contextDate }
-            .max { $0.timestamp < $1.timestamp }
-        return Self(timestamp: date, value: value, part: part, round: round)
+        let segment = review.segments.last(where: { $0.interval.start <= contextDate && contextDate < $0.interval.end })
+            ?? review.segments.last(where: { $0.interval.end == contextDate })
+        let part = segment?.part
+        let transition = segment?.kind == .transition
+        let round = transition ? nil : rounds.last {
+            $0.part == part && ($0.stageID == nil || $0.stageID == segment?.stageID) && $0.timestamp <= contextDate
+        }
+        return Self(timestamp: date, value: value, part: part, round: round, isTransition: transition)
     }
 }
 
