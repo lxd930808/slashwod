@@ -2,7 +2,6 @@ import Foundation
 import SlashWODCore
 import SlashWODPersistence
 import SlashWODConnectivity
-import Vision
 import SlashWODHealthKit
 import SlashWODWorkout
 import UIKit
@@ -11,18 +10,25 @@ import UIKit
 @MainActor final class CaptureServices {
     let workoutMirror = PhoneWorkoutMirrorService()
     let liveWorkout = PhoneLiveWorkout()
+    let soloWorkout: PhoneSoloWorkoutController
+    private let workoutActivity = PhoneWorkoutLiveActivity()
+    private let minuteCue = PhoneMinuteCue()
     private var mirrorContext: PhoneMirrorContext?
     private typealias PhoneMirrorContext = PhoneSessionAssociation.Context
     private let association: PhoneSessionAssociation
+    let boxChannel: any BoxChannelGateway
     let coordinator: CaptureCoordinator
     let parseController: CaptureParseController
     let repository: LocalTrainingRepository
+    let thumbnails: WhiteboardThumbnails
     let settings: SettingsCoordinator
     let abilityGateway: any AIGateway
     let health: HealthCoordinator
     let transport: WatchConnectivityPlanTransport
     let configurationNotice: String?
     let readiness: ReadinessCoordinator
+    let cloudSync: CloudSyncCoordinator
+    private var cloudUpdates: CloudAndWidgetUpdates?
 
     static var visualAuditScenario: String? {
         #if DEBUG && targetEnvironment(simulator)
@@ -43,6 +49,15 @@ import UIKit
         }
         #endif
         try FileManager.default.createDirectory(at: root, withIntermediateDirectories: true)
+        let boxStore = root.appendingPathComponent("box-channel.json")
+        let server = (Bundle.main.object(forInfoDictionaryKey: "SlashWODBoxServerURL") as? String)?
+            .trimmingCharacters(in: .whitespacesAndNewlines)
+        if Self.visualAuditScenario == nil, let server, let url = URL(string: server),
+           let remote = try? URLSessionBoxChannelGateway(baseURL: url, storageURL: boxStore) {
+            boxChannel = remote
+        } else {
+            boxChannel = LocalSeededBoxChannelGateway(storageURL: boxStore)
+        }
         let initial = LocalData(trainings: [], deletedTrainings: [],
             abilities: try AbilityProfile(records: [], selections: [], deletedRecordIDs: []),
             personalProfile: PersonalProfile(nickname: nil, birthMonth: nil, sex: nil, height: nil, bodyWeight: nil),
@@ -56,7 +71,13 @@ import UIKit
             try documentStore.replace(with: DocumentCodec.encode(PersistenceDocument(contents: VisualAuditFixture.data(scenario: scenario))), expecting: nil)
         }
         #endif
-        repository = try LocalTrainingRepository(store: documentStore, initialData: initial, heartRateLoadCalendar: .current)
+        let shardStore = FileHeartRateSampleShardStore(directory: root.appendingPathComponent("HeartRateShards", isDirectory: true))
+        thumbnails = WhiteboardThumbnails(directory: root.appendingPathComponent("WhiteboardThumbnails", isDirectory: true))
+        repository = try LocalTrainingRepository(store: documentStore, initialData: initial, heartRateLoadCalendar: .current,
+            shardStore: shardStore, thumbnails: thumbnails)
+        soloWorkout = try PhoneSoloWorkoutController(repository: repository,
+            store: WorkoutJournalStore(store: WorkoutFileStore(url: root.appendingPathComponent("phone-solo-workout.json"))),
+            strap: CoreBluetoothHeartRateManager(), system: PhoneHealthKitWorkoutSession())
         transport = WatchConnectivityPlanTransport()
         let planDelivery = try PlanDeliveryLedger(store: WorkoutFileStore(url: root.appendingPathComponent("plan-delivery.json")))
         let confirmationOrder = try PhonePlanConfirmationOrder(
@@ -128,7 +149,7 @@ import UIKit
             abilities: local.abilities, profile: local.personalProfile)
         let events = CaptureTransportEvents(transport)
         coordinator = CaptureCoordinator(repository: repository, files: try LocalDraftFiles(root: root.appendingPathComponent("Drafts")),
-            gateway: gateway, transport: events, advice: advice, planDelivery: planDelivery)
+            gateway: gateway, transport: events, advice: advice, planDelivery: planDelivery, thumbnails: thumbnails)
         parseController = CaptureParseController(coordinator: coordinator, ocr: CaptureTextRecognition(),
             backgroundExecution: UIKitBackgroundExecution())
         gateway.didRevokeParsing = { [weak parseController, weak coordinator] in
@@ -153,6 +174,31 @@ import UIKit
             didChangeAdvice: { [weak coordinator] in coordinator?.refreshConfirmedEffects() },
             didImport: restoreConnection)
         settings.bindReadiness(readiness)
+        let cloudIdentifier = Bundle.main.object(forInfoDictionaryKey: "SlashWODCloudKitContainer") as? String
+        cloudSync = CloudSyncCoordinator(repository: repository,
+            transport: CloudKitSyncTransport(containerIdentifier: cloudIdentifier),
+            checkpointURL: root.appendingPathComponent("cloud-sync-checkpoint.json"),
+            enabled: Self.visualAuditScenario == nil && UserDefaults.standard.bool(forKey: CloudAndWidgetUpdates.enabledKey),
+            onMerge: { [weak coordinator, weak repository, weak readiness, weak settings] in
+                guard let repository, let coordinator else { return }
+                let merged = repository.snapshot().contents
+                coordinator.advice.abilitiesConfirmed(merged.abilities)
+                coordinator.refreshConfirmedEffects()
+                readiness?.recalculate(records: merged.trainings, at: .now, calendar: .current)
+                settings?.refreshRecoveryWording()
+                do { try restoreConnection() }
+                catch { coordinator.reportPreparationIssue("iCloud 已恢复待练课表，请重试连接手表。") }
+            })
+        soloWorkout.onStarted = { [weak coordinator] snapshot in try coordinator?.trainingDidStart(snapshot) }
+        soloWorkout.onMinuteCue = { [minuteCue] in minuteCue.play() }
+        soloWorkout.onActivityChange = { [weak self] snapshot in
+            if let snapshot { self?.workoutActivity.update(snapshot) }
+            else { self?.liveWorkout.publishActivity() }
+        }
+        liveWorkout.onActivityChange = { [weak self] snapshot in
+            guard let self, !self.soloWorkout.isActive else { return }
+            self.workoutActivity.update(snapshot)
+        }
         #if DEBUG && targetEnvironment(simulator)
         if let scenario = Self.visualAuditScenario {
             if scenario.hasPrefix("strength-ai-") { try settings.setConsent(.abilityParsing, to: true) }
@@ -161,6 +207,7 @@ import UIKit
             return
         }
         #endif
+        cloudUpdates = CloudAndWidgetUpdates(repository: repository, readiness: readiness, cloud: cloudSync)
         try restoreConnection()
         // 历史完整记录与当前待练课表独立；不得拿旧训练覆盖当前控制会话身份。
         var recordReceivers: [SessionID: SyncReceiver] = [:]
@@ -215,7 +262,11 @@ import UIKit
         }
         transport.preparePlanTransfer = { [weak self, repository] packet in
             guard let self, case .plan(let plan) = packet.message.payload else { throw SyncError.identityMismatch }
-            let transfer = try confirmationOrder.transfer(packet, currentPlan: repository.snapshot().contents.preparation.pendingPlan)
+            let contents = repository.snapshot().contents
+            let maximum = LiveHeartRateZone.reference(profile: contents.personalProfile,
+                records: contents.trainings, at: Date(), calendar: .current)
+            let transfer = try confirmationOrder.transfer(packet, currentPlan: contents.preparation.pendingPlan,
+                maximumHeartRate: maximum)
             let context = PhoneMirrorContext(plan: plan, session: packet.message.sessionID)
             if !self.liveWorkout.isActive && (self.mirrorContext?.session != context.session || self.mirrorContext?.plan.version != plan.version) {
                 try association.establish(context)
@@ -233,6 +284,29 @@ import UIKit
         }
         transport.activate()
     }
+    func startWorkoutOnWatch(_ plan: ConfirmedPlan) async -> Bool {
+        guard !soloWorkout.isActive, !soloWorkout.busy, !liveWorkout.isActive,
+              let sender = coordinator.sync, sender.plan.id == plan.id, sender.plan.version == plan.version,
+              mirrorContext?.session == sender.sessionID else { return false }
+        return await transport.startWorkoutOnWatch(session: sender.sessionID, plan: plan)
+    }
+
+    var maximumHeartRate: HeartRateValue? {
+        let contents = repository.snapshot().contents
+        return LiveHeartRateZone.reference(profile: contents.personalProfile, records: contents.trainings, at: .now, calendar: .current)
+    }
+
+    func workoutSceneDidChange(active: Bool) {
+        soloWorkout.sceneDidChange(active: active)
+        cloudUpdates?.sceneDidChange(active: active)
+        if active && !soloWorkout.isActive { liveWorkout.publishActivity() }
+    }
+
+    func setCloudSyncEnabled(_ enabled: Bool) {
+        UserDefaults.standard.set(enabled, forKey: CloudAndWidgetUpdates.enabledKey)
+        cloudSync.setEnabled(enabled)
+    }
+
     private func configureAcknowledgedPreparation(root: URL) {
         guard let plan = coordinator.pendingPlan, let sender = coordinator.sync,
               sender.plan.id == plan.id, sender.plan.version == plan.version,
@@ -279,18 +353,29 @@ import UIKit
     var didRevokeParsing: (() -> Void)?
     init(_ base: any AIGateway) { self.base = base }
     var isEnabled: Bool { base.isEnabled }
+    var canParseImages: Bool { base.canParseImages }
     func setEnabled(_ enabled: Bool) {
         if !enabled { didRevokeParsing?() }
         base.setEnabled(enabled)
     }
     func updateConsent(_ grant: AIConsentGrant, recommendationRevocation: AIRecommendationRevocationHandling) {
-        if !grant.consent.courseParsing { didRevokeParsing?() }
+        let couldUpload = base.canParseImages
         base.updateConsent(grant, recommendationRevocation: recommendationRevocation)
+        if !grant.consent.courseParsing || (couldUpload && !base.canParseImages) { didRevokeParsing?() }
     }
     func cancel(_ id: AIRequestID) { base.cancel(id) }
     func parse(sources: [WorkoutSource], receive: @escaping @MainActor (Result<WorkoutParseReview, AIGatewayFailure>) -> Void) -> AIRequestID {
         BackgroundURLSessionEvents.withResponseDelivery {
             base.parse(sources: sources) { [weak self] value in receive(value); self?.didDeliver?() }
+        }
+    }
+    func parseMultimodal(images: [Data], fallbackSources: [WorkoutSource],
+        receive: @escaping @MainActor (Result<WorkoutParseReview, AIGatewayFailure>) -> Void) -> AIRequestID {
+        BackgroundURLSessionEvents.withResponseDelivery {
+            base.parseMultimodal(images: images, fallbackSources: fallbackSources) { [weak self] value in
+                receive(value)
+                self?.didDeliver?()
+            }
         }
     }
     func parseAbilities(sources: [AbilityTextSource], receive: @escaping @MainActor (Result<AbilityParseResult, AIGatewayFailure>) -> Void) -> AIRequestID {
@@ -321,40 +406,6 @@ import UIKit
         guard id != .invalid else { return }
         UIApplication.shared.endBackgroundTask(id)
         id = .invalid
-    }
-}
-
-/// 独立于 LLM 的设备识别。不同照片/不同文本位置身份不同，绝不按动作名称合并。
-/// OCR 结果仍是待核对来源；只保留存在歧义的备选文字。
-actor CaptureTextRecognition: CaptureImageOCR {
-    func recognize(_ images: [(ImageID, Data)], progress: @Sendable (Int) async -> Void) async throws -> [WorkoutSource] {
-        var sources: [WorkoutSource] = []
-        var identicalImages: [Data: String] = [:]
-        for (index, image) in images.enumerated() {
-            let (imageID, data) = image
-            try Task.checkCancellation()
-            let imageOccurrence = identicalImages[data] ?? imageID.rawValue.uuidString
-            identicalImages[data] = imageOccurrence
-            let request = VNRecognizeTextRequest()
-            request.recognitionLevel = .accurate
-            request.recognitionLanguages = ["zh-Hans", "en-US"]
-            request.usesLanguageCorrection = false
-            try VNImageRequestHandler(data: data).perform([request])
-            for (index, observation) in (request.results ?? []).enumerated() {
-                let occurrence = "\(imageOccurrence):\(index)"
-                let candidates = CaptureOCRSelection.selectCandidates(observation.topCandidates(3).map {
-                    .init(text: $0.string, confidence: $0.confidence)
-                })
-                for text in candidates {
-                    sources.append(WorkoutSource(id: UUID().uuidString, occurrence: occurrence,
-                        text: text, unitStatus: .unspecified))
-                }
-            }
-            try Task.checkCancellation()
-            await progress(index + 1)
-        }
-        guard !sources.isEmpty else { throw AIGatewayFailure.invalidInput }
-        return sources
     }
 }
 
