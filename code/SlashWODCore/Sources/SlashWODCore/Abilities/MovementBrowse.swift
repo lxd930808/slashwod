@@ -15,10 +15,15 @@ public struct MovementBrowse: Sendable {
     public var query = "" { didSet { selected = nil } }
     public var category = MovementBrowseCategory.all { didSet { selected = nil } }
     public private(set) var selected: CatalogMovement?
-    private let catalog: MovementCatalog
+    private var catalog: MovementCatalog
     public init(catalog: MovementCatalog) { self.catalog = catalog }
     public var candidates: [CatalogMovement] { catalog.search(query).filter(category.includes) }
     public mutating func choose(_ id: MovementID) {
         selected = candidates.first { $0.id == id }
+    }
+
+    public mutating func refresh(using catalog: MovementCatalog) {
+        self.catalog = catalog
+        if let id = selected?.id { choose(id) }
     }
 }

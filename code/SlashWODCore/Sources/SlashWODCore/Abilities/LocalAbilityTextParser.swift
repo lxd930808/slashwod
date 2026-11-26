@@ -11,7 +11,7 @@ public struct LocalAbilityTextParser: Sendable {
                 .map { $0.trimmingCharacters(in: .whitespacesAndNewlines) }.filter { !$0.isEmpty }
                 .map { quote in
                     let matches = catalog.movements.compactMap { movement -> (CatalogMovement, Int)? in
-                        let length = (movement.aliases + [movement.chineseName, movement.englishName])
+                        let length = names(for: movement)
                             .filter { alias in
                                 let pattern = NSRegularExpression.escapedPattern(for: alias)
                                 let bounded = alias.first?.isASCII == true ? "(?<![a-z])" + pattern + "(?![a-z])" : pattern
@@ -26,6 +26,11 @@ public struct LocalAbilityTextParser: Sendable {
                     return AbilityTextCandidate(sourceID: source.id, quote: quote, movementIDs: movements.map(\.id), fields: fields)
                 }
         }
+    }
+
+    private func names(for movement: CatalogMovement) -> [String] {
+        (movement.aliases + [movement.chineseName, movement.englishName])
+            .map { $0.trimmingCharacters(in: .whitespacesAndNewlines) }.filter { !$0.isEmpty }
     }
 
     private func captures(_ pattern: String, _ text: String) -> [String]? {
@@ -58,7 +63,7 @@ public struct LocalAbilityTextParser: Sendable {
                 result.weightUnit = ["lb", "磅"].contains(weight[2].lowercased()) ? .lb : .kg
             } else {
                 // 仅接收动作名后的重量，不把「做 5 次」的 5 当成重量。
-                for name in (movement.aliases + [movement.chineseName, movement.englishName]).sorted(by: { $0.count > $1.count }) {
+                for name in names(for: movement).sorted(by: { $0.count > $1.count }) {
                     if let weight = captures(NSRegularExpression.escapedPattern(for: name) + #"\s*"# + number + #"(?![\d.]|\s*(?:次|个|组))"#, text) {
                         result.amount = Decimal(string: weight[1]); break
                     }

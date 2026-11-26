@@ -16,14 +16,38 @@ public struct CatalogMovement: Decodable, Equatable, Sendable {
     public let recordingRestriction: String?
 
     public var definition: MovementDefinition { MovementDefinition(id: id, capability: capability) }
+    public var isCustom: Bool { sourceURL.scheme == "slashwod" }
+
+    fileprivate init(custom definition: CustomMovementDefinition) {
+        sourceNumber = definition.id.rawValue
+        id = definition.id
+        chineseName = definition.chineseName.isEmpty ? definition.englishName : definition.chineseName
+        englishName = definition.englishName
+        sourceURL = URL(string: "slashwod://custom-movement")!
+        category = definition.category
+        isSupplement = false
+        variantNotes = ""
+        aliases = (definition.aliases + [chineseName, englishName])
+            .filter { !$0.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty }
+        capability = definition.capability
+        pendingMapping = nil
+        recordingRestriction = nil
+    }
 }
 
-/// 只能加载工程内目录；没有用户添加动作或注入替代目录的入口。
 public struct MovementCatalog: Sendable {
     public let movements: [CatalogMovement]
+    let customMovements: [CustomMovementDefinition]
 
-    public init() throws {
-        movements = try Self.builtInMovements.get()
+    public init(customMovements: [CustomMovementDefinition] = []) throws {
+        let builtIn = try Self.builtInMovements.get()
+        let ids = Set(customMovements.map(\.id))
+        guard ids.count == customMovements.count, ids.isDisjoint(with: builtIn.map(\.id)),
+              !ids.contains(MovementID(rawValue: "")) else {
+            throw ContractError.invalidValue("empty or conflicting custom movement identity")
+        }
+        self.customMovements = customMovements
+        movements = builtIn + customMovements.map(CatalogMovement.init(custom:))
     }
 
     /// Swift 的静态初始化只执行一次；成功目录及加载失败都保留，调用方仍通过 init 抛错。
@@ -60,6 +84,24 @@ public struct MovementCatalog: Sendable {
         }
     }
 
+    /// 白板原文中的自建名称仅作本机候选。拉丁缩写须有字词边界，避免把例如 SB 匹配到其他缩写内。
+    public func customMatches(in whiteboardLine: String) -> [CatalogMovement] {
+        guard !customMovements.isEmpty else { return [] }
+        let line = normalized(whiteboardLine).split(whereSeparator: \.isWhitespace).joined(separator: " ")
+        let word = #"[\p{Latin}\p{Nd}]"#
+        return movements.filter { movement in
+            movement.isCustom && movement.aliases.contains { alias in
+                let name = normalized(alias).split(whereSeparator: \.isWhitespace).joined(separator: " ")
+                guard !name.isEmpty else { return false }
+                let first = name.prefix(1).range(of: word, options: .regularExpression) != nil
+                let last = name.suffix(1).range(of: word, options: .regularExpression) != nil
+                let pattern = (first ? "(?<!\(word))" : "") + NSRegularExpression.escapedPattern(for: name)
+                    + (last ? "(?!\(word))" : "")
+                return line.range(of: pattern, options: .regularExpression) != nil
+            }
+        }
+    }
+
     private func normalized(_ value: String) -> String {
         value.folding(options: [.caseInsensitive, .diacriticInsensitive, .widthInsensitive], locale: Locale(identifier: "en_US_POSIX"))
             .trimmingCharacters(in: .whitespacesAndNewlines)
@@ -67,7 +109,7 @@ public struct MovementCatalog: Sendable {
 
     func validate(_ record: AbilityRecord) throws {
         guard let item = movement(id: record.movement.id), item.definition == record.movement else {
-            throw ContractError.invalidValue("ability must use the exact built-in movement definition")
+            throw ContractError.invalidValue("ability must use the exact catalog movement definition")
         }
         guard item.recordingRestriction == nil else {
             throw ContractError.invalidValue("movement requires clarification before recording")

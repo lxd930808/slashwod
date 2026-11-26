@@ -11,9 +11,11 @@ public struct AbilityReview: Sendable {
 /// 未确认输入不保存在 profile 内，也不会进入 currentRecordsForRecommendation。
 public struct AbilityProfileEditor: Sendable {
     public private(set) var profile: AbilityProfile
-    private let catalog: MovementCatalog
+    private var catalog: MovementCatalog
 
     public init(profile: AbilityProfile, catalog: MovementCatalog) throws {
+        let catalog = profile.customMovements == catalog.customMovements
+            ? catalog : try MovementCatalog(customMovements: profile.customMovements)
         for record in profile.records { try catalog.validate(record) }
         for selection in profile.selections {
             guard catalog.movement(id: selection.key.movement) != nil else {
@@ -25,7 +27,45 @@ public struct AbilityProfileEditor: Sendable {
     }
 
     public init(catalog: MovementCatalog) throws {
-        try self.init(profile: AbilityProfile(records: [], selections: [], deletedRecordIDs: []), catalog: catalog)
+        try self.init(profile: AbilityProfile(records: [], selections: [], deletedRecordIDs: [],
+            customMovements: catalog.customMovements), catalog: catalog)
+    }
+
+    /// 将动作和可选首条当前成绩作为同一次档案变更，任一步校验失败时保留原档案。
+    @discardableResult public mutating func createCustomMovement(
+        chineseName: String, englishName: String, aliases: String, capability: MovementCapability,
+        initialBest: AbilityPerformance?, enteredOn: CalendarDay
+    ) throws -> MovementID {
+        let chinese = chineseName.trimmingCharacters(in: .whitespacesAndNewlines)
+        let english = englishName.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !chinese.isEmpty || !english.isEmpty else {
+            throw ContractError.invalidValue("custom movement requires a name")
+        }
+        var seenAliases: Set<String> = []
+        let names = aliases.split(whereSeparator: { $0 == "," || $0 == "，" })
+            .map { $0.trimmingCharacters(in: .whitespacesAndNewlines) }
+            .filter { !$0.isEmpty && seenAliases.insert($0.folding(
+                options: [.caseInsensitive, .diacriticInsensitive, .widthInsensitive],
+                locale: Locale(identifier: "en_US_POSIX"))).inserted }
+        let category: String
+        switch capability {
+        case .strength: category = "力量"
+        case .skill: category = "技巧"
+        case .aerobic: category = "有氧"
+        }
+        let id = MovementID(rawValue: UUID().uuidString.lowercased())
+        let definition = CustomMovementDefinition(id: id, chineseName: chinese, englishName: english,
+                                                   aliases: names, category: category, capability: capability)
+        let definitions = profile.customMovements + [definition]
+        let updated = try AbilityProfile(records: profile.records, selections: profile.selections,
+                                         deletedRecordIDs: profile.deletedRecordIDs, customMovements: definitions)
+        var editor = try AbilityProfileEditor(profile: updated, catalog: MovementCatalog(customMovements: definitions))
+        if let initialBest {
+            let review = try editor.review(movementID: id, performance: initialBest, performedOn: nil, enteredOn: enteredOn)
+            try editor.confirm(review, makeCurrent: true)
+        }
+        self = editor
+        return id
     }
 
     public func review(movementID: MovementID, performance: AbilityPerformance,
@@ -60,7 +100,8 @@ public struct AbilityProfileEditor: Sendable {
             throw ContractError.invalidValue("duplicate or deleted ability confirmation")
         }
         let selections = makeCurrent ? selecting(record.id, for: record.key, in: profile.selections) : profile.selections
-        profile = try AbilityProfile(records: profile.records + [record], selections: selections, deletedRecordIDs: profile.deletedRecordIDs)
+        profile = try AbilityProfile(records: profile.records + [record], selections: selections,
+            deletedRecordIDs: profile.deletedRecordIDs, customMovements: profile.customMovements)
     }
 
     public func currentSelection(for key: AbilityKey) -> CurrentAbility {
@@ -82,7 +123,7 @@ public struct AbilityProfileEditor: Sendable {
     public mutating func confirmCurrent(recordID: AbilityRecordID) throws {
         let record = try requireRecord(recordID)
         profile = try AbilityProfile(records: profile.records, selections: selecting(record.id, for: record.key, in: profile.selections),
-                                     deletedRecordIDs: profile.deletedRecordIDs)
+                                     deletedRecordIDs: profile.deletedRecordIDs, customMovements: profile.customMovements)
     }
 
     /// 纠错原地替换、保留身份和录入日，不新增一条“能力下降”。
@@ -98,14 +139,16 @@ public struct AbilityProfileEditor: Sendable {
         }
         if makeCurrent { selections = selecting(corrected.id, for: corrected.key, in: selections) }
         profile = try AbilityProfile(records: profile.records.map { $0.id == original.id ? corrected : $0 },
-                                     selections: selections, deletedRecordIDs: profile.deletedRecordIDs)
+                                     selections: selections, deletedRecordIDs: profile.deletedRecordIDs,
+                                     customMovements: profile.customMovements)
     }
 
     public mutating func delete(recordID: AbilityRecordID) throws {
         _ = try requireRecord(recordID)
         profile = try AbilityProfile(records: profile.records.filter { $0.id != recordID },
                                      selections: clearing(recordID, in: profile.selections),
-                                     deletedRecordIDs: profile.deletedRecordIDs.union([recordID]))
+                                     deletedRecordIDs: profile.deletedRecordIDs.union([recordID]),
+                                     customMovements: profile.customMovements)
     }
 
     private func requireRecord(_ id: AbilityRecordID) throws -> AbilityRecord {
