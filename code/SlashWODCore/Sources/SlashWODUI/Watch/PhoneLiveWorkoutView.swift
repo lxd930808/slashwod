@@ -5,12 +5,24 @@ import SlashWODWorkout
 /// 浏览选项只影响展示；训练控制继续由 Watch 的镜像状态决定。
 public struct PhoneLiveWorkoutView: View {
     @ObservedObject private var model: PhoneLiveWorkout
+    @State private var showKiosk = false
     @State private var browsingPart: TrainingPart?
     @ScaledMetric(relativeTo: .largeTitle) private var timerSize: CGFloat = 44
-    public init(model: PhoneLiveWorkout) { self.model = model }
+    private let maximum: HeartRateValue?
+    private let onAwake: (Bool) -> Void
+    private let onOrientation: (Bool) -> Void
+    public init(model: PhoneLiveWorkout, maximum: HeartRateValue? = nil,
+                onAwake: @escaping (Bool) -> Void = { _ in }, onOrientation: @escaping (Bool) -> Void = { _ in }) {
+        self.model = model; self.maximum = maximum; self.onAwake = onAwake; self.onOrientation = onOrientation
+    }
+    private let independentRecording = "与手表断开。手表独立守护记录中，靠近后自动合并。"
     public var body: some View {
         ReviewPage {
             if let state = model.state {
+                if model.isActive {
+                    Button("打开地面常亮看板") { showKiosk = true }
+                        .buttonStyle(DesignButtonStyle())
+                }
                 Label(state.phase == .finished ? "训练已结束" : state.timing == .paused ? "已暂停 · Apple Watch" : "记录中 · Apple Watch", systemImage: "circle.fill")
                     .font(.footnote.bold()).foregroundStyle((state.timing == .paused ? SlashWODColor.attention : .accent).color(for: .dark))
                 AdaptiveRow {
@@ -22,7 +34,7 @@ public struct PhoneLiveWorkoutView: View {
                     Text(stageDuration(state)).font(.system(size: timerSize, weight: .bold)).minimumScaleFactor(0.65).lineLimit(1)
                         .foregroundStyle((state.timing == .paused ? SlashWODColor.textSecondary : .textPrimary).color(for: .dark))
                 }
-                if model.disconnected { ReviewNotice("与 Watch 断开，请在手表上操作")
+                if model.isActive && model.disconnected { ReviewNotice(independentRecording)
                     .accessibilityHint("阶段与计时停留在最近核实状态；恢复连接不会自动执行失败操作") }
                 if state.timing == .paused {
                     ReviewCard { ReviewNotice("已暂停，不计入时长、心率汇总和活动热量。") }
@@ -81,6 +93,9 @@ public struct PhoneLiveWorkoutView: View {
                     if !snapshot.recommendations.hasAdvice { Text("暂无个人建议").font(.caption) }
                     Text("个人建议仅供参考，保持开练时状态。").font(.caption).foregroundStyle(.secondary)
                 }
+                #if os(iOS)
+                if let snapshot = state.snapshot { WhiteboardPhotosView(ids: snapshot.whiteboardImages) }
+                #endif
                 if let notice = model.notice { ReviewNotice(notice) }
                 if model.connection == .awaitingAlignment { Button("重新核对连接") { model.retryAlignment() } }
             } else { Text("等待 Watch 镜像训练状态"); Button("重新核对连接") { model.retryAlignment() } }
@@ -101,6 +116,16 @@ public struct PhoneLiveWorkoutView: View {
         }
         .navigationTitle("训练中")
         #if os(iOS)
+        .fullScreenCover(isPresented: $showKiosk) {
+            if let state = model.state {
+                PhoneFloorKiosk(state: state, heartRate: model.recentHeartRate(), energy: model.energy,
+                    maximum: maximum, source: "Apple Watch 联动", controlsAvailable: model.kioskControlsAvailable,
+                    notice: model.disconnected ? independentRecording
+                        : model.connection == .aligned ? model.notice : "Watch 状态未更新，请在手表上核对",
+                    onAction: kioskAction, onClose: { showKiosk = false },
+                    onAwake: onAwake, onOrientation: onOrientation)
+            }
+        }
         .navigationBarTitleDisplayMode(.inline)
         .toolbar(.hidden, for: .tabBar)
         #endif
@@ -144,6 +169,18 @@ public struct PhoneLiveWorkoutView: View {
             }.presentationDetents([.medium, .large]).presentationDragIndicator(.visible).preferredColorScheme(.dark)
         }
     }
+    private func kioskAction(_ action: PhoneFloorKiosk.Action) {
+        switch action {
+        case .countRound: model.performKiosk(.countRound)
+        case .undoLastRound: model.performKiosk(.undoLastRound)
+        case .finishStage: model.performKiosk(.finishStage)
+        case .startNextStage: model.performKiosk(.startNextStage)
+        case .pause: model.perform(.pause)
+        case .resume: model.perform(.resume)
+        case .end: model.perform(.requestEnd); model.confirmEnd()
+        }
+    }
+
     private func stageDuration(_ state: TrainingSessionState) -> String {
         guard let open = state.openSegment, let cutoff = state.reliableThrough else { return "暂无数据" }
         if cutoff == open.startedAt { return "00:00" }
