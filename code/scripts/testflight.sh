@@ -21,14 +21,35 @@ xcodebuild -project SlashWOD.xcodeproj -scheme SlashWOD -configuration Release \
     CURRENT_PROJECT_VERSION="$BUILD_NUMBER" archive > "$OUT_DIR/archive.log" 2>&1 \
     || { tail -n 40 "$OUT_DIR/archive.log" >&2; exit 1; }
 
-# 发布包只允许百炼且不含 OpenRouter 密钥（Release 使用 Config/AI-Release.xcconfig）。
-APP_PLIST="$ARCHIVE/Products/Applications/SlashWOD.app/Info.plist"
+# 发布包只允许百炼且不含 OpenRouter 密钥（Release 使用 Config/AI-Release.xcconfig），并核验 iOS 与内嵌 watchOS 全组件构建号一致。
+APP_DIR="$ARCHIVE/Products/Applications/SlashWOD.app"
+APP_PLIST="$APP_DIR/Info.plist"
+WATCH_APP_DIR="$APP_DIR/Watch/SlashWODWatch.app"
+WATCH_PLIST="$WATCH_APP_DIR/Info.plist"
 PROVIDER="$(/usr/libexec/PlistBuddy -c 'Print :SlashWODParseProvider' "$APP_PLIST")"
 OPENROUTER_KEY="$(/usr/libexec/PlistBuddy -c 'Print :SlashWODOpenRouterAPIKey' "$APP_PLIST" 2>/dev/null || true)"
 if [ "$PROVIDER" != "bailian" ] || [ -n "$OPENROUTER_KEY" ]; then
     printf '✗ 发布包须为 bailian 且不含 OpenRouter 密钥（当前 provider=%s），已停止上传。\n' "$PROVIDER" >&2
     exit 1
 fi
+
+for COMPONENT_PLIST in \
+    "$APP_PLIST" \
+    "$APP_DIR/PlugIns/SlashWODShareExtension.appex/Info.plist" \
+    "$APP_DIR/PlugIns/SlashWODWidgets.appex/Info.plist" \
+    "$WATCH_PLIST" \
+    "$WATCH_APP_DIR/PlugIns/SlashWODWatchWidgets.appex/Info.plist"; do
+    if [ ! -f "$COMPONENT_PLIST" ]; then
+        printf '✗ 归档缺少必要组件：%s\n' "$COMPONENT_PLIST" >&2
+        exit 1
+    fi
+    COMP_BUILD="$(/usr/libexec/PlistBuddy -c 'Print :CFBundleVersion' "$COMPONENT_PLIST")"
+    if [ "$COMP_BUILD" != "$BUILD_NUMBER" ]; then
+        printf '✗ 组件构建号不一致（%s 期望 %s，实际 %s）\n' "$COMPONENT_PLIST" "$BUILD_NUMBER" "$COMP_BUILD" >&2
+        exit 1
+    fi
+done
+printf '✓ 双端归档核验通过：iOS 主应用 + 分享扩展 + 小组件、watchOS 应用 + 表盘小组件均已内嵌（构建号 %s）。\n' "$BUILD_NUMBER"
 
 printf '▶ 上传 App Store Connect\n'
 xcodebuild -exportArchive -archivePath "$ARCHIVE" -exportOptionsPlist Config/ExportOptions.plist \

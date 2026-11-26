@@ -88,6 +88,10 @@ public struct CalendarDay: Codable, Hashable, Sendable {
             day: c.decode(Int.self, forKey: .day)
         )
     }
+
+    public var isoDateString: String {
+        String(format: "%04d-%02d-%02d", year, month, day)
+    }
 }
 
 public enum WeightUnit: String, Codable, CaseIterable, Sendable { case kg, lb }

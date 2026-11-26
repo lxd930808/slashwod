@@ -74,7 +74,29 @@ func requireKeys(_ decoder: any Decoder, _ keys: Set<String>) throws {
         throw AIOutputError.invalid("unexpected or missing output fields")
     }
 }
+func stripMarkdownCodeFence(_ data: Data) -> Data {
+    guard let raw = String(data: data, encoding: .utf8) else { return data }
+    let trimmed = raw.trimmingCharacters(in: .whitespacesAndNewlines)
+    guard trimmed.hasPrefix("```"), trimmed.hasSuffix("```") else { return data }
+    var inner = trimmed.dropFirst(3)
+    guard inner.count >= 3 else { return data }
+    inner = inner.dropLast(3)
+    if let newline = inner.firstIndex(where: \.isNewline) {
+        let languageTag = inner[..<newline].trimmingCharacters(in: .whitespaces)
+        if languageTag.allSatisfy({ $0.isLetter || $0.isNumber || $0 == "-" || $0 == "_" }) {
+            inner = inner[inner.index(after: newline)...]
+        }
+    } else if let brace = inner.firstIndex(where: { $0 == "{" || $0 == "[" }) {
+        let languageTag = inner[..<brace].trimmingCharacters(in: .whitespaces)
+        if !languageTag.isEmpty, languageTag.allSatisfy({ $0.isLetter || $0.isNumber || $0 == "-" || $0 == "_" }) {
+            inner = inner[brace...]
+        }
+    }
+    let unwrapped = inner.trimmingCharacters(in: .whitespacesAndNewlines)
+    return unwrapped.isEmpty ? data : Data(unwrapped.utf8)
+}
+
 func decodeAI<T: Decodable>(_ type: T.Type, data: Data) throws -> T {
     guard data.count <= 1_048_576 else { throw AIOutputError.invalid("oversized output") }
-    return try JSONDecoder().decode(type, from: data)
+    return try JSONDecoder().decode(type, from: stripMarkdownCodeFence(data))
 }

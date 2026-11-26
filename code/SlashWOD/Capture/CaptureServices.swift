@@ -365,14 +365,22 @@ import UIKit
     }
     func cancel(_ id: AIRequestID) { base.cancel(id) }
     func parse(sources: [WorkoutSource], receive: @escaping @MainActor (Result<WorkoutParseReview, AIGatewayFailure>) -> Void) -> AIRequestID {
+        parse(sources: sources, targetDay: nil, receive: receive)
+    }
+    func parse(sources: [WorkoutSource], targetDay: CalendarDay?,
+        receive: @escaping @MainActor (Result<WorkoutParseReview, AIGatewayFailure>) -> Void) -> AIRequestID {
         BackgroundURLSessionEvents.withResponseDelivery {
-            base.parse(sources: sources) { [weak self] value in receive(value); self?.didDeliver?() }
+            base.parse(sources: sources, targetDay: targetDay) { [weak self] value in receive(value); self?.didDeliver?() }
         }
     }
     func parseMultimodal(images: [Data], fallbackSources: [WorkoutSource],
         receive: @escaping @MainActor (Result<WorkoutParseReview, AIGatewayFailure>) -> Void) -> AIRequestID {
+        parseMultimodal(images: images, fallbackSources: fallbackSources, targetDay: nil, receive: receive)
+    }
+    func parseMultimodal(images: [Data], fallbackSources: [WorkoutSource], targetDay: CalendarDay?,
+        receive: @escaping @MainActor (Result<WorkoutParseReview, AIGatewayFailure>) -> Void) -> AIRequestID {
         BackgroundURLSessionEvents.withResponseDelivery {
-            base.parseMultimodal(images: images, fallbackSources: fallbackSources) { [weak self] value in
+            base.parseMultimodal(images: images, fallbackSources: fallbackSources, targetDay: targetDay) { [weak self] value in
                 receive(value)
                 self?.didDeliver?()
             }

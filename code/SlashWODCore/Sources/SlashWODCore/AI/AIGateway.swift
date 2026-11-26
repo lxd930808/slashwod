@@ -99,7 +99,11 @@ public enum AIGatewayFailure: Error, Equatable, Sendable {
     func setEnabled(_ enabled: Bool)
     func updateConsent(_ grant: AIConsentGrant, recommendationRevocation: AIRecommendationRevocationHandling)
     @discardableResult func parse(sources: [WorkoutSource], receive: @escaping @MainActor (Result<WorkoutParseReview, AIGatewayFailure>) -> Void) -> AIRequestID
+    @discardableResult func parse(sources: [WorkoutSource], targetDay: CalendarDay?,
+        receive: @escaping @MainActor (Result<WorkoutParseReview, AIGatewayFailure>) -> Void) -> AIRequestID
     @discardableResult func parseMultimodal(images: [Data], fallbackSources: [WorkoutSource],
+        receive: @escaping @MainActor (Result<WorkoutParseReview, AIGatewayFailure>) -> Void) -> AIRequestID
+    @discardableResult func parseMultimodal(images: [Data], fallbackSources: [WorkoutSource], targetDay: CalendarDay?,
         receive: @escaping @MainActor (Result<WorkoutParseReview, AIGatewayFailure>) -> Void) -> AIRequestID
     @discardableResult func recommend(_ input: AIAdviceInput, receive: @escaping @MainActor (Result<ValidatedAdvice, AIGatewayFailure>) -> Void) -> AIRequestID
     @discardableResult func parseAbilities(sources: [AbilityTextSource], receive: @escaping @MainActor (Result<AbilityParseResult, AIGatewayFailure>) -> Void) -> AIRequestID
@@ -110,9 +114,19 @@ public enum AIGatewayFailure: Error, Equatable, Sendable {
 public extension AIGateway {
     var canParseImages: Bool { false }
 
+    @discardableResult func parse(sources: [WorkoutSource], targetDay: CalendarDay?,
+        receive: @escaping @MainActor (Result<WorkoutParseReview, AIGatewayFailure>) -> Void) -> AIRequestID {
+        parse(sources: sources, receive: receive)
+    }
+
     @discardableResult func parseMultimodal(images: [Data], fallbackSources: [WorkoutSource],
         receive: @escaping @MainActor (Result<WorkoutParseReview, AIGatewayFailure>) -> Void) -> AIRequestID {
         parse(sources: fallbackSources, receive: receive)
+    }
+
+    @discardableResult func parseMultimodal(images: [Data], fallbackSources: [WorkoutSource], targetDay: CalendarDay?,
+        receive: @escaping @MainActor (Result<WorkoutParseReview, AIGatewayFailure>) -> Void) -> AIRequestID {
+        parseMultimodal(images: images, fallbackSources: fallbackSources, receive: receive)
     }
 
     @discardableResult func retryParsing(sources: [WorkoutSource], receive: @escaping @MainActor (Result<WorkoutParseReview, AIGatewayFailure>) -> Void) -> AIRequestID {
@@ -198,16 +212,27 @@ extension AIBackend {
         return grant.consent
     }
     @discardableResult func parse(sources: [WorkoutSource], receive: @escaping @MainActor (Result<WorkoutParseReview, AIGatewayFailure>) -> Void) -> AIRequestID {
-        parseMultimodal(images: [], fallbackSources: sources, receive: receive)
+        parse(sources: sources, targetDay: nil, receive: receive)
+    }
+
+    @discardableResult func parse(sources: [WorkoutSource], targetDay: CalendarDay?,
+        receive: @escaping @MainActor (Result<WorkoutParseReview, AIGatewayFailure>) -> Void) -> AIRequestID {
+        parseMultimodal(images: [], fallbackSources: sources, targetDay: targetDay, receive: receive)
     }
 
     @discardableResult func parseMultimodal(images: [Data], fallbackSources: [WorkoutSource],
+        receive: @escaping @MainActor (Result<WorkoutParseReview, AIGatewayFailure>) -> Void) -> AIRequestID {
+        parseMultimodal(images: images, fallbackSources: fallbackSources, targetDay: nil, receive: receive)
+    }
+
+    @discardableResult func parseMultimodal(images: [Data], fallbackSources: [WorkoutSource], targetDay: CalendarDay?,
         receive: @escaping @MainActor (Result<WorkoutParseReview, AIGatewayFailure>) -> Void) -> AIRequestID {
         let mayUploadImages = !images.isEmpty && canParseImages
         return start(purpose: .parseWorkout, mayUploadImages: mayUploadImages, receive: receive) { [self] in
             let consent = try consentForSending()
             let request = try WorkoutParseRequest(sources: fallbackSources,
-                images: mayUploadImages && consent.whiteboardImageUpload ? images : [], aiEnabled: true, consent: consent)
+                images: mayUploadImages && consent.whiteboardImageUpload ? images : [],
+                targetDay: targetDay, aiEnabled: true, consent: consent)
             return { [backend] in
                 let data = try await backend.parse(request)
                 do {

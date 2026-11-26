@@ -32,9 +32,9 @@ public enum StageTimerSpec: Codable, Equatable, Sendable {
         // 优先采用白板上第一个能完整识别的赛制行，避免把下一行的动作次数当作时长。
         let lines = text.split(whereSeparator: \.isNewline).map(String.init)
         let minuteUnit = #"(?:minutes?\b|mins?\b|m\b|['’′]|分钟|分|:00\b)"#
-        let capPattern = #"\bcap\b\s*:?\s*([0-9]+)(?::([0-9]{2}))?(?![\w:.])"#
+        let capPattern = #"(?:\bcap\b|(?:时间上限|时限|关门(?:时间)?))\s*[:：]?\s*([0-9]+)(?::([0-9]{2})|\s*(?:分钟|分|mins?\b|minutes?\b))?(?![\w:.])"#
         for (index, line) in lines.enumerated() {
-            if let match = captures(#"(?<![\w:.-])([0-9]+)\s*"# + minuteUnit + #"\s*amrap\b"#, in: line)
+            if let match = captures(#"(?<![\w:.-])([0-9]+)\s*"# + minuteUnit + #"\s*(?:amrap\b|循环|最多轮数|尽可能多轮)"#, in: line)
                 ?? captures(#"\bamrap\b\s*:?\s*([0-9]+)(?:\s*"# + minuteUnit + #"|(?![\w.:]))"#, in: line),
                let minutes = Int(match[0]), minutes > 0 {
                 return .amrap(minutes: minutes)
@@ -44,12 +44,24 @@ public enum StageTimerSpec: Codable, Equatable, Sendable {
                let rounds = Int(match[2]), minutes > 0, minutes <= Int.max / 60, rounds > 0 {
                 return .emom(everySeconds: minutes * 60, rounds: rounds)
             }
+            if let match = captures(#"每\s*([0-9]+)?\s*分钟\s*(?:[,，]\s*共|[x×*]|共)\s*([0-9]+)\s*(?:分钟|分|轮|组)?(?![0-9.])"#, in: line),
+               let rounds = Int(match[1]), rounds > 0 {
+                let minutes = match[0].isEmpty ? 1 : (Int(match[0]) ?? 0)
+                if minutes > 0, minutes <= Int.max / 60 {
+                    let isExplicitRounds = line.range(of: #"每\s*[0-9]*\s*分钟\s*[x×*]"#, options: .regularExpression) != nil
+                        || line.range(of: #"[0-9]+\s*[轮组]"#, options: .regularExpression) != nil
+                    let effectiveRounds = isExplicitRounds ? rounds : (rounds % minutes == 0 ? rounds / minutes : 0)
+                    if effectiveRounds > 0 {
+                        return .emom(everySeconds: minutes * 60, rounds: effectiveRounds)
+                    }
+                }
+            }
             if let match = captures(#"\bevery\s+([0-9]+):([0-5][0-9])\s*[x×]\s*([0-9]+)\b"#, in: line),
                let minutes = Int(match[0]), let seconds = Int(match[1]), let rounds = Int(match[2]),
                minutes <= (Int.max - seconds) / 60, minutes + seconds > 0, rounds > 0 {
                 return .emom(everySeconds: minutes * 60 + seconds, rounds: rounds)
             }
-            if captures(#"\bfor\s+time\b"#, in: line) != nil {
+            if captures(#"\bfor\s+time\b|计时(?:完成|赛)"#, in: line) != nil {
                 let cap = captures(capPattern, in: line)
                     ?? (index + 1 < lines.count ? captures(#"^\s*(?:time\s+)?"# + capPattern, in: lines[index + 1]) : nil)
                 // 赛制只支持整分钟。非整分钟的关门时间保留在白板原文中。

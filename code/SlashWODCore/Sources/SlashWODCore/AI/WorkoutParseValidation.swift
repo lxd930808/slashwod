@@ -14,20 +14,21 @@ public struct WorkoutSource: Codable, Equatable, Sendable {
 public struct WorkoutParseRequest: Encodable, Sendable {
     public let sources: [WorkoutSource]
     public let movements: [MovementOption]
-    /// 图像由百炼视觉请求专门编码，文字模板和其他服务只看到 sources、movements。
+    public let targetDay: CalendarDay?
+    /// 图像由百炼视觉请求专门编码，文字模板和其他服务只看到 sources、movements（及可选 targetDate）。
     let images: [Data]
-    private enum CodingKeys: String, CodingKey { case sources, movements }
+    private enum CodingKeys: String, CodingKey { case sources, movements, targetDate }
     public struct MovementOption: Encodable, Sendable {
         public let id: String
         public let chineseName: String
         public let englishName: String
         public let aliases: [String]
     }
-    public init(sources: [WorkoutSource], aiEnabled: Bool, consent: AIConsent) throws {
-        try self.init(sources: sources, images: [], aiEnabled: aiEnabled, consent: consent)
+    public init(sources: [WorkoutSource], targetDay: CalendarDay? = nil, aiEnabled: Bool, consent: AIConsent) throws {
+        try self.init(sources: sources, images: [], targetDay: targetDay, aiEnabled: aiEnabled, consent: consent)
     }
 
-    init(sources: [WorkoutSource], images: [Data], aiEnabled: Bool, consent: AIConsent) throws {
+    init(sources: [WorkoutSource], images: [Data], targetDay: CalendarDay? = nil, aiEnabled: Bool, consent: AIConsent) throws {
         guard aiEnabled, consent.courseParsing, images.isEmpty || consent.whiteboardImageUpload else {
             throw AIOutputError.notAuthorized
         }
@@ -38,8 +39,18 @@ public struct WorkoutParseRequest: Encodable, Sendable {
         }
         self.sources = sources
         self.images = images
+        self.targetDay = targetDay
         movements = try MovementCatalog().movements.filter { $0.recordingRestriction == nil }.map {
             MovementOption(id: $0.id.rawValue, chineseName: $0.chineseName, englishName: $0.englishName, aliases: $0.aliases)
+        }
+    }
+
+    public func encode(to encoder: any Encoder) throws {
+        var container = encoder.container(keyedBy: CodingKeys.self)
+        try container.encode(sources, forKey: .sources)
+        try container.encode(movements, forKey: .movements)
+        if let targetDay {
+            try container.encode(targetDay.isoDateString, forKey: .targetDate)
         }
     }
 }

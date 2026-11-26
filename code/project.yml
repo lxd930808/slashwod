@@ -122,6 +122,7 @@ targets:
         TARGETED_DEVICE_FAMILY: "1"
         GENERATE_INFOPLIST_FILE: YES
         APPLICATION_EXTENSION_API_ONLY: YES
+        SKIP_INSTALL: YES
     dependencies:
       - package: SlashWODCore
         product: SlashWODCore
@@ -152,6 +153,7 @@ targets:
         TARGETED_DEVICE_FAMILY: "1"
         GENERATE_INFOPLIST_FILE: YES
         APPLICATION_EXTENSION_API_ONLY: YES
+        SKIP_INSTALL: YES
     dependencies:
       - package: SlashWODCore
         product: SlashWODUI

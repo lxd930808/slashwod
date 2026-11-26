@@ -9,6 +9,15 @@ public enum SharedCourseDestination: String, Codable, CaseIterable, Sendable {
         case .tomorrow: "排入明日待练"
         }
     }
+
+    public func targetDay(at date: Date = Date(), calendar: Calendar? = nil) throws -> CalendarDay {
+        var gregorian = Calendar(identifier: .gregorian)
+        gregorian.timeZone = calendar?.timeZone ?? .current
+        guard let scheduled = gregorian.date(byAdding: .day, value: self == .tomorrow ? 1 : 0, to: date) else {
+            throw CaptureError.invalidMode
+        }
+        return try CalendarDay(date: scheduled, calendar: gregorian)
+    }
 }
 
 public struct SharedCourseEntry: Codable, Sendable {

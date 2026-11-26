@@ -81,10 +81,15 @@ struct ShareImportView: View {
                 let loaded = try await load()
                 content = loaded
                 text = loaded.text
-                stages = CourseStageParser.stages(in: loaded.text)
+                stages = CourseStageParser.stages(in: loaded.text, targetDay: try? destination.targetDay())
             } catch { failure = "未能读取分享内容。请重新分享白板图片或纯文字。" }
         }
-        .onChange(of: text) { _, value in stages = CourseStageParser.stages(in: value) }
+        .onChange(of: text) { _, value in
+            stages = CourseStageParser.stages(in: value, targetDay: try? destination.targetDay())
+        }
+        .onChange(of: destination) { _, value in
+            stages = CourseStageParser.stages(in: text, targetDay: try? value.targetDay())
+        }
     }
 
     private func save() {

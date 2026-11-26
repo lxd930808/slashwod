@@ -486,7 +486,8 @@ public enum CaptureError: Error, Equatable {
     }
 
     public func parsePastedText(_ text: String, useAI: Bool, onComplete: (@MainActor () -> Void)? = nil) throws {
-        let stages = CourseStageParser.stages(in: text)
+        let targetDay = draft.map { $0.scheduledDay ?? $0.enteredOn }
+        let stages = CourseStageParser.stages(in: text, targetDay: targetDay)
         guard stages.contains(where: { !$0.isWarmup }) else { throw CaptureError.emptyContent }
         let sources = stages.flatMap { $0.text.split(separator: "\n").map { CourseStageParser.source(for: String($0)) } }
         try applyLocalReview(content: .fromStages(stages))
@@ -541,8 +542,9 @@ public enum CaptureError: Error, Equatable {
                 } catch { self.failure = ParsingProgress.resultSaveFailure }
             }
         }
-        let id = images.isEmpty ? gateway.parse(sources: sources, receive: receive)
-            : gateway.parseMultimodal(images: images, fallbackSources: sources, receive: receive)
+        let targetDay = draft.scheduledDay ?? draft.enteredOn
+        let id = images.isEmpty ? gateway.parse(sources: sources, targetDay: targetDay, receive: receive)
+            : gateway.parseMultimodal(images: images, fallbackSources: sources, targetDay: targetDay, receive: receive)
         if attempt == token { requestID = id }
     }
 
@@ -620,7 +622,8 @@ public enum CaptureError: Error, Equatable {
                 selected.append((source.text, []))
             }
         }
-        let sections = CourseStageParser.sections(in: selected.map(\.text))
+        let targetDay = draft.map { $0.scheduledDay ?? $0.enteredOn }
+        let sections = CourseStageParser.sections(in: selected.map(\.text), targetDay: targetDay)
         let stages = sections.map(\.stage)
         guard !stages.isEmpty else { throw CaptureError.emptyContent }
         let candidates = sections.flatMap { section in

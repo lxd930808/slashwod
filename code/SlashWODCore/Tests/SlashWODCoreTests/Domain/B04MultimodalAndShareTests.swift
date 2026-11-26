@@ -40,6 +40,7 @@ struct B04MultimodalAndShareTests {
         #expect(messages[0]["content"] is String)
         if imageConsent {
             #expect(body["model"] as? String == "qwen-vl-max")
+            #expect((body["response_format"] as? [String: String])?["type"] == "json_object")
             let parts = try #require(messages[1]["content"] as? [[String: Any]])
             #expect(parts.map { $0["type"] as? String } == ["text", "image_url"])
             let url = (parts[1]["image_url"] as? [String: String])?["url"]
@@ -270,6 +271,121 @@ struct B04MultimodalAndShareTests {
         #expect(try rig.flow.consume(inbox, today: Fixture.day) == 0)
         #expect(rig.flow.pendingPlan?.id == entry.id)
         #expect(rig.flow.queuedPlans.map(\.id) == [draftPlan.id])
+    }
+
+    @Test func visualRequestEncodesTargetDateAndAcceptsCodeFencedJSON() async throws {
+        let image = try Self.image()
+        let fencedVisualJSON = """
+            ```json
+            {"version":1,"stages":[{"title":"WOD 1","part":"wod","text":"13分钟循环\\n3次 倒立撑\\n过头蹲（35/25公斤）","isWarmup":false}]}
+            ```
+            """
+        let http = WireTransport(output: fencedVisualJSON)
+        let backend = BailianBackend(prompts: .init(directory: TestRepository.codeURL("Prompts")),
+            configuration: try .init(apiKey: "fictional-test-only", model: "qwen3.8-max"), transport: http)
+        let consent = AIConsentGrant(service: .bailian(model: "qwen3.8-max"),
+            consent: .init(courseParsing: true, abilityRecommendations: false, bodyInformation: false,
+                providerModelTraining: false, whiteboardImageUpload: true))
+        let gateway = ConsentAIGateway(backend: backend, enabled: true, grant: consent)
+        let targetDay = try CalendarDay(year: 2026, month: 11, day: 27)
+        let output: Result<WorkoutParseReview, AIGatewayFailure> = await withCheckedContinuation { continuation in
+            gateway.parseMultimodal(images: [image], fallbackSources: [], targetDay: targetDay) { continuation.resume(returning: $0) }
+        }
+        let review = try output.get()
+        #expect(review.content.effectiveStages.count == 1)
+        #expect(review.content.effectiveStages.first?.timer == .amrap(minutes: 13))
+        let request = try #require(http.requests.first)
+        let requestBody = try #require(request.httpBody)
+        let body = try #require(JSONSerialization.jsonObject(with: requestBody) as? [String: Any])
+        #expect((body["response_format"] as? [String: String])?["type"] == "json_object")
+        let messages = try #require(body["messages"] as? [[String: Any]])
+        let parts = try #require(messages[1]["content"] as? [[String: Any]])
+        let promptText = try #require(parts.first?["text"] as? String)
+        #expect(promptText.contains("2026-11-27"))
+    }
+
+    @Test func multiDateBilingualWODListSelectsTargetDayAndPrefersChinese() throws {
+        let miniProgramList = """
+        15:09 5G 89
+        WOD列表
+        选择日期
+        CrossFit常规课
+        填写成绩
+        2026.11.27 06:30:00
+        WOD1
+        AMRAP 13
+        3 HSPU
+        3-3/6-6/9-9.....
+        overhead squat (35/25KG)
+        pull-up
+        13分钟循环
+        3次 倒立撑
+        3-3/6-6/9-9.....
+        过头蹲（35/25公斤）
+        引体向上
+        CrossFit常规课
+        填写成绩
+        2026.11.26 06:30:00
+        WOD1
+        EMOM 24
+        15/12 cal row
+        8 Alt DB snatch
+        13/11 cal ski
+        4*(4 push up +1 burpee bar touch)
+        EMOM 24
+        15/12卡 划船
+        8次 交替哑铃抓举
+        """
+        let day27 = try CalendarDay(year: 2026, month: 11, day: 27)
+        let stages27 = CourseStageParser.stages(in: miniProgramList, targetDay: day27)
+        #expect(stages27.count == 1)
+        #expect(stages27[0].partRole == .wod)
+        #expect(stages27[0].timer == .amrap(minutes: 13))
+        #expect(stages27[0].text.contains("13分钟循环"))
+        #expect(stages27[0].text.contains("3次 倒立撑"))
+        #expect(stages27[0].text.contains("过头蹲（35/25公斤）"))
+        #expect(!stages27[0].text.contains("overhead squat"))
+        #expect(!stages27[0].text.contains("EMOM 24"))
+        #expect(!stages27[0].text.contains("填写成绩"))
+
+        let day26 = try CalendarDay(year: 2026, month: 11, day: 26)
+        let rig = try Rig()
+        defer { rig.clean() }
+        try rig.flow.begin(on: day26)
+        try rig.flow.parsePastedText(miniProgramList, useAI: false)
+        let stages26 = rig.flow.editableStages
+        #expect(stages26.count == 1)
+        #expect(stages26[0].partRole == .wod)
+        #expect(stages26[0].timer == .emom(everySeconds: 60, rounds: 24))
+        #expect(stages26[0].text.contains("15/12卡 划船"))
+        #expect(stages26[0].text.contains("8次 交替哑铃抓举"))
+        #expect(stages26[0].text.contains("13/11 cal ski"))
+        #expect(stages26[0].text.contains("4*(4 push up +1 burpee bar touch)"))
+        #expect(!stages26[0].text.contains("15/12 cal row"))
+        #expect(!stages26[0].text.contains("8 Alt DB snatch"))
+        #expect(!stages26[0].text.contains("倒立撑"))
+
+        // 混合中英文但动作不同的真实课表绝不能误判为双语重复而丢失动作或计时器。
+        let mixedChipper = "10 Pull-up\n10 Push-up\n10 仰卧起坐\n10 深蹲"
+        let chipperStages = CourseStageParser.stages(in: mixedChipper)
+        #expect(chipperStages.count == 1)
+        #expect(chipperStages[0].text == mixedChipper)
+
+        let mixedAMRAP = "AMRAP 15\n15 cal row\n15 T2B\n15 墙球\n15 跳箱"
+        let amrapStages = CourseStageParser.stages(in: mixedAMRAP)
+        #expect(amrapStages.count == 1)
+        #expect(amrapStages[0].timer == .amrap(minutes: 15))
+        #expect(amrapStages[0].text == mixedAMRAP)
+
+        let mixedStrength = "5x5 Back Squat\n5x5 卧推"
+        let strengthStages = CourseStageParser.stages(in: mixedStrength)
+        #expect(strengthStages.count == 1)
+        #expect(strengthStages[0].text == mixedStrength)
+
+        let singleLineBilingual = "5x5 Back Squat 80kg\n5x5 后蹲 80公斤"
+        let collapsedSingle = CourseStageParser.stages(in: singleLineBilingual)
+        #expect(collapsedSingle.count == 1)
+        #expect(collapsedSingle[0].text == "5x5 后蹲 80公斤")
     }
 
     private static func grant(images: Bool, courseParsing: Bool = true) -> AIConsentGrant {
