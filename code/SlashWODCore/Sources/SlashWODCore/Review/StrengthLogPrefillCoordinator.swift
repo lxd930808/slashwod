@@ -30,8 +30,10 @@ import Observation
         started = true
         start(authorized: authorized)
     }
-    public func start(authorized: Bool) {
-        guard eligible, authorized, !parsing, let gateway else { return }
+    public func start(authorized: Bool, notes: String? = nil) {
+        let input = notes.map { StrengthLogParseInput(notes: $0, section: self.input.section) } ?? self.input
+        guard (eligible || notes != nil), !input.notes.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty,
+              authorized, !parsing, let gateway else { return }
         cancel(); failure = nil; completed = false; recognized = nil; parsing = true
         let token = UUID(); generation = token
         let id = gateway.parseStrengthLog(input) { [weak self] result in

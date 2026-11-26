@@ -1,13 +1,25 @@
 import Foundation
 import Combine
 
-/// 独立于训练保存、健康同步的编辑接口。两个写入动作均需原子提交，失败不修改快照。
+/// 独立于训练保存、健康同步的编辑接口。写入动作均需原子提交，失败不修改快照。
 @MainActor public protocol TrainingReviewRepository: TrainingRepository {
+    func detailedRecord(id: SessionID) -> TrainingRecord?
     @discardableResult func saveNotes(_ notes: TrainingNotes, for id: SessionID,
                                       expecting: TrainingNotes) throws -> TrainingRecord
     @discardableResult func saveStrengthLog(_ log: StrengthLog?, for id: SessionID,
                                            expecting: StrengthLog?) throws -> TrainingRecord
     func saveConfirmedAbilities(_ profile: AbilityProfile, expecting: AbilityProfile) throws
+    @discardableResult func saveCompletionReview(_ review: CompletionReview, for id: SessionID,
+        expecting: CompletionReview, startSnapshot: TrainingStartSnapshot,
+        abilities: AbilityProfile?, expectingAbilities: AbilityProfile) throws -> TrainingRecord
+    @discardableResult func bindFreeWorkout(_ id: SessionID, to plan: ConfirmedPlan, swapped: Bool,
+                                            photo: Data?) throws -> TrainingRecord
+}
+
+extension TrainingReviewRepository {
+    public func detailedRecord(id: SessionID) -> TrainingRecord? {
+        snapshot().contents.trainings.first { $0.id == id }
+    }
 }
 
 public enum NotesReviewError: Error { case notReviewing, noSelection, invalidSelection }
