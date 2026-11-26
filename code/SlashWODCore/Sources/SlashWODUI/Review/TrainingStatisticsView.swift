@@ -10,18 +10,31 @@ public struct TrainingStatisticsView: View {
     private let catalog: MovementCatalog?
     private let onDelete: ((TrainingRecord) async throws -> Void)?
     private let onNotes: (TrainingRecord) -> Void
+    private let onRepeat: ((TrainingRecord, SharedCourseDestination) throws -> Void)?
     private let currentRecord: ((SessionID) -> TrainingRecord?)?
     @State private var displayedMonth: Date
+    @State private var query = ""
+    @State private var wodType: WODType?
+    @State private var scaling: WorkoutScaling?
+    @State private var prOnly = false
+    @State private var movementID: MovementID?
+    @State private var selectingMovement = false
+    @State private var resultLimit = 20
+    @FocusState private var searchFocused: Bool
 
     public init(records: [TrainingRecord], calendar: Calendar, initialDate: Date,
-                catalog: MovementCatalog?, strengthRepository: (any TrainingReviewRepository)? = nil, currentRecord: ((SessionID) -> TrainingRecord?)? = nil, onDelete: ((TrainingRecord) async throws -> Void)? = nil, onNotes: @escaping (TrainingRecord) -> Void) {
+                catalog: MovementCatalog?, strengthRepository: (any TrainingReviewRepository)? = nil, currentRecord: ((SessionID) -> TrainingRecord?)? = nil, onDelete: ((TrainingRecord) async throws -> Void)? = nil,
+                onRepeat: ((TrainingRecord, SharedCourseDestination) throws -> Void)? = nil, onNotes: @escaping (TrainingRecord) -> Void) {
         self.records = records; self.calendar = calendar; self.catalog = catalog; self.onNotes = onNotes; self.onDelete = onDelete; self.currentRecord = currentRecord
         self.strengthRepository = strengthRepository
+        self.onRepeat = onRepeat
         _displayedMonth = State(initialValue: initialDate)
     }
     public var body: some View {
         ReviewPage(topPadding: 4) {
             DesignPageTitle("统计")
+            historySearchControls
+            if searching { historyResults }
             monthNavigation
             switch statistics {
             case .success(let value):
@@ -55,15 +68,121 @@ public struct TrainingStatisticsView: View {
             }
         }
         .simultaneousGesture(DragGesture(minimumDistance: 40).onEnded { gesture in
-            if abs(gesture.translation.width) > abs(gesture.translation.height) * 1.5 {
+            if !searching, abs(gesture.translation.width) > abs(gesture.translation.height) * 1.5 {
                 moveMonth(gesture.translation.width < 0 ? 1 : -1)
             }
         })
         .navigationTitle("统计")
+        #if os(iOS) || os(macOS)
+        .sheet(isPresented: $selectingMovement) {
+            if let catalog {
+                NavigationStack {
+                    MovementSelectionView(catalog: catalog, forAbility: false) { movement in
+                        movementID = movement.id
+                        resultLimit = 20
+                    }
+                }
+            }
+        }
+        #endif
         #if os(iOS)
         .toolbar(.hidden, for: .navigationBar)
+        .scrollDismissesKeyboard(.interactively)
         #endif
     }
+
+    private var hasFilters: Bool { wodType != nil || scaling != nil || prOnly || movementID != nil }
+    private var searching: Bool {
+        searchFocused || hasFilters || !query.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+    }
+
+    var historySearchControls: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            HStack(spacing: 8) {
+                Image(systemName: "magnifyingglass").accessibilityHidden(true)
+                TextField("搜索动作、WOD 名称或备注", text: $query)
+                    .textFieldStyle(.plain)
+                    .focused($searchFocused)
+                    .onSubmit { searchFocused = false }
+                if !query.isEmpty {
+                    Button("清空搜索", systemImage: "xmark.circle.fill") { query = "" }
+                        .labelStyle(.iconOnly)
+                }
+            }
+            .padding(.horizontal, 12).frame(minHeight: 48)
+            .background(SlashWODColor.card.color(for: scheme), in: RoundedRectangle(cornerRadius: 14))
+            ScrollView(.horizontal) {
+                HStack(spacing: 8) {
+                    filterChip("全部", selected: !hasFilters) {
+                        wodType = nil
+                        scaling = nil
+                        prOnly = false
+                        movementID = nil
+                    }
+                    filterChip("新 PR", selected: prOnly) { prOnly.toggle() }
+                    ForEach(WorkoutScaling.allCases, id: \.self) { option in
+                        filterChip(option.label, selected: scaling == option) { scaling = scaling == option ? nil : option }
+                    }
+                    ForEach([WODType.amrap, .forTime, .emom], id: \.self) { option in
+                        filterChip(option.rawValue, selected: wodType == option) { wodType = wodType == option ? nil : option }
+                    }
+                    #if os(iOS) || os(macOS)
+                    if let catalog {
+                        let name = movementID.flatMap { catalog.movement(id: $0)?.chineseName }
+                        filterChip(name ?? "动作", selected: movementID != nil) {
+                            searchFocused = false
+                            selectingMovement = true
+                        }
+                        if movementID != nil {
+                            Button("清除动作筛选", systemImage: "xmark.circle") {
+                                movementID = nil
+                                resultLimit = 20
+                            }.labelStyle(.iconOnly)
+                        }
+                    }
+                    #endif
+                }
+            }.scrollIndicators(.hidden)
+        }.onChange(of: query) { _, _ in resultLimit = 20 }
+    }
+
+    private func filterChip(_ title: String, selected: Bool, action: @escaping () -> Void) -> some View {
+        Button {
+            action()
+            resultLimit = 20
+        } label: {
+            Text(title).font(.subheadline.bold()).fixedSize()
+                .padding(.horizontal, 11).frame(minHeight: 44)
+                .foregroundStyle((selected ? SlashWODColor.background : .textPrimary).color(for: scheme))
+                .background((selected ? SlashWODColor.textPrimary : .card).color(for: scheme), in: Capsule())
+        }
+        .buttonStyle(.plain)
+        .accessibilityAddTraits(selected ? .isSelected : [])
+    }
+
+    private var historyResults: some View {
+        let matches = TrainingHistorySearch.filter(records: records, query: query, wodType: wodType, scaling: scaling,
+            prOnly: prOnly, movementID: movementID, catalog: catalog)
+        return VStack(alignment: .leading, spacing: 10) {
+            ForEach(WODProgressionSeries.aggregate(records: records, matching: Set(matches.map(\.id)))) { series in
+                WODProgressionCard(series: series)
+            }
+            DesignSectionTitle("匹配到的训练记录 · \(matches.count)")
+            if matches.isEmpty {
+                Text("暂无匹配的训练").font(.subheadline).foregroundStyle(.secondary)
+            }
+            ForEach(matches.prefix(resultLimit), id: \.id) { record in
+                NavigationLink { detail(record) } label: {
+                    TrainingSearchResultCard(record: record, calendar: calendar)
+                }.buttonStyle(.plain)
+            }
+            if matches.count > resultLimit {
+                Button("查看更多历史训练") { resultLimit += 20 }
+                    .buttonStyle(DesignButtonStyle(primary: false))
+            }
+        }
+    }
+
     private var statistics: Result<MonthlyStatistics, any Error> {
         Result {
             let parts = calendar.dateComponents([.year, .month], from: displayedMonth)
@@ -94,13 +213,13 @@ public struct TrainingStatisticsView: View {
     }
     private func detail(_ record: TrainingRecord) -> some View {
         TrainingDetailView(record: record, calendar: calendar, catalog: catalog, strengthRepository: strengthRepository,
-                           currentRecord: currentRecord, onDelete: onDelete, onNotes: onNotes)
+                           currentRecord: currentRecord, onDelete: onDelete, onRepeat: onRepeat, onNotes: onNotes)
     }
     @ViewBuilder private func dayDestination(_ day: CalendarDay, entries: [TrainingRecord]) -> some View {
         if entries.count == 1, let record = entries.first { detail(record) }
         else {
             TrainingDayListView(day: day, records: entries, calendar: calendar,
-                                catalog: catalog, strengthRepository: strengthRepository, currentRecord: currentRecord, onDelete: onDelete, onNotes: onNotes)
+                                catalog: catalog, strengthRepository: strengthRepository, currentRecord: currentRecord, onDelete: onDelete, onRepeat: onRepeat, onNotes: onNotes)
         }
     }
     @ViewBuilder private func calendarCard(_ value: MonthlyStatistics) -> some View {
@@ -264,11 +383,14 @@ public struct TrainingDayListView: View {
     private let catalog: MovementCatalog?
     private let onDelete: ((TrainingRecord) async throws -> Void)?
     private let onNotes: (TrainingRecord) -> Void
+    private let onRepeat: ((TrainingRecord, SharedCourseDestination) throws -> Void)?
     private let currentRecord: ((SessionID) -> TrainingRecord?)?
     public init(day: CalendarDay, records: [TrainingRecord], calendar: Calendar,
-                catalog: MovementCatalog?, strengthRepository: (any TrainingReviewRepository)? = nil, currentRecord: ((SessionID) -> TrainingRecord?)? = nil, onDelete: ((TrainingRecord) async throws -> Void)? = nil, onNotes: @escaping (TrainingRecord) -> Void) {
+                catalog: MovementCatalog?, strengthRepository: (any TrainingReviewRepository)? = nil, currentRecord: ((SessionID) -> TrainingRecord?)? = nil, onDelete: ((TrainingRecord) async throws -> Void)? = nil,
+                onRepeat: ((TrainingRecord, SharedCourseDestination) throws -> Void)? = nil, onNotes: @escaping (TrainingRecord) -> Void) {
         self.day = day; self.records = records; self.calendar = calendar; self.catalog = catalog; self.onNotes = onNotes; self.onDelete = onDelete; self.currentRecord = currentRecord
         self.strengthRepository = strengthRepository
+        self.onRepeat = onRepeat
     }
     private var dayTitle: String {
         guard let date = calendar.date(from: DateComponents(year: day.year, month: day.month, day: day.day)) else { return ReviewText.day(day) }
@@ -302,7 +424,7 @@ public struct TrainingDayListView: View {
                         onDelete: onDelete.map { action in { record in
                             try await action(record)
                             removed.insert(record.id)
-                        } }, onNotes: onNotes)
+                        } }, onRepeat: onRepeat, onNotes: onNotes)
                 } label: {
                     ReviewCard {
                         AdaptiveRow(spacing: 8) {
