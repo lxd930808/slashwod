@@ -109,7 +109,7 @@ import Testing
         }
         let subject = AdviceSubject(id: "bmu", part: .wod, movement: bmu.id, original: "9 单杠双力臂")
         let plan = try confirmedPlan(text: subject.original, subject: subject)
-        let grant = AIConsentGrant(service: .bailian, consent: consent)
+        let grant = AIConsentGrant(service: .deepseek, consent: consent)
         let fake = FakeAIGateway(enabled: true, grant: grant)
         let advice = AdviceCoordinator(gateway: fake.gateway, grant: grant, recommendationRevocation: .discardInFlight,
                                        abilities: unrelated, profile: personal)

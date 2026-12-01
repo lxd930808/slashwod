@@ -34,13 +34,13 @@ import SlashWODSyncTestSupport
             aiConsent: consent, displayPreferences: .init(weightUnit: .kg))
         store = FaultInjectingDocumentStore(disk: .init(bytes: try DocumentCodec.encode(PersistenceDocument(contents: local))))
         repo = try LocalTrainingRepository(store: store, initialData: PFixture.initial)
-        let grant = AIConsentGrant(service: .bailian, consent: consent)
+        let grant = AIConsentGrant(service: .deepseek, consent: consent)
         receipt = FaultInjectingDocumentStore(disk: .init(bytes: try JSONEncoder().encode(AIConsentReceipt(grant: grant, enabled: true))))
         fake = FakeAIGateway(enabled: true, grant: grant)
         advice = AdviceCoordinator(gateway: fake.gateway, grant: grant, recommendationRevocation: policy,
             abilities: abilities, profile: personal)
         let savedRepo = repo, liveAdvice = advice
-        settings = try SettingsCoordinator(repository: repo, receiptStore: receipt, service: .bailian,
+        settings = try SettingsCoordinator(repository: repo, receiptStore: receipt, service: .deepseek,
             advice: advice, recommendationRevocation: policy, didChangeAdvice: {
                 if let plan = liveAdvice.pendingPlan {
                     try? savedRepo.savePreparation(.init(draft: nil, pendingPlan: plan), retiredPlans: [])
@@ -75,7 +75,7 @@ import SlashWODSyncTestSupport
         #expect(rig.settings.recoveryGrant?.consent.recoveryWording == true)
         #expect(rig.repo.snapshot().contents.preparation.pendingPlan == original)
         #expect(rig.advice.pendingPlan == original && rig.fake.sentCount == 0)
-        let reopened = try SettingsCoordinator(repository: rig.repo, receiptStore: rig.receipt, service: .bailian,
+        let reopened = try SettingsCoordinator(repository: rig.repo, receiptStore: rig.receipt, service: .deepseek,
             advice: rig.advice, recommendationRevocation: .discardInFlight, didChangeAdvice: {}, didImport: {})
         #expect(reopened.consent.recoveryWording && reopened.recoveryGrant != nil)
         try reopened.setConsent(.recoveryWording, to: false)
@@ -139,7 +139,7 @@ import SlashWODSyncTestSupport
         }
         await eventually { r.fake.settledCount == expected }
         // 关闭供应商训练用途时，上面的不训练服务仍正常收到已授权请求。
-        let reopened = try SettingsCoordinator(repository: r.repo, receiptStore: r.receipt, service: .bailian, advice: r.advice,
+        let reopened = try SettingsCoordinator(repository: r.repo, receiptStore: r.receipt, service: .deepseek, advice: r.advice,
             recommendationRevocation: .discardInFlight, didChangeAdvice: {}, didImport: {})
         #expect(reopened.consent == current && !reopened.needsServiceConfirmation)
     }
@@ -238,6 +238,28 @@ import SlashWODSyncTestSupport
         #expect(changed.consent.bodyInformation && !changed.consent.courseParsing && !changed.consent.abilityRecommendations && !changed.consent.providerModelTraining)
     }
 
+    @Test(arguments: [false, true])
+    func legacyReceiptsDecodeAndRequireDeepSeekConsent(_ includesCompanion: Bool) throws {
+        let r = try SettingsRig()
+        let old = AIServiceIdentity(service: includesCompanion ? "legacy-hybrid-service" : "bailian-beijing-qwen3.8-max-api",
+            scopeVersion: 1)
+        let consent = r.repo.snapshot().contents.aiConsent
+        let receipt = AIConsentReceipt(grant: .init(service: old, consent: consent), enabled: true,
+            companionService: includesCompanion ? "bailian-beijing-qwen3.8-max-api" : nil)
+        let bytes = try JSONEncoder().encode(receipt)
+        #expect(try JSONDecoder().decode(AIConsentReceipt.self, from: bytes) == receipt)
+        try r.receipt.replace(with: bytes, expecting: r.receipt.read())
+        let reopened = try SettingsCoordinator(repository: r.repo, receiptStore: r.receipt, service: .deepseek,
+            advice: r.advice, recommendationRevocation: .discardInFlight, didChangeAdvice: {}, didImport: {})
+        #expect(reopened.needsServiceConfirmation && reopened.consent == SettingsCoordinator.noConsent)
+        try reopened.enableQuickAI(whiteboardImageUpload: false, providerModelTraining: true)
+        #expect(reopened.consent.providerModelTraining && reopened.consent.courseParsing)
+        #expect(!reopened.consent.whiteboardImageUpload && !reopened.consent.recoveryWording)
+        let saved = try r.receipt.read()
+        let current = try JSONDecoder().decode(AIConsentReceipt.self, from: #require(saved))
+        #expect(current.matches(.deepseek, consent: reopened.consent))
+    }
+
     @Test("保存失败不冒报成功，不放行新授权或改写资料")
     func failedSaveDoesNotApply() throws {
         let r = try SettingsRig(consent: SettingsCoordinator.noConsent)
@@ -271,7 +293,7 @@ import SlashWODSyncTestSupport
     func importedPlanReconnectsWithoutClearingAdvice() throws {
         let r = try SettingsRig(); try r.restoreAdvice()
         let saved = try #require(r.repo.snapshot().contents.preparation.pendingPlan)
-        let grant = AIConsentGrant(service: .bailian, consent: r.settings.consent)
+        let grant = AIConsentGrant(service: .deepseek, consent: r.settings.consent)
         let freshAdvice = AdviceCoordinator(gateway: r.fake.gateway, grant: grant, recommendationRevocation: .discardInFlight,
             abilities: r.input.abilities, profile: r.input.profile)
         let root = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
@@ -300,11 +322,11 @@ import SlashWODSyncTestSupport
         #expect(try disk.read() == nil)
         let bytes = try #require(r.receipt.disk.bytes)
         try disk.replace(with: bytes, expecting: nil)
-        let live = try SettingsCoordinator(repository: r.repo, receiptStore: disk, service: .bailian,
+        let live = try SettingsCoordinator(repository: r.repo, receiptStore: disk, service: .deepseek,
             advice: r.advice, recommendationRevocation: .discardInFlight, didChangeAdvice: {}, didImport: {})
         try live.setEnabled(false)
         let reopened = try SettingsCoordinator(repository: r.repo, receiptStore: AIConsentReceiptFileStore(url: url),
-            service: .bailian, advice: r.advice, recommendationRevocation: .finishInFlight, didChangeAdvice: {}, didImport: {})
+            service: .deepseek, advice: r.advice, recommendationRevocation: .finishInFlight, didChangeAdvice: {}, didImport: {})
         #expect(!reopened.isEnabled && reopened.consent == r.settings.consent)
         let backup = String(decoding: try reopened.exportBackup(), as: UTF8.self)
         #expect(!backup.contains("aiConsent") && !backup.contains("scopeVersion"))
@@ -331,7 +353,7 @@ struct T19ConsentPersistenceTests {
         let initial = purpose.setting(!choice, in: SettingsCoordinator.noConsent)
         let r = try SettingsRig(consent: initial)
         try r.settings.setConsent(purpose, to: choice)
-        let reopened = try SettingsCoordinator(repository: r.repo, receiptStore: r.receipt, service: .bailian,
+        let reopened = try SettingsCoordinator(repository: r.repo, receiptStore: r.receipt, service: .deepseek,
             advice: r.advice, recommendationRevocation: .discardInFlight, didChangeAdvice: {}, didImport: {})
         #expect(purpose.value(in: reopened.consent) == choice)
         #expect(!reopened.needsExplanation(purpose))
@@ -367,7 +389,7 @@ struct T19ConsentPersistenceTests {
             try r.settings.setConsent(purpose, to: false)
             #expect(!r.settings.needsExplanation(purpose))
             #expect(r.settings.consent == SettingsCoordinator.noConsent)
-            let reopened = try SettingsCoordinator(repository: r.repo, receiptStore: r.receipt, service: .bailian,
+            let reopened = try SettingsCoordinator(repository: r.repo, receiptStore: r.receipt, service: .deepseek,
                 advice: r.advice, recommendationRevocation: .discardInFlight, didChangeAdvice: {}, didImport: {})
             #expect(!reopened.needsExplanation(purpose))
             for other in AIConsentPurpose.allCases where other != purpose { #expect(reopened.needsExplanation(other)) }

@@ -161,7 +161,7 @@ struct AIAbilityParsingTests {
     }
 }
 
-@Suite("AI 能力解析取消与百炼传输") @MainActor
+@Suite("AI 能力解析取消与 DeepSeek 传输") @MainActor
 struct AIAbilityParsingGatewayTests {
     @Test(arguments: ["cancel", "disable", "revoke", "service"])
     func lateResultsDiscarded(_ action: String) async throws {
@@ -197,10 +197,11 @@ struct AIAbilityParsingGatewayTests {
         for _ in 0..<20 { await Task.yield() }
         #expect(fake.sentCount == 1)
     }
-    @Test func productionBailianBackendUsesNewPromptAndOnlySelectedText() async throws {
+    @Test func productionDeepSeekBackendUsesNewPromptAndOnlySelectedText() async throws {
         let http = AbilityHTTP()
-        let backend = BailianBackend(prompts: .init(directory: TestRepository.codeURL("Prompts")), configuration: try .init(apiKey: "fictional-only"), transport: http)
-        let gateway = ConsentAIGateway(backend: backend, enabled: true, grant: gatewayGrant(abilityConsent))
+        let backend = DeepSeekBackend(prompts: .init(directory: TestRepository.codeURL("Prompts")), configuration: try .init(apiKey: "fictional-only"), transport: http)
+        let consent = AIConsentPurpose.providerModelTraining.setting(true, in: abilityConsent)
+        let gateway = ConsentAIGateway(backend: backend, enabled: true, grant: gatewayGrant(consent))
         var candidates: [AbilityTextCandidate]?
         gateway.parseAbilities(sources: abilitySources) { result in
             if case .success(let value) = result { candidates = value.candidates } else { Issue.record("Expected validated ability result") }
@@ -208,10 +209,12 @@ struct AIAbilityParsingGatewayTests {
         await gatewayEventually { candidates != nil }
         #expect(candidates?.count == 1 && http.requests.count == 1)
         let request = try #require(http.requests.first)
-        #expect(request.url == BailianBackend.endpoint)
+        #expect(request.url == DeepSeekBackend.endpoint)
         let bytes = try #require(request.httpBody)
         let body = try #require(JSONSerialization.jsonObject(with: bytes) as? [String: Any])
-        #expect(body["model"] as? String == "qwen3.8-flash")
+        #expect(body["reasoning_effort"] as? String == "low")
+        #expect((body["thinking"] as? [String: String]) == ["type": "enabled"])
+        #expect(body["model"] as? String == "deepseek-flash")
         let messages = try #require(body["messages"] as? [[String: String]])
         #expect(messages[0]["content"]?.contains("parse-ability.zh v1.0.4") == true)
         let raw = Data(try #require(messages[1]["content"]).utf8)

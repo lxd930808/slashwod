@@ -19,13 +19,13 @@ struct B04MultimodalAndShareTests {
         """
 
     @Test(arguments: [false, true])
-    func bailianOnlyEncodesJPEGPayloadWithIndependentConsent(_ imageConsent: Bool) async throws {
+    func deepseekOnlyEncodesJPEGPayloadWithIndependentConsent(_ imageConsent: Bool) async throws {
         let image = try Self.image()
         let consent = Self.grant(images: imageConsent)
         let http = WireTransport(output: imageConsent ? Self.visualJSON
             : #"{"version":1,"groups":[{"part":"wod","sourceIDs":["fallback"],"decision":"keep"}]}"#)
-        let backend = BailianBackend(prompts: .init(directory: TestRepository.codeURL("Prompts")),
-            configuration: try .init(apiKey: "fictional-test-only", visionModel: "qwen-vl-max"), transport: http)
+        let backend = DeepSeekBackend(prompts: .init(directory: TestRepository.codeURL("Prompts")),
+            configuration: try .init(apiKey: "fictional-test-only", visionModel: "deepseek-vision-test"), transport: http)
         let gateway = ConsentAIGateway(backend: backend, enabled: true, grant: consent)
         let fallback = WorkoutSource(id: "fallback", occurrence: "fallback", text: "12min AMRAP 划船", unitStatus: .notApplicable)
         let output: Result<WorkoutParseReview, AIGatewayFailure> = await withCheckedContinuation { continuation in
@@ -35,11 +35,13 @@ struct B04MultimodalAndShareTests {
         let request = try #require(http.requests.first)
         let bytes = try #require(request.httpBody)
         let body = try #require(JSONSerialization.jsonObject(with: bytes) as? [String: Any])
+        #expect(body["reasoning_effort"] as? String == "high")
+        #expect((body["thinking"] as? [String: String]) == ["type": "enabled"])
         let messages = try #require(body["messages"] as? [[String: Any]])
         #expect(messages.map { $0["role"] as? String } == ["system", "user"])
         #expect(messages[0]["content"] is String)
         if imageConsent {
-            #expect(body["model"] as? String == "qwen-vl-max")
+            #expect(body["model"] as? String == "deepseek-vision-test")
             #expect((body["response_format"] as? [String: String])?["type"] == "json_object")
             let parts = try #require(messages[1]["content"] as? [[String: Any]])
             #expect(parts.map { $0["type"] as? String } == ["text", "image_url"])
@@ -58,7 +60,7 @@ struct B04MultimodalAndShareTests {
     @Test(arguments: [false, true])
     func disabledOrNoCourseConsentRejectsBeforeTransport(_ enabled: Bool) async throws {
         let http = WireTransport(output: Self.visualJSON)
-        let backend = BailianBackend(prompts: .init(directory: TestRepository.codeURL("Prompts")),
+        let backend = DeepSeekBackend(prompts: .init(directory: TestRepository.codeURL("Prompts")),
             configuration: try .init(apiKey: "fictional-test-only"), transport: http)
         let gateway = ConsentAIGateway(backend: backend, enabled: enabled,
             grant: Self.grant(images: true, courseParsing: !enabled))
@@ -85,10 +87,11 @@ struct B04MultimodalAndShareTests {
         controller.startParsing()
         await eventually { rig.ai.sentCount == 1 }
         #expect(await ocr.calls == 0)
-        if fallback == .offline { rig.ai.complete(0, with: .failure(.offline)) }
+        if fallback == .offline { rig.ai.complete(0, with: .failure(.offline.withCode(.netOffline))) }
         await eventually { !controller.isParsing }
         #expect(rig.flow.screen == .review && rig.flow.canConfirm)
         #expect(rig.flow.review?.parseFallback == fallback)
+        #expect(rig.flow.review?.parseDiagnosticCode == (fallback == .offline ? .netOffline : .netTimeout))
         #expect(rig.flow.review?.reviewedUsingLocalOCR == true)
         #expect(rig.flow.draft?.content.effectiveStages.map(\.title) == ["热身参考", "Part A", "Part B", "Part C"])
         #expect(try rig.flow.image(id) == original)
@@ -281,11 +284,11 @@ struct B04MultimodalAndShareTests {
             ```
             """
         let http = WireTransport(output: fencedVisualJSON)
-        let backend = BailianBackend(prompts: .init(directory: TestRepository.codeURL("Prompts")),
-            configuration: try .init(apiKey: "fictional-test-only", model: "qwen3.8-max"), transport: http)
-        let consent = AIConsentGrant(service: .bailian(model: "qwen3.8-max"),
+        let backend = DeepSeekBackend(prompts: .init(directory: TestRepository.codeURL("Prompts")),
+            configuration: try .init(apiKey: "fictional-test-only"), transport: http)
+        let consent = AIConsentGrant(service: .deepseek,
             consent: .init(courseParsing: true, abilityRecommendations: false, bodyInformation: false,
-                providerModelTraining: false, whiteboardImageUpload: true))
+                providerModelTraining: true, whiteboardImageUpload: true))
         let gateway = ConsentAIGateway(backend: backend, enabled: true, grant: consent)
         let targetDay = try CalendarDay(year: 2026, month: 11, day: 27)
         let output: Result<WorkoutParseReview, AIGatewayFailure> = await withCheckedContinuation { continuation in
@@ -389,8 +392,8 @@ struct B04MultimodalAndShareTests {
     }
 
     private static func grant(images: Bool, courseParsing: Bool = true) -> AIConsentGrant {
-        .init(service: .bailian, consent: .init(courseParsing: courseParsing, abilityRecommendations: false,
-            bodyInformation: false, providerModelTraining: false, whiteboardImageUpload: images))
+        .init(service: .deepseek, consent: .init(courseParsing: courseParsing, abilityRecommendations: false,
+            bodyInformation: false, providerModelTraining: true, whiteboardImageUpload: images))
     }
 
     private static func image() throws -> Data {
@@ -419,7 +422,7 @@ struct B04MultimodalAndShareTests {
         func sendOnce(_ request: URLRequest) async throws -> (Data, HTTPURLResponse) {
             requests.append(request)
             let data = try aiJSON(["choices": [["finish_reason": "stop", "message": ["content": output]]]])
-            let response = try #require(HTTPURLResponse(url: BailianBackend.endpoint, statusCode: 200,
+            let response = try #require(HTTPURLResponse(url: DeepSeekBackend.endpoint, statusCode: 200,
                 httpVersion: nil, headerFields: nil))
             return (data, response)
         }

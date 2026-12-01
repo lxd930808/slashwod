@@ -8,12 +8,12 @@ import Testing
     let fake: FakeAIGateway
     let coordinator: AdviceCoordinator
     let input: AIAdviceInput
-    init(enabled: Bool = true, consent: AIConsent = aiConsent) throws {
+    init(enabled: Bool = true, consent: AIConsent = aiConsent, diagnostics: AIDiagnosticsLogger = .shared) throws {
         fixture = try AIFixture.load("normal").0
         input = try gatewayInput(fixture)
         fake = FakeAIGateway(enabled: enabled, grant: gatewayGrant(consent))
         coordinator = AdviceCoordinator(gateway: fake.gateway, grant: gatewayGrant(consent),
-            recommendationRevocation: .discardInFlight, abilities: input.abilities, profile: input.profile)
+            recommendationRevocation: .discardInFlight, abilities: input.abilities, profile: input.profile, diagnostics: diagnostics)
     }
     func plan(id: PlanID = Fixture.planID, version: PlanVersionID? = nil,
               content: TrainingContent? = nil, synced: Bool = true) throws -> ConfirmedPlan {
@@ -137,7 +137,7 @@ struct AdviceCoordinatorTests {
         await gatewayEventually { r.coordinator.failure == .offline }
         #expect(r.coordinator.pendingPlan?.recommendations.items == old.items)
         #expect(r.coordinator.pendingPlan?.recommendations.freshness == .outdated)
-        #expect(r.coordinator.pendingPlan?.recommendations.generation == .failed(.explained(AIGatewayFailure.offline.message)))
+        #expect(r.coordinator.pendingPlan?.recommendations.generation == .failed(.explained(AIGatewayFailure.offline.withCode(.netOffline).message)))
         #expect(r.coordinator.offersManualRetry)
         var driver = try r.start()
         #expect(try r.finish(&driver).startSnapshot.recommendations.freshness == .outdated)
@@ -223,7 +223,7 @@ struct AdviceCoordinatorTests {
         #expect(r.coordinator.pendingPlan?.recommendations.items.isEmpty == true)
         var driver = try r.start()
         #expect(driver.state.phase == .active)
-        #expect(try r.finish(&driver).startSnapshot.recommendations.generation == .failed(.explained("生成失败")))
+        #expect(try r.finish(&driver).startSnapshot.recommendations.generation == .failed(.explained(AIGatewayFailure.generationFailed(.unknown).message)))
     }
 
     @Test("建议因网络问题生成失败，网络恢复后仍显示失败状态和重试入口；用户点击后重新生成，也可直接开始训练")
@@ -511,15 +511,35 @@ struct AdviceTimingBoundaryTests {
 
 
 extension AdviceCoordinatorTests {
+    @Test func asynchronousAdviceForDifferentContentIsRejectedAndLogged() async throws {
+        let diagnostics = AIDiagnosticsLogger()
+        let r = try AdviceRig(diagnostics: diagnostics)
+        try r.confirm()
+        _ = try await r.request(0)
+        let changed = TrainingContent(strengthAndSkill: .init(text: "另一份待练课表", unitStatus: .notApplicable),
+            wod: Fixture.emptySection, conditioning: Fixture.emptySection)
+        r.coordinator.applySavedSessionCue(try r.plan(content: changed))
+        r.fake.complete(0, with: .success(try r.output(0)))
+        await gatewayEventually { r.coordinator.failure != nil }
+        #expect(r.coordinator.failure?.diagnosticCode == .advSync)
+        #expect(r.coordinator.pendingPlan?.content == changed)
+        #expect(r.coordinator.pendingPlan?.recommendations.hasAdvice == false)
+        #expect(diagnostics.recentEvents().map(\.code) == [.advSync])
+    }
+
     @Test func restoredInvalidResponseCanBeRetriedWithoutAutomaticUpload() async throws {
         let r = try AdviceRig(); try r.confirm(); _ = try await r.request(0)
         r.fake.complete(0, with: .success(Data("{}".utf8)))
         await gatewayEventually { r.coordinator.failure == .invalidResponse }
         let saved = try #require(r.coordinator.pendingPlan)
-        r.coordinator.restore(saved, subjects: r.input.subjects)
-        #expect(r.coordinator.offersManualRetry)
+        let persisted = try JSONDecoder().decode(ConfirmedPlan.self, from: JSONEncoder().encode(saved))
+        let restored = AdviceCoordinator(gateway: r.fake.gateway, grant: gatewayGrant(),
+            recommendationRevocation: .discardInFlight, abilities: r.input.abilities, profile: r.input.profile)
+        restored.restore(persisted, subjects: r.input.subjects)
+        #expect(restored.failure?.diagnosticCode == .jsonKeys)
+        #expect(restored.offersManualRetry)
         #expect(r.fake.sentCount == 1)
-        r.coordinator.retry()
+        restored.retry()
         _ = try await r.request(1)
     }
 }

@@ -65,7 +65,7 @@ struct AIAdvicePartsTests {
         #expect(paragraph.partTexts == nil && paragraph.introduction == "旧版整体建议")
     }
 
-    @Test(arguments: ["unknown", "absent", "empty", "oversized", "noParts", "null", "extra", "version"])
+    @Test(arguments: ["unknown", "absent", "empty", "oversized", "noParts", "null", "extra", "missing", "version"])
     func rejectsInvalidParts(_ scenario: String) throws {
         let (fixture, _, _) = try normalAdvice()
         var output: [String: Any] = ["version": 3, "parts": ["strengthAndSkill": "关注技术质量"]]
@@ -77,9 +77,19 @@ struct AIAdvicePartsTests {
         case "noParts": output["parts"] = [String: String]()
         case "null": output["parts"] = ["strengthAndSkill": NSNull()]
         case "extra": output["text"] = "不允许混合协议"
+        case "missing": output.removeValue(forKey: "parts")
         default: output["version"] = 4
         }
-        #expect(throws: (any Error).self) { try AdviceValidator.validate(aiJSON(output), request: fixture.adviceRequest()) }
+        let expected: AIDiagnosticCode = switch scenario {
+        case "unknown", "absent": .advPart
+        case "empty", "oversized", "noParts": .advEmpty
+        case "null": .jsonDecode
+        default: .jsonKeys
+        }
+        let error = #expect(throws: AIOutputError.self) {
+            try AdviceValidator.validate(aiJSON(output), request: fixture.adviceRequest())
+        }
+        #expect(error?.code == expected)
     }
 
     @Test func invalidWeightDropsOnlyItsPart() throws {
@@ -102,7 +112,7 @@ struct AIAdvicePartsTests {
         let request = try AdviceRequest(version: Fixture.version, content: content, subjects: [], currentAbilities: [],
             profile: Fixture.profile, aiEnabled: true, consent: aiConsent)
         let output: [String: Any] = ["version": 3, "parts": ["strengthAndSkill": "使用60 kg", "wod": "使用四十公斤"]]
-        #expect(throws: AIOutputError.invalid("empty advice parts")) { try AdviceValidator.validate(aiJSON(output), request: request) }
+        #expect(throws: AIOutputError.invalid("empty advice parts", code: .advEmpty)) { try AdviceValidator.validate(aiJSON(output), request: request) }
     }
 
     @Test func frozenDefaultsAllowNumericWeightAdviceAndReachPrompt() throws {

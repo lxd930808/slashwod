@@ -100,7 +100,7 @@ struct B11LapSplitsSearchAndStickerTests {
         let repo = try LocalTrainingRepository(store: store, initialData: initial)
         try repo.stage(unsaved)
         let record = try repo.retry(id: unsaved.id)
-        let grant = AIConsentGrant(service: .bailian, consent: consent)
+        let grant = AIConsentGrant(service: .deepseek, consent: consent)
         let gateway = FakeAIGateway(enabled: false, grant: grant)
         let advice = AdviceCoordinator(gateway: gateway.gateway, grant: grant, recommendationRevocation: .discardInFlight,
             abilities: abilities, profile: profile)

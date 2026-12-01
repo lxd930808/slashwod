@@ -88,7 +88,7 @@ import SlashWODSyncTestSupport
             return inbox
         })
         journalStore = try WorkoutJournalStore(store: watchDisk)
-        let grant = AIConsentGrant(service: .bailian, consent: AIConsent(courseParsing: true,
+        let grant = AIConsentGrant(service: .deepseek, consent: AIConsent(courseParsing: true,
             abilityRecommendations: true, bodyInformation: false, providerModelTraining: false))
         let record = try AbilityRecord(id: AbilityRecordID(UUID()), movement: movement.definition,
             performance: .strength(.repetitions(weight: Weight(value: 80, unit: .kg), count: RepetitionCount(5))),
@@ -364,7 +364,7 @@ import SlashWODSyncTestSupport
         let old = try #require(r.transfers[r.transport.submitted.last!.message.id])
         let session = r.flow.sync!.sessionID, plan = r.plan
         if watchAlreadyStarted { try await r.controller!.start(id: session, at: WFixture.at(0)) }
-        let grant = AIConsentGrant(service: .bailian, consent: AIConsent(courseParsing: true, abilityRecommendations: true,
+        let grant = AIConsentGrant(service: .deepseek, consent: AIConsent(courseParsing: true, abilityRecommendations: true,
             bodyInformation: false, providerModelTraining: false))
         let advice = AdviceCoordinator(gateway: r.gateway, grant: grant, recommendationRevocation: .discardInFlight,
             abilities: r.gateway.inputs[0].abilities, profile: WFixture.initial.personalProfile)

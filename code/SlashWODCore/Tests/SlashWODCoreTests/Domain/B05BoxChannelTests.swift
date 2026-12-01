@@ -183,7 +183,7 @@ struct B05BoxChannelTests {
         let second = try await gateway.publish(boxID: box.id, publication: publication(track: box.defaultTracks[1],
             text: "5 × 2 抓举"))
         let consent = AIConsent(courseParsing: false, abilityRecommendations: false, bodyInformation: false, providerModelTraining: false)
-        let grant = AIConsentGrant(service: .bailian, consent: consent)
+        let grant = AIConsentGrant(service: .deepseek, consent: consent)
         let data = LocalData(trainings: [], deletedTrainings: [], abilities: Fixture.abilities, personalProfile: Fixture.profile,
             preparation: .init(draft: nil, pendingPlan: nil), retiredPlans: [], aiConsent: consent, displayPreferences: .init(weightUnit: .kg))
         let repository = try LocalTrainingRepository(store: FaultInjectingDocumentStore(disk: .init()), initialData: data)

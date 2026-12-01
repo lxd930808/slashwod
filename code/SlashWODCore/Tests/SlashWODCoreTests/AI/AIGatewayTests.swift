@@ -16,7 +16,7 @@ func gatewayInput(_ fixture: AIFixture, extra: [AbilityRecord] = []) throws -> A
     return AIAdviceInput(version: fixture.version, content: fixture.expectedContent, subjects: advice.subjects,
         abilities: profile, profile: advice.profile)
 }
-func gatewayGrant(_ consent: AIConsent = aiConsent) -> AIConsentGrant { .init(service: .bailian, consent: consent) }
+func gatewayGrant(_ consent: AIConsent = aiConsent) -> AIConsentGrant { .init(service: .deepseek, consent: consent) }
 
 @Suite("T09 网关授权与失效隔离") @MainActor
 struct AIGatewayTests {
@@ -216,7 +216,7 @@ struct AIGatewayTests {
     @Test func trainingServicePolicyNeverBorrowsOtherGrants() async throws {
         let (f, _) = try AIFixture.load("normal")
         for policy in [AIProviderTrainingUse.requiresSeparateConsent, .unknown] {
-            let backend = FakeAIBackend(service: .bailian); backend.trainingUse = policy
+            let backend = FakeAIBackend(service: .deepseek); backend.trainingUse = policy
             let gateway: any AIGateway = ConsentAIGateway(backend: backend, enabled: true, grant: gatewayGrant())
             var error: AIGatewayFailure?
             gateway.parse(sources: f.sources) { error = $0.failure }

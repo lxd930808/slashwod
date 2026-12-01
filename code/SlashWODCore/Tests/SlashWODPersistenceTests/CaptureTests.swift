@@ -18,7 +18,7 @@ import Testing
         repository = try PFixture.repository(store)
         if let old { try repository.savePreparation(TrainingPreparation(draft: nil, pendingPlan: old), retiredPlans: []) }
         files = try LocalDraftFiles(root: root)
-        let grant = AIConsentGrant(service: .bailian, consent: AIConsent(courseParsing: true, abilityRecommendations: true,
+        let grant = AIConsentGrant(service: .deepseek, consent: AIConsent(courseParsing: true, abilityRecommendations: true,
             bodyInformation: false, providerModelTraining: false))
         ai = FakeAIGateway(enabled: true, grant: grant)
         advice = AdviceCoordinator(gateway: ai.gateway, grant: grant, recommendationRevocation: .discardInFlight,
@@ -545,7 +545,7 @@ extension CaptureTests {
         #expect(confirmed.subjects.count == 1)
         let restored = try JSONDecoder().decode(ConfirmedPlan.self, from: JSONEncoder().encode(confirmed))
         #expect(restored.subjects == confirmed.subjects)
-        let grant = AIConsentGrant(service: .bailian, consent: AIConsent(courseParsing: true, abilityRecommendations: true, bodyInformation: false, providerModelTraining: false))
+        let grant = AIConsentGrant(service: .deepseek, consent: AIConsent(courseParsing: true, abilityRecommendations: true, bodyInformation: false, providerModelTraining: false))
         let freshAdvice = AdviceCoordinator(gateway: r.ai.gateway, grant: grant, recommendationRevocation: .discardInFlight,
             abilities: PFixture.initial.abilities, profile: PFixture.initial.personalProfile)
         let freshFlow = CaptureCoordinator(repository: r.repository, files: r.files, gateway: r.ai.gateway,
@@ -796,7 +796,7 @@ private actor GatedCaptureOCR: CaptureImageOCR {
         let transport = BackgroundCaptureTransport()
         func reopen() throws -> CaptureCoordinator {
             let repo = try PFixture.repository(FaultInjectingDocumentStore(disk: r.store.disk))
-            let grant = AIConsentGrant(service: .bailian, consent: AIConsent(courseParsing: false, abilityRecommendations: false,
+            let grant = AIConsentGrant(service: .deepseek, consent: AIConsent(courseParsing: false, abilityRecommendations: false,
                 bodyInformation: false, providerModelTraining: false))
             let advice = AdviceCoordinator(gateway: r.ai.gateway, grant: grant, recommendationRevocation: .discardInFlight,
                 abilities: PFixture.initial.abilities, profile: PFixture.initial.personalProfile)

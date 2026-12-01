@@ -174,7 +174,7 @@ private func strengthRecord(notes: String? = strengthNotes) throws -> TrainingRe
         }
         Issue.record("Strength gateway did not reach expected boundary")
     }
-    func fake(enabled: Bool = true, consent: AIConsent = strengthConsent, service: AIServiceIdentity = .bailian) -> FakeAIGateway {
+    func fake(enabled: Bool = true, consent: AIConsent = strengthConsent, service: AIServiceIdentity = .deepseek) -> FakeAIGateway {
         .init(enabled: enabled, grant: .init(service: service, consent: consent))
     }
     func coordinator(_ fake: FakeAIGateway, record: TrainingRecord? = nil) throws -> StrengthLogPrefillCoordinator {
@@ -254,7 +254,7 @@ private func strengthRecord(notes: String? = strengthNotes) throws -> TrainingRe
         }
         let fake = fake(), model = try coordinator(fake)
         model.appear(authorized: false); #expect(fake.sentCount == 0)
-        for fake in [self.fake(enabled: false), self.fake(consent: Fixture.consent), self.fake(service: .jev)] {
+        for fake in [self.fake(enabled: false), self.fake(consent: Fixture.consent), self.fake(service: AIServiceIdentity(service: "other-service", scopeVersion: 1))] {
             var finished = false
             fake.gateway.parseStrengthLog(strengthInput()) { _ in finished = true }
             await gatewayEventually { finished }
@@ -268,18 +268,19 @@ private func strengthRecord(notes: String? = strengthNotes) throws -> TrainingRe
         switch action {
         case "close": model.cancel()
         case "disable": fake.gateway.setEnabled(false); fake.gateway.setEnabled(true)
-        case "revoke": fake.gateway.updateConsent(.init(service: .bailian, consent: Fixture.consent), recommendationRevocation: .discardInFlight)
-        default: fake.gateway.updateConsent(.init(service: .jev, consent: strengthConsent), recommendationRevocation: .discardInFlight)
+        case "revoke": fake.gateway.updateConsent(.init(service: .deepseek, consent: Fixture.consent), recommendationRevocation: .discardInFlight)
+        default: fake.gateway.updateConsent(.init(service: AIServiceIdentity(service: "other-service", scopeVersion: 1), consent: strengthConsent), recommendationRevocation: .discardInFlight)
         }
         fake.complete(0, with: .success(try strengthOutput())); await gatewayEventually { fake.settledCount == 1 }
         #expect(model.rows == original && !model.completed)
         model.cancel()
     }
-    @Test func bailianUsesStrengthPromptAndOneRequest() async throws {
+    @Test func deepseekUsesStrengthPromptAndOneRequest() async throws {
         let http = StrengthHTTP(response: try strengthOutput())
-        let backend = BailianBackend(prompts: .init(directory: TestRepository.codeURL("Prompts")),
+        let backend = DeepSeekBackend(prompts: .init(directory: TestRepository.codeURL("Prompts")),
             configuration: try .init(apiKey: "fictional-only"), transport: http)
-        let gateway = ConsentAIGateway(backend: backend, enabled: true, grant: .init(service: .bailian, consent: strengthConsent))
+        let consent = AIConsentPurpose.providerModelTraining.setting(true, in: strengthConsent)
+        let gateway = ConsentAIGateway(backend: backend, enabled: true, grant: gatewayGrant(consent))
         var completed = false
         gateway.parseStrengthLog(strengthInput()) { result in
             if case .success(let rows) = result { #expect(rows.count == 3) }
@@ -290,6 +291,8 @@ private func strengthRecord(notes: String? = strengthNotes) throws -> TrainingRe
         #expect(http.requests.count == 1)
         let bodyData = try #require(http.requests.first?.httpBody)
         let body = try #require(JSONSerialization.jsonObject(with: bodyData) as? [String: Any])
+        #expect(body["reasoning_effort"] as? String == "low")
+        #expect((body["thinking"] as? [String: String]) == ["type": "enabled"])
         let messages = try #require(body["messages"] as? [[String: String]])
         #expect(messages[0]["content"]?.contains("力量实际完成草稿解析 v1.1.0") == true)
         let user = try #require(messages[1]["content"])
@@ -299,7 +302,7 @@ private func strengthRecord(notes: String? = strengthNotes) throws -> TrainingRe
     @Test func queuedRevocationDoesNotSend() async throws {
         let fake = fake()
         fake.gateway.parseStrengthLog(strengthInput()) { _ in Issue.record("revoked callback") }
-        fake.gateway.updateConsent(.init(service: .bailian, consent: Fixture.consent), recommendationRevocation: .discardInFlight)
+        fake.gateway.updateConsent(.init(service: .deepseek, consent: Fixture.consent), recommendationRevocation: .discardInFlight)
         await Task.yield()
         #expect(fake.sentCount == 0)
     }

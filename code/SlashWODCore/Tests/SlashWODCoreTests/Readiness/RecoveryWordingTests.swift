@@ -15,7 +15,7 @@ import Testing
 }
 
 @MainActor final class ReadinessTestWording: RecoveryWordingService {
-    let service = AIServiceIdentity.bailian
+    let service = AIServiceIdentity.deepseek
     var received: [RecoveryWordingRequest] = []
     var pending: [CheckedContinuation<String, any Error>] = []
     func rewrite(_ request: RecoveryWordingRequest) async throws -> String {
@@ -38,7 +38,7 @@ import Testing
 @Suite("066 独立同意与 AI 档位门禁") struct RecoveryWordingTests {
     func request(consent: Bool = true) throws -> RecoveryWordingRequest {
         try RecoveryWordingRequest(result: ReadinessFixture.calculate(ReadinessFixture.nights()),
-            enabled: true, grant: ReadinessFixture.grant(consent), service: .bailian)
+            enabled: true, grant: ReadinessFixture.grant(consent), service: .deepseek)
     }
 
     @Test("旧同意无新字段时默认关闭，新用途独立切换")
@@ -56,10 +56,10 @@ import Testing
         #expect(throws: AIGatewayFailure.consentRequired) { try request(consent: false) }
         let result = ReadinessFixture.calculate([])
         #expect(throws: AIGatewayFailure.disabled) {
-            try RecoveryWordingRequest(result: result, enabled: false, grant: ReadinessFixture.grant(true), service: .bailian)
+            try RecoveryWordingRequest(result: result, enabled: false, grant: ReadinessFixture.grant(true), service: .deepseek)
         }
         #expect(throws: AIGatewayFailure.serviceConsentRequired) {
-            try RecoveryWordingRequest(result: result, enabled: true, grant: ReadinessFixture.grant(true), service: .jev)
+            try RecoveryWordingRequest(result: result, enabled: true, grant: ReadinessFixture.grant(true), service: AIServiceIdentity(service: "other-service", scopeVersion: 1))
         }
     }
     @Test("请求严格白名单，无原始日期、序列、课表、能力与身份")
@@ -83,7 +83,7 @@ import Testing
         case .reduced: ReadinessFixture.calculate(ReadinessFixture.nights(hrv: 35))
         }
         #expect(result.level == level)
-        let request = try RecoveryWordingRequest(result: result, enabled: true, grant: ReadinessFixture.grant(true), service: .bailian)
+        let request = try RecoveryWordingRequest(result: result, enabled: true, grant: ReadinessFixture.grant(true), service: .deepseek)
         func output(_ other: ReadinessLevel, text: String, extra: Bool = false) throws -> Data {
             var object: [String: Any] = ["level": other.rawValue, "wording": text]
             if extra { object["score"] = 80 }

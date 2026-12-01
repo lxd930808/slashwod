@@ -50,7 +50,7 @@ struct LiveParseDiagnosisTests {
         }
         let request = try WorkoutParseRequest(sources: sources, aiEnabled: true, consent: aiConsent)
         let output = try aiJSON(["version": 1, "groups": [["part": "strengthAndSkill", "sourceIDs": ["s0"], "decision": "keep"]]])
-        #expect(throws: AIOutputError.invalid("split occurrence")) {
+        #expect(throws: AIOutputError.invalid("split occurrence", code: .parseSchema)) {
             try WorkoutParseValidator.validate(output, request: request)
         }
     }

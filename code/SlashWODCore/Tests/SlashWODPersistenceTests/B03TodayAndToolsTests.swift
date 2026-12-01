@@ -155,7 +155,7 @@ import SlashWODSyncTestSupport
             repo = try PFixture.repository(store)
             try repo.savePreparation(.init(draft: nil, pendingPlan: PFixture.plan), retiredPlans: [])
             files = try LocalDraftFiles(root: FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString))
-            let grant = AIConsentGrant(service: .bailian, consent: SettingsCoordinator.noConsent)
+            let grant = AIConsentGrant(service: .deepseek, consent: SettingsCoordinator.noConsent)
             ai = FakeAIGateway(enabled: false, grant: grant)
             advice = AdviceCoordinator(gateway: ai.gateway, grant: grant, recommendationRevocation: .discardInFlight,
                 abilities: PFixture.initial.abilities, profile: PFixture.initial.personalProfile)
@@ -166,7 +166,7 @@ import SlashWODSyncTestSupport
         }
 
         func settings() throws -> SettingsCoordinator {
-            try SettingsCoordinator(repository: repo, receiptStore: receipt, service: .bailian, advice: advice,
+            try SettingsCoordinator(repository: repo, receiptStore: receipt, service: .deepseek, advice: advice,
                 recommendationRevocation: .discardInFlight, didChangeAdvice: {}, didImport: {})
         }
     }

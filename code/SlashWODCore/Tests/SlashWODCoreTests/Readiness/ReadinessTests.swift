@@ -28,7 +28,7 @@ enum ReadinessFixture {
         ReadinessCalculator.calculate(nights: nights, trainings: trainings, at: now, calendar: calendar)
     }
     static func grant(_ enabled: Bool) -> AIConsentGrant {
-        AIConsentGrant(service: .bailian, consent: AIConsent(courseParsing: false, abilityRecommendations: false,
+        AIConsentGrant(service: .deepseek, consent: AIConsent(courseParsing: false, abilityRecommendations: false,
             bodyInformation: false, providerModelTraining: false, recoveryWording: enabled))
     }
 }
@@ -87,7 +87,7 @@ enum ReadinessFixture {
             + [RecoveryNight(date: ReadinessFixture.day(0), hrv: 50, restingHeartRate: 55, sleepHours: 5.7)]
         let result = ReadinessFixture.calculate(nights)
         let request = try RecoveryWordingRequest(result: result, enabled: true,
-            grant: ReadinessFixture.grant(true), service: .bailian)
+            grant: ReadinessFixture.grant(true), service: .deepseek)
         let object = try #require(JSONSerialization.jsonObject(with: JSONEncoder().encode(request)) as? [String: Any])
         #expect(Set(object.keys) == Set(["level", "hrv", "restingHeartRate", "sleep", "allowedWording"]))
         for name in ["hrv", "restingHeartRate", "sleep"] {
