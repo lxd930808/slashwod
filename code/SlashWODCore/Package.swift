@@ -23,7 +23,6 @@ let package = Package(
             .copy("Resources/ai-parse-025"),
             .copy("Resources/ai-movements-027"),
             .copy("Resources/strength-log-057"),
-            .copy("Resources/jev-053"),
             .copy("Resources/model-energy-035"),
             .copy("Resources/ai-ability-034"),
             .copy("Resources/ability-partial-058"),

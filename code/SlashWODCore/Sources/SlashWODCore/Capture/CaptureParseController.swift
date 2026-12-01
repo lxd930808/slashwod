@@ -55,7 +55,7 @@ public protocol CaptureImageOCR: Sendable {
         let protection = backgroundExecution.beginTask(named: "SlashWOD.CaptureParse") { [weak self] in
             expired = true
             guard let self, self.attempt == token else { return }
-            // 系统窗口保护本机工作。百炼上传可由后台 URLSession 继续。
+            // 系统窗口保护本机工作。DeepSeek上传可由后台 URLSession 继续。
             self.endBackgroundTask()
         }
         if expired { protection.end() } else { backgroundTask = protection }
@@ -115,10 +115,10 @@ public protocol CaptureImageOCR: Sendable {
             })
             guard attempt == token, usingVision else { return }
             armDeadline(token: token) { [weak self] in
-                self?.fallBackFromVision(draft, token: token, error: .timeout)
+                self?.fallBackFromVision(draft, token: token, error: .timeout.withCode(.netTimeout))
             }
         } catch {
-            fallBackFromVision(draft, token: token, error: .generationFailed)
+            fallBackFromVision(draft, token: token, error: .generationFailed(.unknown))
         }
     }
 
@@ -130,12 +130,13 @@ public protocol CaptureImageOCR: Sendable {
         coordinator.showRecognitionProgress()
         progress = ParsingProgress(imageCount: draft.images.references.count)
         recognition = Task { [weak self] in
-            await self?.recognizeAndParse(draft, token: token, localOnly: true, fallbackToLocal: true, fallback: .init(error))
+            await self?.recognizeAndParse(draft, token: token, localOnly: true, fallbackToLocal: true,
+                fallback: .init(error), code: error.diagnosticCode)
         }
     }
 
     private func recognizeAndParse(_ draft: TrainingDraft, token: UUID, localOnly: Bool, fallbackToLocal: Bool,
-                                   fallback: CaptureParseFallback? = nil) async {
+                                   fallback: CaptureParseFallback? = nil, code: AIDiagnosticCode? = nil) async {
         guard attempt == token, coordinator.draft?.version == draft.version else { return }
         let canReuseLocalReview = coordinator.review?.reviewedUsingLocalOCR == true && coordinator.review?.recognizedSources != nil
         let sources: [WorkoutSource]
@@ -160,10 +161,10 @@ public protocol CaptureImageOCR: Sendable {
         recognition = nil
         if localOnly {
             do {
-                if fallback != nil, canReuseLocalReview {
-                    try coordinator.resume()
+                if let fallback, canReuseLocalReview {
+                    try coordinator.resumeRecognizedReview(fallback: fallback, code: code)
                 } else {
-                    try coordinator.reviewRecognizedText(sources, fallback: fallback)
+                    try coordinator.reviewRecognizedText(sources, fallback: fallback, code: code)
                 }
                 progress.complete()
                 showingProgress = false
@@ -181,7 +182,7 @@ public protocol CaptureImageOCR: Sendable {
             if fallbackToLocal, attempt == token {
                 armDeadline(token: token) { [weak self] in
                     guard let self else { return }
-                    do { try self.coordinator.reviewRecognizedText(sources, fallback: .timeout) }
+                    do { try self.coordinator.reviewRecognizedText(sources, fallback: .timeout, code: .netTimeout) }
                     catch { self.coordinator.reportRecognitionFailure() }
                     self.completeReview(token: token)
                 }

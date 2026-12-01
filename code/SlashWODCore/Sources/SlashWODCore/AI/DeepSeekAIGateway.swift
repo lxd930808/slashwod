@@ -1,54 +1,71 @@
 import Foundation
 
 /// 只在组合根创建；业务层保存 any AIGateway。代理可复用 ConsentAIGateway 和 T10 类型。
-@MainActor public enum BailianAIGateway {
+@MainActor public enum DeepSeekAIGateway {
     public static func make(enabled: Bool, grant: AIConsentGrant, prompts: PromptTemplate,
-                            configuration: BailianLocalConfiguration) -> any AIGateway {
-        ConsentAIGateway(backend: BailianBackend(prompts: prompts, configuration: configuration,
+                            configuration: DeepSeekLocalConfiguration) -> any AIGateway {
+        ConsentAIGateway(backend: DeepSeekBackend(prompts: prompts, configuration: configuration,
             transport: SingleAttemptAIHTTPTransport()), enabled: enabled, grant: grant)
     }
 
+    public static func makeUnconfigured(enabled: Bool, grant: AIConsentGrant) -> any AIGateway {
+        ConsentAIGateway(backend: UnconfiguredDeepSeekBackend(service: grant.service), enabled: enabled, grant: grant)
+    }
+
     public static func makeBackground(enabled: Bool, grant: AIConsentGrant, prompts: PromptTemplate,
-                                      configuration: BailianLocalConfiguration, stagingDirectory: URL,
-                                      identifier: String = "com.slashwod.ai.bailian") -> any AIGateway {
-        ConsentAIGateway(backend: BailianBackend(prompts: prompts, configuration: configuration,
+                                      configuration: DeepSeekLocalConfiguration, stagingDirectory: URL,
+                                      identifier: String = "com.slashwod.ai.deepseek") -> any AIGateway {
+        ConsentAIGateway(backend: DeepSeekBackend(prompts: prompts, configuration: configuration,
             transport: BackgroundAIHTTPTransport(identifier: identifier, stagingDirectory: stagingDirectory)),
             enabled: enabled, grant: grant)
     }
 }
 
+@MainActor private final class UnconfiguredDeepSeekBackend: AIBackend {
+    let service: AIServiceIdentity
+    let trainingUse = AIProviderTrainingUse.notUsed
+    init(service: AIServiceIdentity) { self.service = service }
+
+    func parse(_ request: WorkoutParseRequest) async throws -> Data { throw AIGatewayFailure.missingConfiguration }
+    func recommend(_ request: AdviceRequest) async throws -> Data { throw AIGatewayFailure.missingConfiguration }
+    func parseAbilities(_ request: AbilityParseRequest) async throws -> Data { throw AIGatewayFailure.missingConfiguration }
+    func parseStrengthLog(_ request: StrengthLogParseRequest) async throws -> Data { throw AIGatewayFailure.missingConfiguration }
+}
+
 /// 密钥来自本机 xcconfig 展开后的 bundle；不提供 Codable、公开读取或正文日志。
-public struct BailianLocalConfiguration: Sendable, CustomStringConvertible, CustomDebugStringConvertible {
+public struct DeepSeekLocalConfiguration: Sendable, CustomStringConvertible, CustomDebugStringConvertible {
     fileprivate let apiKey: String
     public let model: String
     public let visionModel: String
     /// 非敏感配置，界面与授权身份复用同一来源；旧安装缺少该键时兼容 flash。
     public static func modelName(in bundle: Bundle = .main) -> String {
-        (bundle.object(forInfoDictionaryKey: "SlashWODBailianModel") as? String ?? "qwen3.8-flash")
+        (bundle.object(forInfoDictionaryKey: "SlashWODDeepSeekModel") as? String ?? "deepseek-flash")
             .trimmingCharacters(in: .whitespacesAndNewlines)
     }
-    public var description: String { "BailianLocalConfiguration(<redacted>)" }
+    public var description: String { "DeepSeekLocalConfiguration(<redacted>)" }
     public var debugDescription: String { description }
     public static func bundled(in bundle: Bundle = .main) throws -> Self {
-        try Self(apiKey: bundle.object(forInfoDictionaryKey: "SlashWODBailianAPIKey") as? String ?? "", model: modelName(in: bundle),
-            visionModel: bundle.object(forInfoDictionaryKey: "SlashWODBailianVisionModel") as? String)
+        try Self(apiKey: bundle.object(forInfoDictionaryKey: "SlashWODDeepSeekAPIKey") as? String ?? "", model: modelName(in: bundle),
+            visionModel: bundle.object(forInfoDictionaryKey: "SlashWODDeepSeekVisionModel") as? String)
     }
     // internal：测试只传虚构占位值；业务构建统一从 bundle 加载。
-    init(apiKey: String, model: String = "qwen3.8-flash", visionModel: String? = nil) throws {
+    init(apiKey: String, model: String = "deepseek-flash", visionModel: String? = nil) throws {
         let trimmedVision = visionModel?.trimmingCharacters(in: .whitespacesAndNewlines)
-        let visionModel = (trimmedVision?.isEmpty == false) ? trimmedVision! : model
-        let modelNamePattern = #"^[A-Za-z0-9][A-Za-z0-9._-]{0,99}$"#
+        let visionModel = trimmedVision.flatMap { $0.isEmpty ? nil : $0 } ?? model
+        let modelNamePattern = #"\A[A-Za-z0-9][A-Za-z0-9._-]{0,99}\z"#
         guard [model, visionModel].allSatisfy({ $0.range(of: modelNamePattern, options: .regularExpression) != nil }) else {
-            throw AIGatewayFailure.missingConfiguration
+            throw AIGatewayFailure.missingConfiguration.withCode(.cfgMissing)
         }
         self.model = model
         self.visionModel = visionModel
         let value = apiKey.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !value.isEmpty, !value.contains("$("), value != "LOCAL_ONLY_REPLACE_ME",
-              !value.contains("\n"), !value.contains("\r") else { throw AIGatewayFailure.missingConfiguration }
+              apiKey.rangeOfCharacter(from: .newlines) == nil else { throw AIGatewayFailure.missingConfiguration.withCode(.cfgMissing) }
         self.apiKey = value
     }
 }
+
+private let maxAIHTTPResponseBytes = 4_194_304
 
 @MainActor protocol AIHTTPTransport: AnyObject {
     func sendOnce(_ request: URLRequest) async throws -> (Data, HTTPURLResponse)
@@ -80,8 +97,29 @@ class AIHTTPRedirectBlocker: NSObject, URLSessionTaskDelegate, @unchecked Sendab
         return configuration
     }
     func sendOnce(_ request: URLRequest) async throws -> (Data, HTTPURLResponse) {
-        let (data, response) = try await session.data(for: request)
-        guard let response = response as? HTTPURLResponse else { throw AIGatewayFailure.generationFailed }
+        let (bytes, response) = try await session.bytes(for: request)
+        guard let response = response as? HTTPURLResponse else { throw AIGatewayFailure.invalidResponse(.envDecode) }
+        AIRequestDiagnostics.current?.httpStatus = response.statusCode
+        guard response.url == request.url, !(300...399).contains(response.statusCode) else {
+            bytes.task.cancel()
+            throw AIGatewayFailure.invalidResponse(.netRedirect)
+        }
+        guard response.statusCode == 200 else {
+            bytes.task.cancel()
+            return (Data(), response)
+        }
+        guard response.expectedContentLength <= maxAIHTTPResponseBytes else {
+            bytes.task.cancel()
+            throw AIGatewayFailure.invalidResponse(.netSize)
+        }
+        var data = Data()
+        for try await byte in bytes {
+            guard data.count < maxAIHTTPResponseBytes else {
+                bytes.task.cancel()
+                throw AIGatewayFailure.invalidResponse(.netSize)
+            }
+            data.append(byte)
+        }
         return (data, response)
     }
     deinit { session.invalidateAndCancel() }
@@ -133,6 +171,7 @@ class AIHTTPRedirectBlocker: NSObject, URLSessionTaskDelegate, @unchecked Sendab
         let url: URL
         let continuation: CheckedContinuation<(Data, HTTPURLResponse), any Error>
         let delivery: AsyncStream<Void>?
+        let diagnostics: AIRequestDiagnostics?
         var response: HTTPURLResponse?
         var body = Data()
         var didRedirect = false
@@ -171,7 +210,7 @@ class AIHTTPRedirectBlocker: NSObject, URLSessionTaskDelegate, @unchecked Sendab
     func sendOnce(_ request: URLRequest) async throws -> (Data, HTTPURLResponse) {
         try await startup?.value
         try Task.checkCancellation()
-        guard let body = request.httpBody, let url = request.url else { throw AIGatewayFailure.invalidInput }
+        guard let body = request.httpBody, let url = request.url else { throw AIGatewayFailure.invalidInput.withCode(.reqInput) }
         let file = stagingDirectory.appendingPathComponent(UUID().uuidString + ".request")
         #if os(iOS)
         let options: Data.WritingOptions = [.atomic, .completeFileProtectionUntilFirstUserAuthentication]
@@ -186,7 +225,7 @@ class AIHTTPRedirectBlocker: NSObject, URLSessionTaskDelegate, @unchecked Sendab
         let result = try await withTaskCancellationHandler {
             try await withCheckedThrowingContinuation { continuation in
                 transfers[id] = Transfer(task: task, file: file, url: url, continuation: continuation,
-                    delivery: BackgroundURLSessionEvents.responseDelivery?.completion)
+                    delivery: BackgroundURLSessionEvents.responseDelivery?.completion, diagnostics: AIRequestDiagnostics.current)
                 task.resume()
             }
         } onCancel: {
@@ -213,8 +252,17 @@ class AIHTTPRedirectBlocker: NSObject, URLSessionTaskDelegate, @unchecked Sendab
     fileprivate func receive(_ response: URLResponse, for id: Int) -> URLSession.ResponseDisposition {
         guard let transfer = transfers[id] else { return .cancel }
         // iOS 后台会话自行跟随重定向。拒绝不同地址返回的响应，并检查同地址重定向的指标。
-        guard let http = response as? HTTPURLResponse, http.url == transfer.url else {
-            fail(id, with: AIGatewayFailure.invalidResponse)
+        guard let http = response as? HTTPURLResponse else {
+            fail(id, with: AIGatewayFailure.invalidResponse(.envDecode))
+            return .cancel
+        }
+        transfer.diagnostics?.httpStatus = http.statusCode
+        guard http.url == transfer.url, !(300...399).contains(http.statusCode) else {
+            fail(id, with: AIGatewayFailure.invalidResponse(.netRedirect))
+            return .cancel
+        }
+        guard http.statusCode != 200 || http.expectedContentLength <= maxAIHTTPResponseBytes else {
+            fail(id, with: AIGatewayFailure.invalidResponse(.netSize))
             return .cancel
         }
         transfers[id]?.response = http
@@ -222,9 +270,9 @@ class AIHTTPRedirectBlocker: NSObject, URLSessionTaskDelegate, @unchecked Sendab
     }
 
     fileprivate func receive(_ data: Data, for id: Int) {
-        guard let count = transfers[id]?.body.count else { return }
-        guard data.count <= 2_097_152 - count else {
-            fail(id, with: AIGatewayFailure.invalidResponse)
+        guard let transfer = transfers[id], transfer.response?.statusCode == 200 else { return }
+        guard data.count <= maxAIHTTPResponseBytes - transfer.body.count else {
+            fail(id, with: AIGatewayFailure.invalidResponse(.netSize))
             return
         }
         transfers[id]?.body.append(data)
@@ -236,12 +284,14 @@ class AIHTTPRedirectBlocker: NSObject, URLSessionTaskDelegate, @unchecked Sendab
 
     fileprivate func finished(_ id: Int, error: (any Error)?) {
         guard let transfer = transfers[id] else { return }
-        if let error {
+        if transfer.didRedirect {
+            finish(id, with: .failure(AIGatewayFailure.invalidResponse(.netRedirect)))
+        } else if let error {
             finish(id, with: .failure(error))
-        } else if let response = transfer.response, !transfer.didRedirect {
+        } else if let response = transfer.response {
             finish(id, with: .success((transfer.body, response)))
         } else {
-            finish(id, with: .failure(AIGatewayFailure.invalidResponse))
+            finish(id, with: .failure(AIGatewayFailure.invalidResponse(.envDecode)))
         }
     }
 
@@ -298,57 +348,35 @@ final class BackgroundAIDelegate: AIHTTPRedirectBlocker, URLSessionDataDelegate,
     }
 }
 
-@MainActor final class BailianBackend: AIBackend {
-    var service: AIServiceIdentity { .bailian(model: configuration.model) }
-    // 限按量 API 服务；不将同意开关当作供应商已执行用途控制的证据（P-01 未闭合）。
-    let trainingUse = AIProviderTrainingUse.notUsed
+@MainActor final class DeepSeekBackend: AIBackend {
+    var service: AIServiceIdentity { .deepseek(model: configuration.model) }
+    // 开放平台隐私政策第七章：API 输入与输出可能用于训练及改进。
+    let trainingUse = AIProviderTrainingUse.requiresSeparateConsent
     let supportsImageParsing = true
     private let prompts: PromptTemplate
-    private let configuration: BailianLocalConfiguration
+    private let configuration: DeepSeekLocalConfiguration
     private let transport: any AIHTTPTransport
-    private let visualTransport: any AIHTTPTransport
-    // 固定北京现有域名，官方仍支持；没有境外 fallback 或任意 URL 配置。
-    static let endpoint = URL(string: "https://dashscope.aliyuncs.com/compatible-mode/v1/chat/completions")!
-    init(prompts: PromptTemplate, configuration: BailianLocalConfiguration, transport: any AIHTTPTransport,
-         visualTransport: (any AIHTTPTransport)? = nil) {
+    // 固定 DeepSeek 端点。
+    static let endpoint = URL(string: "https://api.deepseek.com/chat/completions")!
+    init(prompts: PromptTemplate, configuration: DeepSeekLocalConfiguration, transport: any AIHTTPTransport) {
         self.prompts = prompts; self.configuration = configuration; self.transport = transport
-        self.visualTransport = visualTransport ?? transport
     }
     func parse(_ request: WorkoutParseRequest) async throws -> Data {
         if !request.images.isEmpty { return try await completeVisual(request) }
-        let messages: PromptMessages
-        do { messages = try prompts.messages(for: request) }
-        catch { throw AIGatewayFailure.missingConfiguration }
-        return try await complete(messages)
+        return try await complete(.parseWorkout, messages: prompts.messages(for: request))
     }
     func recommend(_ request: AdviceRequest) async throws -> Data {
-        let messages: PromptMessages
-        do { messages = try prompts.messages(for: request) }
-        catch { throw AIGatewayFailure.missingConfiguration }
-        return try await complete(messages)
+        try await complete(.advice, messages: prompts.messages(for: request))
     }
     func parseAbilities(_ request: AbilityParseRequest) async throws -> Data {
-        let messages: PromptMessages
-        do { messages = try prompts.messages(for: request) }
-        catch { throw AIGatewayFailure.missingConfiguration }
-        return try await complete(messages)
+        try await complete(.parseAbility, messages: prompts.messages(for: request))
     }
     func parseStrengthLog(_ request: StrengthLogParseRequest) async throws -> Data {
-        let messages: PromptMessages
-        do { messages = try prompts.messages(for: request) }
-        catch { throw AIGatewayFailure.missingConfiguration }
-        return try await complete(messages)
+        try await complete(.parseStrengthLog, messages: prompts.messages(for: request))
     }
     private struct Body: Encodable {
-        struct Message: Encodable { let role: String; let content: String }
         struct Format: Encodable { let type = "json_object" }
-        let model: String
-        let messages: [Message]
-        let stream = false
-        let enable_thinking = false
-        let response_format = Format()
-    }
-    private struct VisualBody: Encodable {
+        struct Thinking: Encodable { let type = "enabled" }
         struct Message: Encodable {
             let role: String
             let content: MessageContent
@@ -380,8 +408,9 @@ final class BackgroundAIDelegate: AIHTTPRedirectBlocker, URLSessionDataDelegate,
         let model: String
         let messages: [Message]
         let stream = false
-        let enable_thinking = false
-        let response_format = Body.Format()
+        let thinking = Thinking()
+        let reasoning_effort: AIDiagnosticEvent.Effort
+        let response_format = Format()
     }
     private func completeVisual(_ request: WorkoutParseRequest) async throws -> Data {
         let system = """
@@ -402,61 +431,99 @@ final class BackgroundAIDelegate: AIHTTPRedirectBlocker, URLSessionDataDelegate,
             promptLines.append("本机识别参考：\n" + hints)
         }
         let instruction = promptLines.joined(separator: "\n")
-        let body = VisualBody(model: configuration.visionModel, messages: [
+        return try await send(.parseWorkout, model: configuration.visionModel, messages: [
             .init(role: "system", content: .text(system)),
-            .init(role: "user", content: .parts([.text(instruction)] + request.images.map(VisualBody.Content.image)))
+            .init(role: "user", content: .parts([.text(instruction)] + request.images.map(Body.Content.image)))
         ])
-        return try await send(JSONEncoder().encode(body), via: visualTransport)
     }
     private struct Response: Decodable {
         struct Choice: Decodable {
             struct Message: Decodable { let content: String? }
             let message: Message
-            let finish_reason: String
+            let finish_reason: String?
         }
         let choices: [Choice]
     }
-    fileprivate func complete(_ messages: PromptMessages) async throws -> Data {
-        try await send(JSONEncoder().encode(Body(model: configuration.model, messages: [
-            .init(role: "system", content: messages.system), .init(role: "user", content: messages.user)
-        ])), via: transport)
+    fileprivate func complete(_ purpose: PromptPurpose, messages render: @autoclosure () throws -> PromptMessages) async throws -> Data {
+        let messages: PromptMessages
+        do { messages = try render() }
+        catch { throw AIGatewayFailure.missingConfiguration.withCode(.cfgMissing) }
+        return try await send(purpose, model: configuration.model, messages: [
+            .init(role: "system", content: .text(messages.system)),
+            .init(role: "user", content: .text(messages.user))
+        ])
     }
 
-    private func send(_ body: Data, via transport: any AIHTTPTransport) async throws -> Data {
+    private func send(_ purpose: PromptPurpose, model: String, messages: [Body.Message]) async throws -> Data {
+        let effort: AIDiagnosticEvent.Effort = switch purpose {
+        case .parseWorkout, .advice: .high
+        case .parseAbility, .parseStrengthLog, .recoveryWording: .low
+        }
+        let diagnostics = AIRequestDiagnostics.current
+        diagnostics?.setModel(model, apiKey: configuration.apiKey)
+        diagnostics?.effort = effort
+        let body = Body(model: model, messages: messages, reasoning_effort: effort)
         var request = URLRequest(url: Self.endpoint)
         request.httpMethod = "POST"
         request.setValue("Bearer \(configuration.apiKey)", forHTTPHeaderField: "Authorization")
         request.setValue("application/json", forHTTPHeaderField: "Content-Type")
-        request.httpBody = body
-        let (data, response) = try await transport.sendOnce(request) // 唯一调用，无循环／重发／网络恢复监听。
+        request.httpBody = try JSONEncoder().encode(body)
+        let (data, response) = try await transport.sendOnce(request)
+        diagnostics?.httpStatus = response.statusCode
+        guard response.url == Self.endpoint, !(300...399).contains(response.statusCode) else {
+            throw AIGatewayFailure.invalidResponse(.netRedirect)
+        }
+        guard data.count <= maxAIHTTPResponseBytes else { throw AIGatewayFailure.invalidResponse(.netSize) }
         switch response.statusCode {
         case 200: break
-        case 401, 403: throw AIGatewayFailure.authentication
-        case 429: throw AIGatewayFailure.rateLimited
-        case 500...599: throw AIGatewayFailure.serviceUnavailable
-        default: throw AIGatewayFailure.generationFailed // 不转发供应商正文，不猜测 400 等具体原因。
+        case 401: throw AIGatewayFailure.authentication.withCode(.http401)
+        case 403: throw AIGatewayFailure.authentication.withCode(.http403)
+        case 429: throw AIGatewayFailure.rateLimited.withCode(.http429)
+        case 500...599: throw AIGatewayFailure.serviceUnavailable.withCode(.http5xx)
+        default: throw AIGatewayFailure.generationFailed(.httpOther)
         }
-        guard data.count <= 2_097_152,
-              let output = try? JSONDecoder().decode(Response.self, from: data),
-              output.choices.count == 1, let choice = output.choices.first,
-              choice.finish_reason == "stop", let content = choice.message.content,
-              content.utf8.count <= 1_048_576 else { throw AIGatewayFailure.invalidResponse }
+        guard let output = try? JSONDecoder().decode(Response.self, from: data),
+              output.choices.count == 1, let choice = output.choices.first else {
+            throw AIGatewayFailure.invalidResponse(.envDecode)
+        }
+        diagnostics?.finishReason = choice.finish_reason.map { AIDiagnosticEvent.FinishReason(rawValue: $0) ?? .other } ?? .missing
+        guard choice.finish_reason == "stop" else { throw AIGatewayFailure.invalidResponse(.envFinish) }
+        guard let content = choice.message.content, content.utf8.count <= 1_048_576,
+              !content.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else {
+            throw AIGatewayFailure.invalidResponse(.envEmpty)
+        }
         return Data(content.utf8)
     }
 }
 
-@MainActor public final class BailianRecoveryWordingService: RecoveryWordingService {
-    private let configuration: BailianLocalConfiguration
+@MainActor public final class DeepSeekRecoveryWordingService: RecoveryWordingService {
     private let prompts: PromptTemplate
-    private let backend: BailianBackend
-    public var service: AIServiceIdentity { .bailian(model: configuration.model) }
-    public init(configuration: BailianLocalConfiguration, prompts: PromptTemplate) {
-        self.configuration = configuration; self.prompts = prompts
-        backend = BailianBackend(prompts: prompts, configuration: configuration, transport: SingleAttemptAIHTTPTransport())
+    private let backend: DeepSeekBackend
+    public var service: AIServiceIdentity { backend.service }
+
+    public convenience init(configuration: DeepSeekLocalConfiguration, prompts: PromptTemplate) {
+        self.init(configuration: configuration, prompts: prompts, transport: SingleAttemptAIHTTPTransport())
     }
+
+    init(configuration: DeepSeekLocalConfiguration, prompts: PromptTemplate, transport: any AIHTTPTransport) {
+        self.prompts = prompts
+        backend = DeepSeekBackend(prompts: prompts, configuration: configuration, transport: transport)
+    }
+
     public func rewrite(_ request: RecoveryWordingRequest) async throws -> String {
-        let messages = try prompts.messages(for: request)
-        let data = try await backend.complete(messages)
-        return try RecoveryWordingValidator.validate(data, request: request)
+        guard request.authorizedService == service else {
+            throw AIGatewayFailure.serviceConsentRequired.withCode(.authService)
+        }
+        guard request.providerModelTrainingAllowed else {
+            throw AIGatewayFailure.serviceUseNotAllowed.withCode(.authTraining)
+        }
+        do {
+            let data = try await backend.complete(.recoveryWording, messages: prompts.messages(for: request))
+            return try ConsentAIGateway.validateResponse(fallback: .recWording) {
+                try RecoveryWordingValidator.validate(data, request: request)
+            }
+        } catch {
+            throw ConsentAIGateway.classify(error)
+        }
     }
 }

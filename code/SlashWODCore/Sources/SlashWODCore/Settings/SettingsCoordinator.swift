@@ -29,7 +29,7 @@ public enum AIConsentPurpose: String, Codable, CaseIterable, Identifiable, Senda
 /// T18 的服务收据独立于冻结的 v1 训练/备份格式；备份不能转移同意。
 public struct AIConsentReceipt: Codable, Equatable, Sendable {
     public let service: String
-    /// 053 混合供应商模式下的百炼模型身份；nil 保持原收据兼容。
+    /// 兼容旧版多供应商收据；Codable 对可选字段使用 decodeIfPresent。
     public let companionService: String?
     public let scopeVersion: Int
     public let consent: AIConsent
@@ -71,19 +71,15 @@ public struct AIConsentReceipt: Codable, Equatable, Sendable {
     public var needsQuickOnboarding: Bool {
         !quickOnboardingCompleted && !Self.quickPurposes.isSubset(of: reviewedPurposes)
     }
-    public var sendsCourseTextToJev: Bool { service == .jev }
     public func needsExplanation(_ purpose: AIConsentPurpose) -> Bool { !reviewedPurposes.contains(purpose) }
     public var recoveryGrant: AIConsentGrant? {
         guard !needsServiceConfirmation, consent.recoveryWording, reviewedPurposes.contains(.recoveryWording) else { return nil }
-        let identity = companionService.map { AIServiceIdentity(service: $0, scopeVersion: 1) } ?? service
-        guard identity.service.hasPrefix("bailian-beijing-") else { return nil }
-        return AIConsentGrant(service: identity, consent: consent)
+        return AIConsentGrant(service: service, consent: consent)
     }
     private let repository: any SettingsRepository
     private let receiptStore: any PersistenceDocumentStore
     private var receiptBytes: Data?
     private let service: AIServiceIdentity
-    private let companionService: String?
     private let advice: AdviceCoordinator
     private let didChangeAdvice: () -> Void
     private let didImport: () throws -> Void
@@ -101,10 +97,9 @@ public struct AIConsentReceipt: Codable, Equatable, Sendable {
         bodyInformation: false, providerModelTraining: false)
 
     public init(repository: any SettingsRepository, receiptStore: any PersistenceDocumentStore,
-                service: AIServiceIdentity, companionService: String? = nil, advice: AdviceCoordinator,
+                service: AIServiceIdentity, advice: AdviceCoordinator,
                 recommendationRevocation: AIRecommendationRevocationHandling,
                 didChangeAdvice: @escaping () -> Void, didImport: @escaping () throws -> Void) throws {
-        self.companionService = companionService
         self.repository = repository; self.receiptStore = receiptStore; self.service = service
         self.advice = advice; self.recommendationRevocation = recommendationRevocation
         self.didChangeAdvice = didChangeAdvice; self.didImport = didImport
@@ -112,7 +107,7 @@ public struct AIConsentReceipt: Codable, Equatable, Sendable {
         receiptBytes = loadedBytes
         let receipt = try loadedBytes.map { try JSONDecoder().decode(AIConsentReceipt.self, from: $0) }
         let local = repository.snapshot().contents.aiConsent
-        let valid = receipt?.matches(service, consent: local, companionService: companionService) == true
+        let valid = receipt?.matches(service, consent: local) == true
         reviewedPurposes = valid ? (receipt?.reviewedPurposes ?? Set(AIConsentPurpose.allCases.filter { $0.value(in: local) })) : []
         consent = valid ? local : Self.noConsent
         quickOnboardingCompleted = valid && receipt?.quickOnboardingCompleted == true
@@ -129,11 +124,15 @@ public struct AIConsentReceipt: Codable, Equatable, Sendable {
             quickCompleted: quickOnboardingCompleted)
     }
 
-    public func enableQuickAI(whiteboardImageUpload: Bool) throws {
-        let essentials = Self.quickPurposes.reduce(consent) { $1.setting(true, in: $0) }
-        try applyConsent(AIConsentPurpose.whiteboardImageUpload.setting(whiteboardImageUpload, in: essentials),
-            enabled: true, reviewed: reviewedPurposes.union(Self.quickPurposes).union([.whiteboardImageUpload]),
-            quickCompleted: true)
+    public func enableQuickAI(whiteboardImageUpload: Bool, providerModelTraining: Bool? = nil) throws {
+        var next = Self.quickPurposes.reduce(consent) { $1.setting(true, in: $0) }
+        next = AIConsentPurpose.whiteboardImageUpload.setting(whiteboardImageUpload, in: next)
+        var reviewed = reviewedPurposes.union(Self.quickPurposes).union([.whiteboardImageUpload])
+        if let providerModelTraining {
+            next = AIConsentPurpose.providerModelTraining.setting(providerModelTraining, in: next)
+            reviewed.insert(.providerModelTraining)
+        }
+        try applyConsent(next, enabled: true, reviewed: reviewed, quickCompleted: true)
     }
 
     public func keepQuickAIOffline() throws {
@@ -197,7 +196,7 @@ public struct AIConsentReceipt: Codable, Equatable, Sendable {
         catch { importNotices?.append("备份已合并；待练连接尚未恢复，请重新打开 App 后同步 Watch。") }
     }
     private func saveReceipt(consent: AIConsent, enabled: Bool, reviewed: Set<AIConsentPurpose>? = nil, quickCompleted: Bool? = nil) throws {
-        let bytes = try JSONEncoder().encode(AIConsentReceipt(grant: AIConsentGrant(service: service, consent: consent), enabled: enabled, reviewedPurposes: reviewed ?? reviewedPurposes, companionService: companionService,
+        let bytes = try JSONEncoder().encode(AIConsentReceipt(grant: AIConsentGrant(service: service, consent: consent), enabled: enabled, reviewedPurposes: reviewed ?? reviewedPurposes,
             quickOnboardingCompleted: quickCompleted ?? quickOnboardingCompleted))
         try receiptStore.replace(with: bytes, expecting: receiptBytes)
         receiptBytes = bytes

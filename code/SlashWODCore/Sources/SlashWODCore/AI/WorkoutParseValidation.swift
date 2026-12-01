@@ -15,7 +15,7 @@ public struct WorkoutParseRequest: Encodable, Sendable {
     public let sources: [WorkoutSource]
     public let movements: [MovementOption]
     public let targetDay: CalendarDay?
-    /// 图像由百炼视觉请求专门编码，文字模板和其他服务只看到 sources、movements（及可选 targetDate）。
+    /// 图像由DeepSeek 视觉请求专门编码，文字模板和其他服务只看到 sources、movements（及可选 targetDate）。
     let images: [Data]
     private enum CodingKeys: String, CodingKey { case sources, movements, targetDate }
     public struct MovementOption: Encodable, Sendable {
@@ -62,6 +62,7 @@ private struct ParseOutput: Decodable {
     enum CodingKeys: String, CodingKey { case version, groups, movements }
     init(from decoder: any Decoder) throws {
         // 解析草稿允许多余元数据；只解码固定字段，不展示模型自由文字。
+        try requireKeys(decoder, ["version", "groups"], allowingExtras: true)
         let c = try decoder.container(keyedBy: CodingKeys.self)
         version = try c.decode(Int.self, forKey: .version)
         groups = try c.decode([ParseGroup].self, forKey: .groups)
@@ -93,6 +94,7 @@ private struct ParseGroup: Decodable {
     enum CodingKeys: String, CodingKey { case part, sourceIDs, decision }
     init(from decoder: any Decoder) throws {
         // 忽略额外字段，训练原文与单位只从输入来源重建。
+        try requireKeys(decoder, ["part", "sourceIDs", "decision"], allowingExtras: true)
         let c = try decoder.container(keyedBy: CodingKeys.self)
         part = try c.decode(TrainingPart.self, forKey: .part)
         sourceIDs = try c.decode([String].self, forKey: .sourceIDs)
@@ -114,37 +116,37 @@ public struct WorkoutParseReview: Sendable {
 public enum WorkoutParseValidator {
     public static func validate(_ data: Data, request: WorkoutParseRequest) throws -> WorkoutParseReview {
         let output = try decodeAI(ParseOutput.self, data: data)
-        guard output.version == 1 else { throw AIOutputError.invalid("parse version") }
+        guard output.version == 1 else { throw AIOutputError.invalid("parse version", code: .parseSchema) }
         let ids = output.groups.flatMap(\.sourceIDs)
         // 解析只生成待核对草稿：允许省略噪声、标题及双语重复来源。
         // 仍不允许编造引用或把同一来源当作两次训练。
-        guard !output.groups.isEmpty else { throw AIOutputError.invalid("empty parse result") }
+        guard !output.groups.isEmpty else { throw AIOutputError.invalid("empty parse result", code: .parseSchema) }
         guard Set(ids).isSubset(of: Set(request.sources.map(\.id))), Set(ids).count == ids.count else {
-            throw AIOutputError.invalid("sources invented or repeated")
+            throw AIOutputError.invalid("sources invented or repeated", code: .parseSchema)
         }
         var lines: [TrainingPart: [WorkoutSource]] = [:]
         var candidates: [WorkoutParseReview.CandidateGroup] = []
         let byID = Dictionary(uniqueKeysWithValues: request.sources.map { ($0.id, $0) })
         for group in output.groups {
             let sources = group.sourceIDs.compactMap { byID[$0] }
-            guard let first = sources.first else { throw AIOutputError.invalid("empty group") }
+            guard let first = sources.first else { throw AIOutputError.invalid("empty group", code: .parseSchema) }
             // 同一处内容的所有拍摄必须一起核对，不能丢掉冲突候选或拆成两个已定值。
             let occurrences = Set(sources.map(\.occurrence))
             let required = request.sources.filter { occurrences.contains($0.occurrence) }
-            guard Set(required.map(\.id)) == Set(group.sourceIDs) else { throw AIOutputError.invalid("split occurrence") }
+            guard Set(required.map(\.id)) == Set(group.sourceIDs) else { throw AIOutputError.invalid("split occurrence", code: .parseSchema) }
             switch group.decision {
             case .keep:
                 // 多行段落可一起保留，但同一 OCR 位置的不同候选不能混作正文。
-                guard occurrences.count == sources.count else { throw AIOutputError.invalid("unresolved occurrence") }
+                guard occurrences.count == sources.count else { throw AIOutputError.invalid("unresolved occurrence", code: .parseSchema) }
                 lines[group.part, default: []].append(contentsOf: sources)
             case .duplicate:
                 guard sources.count > 1, occurrences.count == 1,
                       sources.allSatisfy({ $0.text == first.text && $0.unitStatus == first.unitStatus }) else {
-                    throw AIOutputError.invalid("unproven duplicate")
+                    throw AIOutputError.invalid("unproven duplicate", code: .parseSchema)
                 }
                 lines[group.part, default: []].append(first)
             case .candidates:
-                guard sources.count > 1 else { throw AIOutputError.invalid("candidates need alternatives") }
+                guard sources.count > 1 else { throw AIOutputError.invalid("candidates need alternatives", code: .parseSchema) }
                 candidates.append(.init(part: group.part, sources: sources))
                 // 冲突不得进入可确认的普通文字；调用方必须展示 candidates 并让用户解决。
             }
@@ -181,6 +183,14 @@ enum VisualWorkoutParseValidator {
     private struct Output: Decodable {
         let version: Int
         let stages: [Stage]
+        private enum CodingKeys: String, CodingKey { case version, stages }
+
+        init(from decoder: any Decoder) throws {
+            try requireKeys(decoder, ["version", "stages"])
+            let container = try decoder.container(keyedBy: CodingKeys.self)
+            version = try container.decode(Int.self, forKey: .version)
+            stages = try container.decode([Stage].self, forKey: .stages)
+        }
     }
 
     private struct Stage: Decodable {
@@ -188,23 +198,33 @@ enum VisualWorkoutParseValidator {
         let part: TrainingPart
         let text: String
         let isWarmup: Bool
+        private enum CodingKeys: String, CodingKey { case title, part, text, isWarmup }
+
+        init(from decoder: any Decoder) throws {
+            try requireKeys(decoder, ["title", "part", "text", "isWarmup"])
+            let container = try decoder.container(keyedBy: CodingKeys.self)
+            title = try container.decode(String.self, forKey: .title)
+            part = try container.decode(TrainingPart.self, forKey: .part)
+            text = try container.decode(String.self, forKey: .text)
+            isWarmup = try container.decode(Bool.self, forKey: .isWarmup)
+        }
     }
 
     static func validate(_ data: Data) throws -> WorkoutParseReview {
         let output = try decodeAI(Output.self, data: data)
         guard output.version == 1, (1...30).contains(output.stages.count) else {
-            throw AIOutputError.invalid("visual parse version or stage count")
+            throw AIOutputError.invalid("visual parse version or stage count", code: .parseSchema)
         }
         let stages = try output.stages.map { stage in
             let title = stage.title.trimmingCharacters(in: .whitespacesAndNewlines)
             let text = stage.text.trimmingCharacters(in: .whitespacesAndNewlines)
             guard !title.isEmpty, title.count <= 100, !text.isEmpty, text.count <= 6_000 else {
-                throw AIOutputError.invalid("visual stage bounds")
+                throw AIOutputError.invalid("visual stage bounds", code: .parseSchema)
             }
             return WorkoutStage(id: UUID().uuidString, title: title, partRole: stage.part, text: text,
                 timer: stage.isWarmup ? nil : StageTimerSpec.infer(from: text), isWarmup: stage.isWarmup)
         }
-        guard stages.contains(where: { !$0.isWarmup }) else { throw AIOutputError.invalid("missing workout") }
+        guard stages.contains(where: { !$0.isWarmup }) else { throw AIOutputError.invalid("missing workout", code: .parseSchema) }
         return WorkoutParseReview(content: .fromStages(stages), candidates: [])
     }
 }

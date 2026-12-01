@@ -519,10 +519,10 @@ public enum CaptureError: Error, Equatable {
             switch result {
             case .failure(let gatewayError):
                 if let pastedStages {
-                    do { try self.applyLocalReview(content: .fromStages(pastedStages), fallback: .init(gatewayError)) }
+                    do { try self.applyLocalReview(content: .fromStages(pastedStages), fallback: .init(gatewayError), code: gatewayError.diagnosticCode) }
                     catch { self.failure = ParsingProgress.resultSaveFailure }
                 } else if fallbackToLocal {
-                    do { try self.reviewRecognizedText(sources, fallback: .init(gatewayError)) }
+                    do { try self.reviewRecognizedText(sources, fallback: .init(gatewayError), code: gatewayError.diagnosticCode) }
                     catch { self.failure = sources.isEmpty ? gatewayError.message : ParsingProgress.resultSaveFailure }
                 } else {
                     self.failure = gatewayError.message
@@ -609,7 +609,18 @@ public enum CaptureError: Error, Equatable {
         failure = nil
     }
 
-    public func reviewRecognizedText(_ sources: [WorkoutSource], fallback: CaptureParseFallback? = nil) throws {
+    func resumeRecognizedReview(fallback: CaptureParseFallback, code: AIDiagnosticCode?) throws {
+        guard let draft, var review else { throw CaptureError.noDraft }
+        cancelParsing()
+        review.parseFallback = fallback
+        review.parseDiagnosticCode = code
+        try files.saveReview(review, draft: draft)
+        self.review = review
+        try resume()
+    }
+
+    public func reviewRecognizedText(_ sources: [WorkoutSource], fallback: CaptureParseFallback? = nil,
+                                     code: AIDiagnosticCode? = nil) throws {
         let grouped = Dictionary(grouping: sources, by: \.occurrence)
         var occurrences: Set<String> = []
         var selected: [(text: String, alternatives: [WorkoutSource])] = []
@@ -636,11 +647,12 @@ public enum CaptureError: Error, Equatable {
                     stageID: stage.id, stageLine: line)
             }
         }
-        try applyLocalReview(content: .fromStages(stages), candidates: candidates, fromOCR: true, fallback: fallback)
+        try applyLocalReview(content: .fromStages(stages), candidates: candidates, fromOCR: true, fallback: fallback, code: code)
     }
 
     private func applyLocalReview(content: TrainingContent, candidates: [CaptureCandidate] = [],
-                                  fromOCR: Bool = false, fallback: CaptureParseFallback? = nil) throws {
+                                  fromOCR: Bool = false, fallback: CaptureParseFallback? = nil,
+                                  code: AIDiagnosticCode? = nil) throws {
         guard let draft, var state = review, unsavedEdits.isEmpty, unsavedStages == nil else { throw CaptureError.noDraft }
         cancelParsing()
         let result = WorkoutParseReview(content: content, candidates: [])
@@ -649,6 +661,7 @@ public enum CaptureError: Error, Equatable {
         state.candidates += candidates.filter { $0.stageID.map(included.contains) == true }
         state.reviewedUsingLocalOCR = fromOCR ? true : nil
         state.parseFallback = fallback
+        state.parseDiagnosticCode = code
         try commit(copy(draft, content: merged), review: state)
         screen = .review
         failure = nil
@@ -665,6 +678,7 @@ public enum CaptureError: Error, Equatable {
         state.reviewedUsingLocalOCR = nil
         state.reviewedUsingVision = nil
         state.parseFallback = nil
+        state.parseDiagnosticCode = nil
         state.reviewed = true
         if let stages = result.content.stages {
             if state.supplementing, let base = state.basePlan {

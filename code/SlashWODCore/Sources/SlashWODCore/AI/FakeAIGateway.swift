@@ -14,7 +14,7 @@ import Foundation
         }
     }
     public var requests: [FakeAIRequest] { backend.requests }
-    public init(enabled: Bool, grant: AIConsentGrant, service: AIServiceIdentity = .bailian) {
+    public init(enabled: Bool, grant: AIConsentGrant, service: AIServiceIdentity = .deepseek) {
         let backend = FakeAIBackend(service: service)
         self.backend = backend
         self.gateway = ConsentAIGateway(backend: backend, enabled: enabled, grant: grant)

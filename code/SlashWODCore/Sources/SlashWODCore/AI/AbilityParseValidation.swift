@@ -2,7 +2,7 @@ import Foundation
 
 /// 只编码本次主动提交的文字和公开目录；没有个人档案或训练历史字段。
 public struct AbilityParseRequest: Encodable, Sendable {
-    public static var disclosure: String { "将本次输入的能力描述，或你主动选择用于提取的补记文字，发送给阿里云百炼 \(BailianLocalConfiguration.modelName())。另附公开动作目录，不附带已有能力档案、身体资料、心率、活动热量或其他训练历史。结果需你核对确认后才写入档案；不同意仍可本地提取或手动填写。" }
+    public static var disclosure: String { "将本次输入的能力描述，或你主动选择用于提取的补记文字，发送给DeepSeek \(DeepSeekLocalConfiguration.modelName())。另附公开动作目录，不附带已有能力档案、身体资料、心率、活动热量或其他训练历史。结果需你核对确认后才写入档案；不同意仍可本地提取或手动填写。" }
     public let sources: [AbilityTextSource]
     public let movements: [MovementOption]
     public struct MovementOption: Encodable, Sendable {
@@ -45,44 +45,65 @@ public struct AbilityParseResult: Equatable, Sendable {
 public enum AbilityParseValidator {
     /// 058：整体结构异常仍整份拒绝；单项不合格只丢弃该项，全部丢弃才算失败。重复项静默去重。
     public static func validate(_ data: Data, request: AbilityParseRequest) throws -> AbilityParseResult {
-        guard data.count <= 1_048_576,
-              let root = try JSONSerialization.jsonObject(with: data) as? [String: Any],
-              Set(root.keys) == ["version", "candidates"], root["version"] as? Int == 1,
-              let rows = root["candidates"] as? [[String: Any]], rows.count <= 60 else {
-            throw AIOutputError.invalid("ability output shape")
+        let root = try decodeAIObject(data)
+        guard Set(root.keys) == ["version", "candidates"] else {
+            throw AIOutputError.invalid("ability output fields", code: .jsonKeys)
+        }
+        struct Version: Decodable { let version: Int }
+        let version = try decodeAI(Version.self, data: data).version
+        guard let rows = root["candidates"] as? [[String: Any]] else {
+            throw AIOutputError.invalid("expected ability candidate objects", code: .jsonDecode)
+        }
+        guard version == 1, rows.count <= 60 else {
+            throw AIOutputError.invalid("ability output version or count", code: .abilitySchema)
         }
         let sources = Dictionary(uniqueKeysWithValues: request.sources.map { ($0.id, $0.text) })
         var seen = Set<String>()
         var accepted: [AbilityTextCandidate] = []
         var omitted = 0
+        var firstFailure: (any Error)?
         for row in rows {
-            guard let candidate = try? candidate(row, sources: sources, request: request) else { omitted += 1; continue }
+            let candidate: AbilityTextCandidate
+            do { candidate = try self.candidate(row, sources: sources, request: request) }
+            catch {
+                if firstFailure == nil { firstFailure = error }
+                omitted += 1
+                continue
+            }
             let encoder = JSONEncoder(); encoder.outputFormatting = [.sortedKeys]
             let fields = (try? encoder.encode(candidate.fields)).map { String(decoding: $0, as: UTF8.self) } ?? ""
             let fingerprint = [candidate.sourceID, candidate.quote, candidate.movementIDs.map(\.rawValue).sorted().joined(separator: ","), fields].joined(separator: "\u{0}")
             if seen.insert(fingerprint).inserted { accepted.append(candidate) }
         }
-        guard !(accepted.isEmpty && omitted > 0) else { throw AIOutputError.invalid("no valid ability candidate") }
+        if accepted.isEmpty, let firstFailure { throw firstFailure }
         return AbilityParseResult(candidates: accepted, omittedCount: omitted)
     }
 
     // 拒绝未知字段；允许 fields 缺项或 null，但绝不容纳模型自由建议或自动保存指令。
     private static func candidate(_ row: [String: Any], sources: [String: String], request: AbilityParseRequest) throws -> AbilityTextCandidate {
         let fieldNames: Set<String> = ["amount", "weightUnit", "distanceUnit", "repetitions", "seconds", "mastery", "oneRepMax", "machineCalories", "machineModel", "performedOn"]
-        guard Set(row.keys) == ["sourceID", "quote", "movementIDs", "fields"],
-              let fields = row["fields"] as? [String: Any], Set(fields.keys).isSubset(of: fieldNames) else {
-            throw AIOutputError.invalid("ability candidate fields")
+        guard Set(row.keys) == ["sourceID", "quote", "movementIDs", "fields"] else {
+            throw AIOutputError.invalid("ability candidate keys", code: .jsonKeys)
+        }
+        guard let fields = row["fields"] as? [String: Any] else {
+            throw AIOutputError.invalid("expected ability fields object", code: .jsonDecode)
+        }
+        guard Set(fields.keys).isSubset(of: fieldNames) else {
+            throw AIOutputError.invalid("unknown ability field", code: .jsonKeys)
         }
         if let day = fields["performedOn"], !(day is NSNull) {
-            guard let day = day as? [String: Any], Set(day.keys) == ["year", "month", "day"] else {
-                throw AIOutputError.invalid("ability date fields")
+            guard let day = day as? [String: Any] else {
+                throw AIOutputError.invalid("expected ability date object", code: .jsonDecode)
+            }
+            guard Set(day.keys) == ["year", "month", "day"] else {
+                throw AIOutputError.invalid("ability date keys", code: .jsonKeys)
             }
         }
         let candidate = try decodeAI(AbilityParseCandidate.self, data: JSONSerialization.data(withJSONObject: row))
         guard let text = sources[candidate.sourceID],
               let quote = sourceQuote(candidate.quote, in: text), candidate.movementIDs.count <= 8,
               Set(candidate.movementIDs).count == candidate.movementIDs.count else {
-            throw AIOutputError.invalid("ability source or movement")
+            throw AIOutputError.invalid("ability source or movement", code: .abilitySchema)
         }
         // 模型抄错的目录外 id（实测会错一位）只剔除该 id，不就近纠正；剔空则交用户选动作，换动作时指标清空。
         // 原为多个候选、剔除后只剩一个时也清空，避免核对页把歧义项自动定成某个变式。
@@ -116,7 +137,7 @@ public enum AbilityParseValidator {
 
     private static func validate(_ f: AbilityFormPrefill, quote: String, movements: [AbilityParseRequest.MovementOption]) throws {
         func require(_ condition: Bool) throws {
-            guard condition else { throw AIOutputError.invalid("invalid ability metric") }
+            guard condition else { throw AIOutputError.invalid("invalid ability metric", code: .abilitySchema) }
         }
         func matches(_ pattern: String) -> Bool { quote.range(of: pattern, options: [.regularExpression, .caseInsensitive]) != nil }
         if let value = f.amount { try require(!value.isNaN && value > 0) }

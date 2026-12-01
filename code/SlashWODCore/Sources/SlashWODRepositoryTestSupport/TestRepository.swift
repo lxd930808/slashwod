@@ -9,7 +9,6 @@ public enum TestRepository {
         ("code/Fixtures/Evaluations/ai-parse-025", "ai-parse-025"),
         ("code/Fixtures/Evaluations/ai-movements-027", "ai-movements-027"),
         ("code/Fixtures/Evaluations/strength-log-057", "strength-log-057"),
-        ("code/Fixtures/Evaluations/jev-053", "jev-053"),
         ("code/Fixtures/Evaluations/model-energy-035", "model-energy-035"),
         ("code/Fixtures/Evaluations/ai-ability-034", "ai-ability-034"),
         ("code/Fixtures/Evaluations/ability-partial-058", "ability-partial-058"),

@@ -1,6 +1,6 @@
 import Foundation
 
-public enum PromptPurpose: String, Sendable { case parseWorkout = "parse-workout", parseAbility = "parse-ability", parseStrengthLog = "parse-strength-log", advice, recoveryWording = "recovery-wording" }
+public enum PromptPurpose: String, Codable, Sendable { case parseWorkout = "parse-workout", parseAbility = "parse-ability", parseStrengthLog = "parse-strength-log", advice, recoveryWording = "recovery-wording" }
 
 /// 仅组装消息，不访问网络。system 与 user 分离，用户内容绝不当作模板再展开。
 public struct PromptMessages: Sendable {
@@ -57,7 +57,13 @@ public struct PromptTemplate: Sendable {
 }
 
 public enum AIOutputError: Error, Equatable, Sendable {
-    case invalid(String)
+    case invalid(String, code: AIDiagnosticCode? = nil)
+
+    public var code: AIDiagnosticCode? {
+        if case .invalid(_, let code) = self { return code }
+        return nil
+    }
+
     case notAuthorized
 }
 
@@ -68,12 +74,21 @@ struct AIKey: CodingKey {
     init?(stringValue: String) { self.stringValue = stringValue }
     init?(intValue: Int) { return nil }
 }
-func requireKeys(_ decoder: any Decoder, _ keys: Set<String>) throws {
+func requireKeys(_ decoder: any Decoder, _ keys: Set<String>, allowingExtras: Bool = false) throws {
     let container = try decoder.container(keyedBy: AIKey.self)
-    guard Set(container.allKeys.map(\.stringValue)) == keys else {
-        throw AIOutputError.invalid("unexpected or missing output fields")
+    let actual = Set(container.allKeys.map(\.stringValue))
+    guard allowingExtras ? keys.isSubset(of: actual) : actual == keys else {
+        throw AIOutputError.invalid("unexpected or missing output fields", code: .jsonKeys)
     }
 }
+func decodeAIObject(_ data: Data) throws -> [String: Any] {
+    guard data.count <= 1_048_576 else { throw AIOutputError.invalid("oversized output", code: .envEmpty) }
+    guard let object = (try? JSONSerialization.jsonObject(with: stripMarkdownCodeFence(data))) as? [String: Any] else {
+        throw AIOutputError.invalid("expected JSON object", code: .jsonDecode)
+    }
+    return object
+}
+
 func stripMarkdownCodeFence(_ data: Data) -> Data {
     guard let raw = String(data: data, encoding: .utf8) else { return data }
     let trimmed = raw.trimmingCharacters(in: .whitespacesAndNewlines)
@@ -97,6 +112,7 @@ func stripMarkdownCodeFence(_ data: Data) -> Data {
 }
 
 func decodeAI<T: Decodable>(_ type: T.Type, data: Data) throws -> T {
-    guard data.count <= 1_048_576 else { throw AIOutputError.invalid("oversized output") }
-    return try JSONDecoder().decode(type, from: stripMarkdownCodeFence(data))
+    guard data.count <= 1_048_576 else { throw AIOutputError.invalid("oversized output", code: .envEmpty) }
+    do { return try JSONDecoder().decode(type, from: stripMarkdownCodeFence(data)) }
+    catch is DecodingError { throw AIOutputError.invalid("malformed or mistyped output", code: .jsonDecode) }
 }

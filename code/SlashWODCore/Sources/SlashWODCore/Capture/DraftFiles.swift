@@ -13,6 +13,7 @@ public struct CaptureReviewState: Codable, Equatable, Sendable {
     public var recognizedSources: [WorkoutSource]?
     public var reviewedUsingLocalOCR: Bool?
     public var parseFallback: CaptureParseFallback?
+    public var parseDiagnosticCode: AIDiagnosticCode?
     public var reviewedUsingVision: Bool?
     public var reviewed = false
     public init(basePlan: ConfirmedPlan?, editing: Bool = false, supplementing: Bool = false) {
@@ -33,6 +34,7 @@ public struct CaptureReviewState: Codable, Equatable, Sendable {
         supplementalParsedText = try values.decodeIfPresent([TrainingPart: String].self, forKey: .supplementalParsedText) ?? [:]
         recognizedSources = try values.decodeIfPresent([WorkoutSource].self, forKey: .recognizedSources)
         parseFallback = try values.decodeIfPresent(CaptureParseFallback.self, forKey: .parseFallback)
+        parseDiagnosticCode = try values.decodeIfPresent(AIDiagnosticCode.self, forKey: .parseDiagnosticCode)
         reviewedUsingVision = try values.decodeIfPresent(Bool.self, forKey: .reviewedUsingVision)
         reviewedUsingLocalOCR = try values.decodeIfPresent(Bool.self, forKey: .reviewedUsingLocalOCR)
     }
@@ -48,13 +50,14 @@ public enum CaptureParseFallback: String, Codable, Sendable {
         }
     }
 
-    public func notice(images: Bool) -> String {
+    public func notice(images: Bool, code: AIDiagnosticCode? = nil) -> String {
         let reason = switch self {
         case .offline: "网络不可用"
         case .timeout: "AI 解析超时"
         case .unavailable: "AI 暂未完成解析"
         }
-        return reason + (images ? "，已自动切换本机离线 OCR。" : "，已在本机拆分课表。")
+        let fallback = images ? "，已自动切换本机离线 OCR。" : "，已在本机拆分课表。"
+        return reason + fallback + (code.map { "（\($0.rawValue)）" } ?? "")
     }
 }
 

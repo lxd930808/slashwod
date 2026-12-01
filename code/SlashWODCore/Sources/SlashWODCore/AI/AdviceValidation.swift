@@ -133,18 +133,26 @@ public struct ValidatedAdvice: Sendable {
 public enum AdviceValidator {
     /// 只有验证通过才返回可展示领域值。任何非法字段抛错，调用方进入生成失败，不能降级显示原始 JSON。
     public static func validate(_ data: Data, request: AdviceRequest) throws -> ValidatedAdvice {
-        struct Version: Decodable { let version: Int }
-        if try decodeAI(Version.self, data: data).version == 3 {
+        struct Version: Decodable {
+            let version: Int
+            private enum CodingKeys: String, CodingKey { case version }
+            init(from decoder: any Decoder) throws {
+                try requireKeys(decoder, ["version"], allowingExtras: true)
+                version = try decoder.container(keyedBy: CodingKeys.self).decode(Int.self, forKey: .version)
+            }
+        }
+        let version = try decodeAI(Version.self, data: data).version
+        if version == 3 {
             let output = try decodeAI(PartTextOutput.self, data: data)
             var texts: [TrainingPart: String] = [:]
             for (key, value) in output.parts {
                 guard let part = TrainingPart(rawValue: key),
                       !request.content[part].text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else {
-                    throw AIOutputError.invalid("unknown or absent advice part")
+                    throw AIOutputError.invalid("unknown or absent advice part", code: .advPart)
                 }
                 let text = value.trimmingCharacters(in: .whitespacesAndNewlines)
                 guard !text.isEmpty, text.count <= 4000 else {
-                    throw AIOutputError.invalid("empty or oversized advice text")
+                    throw AIOutputError.invalid("empty or oversized advice text", code: .advEmpty)
                 }
                 // 自由文字不能完全机器判定；至少拒绝单位未明确部分中的显式数值重量。
                 if request.content[part].needsUnitClarification,
@@ -155,7 +163,7 @@ public enum AdviceValidator {
                 texts[part] = text.components(separatedBy: .newlines)
                     .filter { !$0.trimmingCharacters(in: .whitespaces).isEmpty }.joined(separator: " ")
             }
-            guard !texts.isEmpty else { throw AIOutputError.invalid("empty advice parts") }
+            guard !texts.isEmpty else { throw AIOutputError.invalid("empty advice parts", code: .advEmpty) }
             return ValidatedAdvice(recommendations: RecommendationSet(items: [], insufficient: [], freshness: .current,
                 generation: .completed, partTexts: PartAdviceTexts(strengthAndSkill: texts[.strengthAndSkill],
                     wod: texts[.wod], conditioning: texts[.conditioning])),
@@ -163,10 +171,18 @@ public enum AdviceValidator {
         }
         // v2 只接收一段说明，不再要求模型逐项回传处方和依据编号。
         // 旧 v1 输出保留兼容校验，历史数据仍可阅读。
-        struct TextOutput: Decodable { let version: Int; let text: String }
-        if let output = try? decodeAI(TextOutput.self, data: data), output.version == 2 {
+        struct TextOutput: Decodable {
+            let text: String
+            init(from decoder: any Decoder) throws {
+                try requireKeys(decoder, ["text"], allowingExtras: true)
+                let container = try decoder.container(keyedBy: AIKey.self)
+                text = try container.decode(String.self, forKey: AIKey(stringValue: "text")!)
+            }
+        }
+        if version == 2 {
+            let output = try decodeAI(TextOutput.self, data: data)
             let text = output.text.trimmingCharacters(in: .whitespacesAndNewlines)
-            guard !text.isEmpty, text.count <= 4000 else { throw AIOutputError.invalid("empty or oversized advice text") }
+            guard !text.isEmpty, text.count <= 4000 else { throw AIOutputError.invalid("empty or oversized advice text", code: .advEmpty) }
             let paragraph = text.components(separatedBy: .newlines).filter { !$0.trimmingCharacters(in: .whitespaces).isEmpty }.joined(separator: " ")
             return ValidatedAdvice(recommendations: RecommendationSet(items: [], insufficient: [], freshness: .current,
                 generation: .completed, introduction: paragraph), unavailableBodyFields: request.unavailableBodyFields,

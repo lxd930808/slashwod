@@ -34,6 +34,7 @@ import Foundation
     }
 
     private let gateway: any AIGateway
+    private let diagnostics: AIDiagnosticsLogger
     private var grant: AIConsentGrant
     private var abilities: AbilityProfile
     private var profile: PersonalProfile
@@ -44,8 +45,9 @@ import Foundation
     /// 使用应用的同一授权来源；P-05 在途撤权策略必须由调用方显式指定，无产品默认值。
     public init(gateway: any AIGateway, grant: AIConsentGrant,
                 recommendationRevocation: AIRecommendationRevocationHandling,
-                abilities: AbilityProfile, profile: PersonalProfile) {
+                abilities: AbilityProfile, profile: PersonalProfile, diagnostics: AIDiagnosticsLogger = .shared) {
         self.gateway = gateway; self.grant = grant
+        self.diagnostics = diagnostics
         self.abilities = abilities; self.profile = profile
         gateway.updateConsent(grant, recommendationRevocation: recommendationRevocation)
     }
@@ -76,9 +78,7 @@ import Foundation
         self.subjects = subjects
         failure = nil
         if case .failed(.explained(let message)) = plan.recommendations.generation {
-            let retryable: [AIGatewayFailure] = [.offline, .timeout, .authentication, .rateLimited,
-                .serviceUnavailable, .invalidResponse, .cancelled, .generationFailed]
-            failure = retryable.first { $0.message == message }
+            failure = AIGatewayFailure.retryableMatch(forDisplayMessage: message)
         }
         unavailableBodyFields = []
     }
@@ -121,9 +121,12 @@ import Foundation
 
     public func updateConsent(_ grant: AIConsentGrant, recommendationRevocation: AIRecommendationRevocationHandling) {
         let revoked = self.grant.consent.abilityRecommendations && !grant.consent.abilityRecommendations
+        let trainingRevoked = self.grant.consent.providerModelTraining && !grant.consent.providerModelTraining
         self.grant = grant
         gateway.updateConsent(grant, recommendationRevocation: recommendationRevocation)
-        if revoked && recommendationRevocation == .discardInFlight {
+        if trainingRevoked {
+            stopAttempt(reason: .serviceUseNotAllowed)
+        } else if revoked && recommendationRevocation == .discardInFlight {
             stopAttempt(reason: .consentRequired)
         }
         // 单独授权变更后的旧建议处置/自动生成尚无裁决；不等同于关闭、重开总开关。
@@ -181,14 +184,15 @@ import Foundation
         guard let plan = pendingPlan else { return }
         invalidateAttempt()
         failure = nil
-        guard gateway.isEnabled else { finishFailure(.disabled); return }
-        guard grant.consent.abilityRecommendations else { finishFailure(.consentRequired); return }
+        let context = AIRequestDiagnostics(.advice)
+        guard gateway.isEnabled else { finishLocalFailure(.disabled, context: context); return }
+        guard grant.consent.abilityRecommendations else { finishLocalFailure(.consentRequired, context: context); return }
         let input = AIAdviceInput(version: plan.version, content: plan.content, subjects: subjects,
             abilities: abilities, profile: profile)
         // 复用 T09/T10 的输入白名单；只判断有无候选依据，充分性仍由模型与 AdviceValidator 判定。
         let request: AdviceRequest
         do { request = try input.authorizedRequest(consent: grant.consent) }
-        catch { finishFailure(.invalidInput); return }
+        catch { finishLocalFailure(.invalidInput, context: context); return }
         unavailableBodyFields = request.unavailableBodyFields
         let token = UUID()
         attempt = token
@@ -201,7 +205,7 @@ import Foundation
             switch result {
             case .success(let value):
                 guard value.originalContent == current.content else {
-                    self.finishFailure(.invalidResponse); return
+                    self.finishLocalFailure(.invalidResponse(.advSync), context: AIRequestDiagnostics.current ?? context); return
                 }
                 self.setRecommendations(value.recommendations)
                 self.unavailableBodyFields = value.unavailableBodyFields
@@ -211,6 +215,12 @@ import Foundation
         }
         // 协议允许同步失败回调，不能把已完成的请求重新登记为在途。
         if attempt == token { requestID = id }
+    }
+
+    private func finishLocalFailure(_ reason: AIGatewayFailure, context: AIRequestDiagnostics) {
+        let failure = reason.withDefaultDiagnostic()
+        diagnostics.record(failure, context: context)
+        finishFailure(failure)
     }
 
     private func finishFailure(_ reason: AIGatewayFailure) {
@@ -228,7 +238,7 @@ import Foundation
     private func stopAttempt(reason: AIGatewayFailure) {
         let wasGenerating = attempt != nil
         invalidateAttempt()
-        if wasGenerating { finishFailure(reason) }
+        if wasGenerating { finishFailure(reason.withDefaultDiagnostic()) }
     }
 
     private func invalidateAttempt() {

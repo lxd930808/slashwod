@@ -69,12 +69,18 @@ public struct ParsedStrengthLogRow: Decodable, Sendable {
 public enum StrengthLogParseValidator {
     private struct Output: Decodable { let rows: [ParsedStrengthLogRow] }
     public static func validate(_ data: Data, request: StrengthLogParseRequest) throws -> [ParsedStrengthLogRow] {
-        guard data.count <= 1_048_576,
-              let root = try JSONSerialization.jsonObject(with: data) as? [String: Any],
-              Set(root.keys) == ["rows"], let rows = root["rows"] as? [[String: Any]],
-              rows.count <= 100,
-              rows.allSatisfy({ Set($0.keys) == ["movementIDs", "weight", "unit", "percent", "repetitions", "sets", "source", "quote"] }) else {
-            throw AIOutputError.invalid("strength output fields")
+        let root = try decodeAIObject(data)
+        guard Set(root.keys) == ["rows"] else {
+            throw AIOutputError.invalid("strength output keys", code: .jsonKeys)
+        }
+        guard let rows = root["rows"] as? [[String: Any]] else {
+            throw AIOutputError.invalid("expected strength row objects", code: .jsonDecode)
+        }
+        guard rows.count <= 100 else {
+            throw AIOutputError.invalid("too many strength rows", code: .strengthSchema)
+        }
+        guard rows.allSatisfy({ Set($0.keys) == ["movementIDs", "weight", "unit", "percent", "repetitions", "sets", "source", "quote"] }) else {
+            throw AIOutputError.invalid("strength row keys", code: .jsonKeys)
         }
         let output = try decodeAI(Output.self, data: data)
         let allowed = Set(request.movements.map(\.id))
@@ -87,7 +93,7 @@ public enum StrengthLogParseValidator {
                   [row.weight, row.percent].compactMap({ $0 }).allSatisfy({ !$0.isNaN && $0 > 0 && $0 <= 100000 }),
                   [row.repetitions, row.sets].compactMap({ $0 }).allSatisfy({ $0 > 0 && $0 <= 10000 }),
                   !(row.weight != nil && row.percent != nil), row.unit == nil || row.weight != nil else {
-                throw AIOutputError.invalid("strength values or source")
+                throw AIOutputError.invalid("strength values or source", code: .strengthSchema)
             }
         }
         return output.rows
