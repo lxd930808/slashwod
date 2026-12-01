@@ -78,11 +78,19 @@ class CommitReviewTests(unittest.TestCase):
         policy = self.repo / ".git/info/agy-review.json"
         policy.write_text(json.dumps(dict(guidelines="test", privatePaths=["private/*"])))
         for name, contents in [("private/log.txt", "private"), (".env", "private"),
-                               ("config.txt", "TOKEN=" + "sk-" + "a" * 32)]:
+                               ("config.txt", "TOKEN=" + "sk-" + "a" * 32),
+                               ("leak.xcconfig", "SLASHWOD_DEEPSEEK_API_KEY = realSecretValue123456\n"),
+                               ("mixed.xcconfig", "SLASHWOD_DEEPSEEK_API_KEY = LOCAL_ONLY_REPLACE_ME\nOTHER_API_KEY = realSecretValue123456\n")]:
             self.stage(name, contents)
             self.run_cmd(COMMAND, status=2)
             self.assertFalse(self.capture.exists())
             self.run_cmd("git", "rm", "--cached", name)
+
+    def test_known_placeholders_pass_secret_precheck(self):
+        self.stage("AI.xcconfig", "SLASHWOD_DEEPSEEK_API_KEY = LOCAL_ONLY_REPLACE_ME\n")
+        self.stage("test_bootstrap.py", 'env = {"SLASHWOD_DEEPSEEK_API_KEY": SYNTHETIC_KEY}\n')
+        self.run_cmd(COMMAND)
+        self.assertTrue(self.capture.exists())
 
     def test_invalid_result_blocks_commit(self):
         self.stage("sum.py", "pass\n")

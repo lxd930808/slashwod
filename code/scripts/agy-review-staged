@@ -53,12 +53,22 @@ FAMILY_EFFORTS = {
     "claude-sonnet-5-5": ("low", "medium", "high"),
 }
 VALID_EFFORTS = ("low", "medium", "high", "xhigh", "max")
-SECRET = re.compile(
+STRONG_SECRET = re.compile(
     r"-----BEGIN (?:[A-Z0-9 ]+ )?PRIVATE KEY-----|"
-    r"\b(?:sk-[A-Za-z0-9_-]{20,}|AKIA[A-Z0-9]{16}|gh[pousr]_[A-Za-z0-9]{30,})\b|"
-    r"""(?im:^[+\- ]\s*["']?(?:[\w.-]*(?:api[_-]?key|access[_-]?token|client[_-]?secret|password))"""
-    r"""["']?\s*[:=]\s*["']?[a-zA-Z0-9/+_.=-]{12,})"""
+    r"\b(?:sk-[A-Za-z0-9_-]{20,}|AKIA[A-Z0-9]{16}|gh[pousr]_[A-Za-z0-9]{30,})\b"
 )
+ASSIGNED_SECRET = re.compile(
+    r"""(?im:^[+\- ]\s*["']?(?:[\w.-]*(?:api[_-]?key|access[_-]?token|client[_-]?secret|password))"""
+    r"""["']?\s*[:=]\s*["']?(?P<value>[a-zA-Z0-9/+_.=-]{12,}))"""
+)
+SAFE_SECRET_PLACEHOLDERS = frozenset({"LOCAL_ONLY_REPLACE_ME", "SYNTHETIC_KEY"})
+
+
+def contains_secret(patch):
+    if STRONG_SECRET.search(patch):
+        return True
+    return any(match.group("value") not in SAFE_SECRET_PLACEHOLDERS
+               for match in ASSIGNED_SECRET.finditer(patch))
 
 
 def git(*args):
@@ -186,7 +196,7 @@ def review(cli_model=None, cli_effort=None):
                 fnmatch.fnmatchcase(path, pat) for pat in private):
             raise ValueError(f"受保护路径 {path!r}。请从本次暂存内容移除后重试")
     patch = patch.decode("utf-8")
-    if SECRET.search(patch):
+    if contains_secret(patch):
         raise ValueError("暂存补丁疑似包含密钥（含上下文或删除行），请本地核实后重试")
     if len(patch.encode("utf-8")) > 384 * 1024:
         raise ValueError("暂存补丁超过 384 KiB，请拆分后审查")
