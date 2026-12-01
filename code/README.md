@@ -199,12 +199,12 @@ v1 建议语言支持力量重量、单项有氧配速、已知掌握情况的�
 
 ## T09 AI 网关与同意门禁
 
-业务只保存 `any AIGateway`。组合根用 `BailianAIGateway.make(enabled:grant:prompts:configuration:)` 创建直连实现，或用 `FakeAIGateway(...).gateway` 注入假网关。将来在 Core 内新增代理 backend，复用 `ConsentAIGateway`，更换组合根即可，T11／T12 不改调用代码；服务变化必须重新取得匹配 `AIServiceIdentity`（服务＋范围版本）的 `AIConsentGrant`。
+业务只保存 `any AIGateway`。组合根用 `DeepSeekAIGateway.make(enabled:grant:prompts:configuration:)` 创建直连实现，或用 `FakeAIGateway(...).gateway` 注入假网关。将来在 Core 内新增代理 backend，复用 `ConsentAIGateway`，更换组合根即可，T11／T12 不改调用代码；服务变化必须重新取得匹配 `AIServiceIdentity`（服务＋范围版本）的 `AIConsentGrant`。
 
 - `parse(sources:receive:)` 接收用户选定、独立核对的 `WorkoutSource`；`recommend(_:receive:)` 接收本机 `AIAdviceInput`。后者不符合 `Encodable`，网关从 `AbilityProfile.selections` 提取当前项，再用 T10 **`AdviceRequest`** 过滤相关动作与身体授权；不把整个能力档案发给 backend。`WorkoutParseRequest`、两种输出 validator 和 `PromptTemplate` 直接复用 T10。
 - 发送前才构造请求，中间没有 suspension。总开关、服务／范围授权与供应商用途先检查，各用途再由 T10 类型检查。没有 `send(Data)`、任意 messages、图片路径、相册枚举、URL、metadata 或完整训练记录上传入口。心率／活动热量／训练历史无请求字段；器械目标 cal 仍是 T02 已区分的动作能力指标，不是活动热量。未同意身体资料时四字段连 JSON key 都不出现，昵称始终不发送。
 - 当前沿用 T10 的**来源文字整理接口**；图片识别／来源核对仍须 T11 接入，本轮不新增原图上传接口，不能把模型响应反向构造为其自身校验依据。没有宣称完成视觉识别或图片链路验证。
-- 各项同意独立（034 增加能力文字解析）。百炼实现只使用按量 API 推理服务，不调用任何训练／调优接口；拒绝模型训练仍可生成已授权建议。内部 service policy 可表达“不训练”“需单独同意”“用途未知”，未知时拒绝发送，普通解析／身体同意不能替代模型训练同意。此策略与离线测试不是供应商实际行为已验证的证据。
+- 各项用途分别授权。DeepSeek 开放平台可能使用 API 输入与输出训练模型，在线请求同时要求本次用途和独立的供应商模型训练授权。服务身份或授权范围变化时重新确认。
 - `setEnabled(false)` 同步移除全部在途 ID 并取消客户端任务。即使服务忽略取消、重开后才返回，也不进入结果回调。回调只含校验后的领域值或固定分类失败，在 MainActor 上检查有效性后同步调用；**T12 应在该回调内同步检查版本／开练状态并更新展示与保存，不另排无门禁延迟写回**。网关没有建议／草稿仓储权限，关闭不清空旧建议、依据或 `.outdated`；不代表服务端停止处理或删除了已发送内容。
 - `retryParsing`／`retryRecommendation` 是显式手动入口，必须传当前资料，重新执行全部门禁；不缓存待重发请求。HTTP 只调用一次，超时／断网／429／5xx 均终止；没有定时器、退避或网络恢复监听。URLSession 使用 ephemeral、无 cookie／缓存／凭证共享、`waitsForConnectivity=false`，禁止所有重定向。失败状态由调用方保留，网络恢复不改变它。无法确定原因只给“生成失败”，不显示供应商原始错误正文。
 - P-05 **未决**：`updateConsent` 要求显式传 `AIRecommendationRevocationHandling`，没有默认选择。它只提供“丢弃／完成在途”的技术机制，T18 在产品裁决前不能选择其中之一作为实际撤权行为；没有在途时更新同意不涉及该取舍。全局关闭的丢弃规则固定，不受此参数影响。
@@ -212,15 +212,15 @@ v1 建议语言支持力量重量、单项有氧配速、已知掌握情况的�
 
 ### 本机构建配置注入密钥
 
-1. 复制 `code/Config/Secrets.xcconfig.example` 为同目录 `Secrets.xcconfig`，在本机编辑 `SLASHWOD_BAILIAN_API_KEY`。**不要提交此文件，不要在命令参数、截图或日志中放实际密钥。** 现有 `.gitignore` 的 `**/Secrets.xcconfig` 已覆盖该路径。
-2. `project.yml` 为 iPhone Debug／Release 引用共享 `Config/AI.xcconfig`，该文件先设置占位符，再可选包含本机 Secrets。iPhone 的源 `Info.plist` 只保存 `$(SLASHWOD_BAILIAN_API_KEY)`，Xcode 在构建时展开；Watch 不注入密钥。
-3. 组合根通过 `try BailianLocalConfiguration.bundled()` 读取；缺失、未展开、占位值立即报 `missingConfiguration`。创建网关本身不调用模型；本轮没有创建真实 Secrets、没有注入真实凭证、没有实际模型调用。
+1. 复制 `code/Config/Secrets.xcconfig.example` 为同目录 `Secrets.xcconfig`，在本机编辑 `SLASHWOD_DEEPSEEK_API_KEY`。**不要提交此文件，不要在命令参数、截图或日志中放实际密钥。** 现有 `.gitignore` 的 `**/Secrets.xcconfig` 已覆盖该路径。
+2. `project.yml` 为 iPhone Debug／Release 引用共享 `Config/AI.xcconfig`，该文件先设置占位符，再可选包含本机 Secrets。iPhone 的源 `Info.plist` 只保存 `$(SLASHWOD_DEEPSEEK_API_KEY)`，Xcode 在构建时展开；Watch 不注入密钥。
+3. 组合根通过 `try DeepSeekLocalConfiguration.bundled()` 读取；缺失、未展开、占位值立即报 `missingConfiguration`。创建网关本身不调用模型；本轮没有创建真实 Secrets、没有注入真实凭证、没有实际模型调用。
 
 直连安装包中的密钥仍可被提取，源代码不含密钥并不等于分发安全。**扩大分发前必须换成服务端持有密钥的代理**；P-01 同时必须闭合。
 
 ### 接口依据与验证边界
 
-仅查阅实现所需的公开接口：固定北京现有域名 `https://dashscope.aliyuncs.com/compatible-mode/v1/chat/completions`、模型 `qwen3.8-flash`、非流式 `enable_thinking=false`、`response_format=json_object`；结构和依据仍由 T10 validator 核对。[官方 Chat 接口](https://help.aliyun.com/zh/model-studio/qwen-api-via-openai-chat-completions)说明北京旧域名仍支持，[模型页](https://help.aliyun.com/zh/model-studio/qwen3-8-flash)列明模型能力；[官方 FAQ](https://help.aliyun.com/zh/model-studio/faq-about-alibaba-cloud-model-studio)提供不用于训练的公开声明。这些不是实际账户配置或全链路证明，不能据此把 P-01 标为完成。**按 D-02 未执行留存期限、删除方式与大陆实际链路核查；未执行真实调用、效果或地域验证。**
+AI 使用固定端点 `https://api.deepseek.com/chat/completions` 和 `deepseek-flash`。五项功能统一开启非流式思考与 JSON Output，业务校验通过后才交付。开放平台可能将输入与输出用于模型训练，App 要求单独授权。见 [DeepSeek 开放平台隐私政策](https://cdn.deepseek.com/policies/zh-CN/deepseek-open-platform-privacy-policy.html)。
 
 离线测试见 [需求对照表 T09](Tests/需求对照表.md#t09-ai-网关与同意门禁)，实际输出、构建阻塞与接手步骤见 [任务 013](../codingplan/013-AI网关与同意门禁.md)。
 
@@ -244,7 +244,7 @@ v1 建议语言支持力量重量、单项有氧配速、已知掌握情况的�
 
 图片在设备端通过 Vision 识别，T09 只接收课程来源文字；不同图片位置不凭文字相同认作同一处，仅完全相同的图片字节可共享来源身份。OCR 候选仍需用户核对，单位保持未明确，用户也可逐项标明文本已有单位／不涉及重量。不自动将自由文本匹配成动作能力；可在对应分类下明确关联内置动作，经确认一起交给 T12。
 
-**当前实际 App 的 AI 尚未启用**：T18 尚未提供服务与范围版本授权，P-01 仍未闭合。本组合根不从历史四个同意布尔值伪造有效 grant，不会发送真实课程。已配置密钥时装配关闭的百炼网关；未配置时使用关闭的假网关，并明确提示不可用。手动录入可用；真实 AI 待 T18/P-01 接线，离线流程测试通过已授权假网关。`CaptureServices` 只在无在途请求的初始化中传 T12 必需的撤权参数，不代表裁决 P-05。
+组合根在启动时核对本机收据中的服务与范围版本。历史授权失效时重新确认，服务未配置时保留手动录入，并在尝试在线请求时返回配置错误码。
 
 T14/T18 接手请复用同一 `CaptureServices.repository`、协调器及网关。T09／T06 交付后，组合根事件装饰器先让既有协调器核实结果，再调用 `refreshConfirmedEffects` 保存匹配的当前版本。冷启动不会将旧待练内容当作新确认来生成建议；恢复待练同步、真实 Watch 接收／启动对齐由后续集成衔接。
 
@@ -280,17 +280,17 @@ SLASHWOD_CONSTRAINED_BUILD=1 ./code/scripts/check.sh
 
 ### 034 能力文字解析
 
-- 「我的 → 用一段话描述你的能力 → AI 解析并核对」与「统计 → 训练详情 → 补记 → 用于更新能力档案」共用百炼能力解析；补记可逐部分选择，补记本身先保存。
+- 「我的 → 用一段话描述你的能力 → AI 解析并核对」与「统计 → 训练详情 → 补记 → 用于更新能力档案」共用 DeepSeek 能力解析；补记可逐部分选择，补记本身先保存。
 - 首次需单独选择能力文字解析用途；设置可撤回。老数据缺少 `abilityParsing` 时按 false 解码，原有用途同意不改变，备份不迁移授权。暂停、撤权、取消和离开页面丢弃晚到结果。
-- 仅编码本次选定文字和公开目录；复用北京端点／qwen3.8-flash／单次请求，不附带现有档案或身体资料。服务未配置、无网络、超时、非法输出都保留输入，可手动重试、本地提取或手动补充。
+- 仅编码本次选定文字和公开目录；复用 DeepSeek 端点／deepseek-flash／单次请求，不附带现有档案或身体资料。服务未配置、无网络、超时、非法输出都保留输入，可手动重试、本地提取或手动补充。
 - 提示词唯一来源为 `Prompts/parse-ability.zh.txt`，配套 `Schemas/parse-ability.schema.json`。加载规则与 T10 相同。候选必须引用来源原文和目录 ID；字段缺失留空，不能推算 1RM。用户确认前不落库，默认仅保存历史，设为当前必须主动选择。
 - 真实模型虚构样例和离线回放见 [034 评估](Fixtures/Evaluations/ai-ability-034/README.md)。验证调用使用本机现有配置，凭证不写入评估文件。
-- 模拟器 Debug `SLASHWOD_VISUAL_AUDIT=abilities-ai` 使用独立临时库与虚构文字，允许用户在界面明确同意后调用真实百炼；不连接 Watch／HealthKit，不读真实库。其他视觉核对模式仍禁用外部 AI，Release／真机不识别该环境变量。
+- 模拟器 Debug `SLASHWOD_VISUAL_AUDIT=abilities-ai` 使用独立临时库与虚构文字，允许用户在界面明确同意后调用 DeepSeek；不连接 Watch／HealthKit，不读真实库。其他视觉核对模式仍禁用外部 AI，Release／真机不识别该环境变量。
 
 
 ### 035 模型配置与活动热量展示
 
-编辑 `code/Config/AI.xcconfig` 的 `SLASHWOD_BAILIAN_MODEL = qwen3.8-max`，重新 Build 即可生效（不是运行中热更新）。课表解析、个人建议、能力文字解析共用；可改回 `qwen3.8-flash`，也可填写已开通且支持当前非思考 JSON 协议的百炼模型。密钥继续放在被 Git 忽略的 `Secrets.xcconfig`；若该文件也设置模型，会覆盖共享配置。模型名无效或服务不支持时明确失败，不自动切到另一模型。
+`code/Config/AI.xcconfig` 的 `SLASHWOD_DEEPSEEK_MODEL` 默认是 `deepseek-flash`。模型配置在构建时生效，密钥放在 Git 忽略的 `Secrets.xcconfig`。
 
 模型名通过 Info.plist 注入请求、授权身份与用户说明。模型变化后原服务收据不匹配，需重新核对 AI 用途，已有训练／能力／建议不删除。提示词仍只有 Prompts 中的独立文件。
 
@@ -309,24 +309,12 @@ Watch 启动、回到前台或手机恢复可达时，自动重试已保存但�
 相关回归：`swift test --package-path code/SlashWODCore --filter RecordDeliveryTests`（仓库根目录）；完整验证继续使用 `./code/scripts/check.sh`，未修改签名配置。
 
 
-### 053 Jev 课表解析试验
-
-默认 `Config/AI.xcconfig` 中 `SLASHWOD_PARSE_PROVIDER = bailian`，现有百炼行为保持。仅试验时将其改为 `jev` 后重新 Build；「录入训练」解析及核对页「AI 关联动作」并行使用 OpenRouter `typesafe/jev-1.13` 分类、百炼关联动作，个人建议、能力文字解析继续百炼。未知 provider 明确配置失败，不自动切供应商。
-
-OpenRouter 密钥只填写在本机、被 Git 忽略的 `Config/Secrets.xcconfig` 的 `SLASHWOD_OPENROUTER_API_KEY`，仅在 Debug 构建由 iPhone Info.plist 注入；Watch 不注入密钥。Release（Archive／TestFlight）使用 `Config/AI-Release.xcconfig`：固定 `bailian` 并清空 OpenRouter 密钥，本机切到 `jev` 也不会进入发布包；`scripts/testflight.sh` 上传前再核对包内 provider 与密钥，不符即停止。不要把密钥放到共享配置或命令行。`project.yml` 已配置资源与占位符，重新生成沿用 `Signing.xcconfig` / 忽略的 `Signing.local.xcconfig`，不改变签名方式。
-
-切换后必须重新确认 AI 用途；服务身份为 `openrouter-jev-1.13-api`、scopeVersion 2（旧 Jev 同意也需重新确认），收据同时记录用于动作关联及建议/能力解析的百炼模型身份。授权页面只切换供应商说明文字，录入/核对交互和三类文本框保持。恢复 bailian 并 Build 同样重新比对收据，不删除既有课表/建议。
-
-Jev 输入只有完整课表的 id/occurrence/text 与本地切段，不含动作目录。每段一题 segment、每行 omit / bilingual_dup 两题，按实际题数每批最多 2048 题（已实测预算，非 API 硬上限）；通常一次请求完成。分组始终来自 Jev，任一 Jev 批次失败整次失败。并行百炼使用原提示词和请求，整份校验通过后只取动作；仅保留 Jev keep 行、且 ID 属于本次公开目录的关联。百炼失败或 15 秒内未完成，照常交付 Jev 分组、动作留空；默认百炼独立模式超时和行为不变。暂停、撤权、取消或服务变化同时取消两路，不交付半份或晚到结果。
-
-模板为独立的 [jev-parse-workout.zh.json](Prompts/jev-parse-workout.zh.json) v3.0.1；切段词表 v2.0.0、双语省略阈值 0.80。纯拼装与合并后照常经过 `WorkoutParseValidator`；occurrence 重复/冲突规则、原文及单位保持。评估、真实备份只读入口及离线回放见 [053 评估](Fixtures/Evaluations/jev-053/README.md)。这是实验配置，地域/留存/用途核查未完成，不改变正式百炼选择。真机体验由产品经理验收。
-
 ### 061 课表后台同步
 
 不可达时课表通过 WatchConnectivity 最新上下文投递，手机显示“已发出，打开手表即可查看”；只有 Watch 持久接收回执才显示已同步。手机重启可核对迟到回执，Watch 训练结束后补处理最新课表。实现、Apple 依据及真机清单见 [061](../codingplan/061-课表后台同步到Watch.md)。受限环境仍运行 `SLASHWOD_CONSTRAINED_BUILD=1 ./code/scripts/check.sh`；编译契约测试的 swiftc 子进程也沿用该开关（仅关闭工具嵌套沙箱，不改变宿主权限或签名）。
 
 ### 066 准备状态
 
-今日顶部卡片可切到第四个「准备」tab，展示本地三档训练强度参考、恢复／负荷／连续天数分项和 7 日趋势。准备页点击「读取睡眠与恢复数据」独立申请健康读取；无数据和基线不足时负荷侧仍可用。设置 → AI 与准备页都可管理「上传恢复数据用于 AI 建议」，默认关闭；开启后百炼仅选择同档位措辞，不改变结论或课表建议重量。恢复样本不写入 App 备份。
+今日顶部卡片可切到第四个「准备」tab，展示本地三档训练强度参考、恢复／负荷／连续天数分项和 7 日趋势。准备页点击「读取睡眠与恢复数据」独立申请健康读取；无数据和基线不足时负荷侧仍可用。设置 → AI 与准备页都可管理「上传恢复数据用于 AI 建议」，默认关闭；开启后 DeepSeek 仅选择同档位措辞，不改变结论或课表建议重量。恢复样本不写入 App 备份。
 
 规则、阈值试验与真实验证状态见 [066](../codingplan/066-准备状态与训练建议.md#codex-实现与交接2026-11-03)。虚构阈值试验、7 种模拟器入口和待执行测试见 [Readiness fixtures](Fixtures/Readiness/README.md)。本轮在 Linux 环境无法执行 Swift、Xcode 和设备验证；原始自检仍是 `./code/scripts/check.sh`，没有修改检查脚本或宣称两端构建通过。
