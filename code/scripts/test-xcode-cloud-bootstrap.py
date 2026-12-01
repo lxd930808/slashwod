@@ -52,7 +52,7 @@ class CloudBootstrapTests(unittest.TestCase):
             "CI_XCODE_CLOUD": "TRUE",
             "CI_TEAM_ID": "TESTTEAM01",
             "CI_XCODEBUILD_ACTION": "archive",
-            "SLASHWOD_BAILIAN_API_KEY": SYNTHETIC_KEY,
+            "SLASHWOD_DEEPSEEK_API_KEY": SYNTHETIC_KEY,
             "FIXTURE_XCODEGEN": str(self.fixture_generator),
             "FIXTURE_BIN": str(self.bin),
         }
@@ -82,7 +82,7 @@ class CloudBootstrapTests(unittest.TestCase):
         self.assertGreater(int(build_number), 202611051651)
         self.assertEqual(signing.stat().st_mode & 0o777, 0o600)
         secret = self.code / "Config/Secrets.xcconfig"
-        self.assertEqual(secret.read_text(), f"SLASHWOD_BAILIAN_API_KEY = {SYNTHETIC_KEY}\n")
+        self.assertEqual(secret.read_text(), f"SLASHWOD_DEEPSEEK_API_KEY = {SYNTHETIC_KEY}\n")
         self.assertEqual(secret.stat().st_mode & 0o777, 0o600)
         self.assertNotIn("OPENROUTER", secret.read_text())
 
@@ -127,12 +127,12 @@ class CloudBootstrapTests(unittest.TestCase):
     def test_missing_key_only_allowed_for_non_archive(self):
         for key in ["", "LOCAL_ONLY_REPLACE_ME"]:
             with self.subTest(key=key):
-                result = self.run_script(SLASHWOD_BAILIAN_API_KEY=key)
+                result = self.run_script(SLASHWOD_DEEPSEEK_API_KEY=key)
                 self.assertNotEqual(result.returncode, 0)
                 self.assertIn("Archive requires", result.stdout)
         for action in ["build", "test"]:
             with self.subTest(action=action):
-                result = self.run_script(SLASHWOD_BAILIAN_API_KEY="", CI_XCODEBUILD_ACTION=action)
+                result = self.run_script(SLASHWOD_DEEPSEEK_API_KEY="", CI_XCODEBUILD_ACTION=action)
                 self.assertEqual(result.returncode, 0, result.stdout)
                 self.assertIn("AI will be unavailable", result.stdout)
 
@@ -140,7 +140,7 @@ class CloudBootstrapTests(unittest.TestCase):
         for overrides in [
             {"CI_TEAM_ID": ""},
             {"CI_TEAM_ID": "TEAM\nOTHER_SETTING=1"},
-            {"SLASHWOD_BAILIAN_API_KEY": SYNTHETIC_KEY + "\nOTHER_SETTING=1"},
+            {"SLASHWOD_DEEPSEEK_API_KEY": SYNTHETIC_KEY + "\nOTHER_SETTING=1"},
         ]:
             with self.subTest(overrides=list(overrides)):
                 result = self.run_script(**overrides)
