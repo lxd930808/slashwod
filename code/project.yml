@@ -24,15 +24,13 @@ targets:
       properties:
         CFBundleShortVersionString: $(MARKETING_VERSION)
         CFBundleVersion: $(CURRENT_PROJECT_VERSION)
-        SlashWODBailianAPIKey: $(SLASHWOD_BAILIAN_API_KEY)
-        SlashWODBailianModel: $(SLASHWOD_BAILIAN_MODEL)
-        SlashWODParseProvider: $(SLASHWOD_PARSE_PROVIDER)
+        SlashWODDeepSeekAPIKey: $(SLASHWOD_DEEPSEEK_API_KEY)
+        SlashWODDeepSeekModel: $(SLASHWOD_DEEPSEEK_MODEL)
         SlashWODBoxServerURL: $(SLASHWOD_BOX_SERVER_URL)
         SlashWODCloudKitContainer: iCloud.com.slashwod.SlashWOD
         CFBundleURLTypes:
           - CFBundleURLName: com.slashwod.SlashWOD.box-channel
             CFBundleURLSchemes: [slashwod]
-        SlashWODOpenRouterAPIKey: $(SLASHWOD_OPENROUTER_API_KEY)
         # 仅经系统 URLSession 使用 HTTPS，无自有加密；免去每次上传回答出口合规问题。
         ITSAppUsesNonExemptEncryption: false
         NSSupportsLiveActivities: true

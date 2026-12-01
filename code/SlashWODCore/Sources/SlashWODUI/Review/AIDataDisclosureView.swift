@@ -7,34 +7,29 @@ public struct AIDataDisclosureView: View {
     public init() {}
     public var body: some View {
         ReviewPage {
-            Text("阿里云百炼 · \(BailianLocalConfiguration.modelName())").font(.headline)
-            if (try? WorkoutParseProvider.bundled()) == .jev {
-                Text("课表文字同时发给 OpenRouter（Jev 分类）和百炼北京（关联动作）；公开动作目录仅发百炼。个人建议与能力解析仍用百炼。")
-                    .font(.footnote).foregroundStyle(.secondary)
-            } else {
-                Text("北京地域接入，不自动切换到境外服务").font(.footnote).foregroundStyle(.secondary)
-            }
+            Text("DeepSeek · \(DeepSeekLocalConfiguration.modelName())").font(.headline)
             ReviewCard {
                 DesignSectionTitle("同意后会发送")
-                disclosure("课表解析", detail: "选定课表识别出的文字，图片本身不上传")
+                disclosure("课表解析", detail: "选定的课表文字。另行同意上传白板图片后，选中的照片会压缩发送。")
                 Divider()
                 disclosure("能力文字解析", detail: "本次输入或选中的补记文字及公开动作目录。力量实际完成核对另附同一部分课表、默认重量单位，仅使用力量目录，不发送 WOD 或素质。")
                 Divider()
                 disclosure("个人建议", detail: "本次课表和相关动作的能力")
                 Divider()
                 disclosure("身体资料", detail: "已填写的出生年月、性别、身高、体重")
+                Divider()
+                disclosure("准备状态文案", detail: "近 7 天 HRV、静息心率和睡眠时长的均值、基线偏离度和本机计算的档位。")
             }
             ReviewCard {
                 DesignSectionTitle("不会发送")
-                ForEach(["昵称", "心率", "活动热量", "完整训练历史", "未选中的照片"], id: \.self) { Text($0) }
+                ForEach(["昵称", "原始心率与睡眠样本", "活动热量", "完整训练历史", "未选中的照片"], id: \.self) { Text($0) }
             }
             ReviewCard {
                 DesignSectionTitle("需要你知道")
-                ReviewNotice("供应商对数据的留存范围、期限和删除方式尚未查明，App 不承诺保存天数。")
+                ReviewNotice("DeepSeek 可能使用 API 输入和输出训练和改进模型。在线 AI 仅在你单独同意供应商模型训练后发送已授权的内容。")
                 ReviewNotice("关闭授权或暂停 AI，不会删除已经发送的数据。")
-                ReviewNotice((try? WorkoutParseProvider.bundled()) == .jev
-                    ? "Jev 为试验服务，尚未核查数据处理地域和供应商用途。"
-                    : "按要求只在中国大陆处理和存储，实际链路仍在核实。")
+                Link("DeepSeek 开放平台隐私政策",
+                    destination: URL(string: "https://cdn.deepseek.com/policies/zh-CN/deepseek-open-platform-privacy-policy.html")!)
             }
         }
         .navigationTitle("AI 数据说明")

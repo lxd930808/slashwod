@@ -16,18 +16,18 @@ if [[ ! "$CI_TEAM_ID" =~ ^[A-Za-z0-9-]+$ ]]; then
 fi
 
 # Keep credentials out of logs and reject xcconfig syntax in the secret value.
-BAILIAN_KEY="${SLASHWOD_BAILIAN_API_KEY:-}"
-if [[ -n "$BAILIAN_KEY" && ! "$BAILIAN_KEY" =~ ^[A-Za-z0-9._-]+$ ]]; then
-    echo "Invalid SLASHWOD_BAILIAN_API_KEY format; value not printed." >&2
+DEEPSEEK_KEY="${SLASHWOD_DEEPSEEK_API_KEY:-}"
+if [[ -n "$DEEPSEEK_KEY" && ! "$DEEPSEEK_KEY" =~ ^[A-Za-z0-9._-]+$ ]]; then
+    echo "Invalid SLASHWOD_DEEPSEEK_API_KEY format; value not printed." >&2
     exit 1
 fi
-if [[ -z "$BAILIAN_KEY" || "$BAILIAN_KEY" == "LOCAL_ONLY_REPLACE_ME" ]]; then
+if [[ -z "$DEEPSEEK_KEY" || "$DEEPSEEK_KEY" == "LOCAL_ONLY_REPLACE_ME" ]]; then
     if [[ "${CI_XCODEBUILD_ACTION:-}" == "archive" ]]; then
-        echo "Archive requires the SLASHWOD_BAILIAN_API_KEY Secret in workflow settings." >&2
+        echo "Archive requires the SLASHWOD_DEEPSEEK_API_KEY Secret in workflow settings." >&2
         exit 1
     fi
-    echo "No Bailian key configured: this build can compile, but AI will be unavailable."
-    BAILIAN_KEY="LOCAL_ONLY_REPLACE_ME"
+    echo "No DeepSeek key configured: this build can compile, but AI will be unavailable."
+    DEEPSEEK_KEY="LOCAL_ONLY_REPLACE_ME"
 fi
 
 BUILD_NUMBER="${SLASHWOD_BUILD_NUMBER:-$(date +%Y%m%d%H%M)}"
@@ -50,8 +50,8 @@ fi
 umask 077
 printf 'DEVELOPMENT_TEAM = %s\n' "$CI_TEAM_ID" > Config/Signing.local.xcconfig
 printf 'CURRENT_PROJECT_VERSION = %s\n' "$BUILD_NUMBER" >> Config/Signing.local.xcconfig
-printf 'SLASHWOD_BAILIAN_API_KEY = %s\n' "$BAILIAN_KEY" > Config/Secrets.xcconfig
-unset BAILIAN_KEY
+printf 'SLASHWOD_DEEPSEEK_API_KEY = %s\n' "$DEEPSEEK_KEY" > Config/Secrets.xcconfig
+unset DEEPSEEK_KEY
 echo "Xcode Cloud build number: $BUILD_NUMBER"
 
 xcodegen --version

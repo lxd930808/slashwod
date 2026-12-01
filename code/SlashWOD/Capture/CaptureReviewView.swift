@@ -36,14 +36,14 @@ struct CaptureReviewView: View {
                     .frame(minHeight: 44)
             }
             if let fallback = model.review?.parseFallback {
-                ReviewNotice(fallback.notice(images: model.review?.reviewedUsingLocalOCR == true))
+                ReviewNotice(fallback.notice(images: model.review?.reviewedUsingLocalOCR == true, code: model.review?.parseDiagnosticCode))
                 if model.review?.reviewedUsingLocalOCR == true {
                     Text("核对后即可确认开练。原图暂存在草稿中，联网后也可重新解析。").font(.caption).foregroundStyle(color(.textSecondary))
                 }
             } else if model.review?.reviewedUsingLocalOCR == true {
                 ReviewNotice("已使用本机离线 OCR，核对白板后即可确认开练。")
             } else if model.review?.reviewedUsingVision == true {
-                Label("百炼视觉模型直读 · 请核对白板", systemImage: "viewfinder")
+                Label("DeepSeek 视觉模型直读 · 请核对白板", systemImage: "viewfinder")
                     .font(.caption.bold()).foregroundStyle(color(.confirmed))
             } else if model.review?.subjects.isEmpty == false {
                 Text("已关联动作，请核对。").font(.caption).foregroundStyle(color(.textSecondary))

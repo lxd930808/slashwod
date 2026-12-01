@@ -37,7 +37,7 @@ public struct AbilityTextReviewView: View {
     public var body: some View {
         ReviewPage(topPadding: 6) {
             if fromNotes {
-                Text(usedAI ? "补记已保存。以下是百炼 AI 提取的候选项目，可能有遗漏或错误，核对确认前不会写入档案。" : "补记已保存。以下是在设备本地从补记提取的候选项目，确认前不会写入档案。").font(.subheadline).foregroundStyle(.secondary)
+                Text(usedAI ? "补记已保存。以下是DeepSeek AI 提取的候选项目，可能有遗漏或错误，核对确认前不会写入档案。" : "补记已保存。以下是在设备本地从补记提取的候选项目，确认前不会写入档案。").font(.subheadline).foregroundStyle(.secondary)
             }
             ReviewCard {
                 Text(fromNotes ? "本次选中的补记原文" : "你输入的描述").font(.caption.bold()).foregroundStyle(.secondary)

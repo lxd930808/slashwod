@@ -21,17 +21,22 @@ xcodebuild -project SlashWOD.xcodeproj -scheme SlashWOD -configuration Release \
     CURRENT_PROJECT_VERSION="$BUILD_NUMBER" archive > "$OUT_DIR/archive.log" 2>&1 \
     || { tail -n 40 "$OUT_DIR/archive.log" >&2; exit 1; }
 
-# 发布包只允许百炼且不含 OpenRouter 密钥（Release 使用 Config/AI-Release.xcconfig），并核验 iOS 与内嵌 watchOS 全组件构建号一致。
+# 核验 DeepSeek 模型、发布包中的服务配置，以及 iOS 与内嵌 watchOS 的构建号。
 APP_DIR="$ARCHIVE/Products/Applications/SlashWOD.app"
 APP_PLIST="$APP_DIR/Info.plist"
 WATCH_APP_DIR="$APP_DIR/Watch/SlashWODWatch.app"
 WATCH_PLIST="$WATCH_APP_DIR/Info.plist"
-PROVIDER="$(/usr/libexec/PlistBuddy -c 'Print :SlashWODParseProvider' "$APP_PLIST")"
-OPENROUTER_KEY="$(/usr/libexec/PlistBuddy -c 'Print :SlashWODOpenRouterAPIKey' "$APP_PLIST" 2>/dev/null || true)"
-if [ "$PROVIDER" != "bailian" ] || [ -n "$OPENROUTER_KEY" ]; then
-    printf '✗ 发布包须为 bailian 且不含 OpenRouter 密钥（当前 provider=%s），已停止上传。\n' "$PROVIDER" >&2
+MODEL="$(/usr/libexec/PlistBuddy -c 'Print :SlashWODDeepSeekModel' "$APP_PLIST" 2>/dev/null || true)"
+if [[ ! "$MODEL" =~ ^[A-Za-z0-9][A-Za-z0-9._-]{0,99}$ ]]; then
+    printf '✗ 发布包缺少有效的 DeepSeek 模型，已停止上传。\n' >&2
     exit 1
 fi
+for LEGACY_KEY in SlashWODOpenRouterAPIKey SlashWODParseProvider SlashWODBailianAPIKey SlashWODBailianModel; do
+    if /usr/libexec/PlistBuddy -c "Print :$LEGACY_KEY" "$APP_PLIST" >/dev/null 2>&1; then
+        printf '✗ 发布包含旧 AI 服务配置，已停止上传。\n' >&2
+        exit 1
+    fi
+done
 
 for COMPONENT_PLIST in \
     "$APP_PLIST" \

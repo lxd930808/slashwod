@@ -86,10 +86,11 @@ import UIKit
         health = try HealthCoordinator(repository: repository, service: OwnerHealthDeletionService(transport: transport),
             journalStore: WorkoutFileStore(url: root.appendingPathComponent("health-journal.json")))
         let local = repository.snapshot().contents
+        let configuration = try? DeepSeekLocalConfiguration.bundled()
+        let prompts = try? PromptTemplate.bundled()
         let recoveryService: (any RecoveryWordingService)?
-        if Self.visualAuditScenario == nil, let configuration = try? BailianLocalConfiguration.bundled(),
-           let prompts = try? PromptTemplate.bundled() {
-            recoveryService = BailianRecoveryWordingService(configuration: configuration, prompts: prompts)
+        if Self.visualAuditScenario == nil, let configuration, let prompts {
+            recoveryService = DeepSeekRecoveryWordingService(configuration: configuration, prompts: prompts)
         } else { recoveryService = nil }
         let recoverySource: any RecoveryDataSource
         #if DEBUG && targetEnvironment(simulator)
@@ -103,9 +104,7 @@ import UIKit
             at: Date(), calendar: .current)
         readiness.recalculate(records: local.trainings, at: Date(), calendar: .current)
         // 先关闭所有用途，随后由 T18 比对持久收据的服务/范围与本机授权。
-        let provider = try? WorkoutParseProvider.bundled()
-        let bailianService = AIServiceIdentity.bailian(model: BailianLocalConfiguration.modelName())
-        let service = provider == .jev ? AIServiceIdentity.jev : bailianService
+        let service = AIServiceIdentity.deepseek(model: DeepSeekLocalConfiguration.modelName())
         let grant = AIConsentGrant(service: service, consent: initial.aiConsent)
         let base: any AIGateway
         let simulatedGateway: (any AIGateway)?
@@ -117,28 +116,17 @@ import UIKit
         if let simulatedGateway {
             base = simulatedGateway; configurationNotice = nil
         } else if (Self.visualAuditScenario == nil || Self.visualAuditScenario == "abilities-ai"),
-           let provider, let prompts = try? PromptTemplate.bundled() {
-            let bailian = try? BailianLocalConfiguration.bundled()
-            let stagingDirectory = root.appendingPathComponent("BailianRequests", isDirectory: true)
-            if provider == .jev {
-                let jev = try? JevLocalConfiguration.bundled()
-                base = JevDecisionGateway.makeWithBailian(enabled: false, grant: grant, prompts: prompts,
-                    jev: jev, bailian: bailian, bailianStagingDirectory: Self.visualAuditScenario == nil ? stagingDirectory : nil)
-                configurationNotice = jev == nil || bailian == nil ? "部分 AI 服务尚未配置，可先手动填写。" : nil
-            } else if let bailian {
-                if Self.visualAuditScenario == nil {
-                    base = BailianAIGateway.makeBackground(enabled: false, grant: grant, prompts: prompts,
-                        configuration: bailian, stagingDirectory: stagingDirectory)
-                } else {
-                    base = BailianAIGateway.make(enabled: false, grant: grant, prompts: prompts, configuration: bailian)
-                }
-                configurationNotice = nil
+                  let prompts, let configuration {
+            if Self.visualAuditScenario == nil {
+                let stagingDirectory = root.appendingPathComponent("DeepSeekRequests", isDirectory: true)
+                base = DeepSeekAIGateway.makeBackground(enabled: false, grant: grant, prompts: prompts,
+                    configuration: configuration, stagingDirectory: stagingDirectory)
             } else {
-                base = UnconfiguredAIGateway()
-                configurationNotice = "AI 服务尚未配置，可先手动填写。"
+                base = DeepSeekAIGateway.make(enabled: false, grant: grant, prompts: prompts, configuration: configuration)
             }
+            configurationNotice = nil
         } else {
-            base = UnconfiguredAIGateway()
+            base = DeepSeekAIGateway.makeUnconfigured(enabled: false, grant: grant)
             configurationNotice = "AI 服务尚未配置，可先手动填写。"
         }
         let gateway = CaptureGatewayEvents(base)
@@ -170,7 +158,7 @@ import UIKit
         }
         settings = try SettingsCoordinator(repository: repository,
             receiptStore: AIConsentReceiptFileStore(url: root.appendingPathComponent("ai-consent-receipt.json")),
-            service: service, companionService: provider == .jev ? bailianService.service : nil, advice: advice, recommendationRevocation: trialRevocation,
+            service: service, advice: advice, recommendationRevocation: trialRevocation,
             didChangeAdvice: { [weak coordinator] in coordinator?.refreshConfirmedEffects() },
             didImport: restoreConnection)
         settings.bindReadiness(readiness)
@@ -351,6 +339,7 @@ import UIKit
     let base: any AIGateway
     var didDeliver: (() -> Void)?
     var didRevokeParsing: (() -> Void)?
+    private var allowsProviderTraining = false
     init(_ base: any AIGateway) { self.base = base }
     var isEnabled: Bool { base.isEnabled }
     var canParseImages: Bool { base.canParseImages }
@@ -360,8 +349,10 @@ import UIKit
     }
     func updateConsent(_ grant: AIConsentGrant, recommendationRevocation: AIRecommendationRevocationHandling) {
         let couldUpload = base.canParseImages
+        let revokedTraining = allowsProviderTraining && !grant.consent.providerModelTraining
+        allowsProviderTraining = grant.consent.providerModelTraining
         base.updateConsent(grant, recommendationRevocation: recommendationRevocation)
-        if !grant.consent.courseParsing || (couldUpload && !base.canParseImages) { didRevokeParsing?() }
+        if revokedTraining || !grant.consent.courseParsing || (couldUpload && !base.canParseImages) { didRevokeParsing?() }
     }
     func cancel(_ id: AIRequestID) { base.cancel(id) }
     func parse(sources: [WorkoutSource], receive: @escaping @MainActor (Result<WorkoutParseReview, AIGatewayFailure>) -> Void) -> AIRequestID {
@@ -414,37 +405,5 @@ import UIKit
         guard id != .invalid else { return }
         UIApplication.shared.endBackgroundTask(id)
         id = .invalid
-    }
-}
-
-/// 未配置服务时立即给出真实失败，不用永远挂起的测试网关冒充服务。
-@MainActor private final class UnconfiguredAIGateway: AIGateway {
-    private let fake = FakeAIGateway(enabled: false, grant: AIConsentGrant(service: .bailian, consent: SettingsCoordinator.noConsent))
-    var isEnabled: Bool { fake.gateway.isEnabled }
-    func setEnabled(_ enabled: Bool) { fake.gateway.setEnabled(enabled) }
-    func updateConsent(_ grant: AIConsentGrant, recommendationRevocation: AIRecommendationRevocationHandling) {
-        fake.gateway.updateConsent(grant, recommendationRevocation: recommendationRevocation)
-    }
-    func cancel(_ id: AIRequestID) { fake.gateway.cancel(id) }
-    func parse(sources: [WorkoutSource], receive: @escaping @MainActor (Result<WorkoutParseReview, AIGatewayFailure>) -> Void) -> AIRequestID {
-        // 利用协议生成请求身份，立即取消；不提交到假后端。
-        let id = fake.gateway.parse(sources: sources) { _ in }
-        fake.gateway.cancel(id)
-        receive(.failure(.missingConfiguration)); return id
-    }
-    func parseAbilities(sources: [AbilityTextSource], receive: @escaping @MainActor (Result<AbilityParseResult, AIGatewayFailure>) -> Void) -> AIRequestID {
-        let id = fake.gateway.parseAbilities(sources: sources) { _ in }
-        fake.gateway.cancel(id)
-        receive(.failure(.missingConfiguration)); return id
-    }
-    func parseStrengthLog(_ input: StrengthLogParseInput, receive: @escaping @MainActor (Result<[ParsedStrengthLogRow], AIGatewayFailure>) -> Void) -> AIRequestID {
-        let id = fake.gateway.parseStrengthLog(input) { _ in }
-        fake.gateway.cancel(id)
-        receive(.failure(.missingConfiguration)); return id
-    }
-    func recommend(_ input: AIAdviceInput, receive: @escaping @MainActor (Result<ValidatedAdvice, AIGatewayFailure>) -> Void) -> AIRequestID {
-        let id = fake.gateway.recommend(input) { _ in }
-        fake.gateway.cancel(id)
-        receive(.failure(.missingConfiguration)); return id
     }
 }

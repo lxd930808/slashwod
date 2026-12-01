@@ -18,7 +18,7 @@ mkdir -p "$CLANG_MODULE_CACHE_PATH"
     echo "HEAD: $(git rev-parse HEAD)（含工作区修改，实际文件以 SHA-256 为准）"
     swift --version 2>&1
     echo
-    echo '命令：swift test --disable-sandbox --package-path SlashWODCore --filter AI'
+    echo "命令：swift test --disable-sandbox --package-path SlashWODCore --filter 'AI|DeepSeekGatewayTests|RecoveryWordingTests'"
     echo '缓存显式设在 code/DerivedData/t10/cache；此补充检查不代替 check.sh 或 App 构建。'
     echo '虚构场景：正常、缺单位、资料不足、多图重复（含正常重复组）、数值冲突。'
 } > "$REPORT_DIR/report.md"
@@ -29,7 +29,7 @@ shasum -a 256 Prompts/*.txt Prompts/Schemas/*.json Fixtures/T10/*.json \
     SlashWODCore/Sources/SlashWODCore/Abilities/Resources/movements.json \
     SlashWODCore/Tests/SlashWODCoreTests/AI/*.swift scripts/evaluate-prompts.sh > "$REPORT_DIR/sha256.txt"
 status=0
-swift test --disable-sandbox --package-path SlashWODCore --filter AI > "$REPORT_DIR/tests.log" 2>&1 || status=$?
+swift test --disable-sandbox --package-path SlashWODCore --filter 'AI|DeepSeekGatewayTests|RecoveryWordingTests' > "$REPORT_DIR/tests.log" 2>&1 || status=$?
 {
     echo
     echo "退出码：$status"

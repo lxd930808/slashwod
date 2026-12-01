@@ -1,5 +1,1 @@
-// Release（Archive／TestFlight）专用：沿用 AI.xcconfig，但只发布百炼。
-// OpenRouter（Jev 试验）仅限本机 Debug；Release 包不注入其密钥，避免境外密钥随包分发。
 #include "AI.xcconfig"
-SLASHWOD_PARSE_PROVIDER = bailian
-SLASHWOD_OPENROUTER_API_KEY =

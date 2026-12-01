@@ -28,8 +28,8 @@ extension AIConsentPurpose {
         case .abilityParsing: "本次输入或选中的文字，以及公开动作目录；不含已有档案和健康数据。"
         case .abilityRecommendations: "本次课表和相关动作的能力，不发送整份档案。"
         case .bodyInformation: "已填写的出生年月、性别、身高、体重；用到时会写进建议依据。"
-        case .providerModelTraining: "供应商可以用你已同意发送的课表和能力来训练模型。"
-        case .whiteboardImageUpload: "在课表解析已获授权时，将你选中的白板照片压缩后发给阿里云百炼，直接读取课表。"
+        case .providerModelTraining: "DeepSeek 可能使用 API 输入和输出训练和改进模型，范围包括你另外同意发送的课表、图片、能力、身体资料和恢复数据。"
+        case .whiteboardImageUpload: "在课表解析已获授权时，将你选中的白板照片压缩后发给DeepSeek，直接读取课表。"
         case .recoveryWording: "仅近 7 天 HRV、静息心率和睡眠时长均值与基线偏离度，不含原始序列、整夜样本、姓名或 Apple ID。"
         }
     }
@@ -40,7 +40,7 @@ extension AIConsentPurpose {
         case .abilityParsing: "在本机提取或手动填写。"
         case .abilityRecommendations: "不生成个人建议，照常按课表训练。"
         case .bodyInformation: "建议只参考动作能力。"
-        case .providerModelTraining: "不会因此多发送任何内容。不同意不影响解析和建议。"
+        case .providerModelTraining: "不同意时，可使用本机提取、手动填写和本地准备状态文案。"
         case .recoveryWording: "准备状态在本地完整可用。AI 只调整措辞，不能改变强度档位；失败或撤回立即使用本地文案。"
         }
     }
@@ -72,9 +72,7 @@ struct AIConsentView: View {
     @State private var recoveryChoice = false
     var body: some View {
         ReviewPage {
-            Text(purpose == .courseParsing && (try? WorkoutParseProvider.bundled()) == .jev
-                 ? "OpenRouter · Jev + 百炼北京"
-                 : purpose == .providerModelTraining ? "阿里云百炼" : "阿里云百炼 · \(BailianLocalConfiguration.modelName())").font(.headline)
+            Text("DeepSeek · \(DeepSeekLocalConfiguration.modelName())").font(.headline)
             ReviewCard {
                 if purpose == .recoveryWording {
                     Toggle("上传恢复数据用于 AI 建议", isOn: $recoveryChoice)
@@ -83,16 +81,14 @@ struct AIConsentView: View {
                     Divider()
                 }
                 Text(purpose == .providerModelTraining ? "用途" : "会发送").font(.headline)
-                Text(purpose == .courseParsing && (try? WorkoutParseProvider.bundled()) == .jev
-                     ? "课表文字同时发给两家服务：Jev 分类，百炼关联动作。公开动作目录仅发百炼，图片不上传。"
-                     : purpose.disclosure)
+                Text(purpose.disclosure)
             }
             ReviewCard {
                 Text(purpose == .providerModelTraining ? "范围" : "不同意也可以").font(.headline)
                 Text(purpose.alternative)
             }
-            if purpose == .providerModelTraining {
-                ReviewNotice("同意不代表供应商已经开始训练，用途控制仍在核实。")
+            if purpose != .providerModelTraining && !model.consent.providerModelTraining {
+                ReviewNotice("使用在线 AI 还需单独同意「供应商模型训练」。")
             }
             ReviewNotice("留存期限尚未查明；撤回不会删除已发送的数据。")
             NavigationLink("AI 数据说明") { AIDataDisclosureView() }

@@ -43,7 +43,7 @@ public struct AbilityTextParsingView: View {
                 if sources.isEmpty { Text("没有选中非空补记，可返回选择或手动补充能力。") }
             }
             if parsing {
-                ProgressView("百炼 AI 正在解析能力…").frame(maxWidth: .infinity).padding()
+                ProgressView("DeepSeek AI 正在解析能力…").frame(maxWidth: .infinity).padding()
                 Button("取消解析") { cancel(); failure = "解析已取消，文字仍保留。" }.frame(minHeight: 44)
             } else {
                 if let failure { ReviewNotice(failure) }
@@ -61,7 +61,7 @@ public struct AbilityTextParsingView: View {
                         }.buttonStyle(DesignButtonStyle()).disabled(!settings.isEnabled || sources.isEmpty)
                     }
                 } else {
-                    Button(failure == nil ? "使用百炼 AI 解析" : "重试 AI 解析") { start() }
+                    Button(failure == nil ? "使用DeepSeek AI 解析" : "重试 AI 解析") { start() }
                         .buttonStyle(DesignButtonStyle()).disabled(!authorized || sources.isEmpty)
                 }
                 if !settings.isEnabled { ReviewNotice("AI 已暂停，可用本机提取或手动填写。") }

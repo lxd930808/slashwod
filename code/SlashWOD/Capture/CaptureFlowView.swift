@@ -265,7 +265,7 @@ struct CaptureFlowView: View {
             Text(progress.isComplete ? "即将进入核对" : progress.canReuseRecognition ? "已识别的文字仍保留" : "完成后可以核对修改")
                 .foregroundStyle(color(.textSecondary)).multilineTextAlignment(.center)
             if parseController.usingVision {
-                ProgressView("百炼视觉模型正在读取白板")
+                ProgressView("DeepSeek 视觉模型正在读取白板")
             } else if progress.imageCount == 0 {
                 if let failure = model.failure { notice(failure) }
                 else { ProgressView("正在整理课表阶段") }
@@ -273,7 +273,7 @@ struct CaptureFlowView: View {
                 parsingSteps
             }
             if !progress.isComplete && progress.imageCount > 0 {
-                Label(parseController.usingVision ? "按原图授权将白板照片发给百炼" : "在本机识别白板文字", systemImage: "lock")
+                Label(parseController.usingVision ? "按原图授权将白板照片发给DeepSeek" : "在本机识别白板文字", systemImage: "lock")
                     .font(.footnote).foregroundStyle(color(.textSecondary))
             }
             if parseController.isParsing {
