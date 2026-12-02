@@ -277,7 +277,10 @@ private struct RootView: View {
         } catch { failure = "本机资料未能打开，请重试；不会清空原有资料。" }
     }
     private func importSharedCourses() {
-        guard let services, CaptureServices.visualAuditScenario == nil else { return }
+        guard let services, CaptureServices.visualAuditScenario == nil,
+              !services.liveWorkout.isActive, !services.soloWorkout.isActive, !services.soloWorkout.busy else { return }
+        do { try services.coordinator.activateScheduledPlanIfNeeded(today: today) }
+        catch { services.coordinator.reportPreparationIssue("今日排期暂未生效，下次打开时会重试。") }
         do { try services.coordinator.consume(SharedCourseInbox.systemInboxes(), today: today) }
         catch { services.coordinator.reportShareInboxUnavailable() }
     }

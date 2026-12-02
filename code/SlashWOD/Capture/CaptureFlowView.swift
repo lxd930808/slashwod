@@ -7,122 +7,134 @@ import SwiftUI
 struct CaptureFlowView: View {
     @ObservedObject var model: CaptureCoordinator
     @ObservedObject var parseController: CaptureParseController
-    let route: CaptureRoute
     @ObservedObject var settings: SettingsCoordinator
     let calendar: Calendar
-    let weightUnit: WeightUnit
-    let catalog: MovementCatalog
-    @State private var consentPurpose: AIConsentPurpose?
-    @State private var consentContinuation: ConsentContinuation?
+    var locked = false
+    var fixedDay: CalendarDay? = nil
+    var saveLabel = "保存课表"
+    var publicationFields: AnyView? = nil
+    var publish: ((TrainingContent) async throws -> Void)? = nil
+
+    @Environment(\.dismiss) private var dismiss
+    @Environment(\.colorScheme) private var scheme
+    @State private var mode: ImportMode?
+    @State private var consentMode: ImportMode?
+    @State private var allowProviderModelTraining = false
+    @State private var showingDate = false
+    @State private var camera = false
     @State private var cameraExplanation = false
     @State private var cameraReady = false
-    private enum ConsentContinuation { case parse, localParse, confirm }
-    @Environment(\.dynamicTypeSize) private var typeSize
-    @Environment(\.colorScheme) private var scheme
-    @Environment(\.dismiss) private var dismiss
     @State private var photos: [PhotosPickerItem] = []
-    @State private var camera = false
-    @State private var discard = false
-    @State private var existing = false
-    @State private var message: String?
     @State private var importing = false
-    @State private var preview: ImagePreview?
+    @State private var saving = false
     @State private var pastedText = ""
-    @State private var refineCourse = false
-    private var showingProgress: Bool { parseController.showingProgress && !existing }
-    private var progress: ParsingProgress {
-        #if DEBUG && targetEnvironment(simulator)
-        if CaptureServices.visualAuditScenario == "parsing", !parseController.showingProgress {
-            return ParsingProgress(imageCount: model.draft?.images.references.count ?? 0)
-        }
-        #endif
-        return parseController.progress
-    }
+    @State private var message: String?
+    @State private var discard = false
+    @State private var discardPastedText = false
+    @State private var preview: ImagePreview?
+
+    private enum ImportMode { case photo, text }
+    private var remaining: Int { SelectedImages.maxCount - (model.draft?.images.references.count ?? 0) }
+    private var busy: Bool { importing || saving || parseController.isParsing }
+    private var targetDay: CalendarDay? { fixedDay ?? model.draft.map { $0.scheduledDay ?? $0.enteredOn } }
+    private var localNotice: String? { message ?? model.failure }
 
     var body: some View {
         NavigationStack {
-            ScrollView {
-                VStack(alignment: .leading, spacing: 14) {
-                    if let message { notice(message) }
-                    if let warning = model.cleanupWarning {
-                        notice(warning)
-                        Button("重试清理") { model.retryCleanup() }
-                    }
-                    if existing { capture } else if showingProgress { parsing } else {
-                        switch model.screen {
-                        case .capture: capture
-                        case .parsing: parsing
-                        case .review:
-                            if model.review?.parseFallback != nil, model.draft?.images.references.isEmpty == false,
-                               settings.isEnabled && settings.consent.courseParsing {
-                                Button("用白板图片重新解析") { refineCourse = true }.frame(minHeight: 44)
-                            }
-                            CaptureReviewView(model: model, report: { message = $0 }, weightUnit: weightUnit, catalog: catalog,
-                                canUseAI: settings.isEnabled && settings.consent.courseParsing)
-                        case .completed: completed
-                        }
-                    }
+            ReviewPage {
+                if let localNotice { ReviewNotice(localNotice) }
+                if locked { ReviewNotice("已正式开练 · 课表计划已锁定。复盘可记录实际成绩。") }
+                if let publicationFields { publicationFields.disabled(busy) }
+                if mode == .photo {
+                    photoImport
+                } else {
+                    editor
                 }
-                .padding(20)
+                if parseController.isParsing {
+                    ProgressView(parseController.usingVision ? "正在识别图片" : "正在解析课表")
+                }
             }
-            .background(color(.background))
-            .foregroundStyle(color(.textPrimary))
-            .safeAreaInset(edge: .bottom) { bottom }
-            .navigationTitle(title)
+            .navigationTitle(mode == .photo ? "自动识别课表" : (publish == nil ? "录入课表" : "编排馆课"))
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
-                    Button(model.screen == .completed ? "完成" : "取消") {
-                        parseController.cancel()
-                        dismiss()
+                    Button(mode == .photo ? "返回" : "取消", action: close).disabled(importing || saving)
+                }
+                ToolbarItem(placement: .primaryAction) {
+                    if fixedDay == nil {
+                        Button { showingDate = true } label: {
+                            Label(dateLabel, systemImage: "calendar").font(.subheadline.bold())
+                        }.disabled(busy || locked || mode == .photo)
+                            .accessibilityLabel("排期日期，" + dateLabel)
+                            .popover(isPresented: $showingDate) {
+                                DatePicker("排期日期", selection: date, in: calendar.startOfDay(for: .now)..., displayedComponents: .date)
+                                    .datePickerStyle(.graphical).padding().frame(minWidth: 290, idealWidth: 315)
+                                    .presentationCompactAdaptation(.popover)
+                            }
                     }
                 }
-                if model.screen == .review && !showingProgress && !existing {
+                if publish == nil, mode != .photo, model.draft != nil, !locked {
                     ToolbarItem(placement: .secondaryAction) {
-                        Button("查看本次图片") { model.showCapture() }
+                        Button("放弃草稿", role: .destructive) { discard = true }.disabled(busy)
                     }
                 }
             }
+            .safeAreaInset(edge: .bottom) {
+                VStack(spacing: 6) {
+                    if mode == .photo {
+                        Button("解析并追加分段") { requestParse(.photo) }
+                            .buttonStyle(DesignButtonStyle()).disabled(remaining == SelectedImages.maxCount || busy || locked)
+                    } else {
+                        Button(model.review?.editing == true && dateLabel != "今天" ? "另存未来排期" : saveLabel, action: save)
+                            .buttonStyle(DesignButtonStyle()).disabled(!model.canConfirm || busy || locked)
+                    }
+                }.padding(.horizontal, 16).padding(.vertical, 8).background(.bar)
+            }
         }
-        .tint(color(.accent))
-        .interactiveDismissDisabled(importing)
+        .interactiveDismissDisabled()
         .onAppear {
-            existing = route.hasExistingDraft
-            if route.camera && !existing { openCamera() }
-            #if DEBUG && targetEnvironment(simulator)
-            if CaptureServices.visualAuditScenario == "parsing" {
-                existing = false
-                model.showRecognitionProgress()
-            }
-            #endif
+            if model.draft != nil && !parseController.isParsing { perform { try model.resume() }; model.useManualEntry() }
+            if parseController.isParsing && model.draft?.images.references.isEmpty == false { mode = .photo }
         }
-        .onChange(of: photos) { _, value in
-            guard !value.isEmpty else { return }
-            importing = true
-            let version = model.draft?.version
-            Task { @MainActor in
-                defer { importing = false; photos = [] }
-                do {
-                    var data: [Data] = []
-                    for item in value {
-                        guard let bytes = try await item.loadTransferable(type: Data.self), UIImage(data: bytes) != nil else {
-                            throw AIGatewayFailure.invalidInput
-                        }
-                        data.append(bytes)
-                    }
-                    guard version == model.draft?.version else { message = "草稿已变化，请重新选择图片。"; return }
-                    parseController.cancel()
-                    try model.addImages(data)
-                } catch { report(error) }
+        .onChange(of: parseController.showingProgress) { _, showing in
+            if !showing && model.screen == .review {
+                if mode == .text { pastedText = "" }
+                if mode == .photo { perform { try model.finishImageBatch() } }
+                mode = nil
             }
         }
-        .sheet(item: $consentPurpose, onDismiss: continueAfterConsent) { purpose in
-            NavigationStack {
-                AIConsentView(purpose: purpose, model: settings) { allowed in
-                    if purpose == .courseParsing {
-                        consentContinuation = allowed ? .parse : .localParse
-                    } else { consentContinuation = .confirm }
-                }
+        .onChange(of: parseController.isParsing) { _, parsing in
+            if !parsing && parseController.showingProgress && model.screen != .review {
+                message = ParsingProgress.Step.allCases.compactMap { step in
+                    if case .failed(let reason) = parseController.progress.state(step) { return reason }
+                    return nil
+                }.first ?? "未能识别目标日期的课表，可重试或手动添加分段。"
+            }
+        }
+        .onChange(of: settings.isEnabled) { _, enabled in
+            if !enabled { parseController.cancel() }
+        }
+        .onChange(of: settings.consent) { old, new in
+            if old.courseParsing && !new.courseParsing || old.whiteboardImageUpload && !new.whiteboardImageUpload
+                || old.providerModelTraining && !new.providerModelTraining { parseController.cancel() }
+        }
+        .onChange(of: locked) { _, locked in
+            if locked { parseController.cancel(); mode = nil }
+        }
+        .onChange(of: photos) { _, selection in
+            guard !selection.isEmpty else { return }
+            importPhotos(selection)
+        }
+        .confirmationDialog("放弃当前草稿？", isPresented: $discard, titleVisibility: .visible) {
+            Button("放弃草稿", role: .destructive) { perform { try model.abandon(); dismiss() } }
+        }
+        .confirmationDialog("粘贴的文字尚未加入课表", isPresented: $discardPastedText, titleVisibility: .visible) {
+            Button("丢弃这段文字并退出", role: .destructive) { closeEditor() }
+            Button("继续编辑", role: .cancel) {}
+        }
+        .sheet(isPresented: Binding(get: { consentMode != nil }, set: { if !$0 { consentMode = nil } })) {
+            if let consentMode {
+                consent(consentMode)
             }
         }
         .sheet(isPresented: $cameraExplanation, onDismiss: {
@@ -130,308 +142,239 @@ struct CaptureFlowView: View {
         }) { CameraPermissionView { cameraReady = true } }
         .sheet(isPresented: $camera) {
             CameraPicker { data in
-                guard let data else { message = "未取得照片，请重试或从相册选择。"; return }
-                perform { parseController.cancel(); try model.addImages([data]) }
+                if let data, !locked { perform { try model.addImages([data]) } }
+                else { message = "未取得照片，可重试或从相册选择。" }
             }
         }
         .sheet(item: $preview) { value in
             NavigationStack {
-                ScrollView([.horizontal, .vertical]) {
-                    Image(uiImage: value.image).resizable().scaledToFit().frame(maxWidth: 1000)
-                }
-                .navigationTitle("本次图片")
-                .toolbar { Button("完成") { preview = nil } }
+                ScrollView { Image(uiImage: value.image).resizable().scaledToFit() }
+                    .navigationTitle("课表图片")
+                    .toolbar { Button("完成") { preview = nil } }
             }
-        }
-        .confirmationDialog("重新解析白板图片？", isPresented: $refineCourse, titleVisibility: .visible) {
-            Button("重新解析") { startParsing() }
-            Button("取消", role: .cancel) {}
-        } message: { Text("识别成功后会更新当前核对内容。") }
-        .confirmationDialog("明确放弃这份草稿？", isPresented: $discard, titleVisibility: .visible) {
-            Button("放弃并重新录入", role: .destructive) {
-                perform {
-                    parseController.cancel()
-                    try model.abandon()
-                    try model.begin(on: today(), editing: route.editing, supplementing: route.supplementing,
-                        scheduledDay: route.scheduledDay)
-                    if route.manual { useManualEntry() }
-                    existing = false
-                }
-            }
-            Button("取消", role: .cancel) {}
-        } message: { Text("将清理草稿图片副本，保留原待练课表与相册原图。") }
-    }
-    private var title: String {
-        if showingProgress || existing || (model.screen == .capture && model.review?.supplementing == true) {
-            return model.review?.supplementing == true ? "补拍补充" : "录入训练"
-        }
-        return switch model.screen {
-        case .capture: "录入训练"
-        case .parsing: "录入训练"
-        case .review: "核对训练内容"
-        case .completed: "已确认训练内容"
         }
     }
-    private var capture: some View {
-        VStack(alignment: .leading, spacing: 14) {
-            if existing {
-                VStack(alignment: .leading, spacing: 8) {
-                    Label("已有一份未确认的草稿", systemImage: "exclamationmark.triangle")
-                        .font(.headline)
-                    Text("继续上次的草稿，或明确放弃后重新录入。首版同时只保留一份草稿。")
-                        .font(.subheadline)
-                    AdaptiveRow {
-                        Button("继续草稿") {
-                            perform {
-                                if !parseController.showingProgress { try model.resume() }
-                                existing = false
-                            }
-                        }
-                        Button("放弃并重新录入") { discard = true }
-                    }.buttonStyle(AccessibleButtonStyle(bordered: true)).frame(minHeight: 44)
-                }.padding(14).background(color(.attention).opacity(0.10), in: RoundedRectangle(cornerRadius: 16))
-            }
-            AdaptiveRow {
-                Text("本次图片").font(.headline)
-                Spacer()
-                Text("\(model.draft?.images.references.count ?? 0) / 5").monospacedDigit()
-            }
-            LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 10), count: typeSize.isAccessibilitySize ? 2 : 3), spacing: 10) {
-                ForEach(model.draft?.images.references ?? [], id: \.self) { id in
-                    imageTile(id)
-                }
-                RoundedRectangle(cornerRadius: 14)
-                    .fill(color(.unknown).opacity(0.08))
-                    .aspectRatio(3.0 / 4.0, contentMode: .fit)
-                    .overlay {
-                        VStack(spacing: 6) {
-                            Image(systemName: "plus").font(.title3)
-                            Text(full ? "已达上限" : "添加图片").font(.caption).multilineTextAlignment(.center)
-                        }.padding(6).foregroundStyle(color(.textSecondary))
-                    }
-                    .overlay { RoundedRectangle(cornerRadius: 14).strokeBorder(color(.unknown).opacity(0.4), style: StrokeStyle(lineWidth: 1.5, dash: [4])) }
-            }
-            Text("单次最多 5 张，拍照与相册合并计算。移除一张后可再添加，不会静默丢弃。")
-                .font(.footnote).foregroundStyle(color(.textSecondary))
-            AdaptiveRow {
-                Button { openCamera() } label: { Label("拍照", systemImage: "camera").frame(maxWidth: .infinity, minHeight: 44) }
-                PhotosPicker(selection: $photos, maxSelectionCount: max(1, 5 - (model.draft?.images.references.count ?? 0)),
-                             matching: .images) {
-                    Label("从相册选择", systemImage: "photo").frame(maxWidth: .infinity, minHeight: 44)
-                }
-            }.buttonStyle(AccessibleButtonStyle(bordered: true)).disabled(full || importing || existing)
-            if importing { ProgressView("正在保存所选图片") }
+
+    private var editor: some View {
+        Group {
             ReviewCard {
-                Label("粘贴微信群课表", systemImage: "doc.on.clipboard").font(.headline)
-                PasteButton(payloadType: String.self) {
-                    if let first = $0.first { pastedText = first; parseText() }
-                }.frame(minHeight: 44)
-                DisclosureGroup("填写或修改课表文字") {
+                Text("自动识别并填入分段").font(.headline)
+                if let targetDay {
+                    Text("多日课表仅提取 \(ReviewText.day(targetDay)) 的内容").font(.footnote).foregroundStyle(.secondary)
+                }
+                AdaptiveRow {
+                    Button { mode = .photo; message = nil } label: { Label("拍照 / 选图", systemImage: "camera") }
+                    Button { mode = mode == .text ? nil : .text } label: { Label("粘贴文字", systemImage: "doc.on.clipboard") }
+                }.buttonStyle(AccessibleButtonStyle(bordered: true))
+                if mode == .text {
+                    PasteButton(payloadType: String.self) { if let first = $0.first { pastedText = first } }
                     TextEditor(text: $pastedText).frame(minHeight: 100).accessibilityLabel("课表文字")
-                    Button("解析课表", action: parseText).frame(minHeight: 44)
+                    Button("解析并追加分段") { requestParse(.text) }.buttonStyle(DesignButtonStyle(primary: false))
                         .disabled(pastedText.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
                 }
-            }.disabled(importing || existing)
-            Button("手动填写训练内容") { useManualEntry() }
-                .frame(minHeight: 44).disabled(importing || existing)
-            if model.review?.reviewed == true {
-                Button("返回核对内容") { useManualEntry() }.frame(minHeight: 44).disabled(existing)
-            }
+            }.disabled(busy || locked)
+            CaptureReviewView(model: model, report: { message = $0 },
+                canUseAI: publish == nil && settings.isEnabled && settings.consent.courseParsing)
+                .disabled(busy || locked)
         }
     }
+
+    private var photoImport: some View {
+        ReviewCard {
+            AdaptiveRow {
+                Text("白板照片 / PPT 页面").font(.headline)
+                Spacer()
+                Text("\(SelectedImages.maxCount - remaining) / \(SelectedImages.maxCount)").monospacedDigit()
+            }
+            if let targetDay { Text("仅提取 \(ReviewText.day(targetDay)) 的课表").font(.footnote).foregroundStyle(.secondary) }
+            LazyVGrid(columns: Array(repeating: GridItem(.flexible()), count: 3)) {
+                ForEach(model.draft?.images.references ?? [], id: \.self, content: imageTile)
+            }
+            AdaptiveRow {
+                Button(action: openCamera) { Label("继续拍照", systemImage: "camera") }
+                PhotosPicker(selection: $photos, maxSelectionCount: max(1, remaining), selectionBehavior: .ordered, matching: .images) {
+                    Label("相册多选", systemImage: "photo")
+                }
+            }.buttonStyle(AccessibleButtonStyle(bordered: true)).disabled(remaining <= 0 || locked)
+            Text("识别结果会追加到分段末尾。").font(.footnote).foregroundStyle(.secondary)
+        }.disabled(busy)
+    }
+
     private func imageTile(_ id: ImageID) -> some View {
         ZStack(alignment: .topTrailing) {
             if let bytes = try? model.image(id), let image = UIImage(data: bytes) {
                 Button { preview = ImagePreview(image: image) } label: {
-                    Image(uiImage: image).resizable().scaledToFill()
-                        .frame(height: 145).frame(maxWidth: .infinity).clipped()
-                }
-                .accessibilityLabel("查看本次图片")
-            } else { NoDataLabel().frame(height: 145) }
-            Button { perform { parseController.cancel(); try model.removeImage(id) } } label: {
-                Image(systemName: "xmark.circle.fill").font(.title2).frame(width: 44, height: 44)
-                    .background(color(.card).opacity(0.85), in: Circle())
-            }.accessibilityLabel("移除这张图片").disabled(importing || existing)
-        }.clipShape(RoundedRectangle(cornerRadius: 14))
+                    Image(uiImage: image).resizable().scaledToFill().frame(height: 116).frame(maxWidth: .infinity).clipped()
+                }.buttonStyle(.plain).accessibilityLabel("查看图片")
+            }
+            Button(role: .destructive) { perform { try model.removeImage(id) } } label: {
+                Image(systemName: "xmark.circle.fill").font(.title3).frame(width: 44, height: 44)
+                    .background(SlashWODColor.card.color(for: scheme).opacity(0.85), in: Circle())
+            }.buttonStyle(.plain).accessibilityLabel("移除此页").disabled(locked)
+        }.clipShape(RoundedRectangle(cornerRadius: 12))
     }
-    private var parsing: some View {
-        VStack(spacing: 16) {
-            Image(systemName: "sparkles").font(.system(size: 42))
-                .foregroundStyle(color(.accent)).frame(width: 96, height: 96)
-                .background(color(.accent).opacity(0.08), in: RoundedRectangle(cornerRadius: 32))
-            Text(progress.isComplete ? "解析完成" : progress.hasFailure ? "解析未完成"
-                : progress.imageCount == 0 ? "正在拆分课表文字" : "正在解析 \(progress.imageCount) 张图片")
-                .font(.title3.bold())
-            Text(progress.isComplete ? "即将进入核对" : progress.canReuseRecognition ? "已识别的文字仍保留" : "完成后可以核对修改")
-                .foregroundStyle(color(.textSecondary)).multilineTextAlignment(.center)
-            if parseController.usingVision {
-                ProgressView("DeepSeek 视觉模型正在读取白板")
-            } else if progress.imageCount == 0 {
-                if let failure = model.failure { notice(failure) }
-                else { ProgressView("正在整理课表阶段") }
-            } else {
-                parsingSteps
-            }
-            if !progress.isComplete && progress.imageCount > 0 {
-                Label(parseController.usingVision ? "按原图授权将白板照片发给DeepSeek" : "在本机识别白板文字", systemImage: "lock")
-                    .font(.footnote).foregroundStyle(color(.textSecondary))
-            }
-            if parseController.isParsing {
-                Text("可锁屏或切换应用，解析完成后自动保存在草稿中")
-                    .font(.footnote).foregroundStyle(color(.textSecondary))
-                Button("收起页面，后台继续解析") { dismiss() }.frame(minHeight: 44)
-            }
-            if progress.hasFailure && progress.imageCount > 0 {
-                Button("重试") { startParsing() }.buttonStyle(CapturePrimaryButton())
-            }
-            if !progress.isComplete {
-                Button("改为手动填写") { useManualEntry() }
-                    .frame(maxWidth: .infinity, minHeight: 50).background(color(.card), in: RoundedRectangle(cornerRadius: 16))
-            }
-        }.padding(.top, 30)
+
+    private var dateLabel: String {
+        if calendar.isDateInToday(date.wrappedValue) { return "今天" }
+        return date.wrappedValue.formatted(.dateTime.month().day())
     }
-    private var parsingSteps: some View {
-        TimelineView(.periodic(from: .now, by: 1)) { context in
-            ReviewCard {
-                ForEach(ParsingProgress.Step.allCases, id: \.self) { step in
-                    HStack(alignment: .top, spacing: 12) {
-                        progressIcon(progress.state(step)).frame(width: 24)
-                        VStack(alignment: .leading, spacing: 6) {
-                            Text(step.title)
-                                .foregroundStyle(color(progress.state(step) == .waiting ? .textSecondary : .textPrimary))
-                            if let detail = progress.detail(step, at: context.date) {
-                                Text(detail).font(.footnote)
-                                    .foregroundStyle(color(progress.hasFailure && progress.state(step) != .completed && progress.state(step) != .waiting ? .attention : .textSecondary))
-                            }
-                            if step == .recognition, progress.state(step) == .running {
-                                ProgressView(value: Double(progress.recognizedCount), total: Double(max(1, progress.imageCount)))
-                                    .progressViewStyle(.linear)
-                            }
-                        }
-                    }
-                    .accessibilityElement(children: .ignore)
-                    .accessibilityLabel(progress.accessibilityLabel(step, at: context.date))
-                }
+
+    private var date: Binding<Date> {
+        Binding {
+            guard let targetDay else { return .now }
+            return calendar.date(from: DateComponents(year: targetDay.year, month: targetDay.month, day: targetDay.day)) ?? .now
+        } set: { date in
+            perform {
+                try model.setScheduledDay(CalendarDay(date: date, calendar: calendar), today: todayCalendarDay(.now, calendar: calendar))
+                showingDate = false
             }
         }
     }
-    @ViewBuilder private func progressIcon(_ state: ParsingProgress.State) -> some View {
-        switch state {
-        case .waiting: Image(systemName: "circle").foregroundStyle(color(.textSecondary))
-        case .running: ProgressView()
-        case .completed: Image(systemName: "checkmark.circle.fill").foregroundStyle(color(.confirmed))
-        case .failed: Image(systemName: "exclamationmark.circle.fill").foregroundStyle(color(.attention))
-        }
-    }
-    @ViewBuilder private var completed: some View {
-        Text("课表已保存")
-        if let plan = model.confirmedPlan {
-            if model.pendingPlan?.id != plan.id, let day = plan.scheduledDay {
-                Text("已加入 \(ReviewText.day(day)) 排期。")
-            } else {
-                watchSyncSummary(plan)
-            }
-        }
-        if let failure = model.failure {
-            notice(failure)
-            Button("重试保存状态") { model.refreshConfirmedEffects() }
-        }
-    }
-    @ViewBuilder private func watchSyncSummary(_ plan: ConfirmedPlan) -> some View {
-        switch plan.watchSync {
-        case .acknowledged:
-            Text("课表内容已同步到 Watch")
-            RecommendationSyncView(model: model)
-        case .backgroundPending:
-            StatusBadge(state: .unconfirmed)
-            Text("已发出，打开手表即可查看")
-        case .failed:
-            StatusBadge(state: .failure)
-            Text("Watch 尚未收到本版课表，不能开始训练。")
-            Button("重新同步") { perform { try model.retrySync() } }
-        default:
-            StatusBadge(state: .unconfirmed)
-            Text("尚未收到 Watch 的同步确认。")
-            Button("重新同步") { perform { try model.retrySync() } }
-        }
-    }
-    private var willQueue: Bool {
-        guard let day = model.draft?.scheduledDay else { return false }
-        return day != (try? today())
-    }
-    @ViewBuilder private var bottom: some View {
-        if !existing { VStack(spacing: 8) {
-            if model.screen == .capture && !showingProgress {
-                Button("开始解析（\(model.draft?.images.references.count ?? 0) 张）") { startParsing() }
-                    .buttonStyle(CapturePrimaryButton()).disabled(importing || existing || model.draft?.images.references.isEmpty != false)
-            } else if model.screen == .review && !showingProgress {
-                Button(willQueue ? "确认并加入排期" : "确认并同步到 Watch") { confirmWithExplanation() }
-                    .buttonStyle(CapturePrimaryButton()).disabled(!model.canConfirm)
-                Text(willQueue ? "确认后保存排期，设为今日待练时同步到 Watch。" : model.review?.supplementing == true
-                     ? "确认后更新当前待练课表，并按已同意范围生成个人建议。"
-                     : "确认后替换当前待练内容，并按已同意范围生成个人建议。")
-                    .font(.caption).foregroundStyle(color(.textSecondary)).multilineTextAlignment(.center)
-            }
-        }.padding(20).background(color(.background)) }
-    }
-    private var full: Bool { (model.draft?.images.references.count ?? 0) >= 5 }
-    private func color(_ token: SlashWODColor) -> Color { token.color(for: scheme) }
-    private func notice(_ text: String) -> some View {
-        Text(text).font(.footnote).foregroundStyle(color(.attention)).padding(12)
-            .frame(maxWidth: .infinity, alignment: .leading)
-            .background(color(.attention).opacity(0.10), in: RoundedRectangle(cornerRadius: 12))
-    }
-    private func perform(_ action: () throws -> Void) {
-        do { try action(); message = nil } catch { report(error) }
-    }
-    private func report(_ error: any Error) {
-        switch error {
-        case CaptureError.imageLimit: message = "已达 5 张上限，请移除或替换已有图片；原有图片保持不变。"
-        case CaptureError.pendingPlanChanged: message = "待练课表已变化或已开练，原草稿保留，请返回核对当前状态。"
-        default: message = "操作未能保存，原有内容仍保留，请重试。"
-        }
-    }
-    private func parseText() {
-        perform {
-            try parseController.startTextParsing(pastedText,
-                useAI: settings.isEnabled && settings.consent.courseParsing)
-        }
-    }
-    private func startParsing() {
-        if settings.isEnabled && settings.needsExplanation(.courseParsing) && !settings.consent.courseParsing {
-            consentPurpose = .courseParsing
-            return
-        }
-        parseController.startParsing(localOnly: !settings.isEnabled || !settings.consent.courseParsing, fallbackToLocal: true)
-    }
-    private func useManualEntry() {
+
+    private func close() {
         parseController.cancel()
-        model.useManualEntry()
-        existing = false
+        if mode == .photo {
+            model.useManualEntry()
+            mode = nil
+            message = nil
+        } else if !pastedText.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
+            discardPastedText = true
+        } else {
+            closeEditor()
+        }
     }
+
+    private func closeEditor() {
+        perform {
+            if publish == nil { try model.discardDraftIfEmpty() }
+            dismiss()
+        }
+    }
+
+    private func save() {
+        guard !locked else { return }
+        if let publish, let content = model.draft?.content {
+            saving = true
+            Task {
+                defer { saving = false }
+                do {
+                    try await publish(content)
+                    try? model.abandon()
+                    dismiss()
+                }
+                catch { message = "发布未完成。\(error.localizedDescription)" }
+            }
+        } else {
+            perform { try model.confirm(today: todayCalendarDay(.now, calendar: calendar)); dismiss() }
+        }
+    }
+
+    private func requestParse(_ mode: ImportMode) {
+        let needed: Set<AIConsentPurpose> = mode == .photo ? [.courseParsing, .whiteboardImageUpload, .providerModelTraining] : [.courseParsing, .providerModelTraining]
+        let declined = needed.contains { !settings.needsExplanation($0) && !$0.value(in: settings.consent) }
+        if settings.isEnabled, !declined, needed.contains(where: { settings.needsExplanation($0) }) {
+            consentMode = mode
+        } else {
+            parse(mode, online: settings.isEnabled && needed.allSatisfy { $0.value(in: settings.consent) })
+        }
+    }
+
+    private func consent(_ mode: ImportMode) -> some View {
+        NavigationStack {
+            ReviewPage {
+                Text(mode == .photo ? "将选中的课表图片发送给 AI 识别分段。" : "将目标日期的课表文字发送给 AI 识别分段。")
+                if !settings.consent.providerModelTraining {
+                    Toggle("允许 DeepSeek 将发送内容用于模型训练", isOn: $allowProviderModelTraining)
+                        .frame(minHeight: 44)
+                    Text(AIConsentPurpose.providerModelTraining.disclosure).font(.footnote).foregroundStyle(.secondary)
+                }
+                Text("你也可以在本机完成识别。之后可在设置中修改选择。").font(.footnote)
+                if let message { ReviewNotice(message) }
+                Button("同意并解析") { finishConsent(mode, online: true) }
+                    .buttonStyle(DesignButtonStyle())
+                    .disabled(!settings.consent.providerModelTraining && !allowProviderModelTraining)
+                Button("仅在本机解析") { finishConsent(mode, online: false) }.buttonStyle(DesignButtonStyle(primary: false))
+            }.navigationTitle("AI 课表解析").navigationBarTitleDisplayMode(.inline)
+                .onAppear { allowProviderModelTraining = settings.consent.providerModelTraining }
+        }.presentationDetents([.medium, .large])
+    }
+
+    private func finishConsent(_ mode: ImportMode, online: Bool) {
+        perform {
+            let modelTraining: Bool? = if online {
+                settings.consent.providerModelTraining ? nil : allowProviderModelTraining
+            } else {
+                settings.needsExplanation(.providerModelTraining) ? false : nil
+            }
+            try settings.setCourseImportConsent(allow: online, includesImages: mode == .photo,
+                providerModelTraining: modelTraining)
+            consentMode = nil
+            parse(mode, online: online)
+        }
+    }
+
+    private func parse(_ mode: ImportMode, online: Bool) {
+        guard !locked else { return }
+        message = nil
+        switch mode {
+        case .photo:
+            parseController.startParsing(localOnly: !online || !model.canParseImages, fallbackToLocal: true)
+        case .text:
+            perform {
+                try parseController.startTextParsing(pastedText, useAI: online)
+                if model.screen == .review {
+                    pastedText = ""
+                    self.mode = nil
+                    if !online { message = "已在本机拆分课表。" }
+                }
+            }
+        }
+    }
+
+    private func importPhotos(_ selection: [PhotosPickerItem]) {
+        importing = true
+        let version = model.draft?.version
+        Task {
+            defer { importing = false; photos = [] }
+            do {
+                var images: [Data] = []
+                for item in selection {
+                    guard let data = try await item.loadTransferable(type: Data.self), UIImage(data: data) != nil else {
+                        message = "无法读取所选图片，请重新选择。"; return
+                    }
+                    images.append(data)
+                }
+                guard version == model.draft?.version, !locked else { return }
+                try model.addImages(images)
+                message = nil
+            } catch { report(error) }
+        }
+    }
+
     private func openCamera() {
-        guard UIImagePickerController.isSourceTypeAvailable(.camera) else { message = "此设备无法使用相机，可从相册选择或手动填写。"; return }
+        guard UIImagePickerController.isSourceTypeAvailable(.camera) else {
+            message = "此设备无法使用相机，可从相册选择图片。"; return
+        }
         if AVCaptureDevice.authorizationStatus(for: .video) == .authorized { camera = true }
         else { cameraExplanation = true }
     }
-    private func confirmWithExplanation() {
-        if !willQueue && settings.isEnabled && settings.needsExplanation(.abilityRecommendations) {
-            consentPurpose = .abilityRecommendations
-        } else { perform { _ = try model.confirm(today: today()) } }
+
+    private func perform(_ action: () throws -> Void) {
+        message = nil
+        do { try action() } catch { report(error) }
     }
-    private func continueAfterConsent() {
-        let action = consentContinuation; consentContinuation = nil
-        switch action {
-        case .parse: startParsing()
-        case .localParse: parseController.startParsing(localOnly: true)
-        case .confirm: confirmWithExplanation()
-        case nil: break
+
+    private func report(_ error: any Error) {
+        switch error {
+        case CaptureError.imageLimit: message = "单次最多 \(SelectedImages.maxCount) 张图片，已添加的图片仍保留。"
+        case CaptureError.emptyContent: message = "未找到目标日期的课表内容，请核对日期或手动添加分段。"
+        case CaptureError.workoutActive: message = "已开始训练，课表计划已锁定。"
+        case CaptureError.pendingPlanChanged: message = "待练课表已变化或已开练，草稿仍保留。"
+        default: message = "操作未能保存，原有内容仍保留，请重试。"
         }
     }
-    private func today() throws -> CalendarDay {
-        try todayCalendarDay(Date(), calendar: calendar)
-    }
 }
+
 private struct ImagePreview: Identifiable {
     let id = UUID()
     let image: UIImage

@@ -25,6 +25,8 @@ import UIKit
     let abilityGateway: any AIGateway
     let health: HealthCoordinator
     let transport: WatchConnectivityPlanTransport
+    private let storageRoot: URL
+    private var freeStartInFlight = false
     let configurationNotice: String?
     let readiness: ReadinessCoordinator
     let cloudSync: CloudSyncCoordinator
@@ -48,6 +50,7 @@ import UIKit
             root = FileManager.default.temporaryDirectory.appendingPathComponent("SlashWOD-VisualAudit/\(UUID().uuidString)", isDirectory: true)
         }
         #endif
+        storageRoot = root
         try FileManager.default.createDirectory(at: root, withIntermediateDirectories: true)
         let boxStore = root.appendingPathComponent("box-channel.json")
         let server = (Bundle.main.object(forInfoDictionaryKey: "SlashWODBoxServerURL") as? String)?
@@ -177,6 +180,10 @@ import UIKit
                 do { try restoreConnection() }
                 catch { coordinator.reportPreparationIssue("iCloud 已恢复待练课表，请重试连接手表。") }
             })
+        coordinator.isTrainingActive = { [weak self] in
+            guard let self else { return false }
+            return self.freeStartInFlight || self.liveWorkout.isActive || self.soloWorkout.isActive || self.soloWorkout.busy
+        }
         soloWorkout.onStarted = { [weak coordinator] snapshot in try coordinator?.trainingDidStart(snapshot) }
         soloWorkout.onMinuteCue = { [minuteCue] in minuteCue.play() }
         soloWorkout.onActivityChange = { [weak self] snapshot in
@@ -273,10 +280,24 @@ import UIKit
         transport.activate()
     }
     func startWorkoutOnWatch(_ plan: ConfirmedPlan) async -> Bool {
+        configureAcknowledgedPreparation(root: storageRoot)
         guard !soloWorkout.isActive, !soloWorkout.busy, !liveWorkout.isActive,
               let sender = coordinator.sync, sender.plan.id == plan.id, sender.plan.version == plan.version,
               mirrorContext?.session == sender.sessionID else { return false }
         return await transport.startWorkoutOnWatch(session: sender.sessionID, plan: plan)
+    }
+
+    func startFreeWorkoutOnWatch(today: CalendarDay) async -> Bool {
+        guard transport.isReachable, !freeStartInFlight, !soloWorkout.isActive, !soloWorkout.busy, !liveWorkout.isActive else { return false }
+        freeStartInFlight = true
+        defer { freeStartInFlight = false }
+        do {
+            let plan = try ConfirmedPlan.freeWorkout(on: today, mirrored: true)
+            let context = PhoneMirrorContext(plan: plan, session: SessionID(UUID()))
+            try association.establish(context)
+            try configureMirror(context, root: storageRoot)
+            return await transport.startFreeWorkoutOnWatch(session: context.session, plan: plan)
+        } catch { return false }
     }
 
     var maximumHeartRate: HeartRateValue? {
@@ -296,6 +317,7 @@ import UIKit
     }
 
     private func configureAcknowledgedPreparation(root: URL) {
+        guard !freeStartInFlight, !liveWorkout.isActive else { return }
         guard let plan = coordinator.pendingPlan, let sender = coordinator.sync,
               sender.plan.id == plan.id, sender.plan.version == plan.version,
               plan.watchSync == .acknowledged(version: plan.version) else { return }
@@ -405,5 +427,37 @@ import UIKit
         guard id != .invalid else { return }
         UIApplication.shared.endBackgroundTask(id)
         id = .invalid
+    }
+}
+
+/// A coach can edit multiple dates without modifying the personal preparation slot.
+@MainActor final class BoxEditorWorkspace {
+    let model: CaptureCoordinator
+    let parser: CaptureParseController
+    private let directory: URL
+
+    init(model: CaptureCoordinator, parser: CaptureParseController, directory: URL) {
+        self.model = model
+        self.parser = parser
+        self.directory = directory
+    }
+
+    deinit { try? FileManager.default.removeItem(at: directory) }
+}
+
+extension CaptureServices {
+    func makeBoxEditor(today: CalendarDay, day: CalendarDay, content: TrainingContent?) throws -> BoxEditorWorkspace {
+        let local = repository.snapshot().contents
+        let editorData = LocalData(trainings: [], deletedTrainings: [], abilities: local.abilities,
+            personalProfile: local.personalProfile, preparation: TrainingPreparation(draft: nil, pendingPlan: nil),
+            retiredPlans: [], aiConsent: local.aiConsent, displayPreferences: local.displayPreferences)
+        let store = try LocalTrainingRepository(store: SwiftDataDocumentStore.inMemory(), initialData: editorData)
+        let directory = FileManager.default.temporaryDirectory.appendingPathComponent("BoxEditor-\(UUID().uuidString)", isDirectory: true)
+        let model = CaptureCoordinator(repository: store, files: try LocalDraftFiles(root: directory),
+            gateway: abilityGateway, transport: transport, advice: coordinator.advice)
+        let workspace = BoxEditorWorkspace(model: model, parser: CaptureParseController(coordinator: model,
+            ocr: CaptureTextRecognition(), backgroundExecution: UIKitBackgroundExecution()), directory: directory)
+        try model.beginStages(on: today, scheduledDay: day == today ? nil : day, content: content)
+        return workspace
     }
 }

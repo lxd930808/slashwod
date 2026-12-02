@@ -14,6 +14,7 @@ public final class WatchConnectivityPlanTransport: NSObject, DeviceSyncTransport
     public var receiveHealthDeletion: (@MainActor (SessionID, HealthWorkoutID?) async throws -> HealthDeletionStatus)?
     public var receiveContinuation: (@MainActor (SyncPacket) throws -> SyncPacket?)?
     public var receiveRecord: (@MainActor (SyncPacket) throws -> SyncPacket?)?
+    public var receiveFreeWorkoutStart: (@MainActor (SessionID, ConfirmedPlan) async -> Bool)?
     public var receiveWorkoutStart: (@MainActor (SessionID, PlanID, PlanVersionID) async -> Bool)?
     public var receivePlan: (@MainActor (ConfirmedPlanTransfer) async throws -> SyncPacket?)?
     public var preparePlanTransfer: (@MainActor (SyncPacket) throws -> ConfirmedPlanTransfer)?
@@ -105,6 +106,27 @@ public final class WatchConnectivityPlanTransport: NSObject, DeviceSyncTransport
         }
     }
 
+    private struct FreeWorkoutStartRequest: Codable, Equatable, Sendable {
+        let kind: String
+        let session: SessionID
+        let sentAt: Date
+        let day: CalendarDay
+        let planID: PlanID
+        let version: PlanVersionID
+    }
+
+    public func startFreeWorkoutOnWatch(session id: SessionID, plan: ConfirmedPlan) async -> Bool {
+        guard isReachable, plan.isFreeWorkout else { return false }
+        let request = FreeWorkoutStartRequest(kind: "free-workout-start-v1", session: id, sentAt: .now,
+            day: plan.enteredOn, planID: plan.id, version: plan.version)
+        guard let data = try? JSONEncoder().encode(request) else { return false }
+        return await withCheckedContinuation { continuation in
+            session.sendMessageData(data, replyHandler: { @Sendable data in
+                continuation.resume(returning: (try? JSONDecoder().decode(FreeWorkoutStartRequest.self, from: data)) == request)
+            }, errorHandler: { @Sendable _ in continuation.resume(returning: false) })
+        }
+    }
+
     public func sendHealthUpdate(_ update: ConfirmedHealthUpdate) async -> Bool {
         guard isReachable, let bytes = try? JSONEncoder().encode(update) else { return false }
         return await withCheckedContinuation { continuation in
@@ -149,6 +171,15 @@ public final class WatchConnectivityPlanTransport: NSObject, DeviceSyncTransport
         Task { @MainActor [weak self] in
             guard let self else { return }
             do {
+                if let request = try? JSONDecoder().decode(FreeWorkoutStartRequest.self, from: messageData),
+                   request.kind == "free-workout-start-v1" {
+                    let isFresh = abs(request.sentAt.timeIntervalSinceNow) < 15
+                    guard isFresh,
+                          let plan = try? ConfirmedPlan.freeWorkout(on: request.day, id: request.planID, version: request.version, mirrored: true),
+                          await receiveFreeWorkoutStart?(request.session, plan) == true else { reply.call(Data()); return }
+                    reply.call(messageData)
+                    return
+                }
                 if let start = try? JSONDecoder().decode(WorkoutStartRequest.self, from: messageData),
                    start.kind == "workout-start-v1" {
                     let isFresh = abs(start.sentAt.timeIntervalSinceNow) < 15

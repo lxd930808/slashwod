@@ -110,6 +110,21 @@ final class WatchWorkoutRuntime {
                 return receipt
             }
         }
+        preparation.receiveFreeWorkoutStart = { [weak self] session, plan in
+            guard let self else { return false }
+            if self.startID == session {
+                return self.controller?.state.phase == .active && self.controller?.state.plan?.id == plan.id
+                    && self.controller?.state.plan?.version == plan.version
+            }
+            guard self.presentation.canStartFree else { return false }
+            do {
+                try await self.startFree(mirroring: plan, session: session)
+                return self.controller?.state.phase == .active && self.controller?.state.id == session
+            } catch {
+                self.report(error, category: .start)
+                return false
+            }
+        }
         preparation.receiveWorkoutStart = { [weak self] session, planID, version in
             guard let self, let controller = self.controller, self.startID == session,
                   controller.state.plan?.id == planID, controller.state.plan?.version == version else { return false }
@@ -356,7 +371,8 @@ final class WatchWorkoutRuntime {
         finishedReviewID = nil
         refreshFinishedReview()
         if storageReady { Task { [weak self] in await self?.retryHealthWrites() } }
-        if !plan.isFreeWorkout, let id = next.state.id ?? startID {
+        if !plan.isFreeWorkout || plan.watchSync == .acknowledged(version: plan.version),
+           let id = next.state.id ?? startID {
             coordinator = try SyncCoordinator(plan: plan, sessionID: id, preparation: preparation)
             receiver = try SyncReceiver(channel: .mirror(instance: UUID()), sessionID: id, planVersion: plan.version,
                 store: WorkoutFileStore(url: directory.appending(path: "mirror-inbox.json")))
@@ -432,7 +448,7 @@ final class WatchWorkoutRuntime {
         revision += 1
     }
     private func bindMirror(_ channel: HealthKitMirrorChannel) {
-        guard let controller, !controller.state.isFreeWorkout, let coordinator, let receiver else { return }
+        guard let controller, let coordinator, let receiver else { return }
         mirror?.disconnect()
         let binding = WorkoutMirrorBinding(wire: channel, coordinator: coordinator, receiver: receiver, watchController: controller)
         binding.onChange = { [weak self] in self?.revision += 1 }
@@ -459,12 +475,12 @@ final class WatchWorkoutRuntime {
         }
         try await begin(controller, id: startID)
     }
-    func startFree() async throws {
+    func startFree(mirroring remotePlan: ConfirmedPlan? = nil, session remoteSession: SessionID? = nil) async throws {
         guard presentation.canStartFree, !requestingAuthorization else { return }
         guard device.authorization() == .available else { throw WorkoutDeviceError.authorization(device.authorization()) }
         starting = true
         defer { finishStarting() }
-        if let controller, let startID, controller.state.phase == .ready, controller.state.isFreeWorkout {
+        if remotePlan == nil, let controller, let startID, controller.state.phase == .ready, controller.state.isFreeWorkout {
             try await begin(controller, id: startID)
             return
         }
@@ -476,8 +492,8 @@ final class WatchWorkoutRuntime {
                 try pendingPreparation?.markConsumed(version)
             }
         }
-        let id = SessionID(UUID())
-        let plan = try ConfirmedPlan.freeWorkout(on: CalendarDay(date: Date(), calendar: .current))
+        let id = remoteSession ?? SessionID(UUID())
+        let plan = try remotePlan ?? ConfirmedPlan.freeWorkout(on: CalendarDay(date: Date(), calendar: .current))
         let store = try journalStore(id: id)
         try store.save(WorkoutJournal(plan: plan))
         try saveSlot(id, preparationSession: nil)

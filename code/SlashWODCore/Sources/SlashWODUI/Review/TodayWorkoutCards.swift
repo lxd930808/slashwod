@@ -10,6 +10,7 @@ public struct TodayWorkoutCards: View {
 
     @Environment(\.colorScheme) private var scheme
     @State private var warmupExpanded = false
+    @State private var cooldownExpanded = false
 
     public init(content: TrainingContent, recommendations: RecommendationSet?, track: ScalingAssistant.ReadinessTrack,
                 onPlate: ((WorkoutStage) -> Void)? = nil) {
@@ -21,30 +22,11 @@ public struct TodayWorkoutCards: View {
 
     public var body: some View {
         let stages = content.effectiveStages
-        let warmups = stages.filter(\.isWarmup)
+        let reference = stages.filter(\.isWarmup)
+        let top = reference.filter { $0.resolvedKind != .cooldown }
+        let bottom = reference.filter { $0.resolvedKind == .cooldown }
         let formal = stages.filter { !$0.isWarmup }
-        if !warmups.isEmpty {
-            ReviewCard {
-                Button {
-                    warmupExpanded.toggle()
-                } label: {
-                    HStack {
-                        VStack(alignment: .leading, spacing: 4) {
-                            Text("热身参考 · 不计入时长").font(.caption.bold()).foregroundStyle(.secondary)
-                            Text(warmups.map(\.title).joined(separator: " · ")).font(.subheadline.bold())
-                        }
-                        Spacer()
-                        Image(systemName: warmupExpanded ? "chevron.up" : "chevron.down")
-                            .foregroundStyle(SlashWODColor.accent.color(for: scheme))
-                    }.frame(minHeight: 44).contentShape(Rectangle())
-                }
-                .buttonStyle(.plain)
-                .accessibilityValue(warmupExpanded ? "已展开" : "已折叠")
-                if warmupExpanded {
-                    ForEach(warmups) { Text($0.text).font(.subheadline) }
-                }
-            }
-        }
+        referenceCard(top, expanded: $warmupExpanded)
         if let introduction = recommendations?.introduction { ReviewNotice(introduction) }
         if recommendations?.freshness == .outdated { ReviewNotice("建议依据已变化，请核对当前能力资料。") }
         if track == .adjusted && recommendations == nil {
@@ -54,23 +36,46 @@ public struct TodayWorkoutCards: View {
             stageCard(stage, index: index, showsAdvice: stage.partRole != nil &&
                 formal.first(where: { $0.partRole == stage.partRole })?.id == stage.id)
         }
+        referenceCard(bottom, expanded: $cooldownExpanded)
+    }
+
+    @ViewBuilder private func referenceCard(_ stages: [WorkoutStage], expanded: Binding<Bool>) -> some View {
+        if !stages.isEmpty {
+            ReviewCard {
+                Button {
+                    expanded.wrappedValue.toggle()
+                } label: {
+                    HStack {
+                        VStack(alignment: .leading, spacing: 4) {
+                            Text("仅作参考 · 不计入时长").font(.caption.bold()).foregroundStyle(.secondary)
+                            Text(stages.map(\.title).joined(separator: " · ")).font(.subheadline.bold())
+                        }
+                        Spacer()
+                        Image(systemName: expanded.wrappedValue ? "chevron.up" : "chevron.down")
+                    }.frame(minHeight: 44).contentShape(Rectangle())
+                }.buttonStyle(.plain).accessibilityValue(expanded.wrappedValue ? "已展开" : "已折叠")
+                if expanded.wrappedValue {
+                    ForEach(stages) { stage in
+                        Text(stage.text).font(.subheadline).frame(maxWidth: .infinity, alignment: .leading)
+                    }
+                }
+            }
+        }
     }
 
     private func stageCard(_ stage: WorkoutStage, index: Int, showsAdvice: Bool) -> some View {
         ReviewCard {
             AdaptiveRow {
-                Text("Part \(Self.partLetter(index)) · \(stage.title)")
+                Text(stage.title.hasPrefix("Part ") ? stage.title : "Part \(Self.partLetter(index)) · \(stage.title)")
                     .font(.caption.bold())
                     .padding(7)
                     .foregroundStyle(SlashWODColor.accent.color(for: scheme))
                     .background(SlashWODColor.accent.color(for: scheme).opacity(0.12), in: RoundedRectangle(cornerRadius: 8))
                     .accessibilityAddTraits(.isHeader)
-                if let timer = stage.timer ?? StageTimerSpec.infer(from: stage.text) {
-                    Text(timer.todayLabel)
-                        .font(.caption.bold()).monospacedDigit()
-                        .padding(7)
-                        .background(SlashWODColor.background.color(for: scheme), in: Capsule())
-                }
+                Text((stage.timer ?? StageTimerSpec.infer(from: stage.text) ?? .free).todayLabel)
+                    .font(.caption.bold()).monospacedDigit()
+                    .padding(7)
+                    .background(SlashWODColor.background.color(for: scheme), in: Capsule())
             }
             Text(stage.text).font(.subheadline.weight(.semibold)).lineSpacing(3)
                 .fixedSize(horizontal: false, vertical: true)
@@ -192,32 +197,32 @@ public struct TodayReadinessCard: View {
 public struct TodayEmptyActions: View {
     @Environment(\.dynamicTypeSize) private var typeSize
     @Environment(\.colorScheme) private var scheme
-    let onCamera: () -> Void
-    let onPaste: () -> Void
+    let onRecord: () -> Void
     let onBox: () -> Void
     let onLibrary: () -> Void
+    let onFree: () -> Void
 
-    public init(onCamera: @escaping () -> Void, onPaste: @escaping () -> Void,
-                onBox: @escaping () -> Void, onLibrary: @escaping () -> Void) {
-        self.onCamera = onCamera
-        self.onPaste = onPaste
+    public init(onRecord: @escaping () -> Void, onBox: @escaping () -> Void,
+                onLibrary: @escaping () -> Void, onFree: @escaping () -> Void) {
+        self.onRecord = onRecord
         self.onBox = onBox
         self.onLibrary = onLibrary
+        self.onFree = onFree
     }
 
     public var body: some View {
         ReviewCard {
             Text("今天怎么练？").font(.title3.bold()).accessibilityAddTraits(.isHeader)
             LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 9), count: typeSize.isAccessibilitySize ? 1 : 2), spacing: 9) {
-                tile("拍白板", "本机识字后核对课表", icon: "camera", primary: true, action: onCamera)
-                tile("粘微信课表", "粘贴文本后核对", icon: "doc.on.clipboard", action: onPaste)
-                tile("同馆频道 / 口令", "同馆班次、扫码与 6 位口令", icon: "person.2", action: onBox)
+                tile("录入课表", "手动分段、图片或粘贴解析", icon: "square.and.pencil", action: onRecord)
+                tile("使用馆里的计划", "主场馆日课、排期与口令", icon: "person.2", action: onBox)
                 tile("经典 Benchmark", "Fran / Murph 与个人最佳", icon: "trophy", action: onLibrary)
+                tile("无课表开练", "自由计时和心率记录", icon: "timer", action: onFree)
             }
         }
     }
 
-    private func tile(_ title: String, _ subtitle: String, icon: String, primary: Bool = false,
+    private func tile(_ title: String, _ subtitle: String, icon: String,
                       action: @escaping () -> Void) -> some View {
         Button(action: action) {
             VStack(alignment: .leading, spacing: 7) {
@@ -227,8 +232,7 @@ public struct TodayEmptyActions: View {
                 Text(subtitle).font(.caption).foregroundStyle(.secondary)
             }
             .padding(12).frame(maxWidth: .infinity, minHeight: 104, alignment: .leading)
-            .background((primary ? SlashWODColor.accent.color(for: scheme).opacity(0.12) :
-                SlashWODColor.background.color(for: scheme)), in: RoundedRectangle(cornerRadius: 15))
+            .background(SlashWODColor.background.color(for: scheme), in: RoundedRectangle(cornerRadius: 15))
             .contentShape(Rectangle())
         }.buttonStyle(.plain)
     }
