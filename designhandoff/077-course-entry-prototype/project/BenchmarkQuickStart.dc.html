@@ -1,0 +1,188 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<title>06 经典 Benchmark 快启</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<style>
+body { margin: 0; font-family: -apple-system, BlinkMacSystemFont, "PingFang SC", "Hiragino Sans GB", "Noto Sans SC", sans-serif; color: #16150F; -webkit-font-smoothing: antialiased; }
+a { color: inherit; text-decoration: none; }
+a:hover { opacity: 0.92; }
+button, input { font-family: inherit; }
+button { cursor: pointer; }
+button:focus-visible, a:focus-visible, input:focus-visible { outline: 2px solid #C2431C; outline-offset: 2px; }
+</style>
+</helmet>
+<div style="width: 390px; height: 844px; box-sizing: border-box; background: #F4F2EE; display: flex; flex-direction: column; overflow: hidden;">
+
+  <div style="padding: 14px 16px 12px 16px; background: #F4F2EE; border-bottom: 1px solid #E3DFD8; display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-shrink: 0;">
+    <a href="Main.dc.html" style="min-width: 48px; min-height: 44px; display: flex; align-items: center; font-size: 15px; font-weight: 600; color: #59554C;">返回</a>
+    <div style="font-size: 17px; font-weight: 800; color: #16150F;">经典 Benchmark</div>
+    <span style="min-width: 48px; text-align: right; font-size: 12px; font-weight: 700; color: #59554C;">一步开练</span>
+  </div>
+
+  <div style="flex: 1 1 auto; min-height: 0; overflow-y: auto; padding: 14px 16px 16px 16px; display: flex; flex-direction: column; gap: 12px; box-sizing: border-box;">
+
+    <div style="position: relative;">
+      <label for="wod-search" style="position: absolute; width: 1px; height: 1px; overflow: hidden;">搜索经典课表或动作</label>
+      <input id="wod-search" type="text" value="{{ search }}" onChange="{{ onSearch }}" placeholder="搜索 Fran、Murph 或动作名称" style="width: 100%; min-height: 44px; padding: 0 14px; border-radius: 13px; border: 1px solid #E3DFD8; background: #FFFFFF; font-size: 14px; color: #16150F; box-sizing: border-box;">
+    </div>
+
+    <div style="display: flex; gap: 6px; flex-wrap: wrap;">
+      <sc-for list="{{ categories }}" as="cat" hint-placeholder-count="4">
+        <button type="button" onClick="{{ cat.pick }}" style="min-height: 44px; padding: 0 14px; border-radius: 12px; border: 1px solid {{ cat.border }}; background: {{ cat.bg }}; color: {{ cat.color }}; font-size: 13px; font-weight: 700;">{{ cat.label }}</button>
+      </sc-for>
+    </div>
+
+    <div style="display: flex; flex-direction: column; gap: 10px;">
+      <sc-for list="{{ items }}" as="item" hint-placeholder-count="4">
+        <button type="button" onClick="{{ item.pick }}" style="width: 100%; text-align: left; padding: 14px 15px; border-radius: 18px; border: 1.5px solid {{ item.border }}; background: {{ item.bg }}; display: flex; flex-direction: column; gap: 6px; box-sizing: border-box;">
+          <div style="display: flex; align-items: center; justify-content: space-between; gap: 8px;">
+            <div style="display: flex; align-items: center; gap: 8px;">
+              <span style="font-size: 17px; font-weight: 800; color: #16150F;">{{ item.name }}</span>
+              <span style="padding: 3px 8px; border-radius: 999px; background: #F4F2EE; color: #59554C; font-size: 11px; font-weight: 700;">{{ item.catLabel }}</span>
+            </div>
+            <span style="font-size: 12px; font-weight: 700; color: #59554C; font-variant-numeric: tabular-nums;">{{ item.timer }}</span>
+          </div>
+          <div style="font-size: 13px; line-height: 1.45; color: #59554C;">{{ item.brief }}</div>
+          <sc-if value="{{ item.hasPr }}" hint-placeholder-val="{{ true }}">
+            <div style="font-size: 12px; font-weight: 700; color: #7A5410; font-variant-numeric: tabular-nums;">个人最佳 · {{ item.pr }}</div>
+          </sc-if>
+        </button>
+      </sc-for>
+    </div>
+
+  </div>
+
+  <div style="padding: 14px 16px 20px 16px; background: #FFFFFF; border-top: 1px solid #E3DFD8; display: flex; flex-direction: column; gap: 10px; flex-shrink: 0; box-shadow: 0 -6px 20px rgba(22,21,15,0.06);">
+    <div style="display: flex; align-items: center; justify-content: space-between; gap: 8px;">
+      <div style="display: flex; align-items: baseline; gap: 8px;">
+        <span style="font-size: 17px; font-weight: 800; color: #16150F;">{{ selected.name }}</span>
+        <span style="font-size: 12px; font-weight: 700; color: #59554C;">{{ selected.timer }}</span>
+      </div>
+      <div style="background: #ECE8E0; padding: 3px; border-radius: 11px; display: flex; gap: 3px;">
+        <button type="button" onClick="{{ setRx }}" style="min-height: 36px; padding: 0 12px; border-radius: 8px; border: none; background: {{ rxBg }}; color: {{ rxColor }}; font-size: 12px; font-weight: 800;">Rx</button>
+        <button type="button" onClick="{{ setScaled }}" style="min-height: 36px; padding: 0 12px; border-radius: 8px; border: none; background: {{ scaledBg }}; color: {{ scaledColor }}; font-size: 12px; font-weight: 800;">Scaled</button>
+      </div>
+    </div>
+
+    <div style="padding: 10px 12px; border-radius: 13px; background: #FBFAF8; border: 1px solid #ECE8E0; font-size: 13px; line-height: 1.5; color: #16150F; white-space: pre-line;">{{ selectedText }}</div>
+
+    <div style="display: flex; gap: 8px;">
+      <a href="StageEditor.dc.html" style="min-height: 54px; padding: 0 14px; border-radius: 17px; border: 1px solid #E3DFD8; background: #FFFFFF; color: #16150F; font-size: 14px; font-weight: 700; display: flex; align-items: center; justify-content: center; flex-shrink: 0; box-sizing: border-box;">加入编辑器微调</a>
+      <a href="TodayReady.dc.html" style="flex: 1 1 0; min-height: 54px; border-radius: 17px; background: {{ accent }}; color: #FFFFFF; font-size: 15px; font-weight: 800; display: flex; align-items: center; justify-content: center; box-sizing: border-box;">直接使用</a>
+    </div>
+  </div>
+
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"accent":{"editor":"color","default":"#C2431C","options":["#C2431C","#2C7A46","#1D63B8","#16150F"]},"$preview":{"width":390,"height":844}}'>
+class Component extends DCLogic {
+  constructor(props) {
+    super(props);
+    this.state = {
+      search: '',
+      category: 'all',
+      selectedId: 'fran',
+      scaling: 'rx'
+    };
+  }
+  renderVals() {
+    const accent = this.props.accent ?? '#C2431C';
+    const catalog = [
+      {
+        id: 'fran', name: 'Fran', cat: 'girls', catLabel: 'Girls', timer: 'For Time', pr: '4:18',
+        brief: '21-15-9 火箭推 + 引体向上',
+        rx: '21-15-9 For Time：\n火箭推 Thrusters (43/30 kg)\n引体向上 Pull-ups',
+        scaled: '21-15-9 For Time：\n火箭推 Thrusters (30/20 kg)\n弹力带引体或跳箱引体'
+      },
+      {
+        id: 'cindy', name: 'Cindy', cat: 'girls', catLabel: 'Girls', timer: '20′ AMRAP', pr: '18 轮 + 10',
+        brief: '5 引体向上 + 10 俯卧撑 + 15 徒手深蹲',
+        rx: '20 分钟 AMRAP：\n5 引体向上 · 10 俯卧撑 · 15 徒手深蹲',
+        scaled: '20 分钟 AMRAP：\n5 吊环划船 · 10 跪姿俯卧撑 · 15 徒手深蹲'
+      },
+      {
+        id: 'grace', name: 'Grace', cat: 'girls', catLabel: 'Girls', timer: 'For Time', pr: '3:06',
+        brief: '30 次翻举（Clean & Jerk）',
+        rx: 'For Time：\n30 次翻举 Clean & Jerk (61/43 kg)',
+        scaled: 'For Time：\n30 次翻举 Clean & Jerk (43/30 kg)'
+      },
+      {
+        id: 'murph', name: 'Murph', cat: 'hero', catLabel: 'Hero', timer: 'For Time', pr: '46:12',
+        brief: '1.6km 跑 + 100 引体 + 200 俯卧撑 + 300 深蹲 + 1.6km 跑',
+        rx: 'For Time（负重背心 9/6 kg）：\n1.6km 跑 → 100 引体 / 200 俯卧撑 / 300 深蹲 → 1.6km 跑',
+        scaled: 'For Time（无背心 · 半程可选）：\n800m 跑 → 50 划船 / 100 俯卧撑 / 150 深蹲 → 800m 跑'
+      },
+      {
+        id: 'open241', name: '24.1', cat: 'open', catLabel: 'Open', timer: 'For Time · Cap 15′', pr: '',
+        brief: '21-15-9 单臂哑铃抓举 + 侧向跨哑铃波比',
+        rx: 'For Time (Cap 15′)：\n21-15-9 每侧哑铃抓举 (22.5/15 kg) + 侧向跨哑铃波比',
+        scaled: 'For Time (Cap 15′)：\n21-15-9 每侧哑铃抓举 (15/10 kg) + 跨越式波比'
+      }
+    ];
+
+    const q = (this.state.search || '').trim().toLowerCase();
+    const filtered = catalog.filter((item) => {
+      const catOk = this.state.category === 'all' || item.cat === this.state.category;
+      const textOk = !q || item.name.toLowerCase().includes(q) || item.brief.toLowerCase().includes(q);
+      return catOk && textOk;
+    });
+
+    const selected = catalog.find((x) => x.id === this.state.selectedId) || catalog[0];
+    const cats = [
+      { id: 'all', label: '全部' },
+      { id: 'girls', label: 'Girls' },
+      { id: 'hero', label: 'Hero' },
+      { id: 'open', label: 'Open' }
+    ].map((c) => {
+      const on = this.state.category === c.id;
+      return {
+        label: c.label,
+        bg: on ? '#16150F' : '#FFFFFF',
+        border: on ? '#16150F' : '#E3DFD8',
+        color: on ? '#FFFFFF' : '#16150F',
+        pick: () => this.setState({ category: c.id })
+      };
+    });
+
+    const items = filtered.map((item) => {
+      const on = item.id === selected.id;
+      return {
+        name: item.name,
+        catLabel: item.catLabel,
+        timer: item.timer,
+        brief: item.brief,
+        pr: item.pr,
+        hasPr: item.pr.length > 0,
+        bg: on ? accent + '10' : '#FFFFFF',
+        border: on ? accent : '#E3DFD8',
+        pick: () => this.setState({ selectedId: item.id })
+      };
+    });
+
+    const isRx = this.state.scaling === 'rx';
+    return {
+      accent,
+      search: this.state.search,
+      categories: cats,
+      items,
+      selected,
+      selectedText: isRx ? selected.rx : selected.scaled,
+      rxBg: isRx ? '#FFFFFF' : 'transparent',
+      rxColor: isRx ? '#16150F' : '#59554C',
+      scaledBg: !isRx ? '#FFFFFF' : 'transparent',
+      scaledColor: !isRx ? '#16150F' : '#59554C',
+      onSearch: (e) => this.setState({ search: e.target.value }),
+      setRx: () => this.setState({ scaling: 'rx' }),
+      setScaled: () => this.setState({ scaling: 'scaled' })
+    };
+  }
+}
+</script>
+</body>
+</html>

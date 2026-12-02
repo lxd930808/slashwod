@@ -1,0 +1,175 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<title>04 今日待练与开练锁定</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<style>
+body { margin: 0; font-family: -apple-system, BlinkMacSystemFont, "PingFang SC", "Hiragino Sans GB", "Noto Sans SC", sans-serif; color: #16150F; -webkit-font-smoothing: antialiased; }
+a { color: inherit; text-decoration: none; }
+a:hover { opacity: 0.92; }
+button { font-family: inherit; cursor: pointer; }
+button:focus-visible, a:focus-visible { outline: 2px solid #C2431C; outline-offset: 2px; }
+</style>
+</helmet>
+<div style="width: 390px; height: 844px; box-sizing: border-box; background: #F4F2EE; display: flex; flex-direction: column; overflow: hidden;">
+
+  <div style="flex: 1 1 auto; min-height: 0; overflow-y: auto; padding: 20px 18px 20px 18px; display: flex; flex-direction: column; gap: 12px; box-sizing: border-box;">
+
+    <div style="display: flex; align-items: flex-end; justify-content: space-between; gap: 10px;">
+      <div style="display: flex; flex-direction: column; gap: 4px;">
+        <div style="font-size: 13px; font-weight: 600; color: #59554C;">12月2日 星期三</div>
+        <h1 style="margin: 0; font-size: 30px; font-weight: 800; letter-spacing: -0.6px; line-height: 1.1; color: #16150F;">今日训练</h1>
+      </div>
+      <div style="display: flex; align-items: center; gap: 8px;">
+        <a href="BoxSchedule.dc.html" style="min-height: 44px; padding: 0 12px; border-radius: 13px; background: #FFFFFF; border: 1px solid #E3DFD8; font-size: 13px; font-weight: 700; color: #16150F; display: flex; align-items: center; justify-content: center;">排期 / 馆课</a>
+        <a href="Main.dc.html" aria-label="返回空态入口" style="width: 44px; height: 44px; border-radius: 13px; background: #FFFFFF; border: 1px solid #E3DFD8; color: #16150F; display: flex; align-items: center; justify-content: center;">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="3" width="7" height="7" rx="1.5"></rect><rect x="14" y="3" width="7" height="7" rx="1.5"></rect><rect x="3" y="14" width="7" height="7" rx="1.5"></rect><rect x="14" y="14" width="7" height="7" rx="1.5"></rect></svg>
+        </a>
+      </div>
+    </div>
+
+    <div style="display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 10px 14px; border-radius: 14px; background: #FFFFFF; border: 1px solid #E3DFD8;">
+      <div style="display: flex; align-items: center; gap: 7px;">
+        <span style="width: 8px; height: 8px; border-radius: 999px; background: {{ statusDot }}; display: inline-block;"></span>
+        <span style="font-size: 13px; font-weight: 700; color: {{ statusColor }};">{{ statusText }}</span>
+      </div>
+      <span style="font-size: 12px; font-weight: 600; color: #59554C;">2 段计时 · 2 段参考</span>
+    </div>
+
+    <sc-if value="{{ workoutStarted }}" hint-placeholder-val="{{ false }}">
+      <div style="padding: 12px 14px; border-radius: 16px; background: #16150F; color: #F5F3EF; display: flex; flex-direction: column; gap: 6px;">
+        <div style="display: flex; align-items: center; gap: 7px; font-size: 13px; font-weight: 800;">
+          <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="#FF6A3D" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="11" width="18" height="11" rx="2"></rect><path d="M7 11V7a5 5 0 0 1 10 0v4"></path></svg>
+          <span>已正式开练 · 课表计划已锁定</span>
+        </div>
+        <div style="font-size: 12px; line-height: 1.45; color: #C6C2BA;">开练后不再修改课表内容；结束后可在复盘页照实记录实际重量、轮数与备注。</div>
+      </div>
+    </sc-if>
+
+    <div style="background: #FFFFFF; border: 1px solid #E3DFD8; border-radius: 18px; padding: 10px 14px; display: flex; flex-direction: column; gap: 8px;">
+      <button type="button" onClick="{{ toggleWarmup }}" style="width: 100%; min-height: 44px; border: none; background: transparent; padding: 0; display: flex; align-items: center; justify-content: space-between; text-align: left;">
+        <div style="display: flex; flex-direction: column; gap: 2px;">
+          <span style="font-size: 11px; font-weight: 700; color: #59554C;">仅作参考 · 不计入时长</span>
+          <span style="font-size: 15px; font-weight: 800; color: #16150F;">热身</span>
+        </div>
+        <span style="font-size: 12px; font-weight: 700; color: {{ accent }};">{{ warmupToggleLabel }}</span>
+      </button>
+      <sc-if value="{{ showWarmup }}" hint-placeholder-val="{{ false }}">
+        <div style="padding-top: 8px; border-top: 1px solid #ECE8E0; font-size: 13px; line-height: 1.55; color: #16150F; white-space: pre-line;">划船 3 分钟
+2 轮：10 徒手深蹲 + 10 空杆高翻热身</div>
+      </sc-if>
+    </div>
+
+    <div style="background: #FFFFFF; border: 1px solid #E3DFD8; border-radius: 20px; padding: 16px; display: flex; flex-direction: column; gap: 11px;">
+      <div style="display: flex; align-items: center; justify-content: space-between; gap: 8px;">
+        <span style="padding: 5px 10px; border-radius: 8px; background: {{ accentSoft }}; color: {{ accent }}; font-size: 12px; font-weight: 800;">Part A · 力量 / 技巧</span>
+        <span style="padding: 5px 10px; border-radius: 999px; background: #F4F2EE; color: #16150F; font-size: 12px; font-weight: 700; font-variant-numeric: tabular-nums;">E2MOM × 5</span>
+      </div>
+      <div style="font-size: 15px; font-weight: 700; line-height: 1.55; color: #16150F; white-space: pre-line;">后蹲 Back Squat
+每 2 分钟 1 组 × 5 组，每组 3 次 @ 80%</div>
+      <div style="padding: 10px 12px; border-radius: 12px; background: #FBFAF8; border: 1px solid #ECE8E0; font-size: 12px; line-height: 1.45; color: #59554C;">
+        参考 1RM 120 kg：80% 建议负荷 <strong style="color: #16150F;">95 kg</strong>（20 kg 杆）
+      </div>
+      <button type="button" onClick="{{ togglePlates }}" style="min-height: 44px; padding: 0 12px; border-radius: 12px; border: 1px solid #E3DFD8; background: #FFFFFF; color: {{ accent }}; font-size: 13px; font-weight: 700; display: flex; align-items: center; justify-content: space-between;">
+        <span>配片速查（95 kg）</span>
+        <span>{{ platesLabel }}</span>
+      </button>
+      <sc-if value="{{ showPlates }}" hint-placeholder-val="{{ false }}">
+        <div style="padding: 10px 12px; border-radius: 12px; background: #F4F2EE; font-size: 12px; font-weight: 700; color: #16150F; font-variant-numeric: tabular-nums;">每侧：20 kg + 15 kg + 2.5 kg（合计 95 kg）</div>
+      </sc-if>
+    </div>
+
+    <div style="background: #FFFFFF; border: 1px solid #E3DFD8; border-radius: 20px; padding: 16px; display: flex; flex-direction: column; gap: 11px;">
+      <div style="display: flex; align-items: center; justify-content: space-between; gap: 8px;">
+        <span style="padding: 5px 10px; border-radius: 8px; background: {{ accentSoft }}; color: {{ accent }}; font-size: 12px; font-weight: 800;">Part B · WOD</span>
+        <span style="padding: 5px 10px; border-radius: 999px; background: #F4F2EE; color: #16150F; font-size: 12px; font-weight: 700; font-variant-numeric: tabular-nums;">12′ AMRAP</span>
+      </div>
+      <div style="font-size: 15px; font-weight: 700; line-height: 1.55; color: #16150F; white-space: pre-line;">12 分钟尽可能多轮：
+10 墙球 (9/6 kg)
+10 跨杠波比跳
+12 壶铃摆荡 (24/16 kg)</div>
+      <div style="padding: 10px 12px; border-radius: 12px; background: #FBFAF8; border: 1px solid #ECE8E0; font-size: 12px; line-height: 1.45; color: #59554C;">
+        节奏建议：墙球与壶铃尽量不断组，波比控制匀速，目标 6–7 轮。
+      </div>
+    </div>
+
+    <div style="background: #FFFFFF; border: 1px solid #E3DFD8; border-radius: 18px; padding: 10px 14px; display: flex; flex-direction: column; gap: 8px;">
+      <button type="button" onClick="{{ toggleCooldown }}" style="width: 100%; min-height: 44px; border: none; background: transparent; padding: 0; display: flex; align-items: center; justify-content: space-between; text-align: left;">
+        <div style="display: flex; flex-direction: column; gap: 2px;">
+          <span style="font-size: 11px; font-weight: 700; color: #59554C;">仅作参考 · 不计入时长</span>
+          <span style="font-size: 15px; font-weight: 800; color: #16150F;">放松</span>
+        </div>
+        <span style="font-size: 12px; font-weight: 700; color: {{ accent }};">{{ cooldownToggleLabel }}</span>
+      </button>
+      <sc-if value="{{ showCooldown }}" hint-placeholder-val="{{ false }}">
+        <div style="padding-top: 8px; border-top: 1px solid #ECE8E0; font-size: 13px; line-height: 1.55; color: #16150F;">髋屈肌、股四头肌与背阔肌静态拉伸各 90 秒</div>
+      </sc-if>
+    </div>
+
+  </div>
+
+  <div style="padding: 12px 18px 20px 18px; background: #FFFFFF; border-top: 1px solid #E3DFD8; display: flex; flex-direction: column; gap: 10px; flex-shrink: 0;">
+    <sc-if value="{{ isUnlocked }}" hint-placeholder-val="{{ true }}">
+      <div style="display: flex; gap: 10px;">
+        <a href="StageEditor.dc.html" style="min-width: 116px; min-height: 54px; padding: 0 16px; border-radius: 17px; border: 1px solid #E3DFD8; background: #FFFFFF; color: #16150F; font-size: 15px; font-weight: 700; display: flex; align-items: center; justify-content: center; box-sizing: border-box;">编辑课表</a>
+        <button type="button" onClick="{{ startWorkout }}" style="flex: 1 1 0; min-height: 54px; border-radius: 17px; border: none; background: {{ accent }}; color: #FFFFFF; font-size: 16px; font-weight: 800; display: flex; align-items: center; justify-content: center; gap: 8px;">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><polygon points="6 4 20 12 6 20 6 4"></polygon></svg>
+          <span>开始训练</span>
+        </button>
+      </div>
+    </sc-if>
+
+    <sc-if value="{{ workoutStarted }}" hint-placeholder-val="{{ false }}">
+      <div style="display: flex; gap: 10px;">
+        <button type="button" onClick="{{ resetLock }}" style="flex: 1 1 0; min-height: 54px; border-radius: 17px; border: 1px solid #E3DFD8; background: #FBFAF8; color: #16150F; font-size: 15px; font-weight: 700;">恢复开练前状态</button>
+        <button type="button" onClick="{{ resetLock }}" style="flex: 1 1 0; min-height: 54px; border-radius: 17px; border: none; background: #16150F; color: #FFFFFF; font-size: 15px; font-weight: 800;">进入训练计时看板</button>
+      </div>
+    </sc-if>
+  </div>
+
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"accent":{"editor":"color","default":"#C2431C","options":["#C2431C","#2C7A46","#1D63B8","#16150F"]},"started":{"editor":"boolean","default":false},"$preview":{"width":390,"height":844}}'>
+class Component extends DCLogic {
+  constructor(props) {
+    super(props);
+    this.state = {
+      startedOverride: null,
+      showWarmup: false,
+      showCooldown: false,
+      showPlates: false
+    };
+  }
+  renderVals() {
+    const accent = this.props.accent ?? '#C2431C';
+    const workoutStarted = this.state.startedOverride === null ? (this.props.started ?? false) : this.state.startedOverride;
+    return {
+      accent,
+      accentSoft: accent + '14',
+      workoutStarted,
+      isUnlocked: !workoutStarted,
+      statusDot: workoutStarted ? '#C2431C' : '#2C7A46',
+      statusColor: workoutStarted ? '#C2431C' : '#225E36',
+      statusText: workoutStarted ? '训练进行中 · 计划已锁定' : '已自动生效 · Watch 已同步',
+      showWarmup: this.state.showWarmup,
+      warmupToggleLabel: this.state.showWarmup ? '收起' : '展开',
+      showCooldown: this.state.showCooldown,
+      cooldownToggleLabel: this.state.showCooldown ? '收起' : '展开',
+      showPlates: this.state.showPlates,
+      platesLabel: this.state.showPlates ? '收起' : '查看',
+      toggleWarmup: () => this.setState({ showWarmup: !this.state.showWarmup }),
+      toggleCooldown: () => this.setState({ showCooldown: !this.state.showCooldown }),
+      togglePlates: () => this.setState({ showPlates: !this.state.showPlates }),
+      startWorkout: () => this.setState({ startedOverride: true }),
+      resetLock: () => this.setState({ startedOverride: false })
+    };
+  }
+}
+</script>
+</body>
+</html>

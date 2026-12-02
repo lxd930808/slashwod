@@ -1,0 +1,253 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<title>05 馆里计划 · 多天编排</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<style>
+body { margin: 0; font-family: -apple-system, BlinkMacSystemFont, "PingFang SC", "Hiragino Sans GB", "Noto Sans SC", sans-serif; color: #16150F; -webkit-font-smoothing: antialiased; }
+a { color: inherit; text-decoration: none; }
+a:hover { opacity: 0.92; }
+button, input { font-family: inherit; }
+button { cursor: pointer; }
+button:focus-visible, a:focus-visible, input:focus-visible { outline: 2px solid #C2431C; outline-offset: 2px; }
+</style>
+</helmet>
+<div style="width: 390px; height: 844px; box-sizing: border-box; background: #F4F2EE; display: flex; flex-direction: column; overflow: hidden;">
+
+  <div style="padding: 14px 16px 12px 16px; background: #F4F2EE; border-bottom: 1px solid #E3DFD8; display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-shrink: 0;">
+    <a href="Main.dc.html" style="min-width: 48px; min-height: 44px; display: flex; align-items: center; font-size: 15px; font-weight: 600; color: #59554C;">返回</a>
+    <div style="font-size: 17px; font-weight: 800; color: #16150F;">馆里的计划</div>
+    <span style="padding: 6px 10px; border-radius: 10px; background: #FFFFFF; border: 1px solid #E3DFD8; color: #16150F; font-size: 12px; font-weight: 700;">IronForge</span>
+  </div>
+
+  <div style="flex: 1 1 auto; min-height: 0; overflow-y: auto; padding: 14px 16px 20px 16px; display: flex; flex-direction: column; gap: 14px; box-sizing: border-box;">
+
+    <div style="background: #E8E4DC; padding: 4px; border-radius: 14px; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 4px;">
+      <button type="button" onClick="{{ setMemberRole }}" style="min-height: 44px; border-radius: 11px; border: none; background: {{ memberTabBg }}; color: {{ memberTabColor }}; font-size: 14px; font-weight: 700;">学员选用</button>
+      <button type="button" onClick="{{ setCoachRole }}" style="min-height: 44px; border-radius: 11px; border: none; background: {{ coachTabBg }}; color: {{ coachTabColor }}; font-size: 14px; font-weight: 700;">教练多天编排</button>
+    </div>
+
+    <div style="display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 6px;">
+      <sc-for list="{{ days }}" as="day" hint-placeholder-count="5">
+        <button type="button" onClick="{{ day.select }}" style="min-height: 62px; padding: 8px 4px; border-radius: 14px; border: 1px solid {{ day.border }}; background: {{ day.bg }}; color: {{ day.color }}; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px; box-sizing: border-box;">
+          <span style="font-size: 11px; font-weight: 700; opacity: 0.85;">{{ day.weekday }}</span>
+          <span style="font-size: 14px; font-weight: 800; font-variant-numeric: tabular-nums;">{{ day.dateNum }}</span>
+          <span style="width: 6px; height: 6px; border-radius: 999px; background: {{ day.dot }}; display: inline-block;"></span>
+        </button>
+      </sc-for>
+    </div>
+
+    <sc-if value="{{ isMember }}" hint-placeholder-val="{{ true }}">
+      <div style="display: flex; flex-direction: column; gap: 12px;">
+        <div style="background: #FFFFFF; border: 1px solid #E3DFD8; border-radius: 20px; padding: 16px; display: flex; flex-direction: column; gap: 12px;">
+          <div style="display: flex; align-items: baseline; justify-content: space-between; gap: 8px;">
+            <div style="font-size: 16px; font-weight: 800; color: #16150F;">{{ selectedDayTitle }}</div>
+            <span style="font-size: 12px; font-weight: 700; color: #225E36;">{{ selectedDayMeta }}</span>
+          </div>
+
+          <sc-if value="{{ selectedHasPlan }}" hint-placeholder-val="{{ true }}">
+            <div style="display: flex; flex-direction: column; gap: 8px;">
+              <sc-for list="{{ selectedStages }}" as="st" hint-placeholder-count="3">
+                <div style="padding: 11px 12px; border-radius: 13px; background: #FBFAF8; border: 1px solid #ECE8E0; display: flex; flex-direction: column; gap: 4px;">
+                  <div style="display: flex; align-items: center; justify-content: space-between; gap: 8px;">
+                    <span style="font-size: 13px; font-weight: 800; color: #16150F;">{{ st.title }}</span>
+                    <span style="font-size: 11px; font-weight: 700; color: {{ st.badgeColor }};">{{ st.badge }}</span>
+                  </div>
+                  <div style="font-size: 13px; line-height: 1.45; color: #59554C; white-space: pre-line;">{{ st.text }}</div>
+                </div>
+              </sc-for>
+            </div>
+          </sc-if>
+
+          <sc-if value="{{ selectedEmpty }}" hint-placeholder-val="{{ false }}">
+            <div style="padding: 20px 12px; border-radius: 14px; background: #FBFAF8; text-align: center; font-size: 13px; color: #59554C;">场馆暂未发布这一天的课表，可在「教练多天编排」录入或自行录入。</div>
+          </sc-if>
+        </div>
+
+        <sc-if value="{{ showConflict }}" hint-placeholder-val="{{ false }}">
+          <div style="background: #16150F; color: #F5F3EF; border-radius: 20px; padding: 16px; display: flex; flex-direction: column; gap: 10px;">
+            <div style="display: flex; align-items: center; justify-content: space-between; gap: 8px;">
+              <div style="font-size: 15px; font-weight: 800;">今日已有待练课表</div>
+              <button type="button" onClick="{{ closeConflict }}" aria-label="关闭选择" style="width: 44px; height: 44px; border-radius: 12px; border: none; background: #29292D; color: #F5F3EF; font-size: 16px;">×</button>
+            </div>
+            <div style="font-size: 13px; line-height: 1.45; color: #C6C2BA;">选择替换整份今日课表，或把馆课作为新分段追加到今日课表末尾。</div>
+            <div style="display: flex; flex-direction: column; gap: 8px;">
+              <a href="TodayReady.dc.html" style="min-height: 48px; border-radius: 13px; background: {{ accent }}; color: #FFFFFF; font-size: 14px; font-weight: 800; display: flex; align-items: center; justify-content: center;">替换今日课表</a>
+              <a href="StageEditor.dc.html" style="min-height: 48px; border-radius: 13px; border: 1px solid #3E3E44; background: #232327; color: #F5F3EF; font-size: 14px; font-weight: 700; display: flex; align-items: center; justify-content: center;">追加到今日课表末尾</a>
+            </div>
+          </div>
+        </sc-if>
+
+        <sc-if value="{{ memberNotice }}" hint-placeholder-val="{{ false }}">
+          <div style="padding: 12px 14px; border-radius: 14px; background: #E9F3EC; color: #225E36; font-size: 13px; font-weight: 700;">{{ memberNotice }}</div>
+        </sc-if>
+
+        <div style="background: #FFFFFF; border: 1px solid #E3DFD8; border-radius: 20px; padding: 14px; display: flex; flex-direction: column; gap: 10px;">
+          <label for="share-code" style="font-size: 14px; font-weight: 800; color: #16150F;">同馆口令 / 扫码秒传</label>
+          <div style="display: flex; gap: 8px;">
+            <input id="share-code" type="text" value="{{ codeInput }}" onChange="{{ onCodeChange }}" placeholder="输入 6 位口令" style="flex: 1 1 0; min-width: 0; min-height: 44px; padding: 0 12px; border-radius: 12px; border: 1px solid #E3DFD8; background: #FBFAF8; font-size: 14px; font-weight: 700; color: #16150F; box-sizing: border-box;">
+            <button type="button" onClick="{{ redeemCode }}" style="min-height: 44px; padding: 0 16px; border-radius: 12px; border: none; background: #16150F; color: #FFFFFF; font-size: 13px; font-weight: 700;">载入</button>
+          </div>
+        </div>
+      </div>
+    </sc-if>
+
+    <sc-if value="{{ isCoach }}" hint-placeholder-val="{{ false }}">
+      <div style="display: flex; flex-direction: column; gap: 10px;">
+        <div style="padding: 12px 14px; border-radius: 14px; background: #FFFFFF; border: 1px solid #E3DFD8; font-size: 12px; line-height: 1.5; color: #59554C;">
+          教练编排复用「统一分段编辑器」（支持手动加段、多页 PPT 上传或粘贴解析），排好后按日期自动对学员生效。
+        </div>
+
+        <sc-for list="{{ coachRows }}" as="row" hint-placeholder-count="5">
+          <div style="background: #FFFFFF; border: 1px solid #E3DFD8; border-radius: 18px; padding: 14px; display: flex; align-items: center; justify-content: space-between; gap: 10px;">
+            <div style="display: flex; flex-direction: column; gap: 4px; min-width: 0;">
+              <div style="display: flex; align-items: center; gap: 7px;">
+                <span style="font-size: 15px; font-weight: 800; color: #16150F;">{{ row.dayLabel }}</span>
+                <span style="padding: 3px 8px; border-radius: 999px; background: {{ row.pillBg }}; color: {{ row.pillColor }}; font-size: 11px; font-weight: 700;">{{ row.status }}</span>
+              </div>
+              <div style="font-size: 12px; color: #59554C; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;">{{ row.summary }}</div>
+            </div>
+            <a href="StageEditor.dc.html" style="min-height: 44px; padding: 0 14px; border-radius: 12px; background: {{ row.btnBg }}; border: 1px solid {{ row.btnBorder }}; color: {{ row.btnColor }}; font-size: 13px; font-weight: 700; display: flex; align-items: center; justify-content: center; flex-shrink: 0;">{{ row.actionLabel }}</a>
+          </div>
+        </sc-for>
+      </div>
+    </sc-if>
+
+  </div>
+
+  <sc-if value="{{ showMemberFooter }}" hint-placeholder-val="{{ true }}">
+    <div style="padding: 12px 16px 20px 16px; background: #FFFFFF; border-top: 1px solid #E3DFD8; flex-shrink: 0;">
+      <button type="button" onClick="{{ loadSelectedDay }}" style="width: 100%; min-height: 54px; border-radius: 17px; border: none; background: {{ accent }}; color: #FFFFFF; font-size: 16px; font-weight: 800;">{{ memberCtaLabel }}</button>
+    </div>
+  </sc-if>
+
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"accent":{"editor":"color","default":"#C2431C","options":["#C2431C","#2C7A46","#1D63B8","#16150F"]},"role":{"editor":"enum","default":"member","options":["member","coach"]},"$preview":{"width":390,"height":844}}'>
+class Component extends DCLogic {
+  constructor(props) {
+    super(props);
+    this.state = {
+      roleOverride: null,
+      selectedIndex: 0,
+      showConflict: false,
+      memberNotice: '',
+      codeInput: ''
+    };
+  }
+  renderVals() {
+    const accent = this.props.accent ?? '#C2431C';
+    const role = this.state.roleOverride ?? this.props.role ?? 'member';
+    const isMember = role === 'member';
+    const schedule = [
+      {
+        weekday: '今天', dateNum: '12/2', fullLabel: '12月2日 周三（今日）', status: '已发布 · 3 段', published: true,
+        summary: '热身 + 后蹲 E2MOM × 5 + 12′ AMRAP',
+        stages: [
+          { title: '热身', badge: '仅参考', badgeColor: '#59554C', text: '划船 3 分钟 + 空杆高翻激活 2 轮' },
+          { title: 'Part A · 力量/技巧', badge: 'E2MOM × 5', badgeColor: accent, text: '后蹲 Back Squat 5 × 3 @ 80%' },
+          { title: 'Part B · WOD', badge: '12′ AMRAP', badgeColor: accent, text: '10 墙球 + 10 跨杠波比 + 12 壶铃摆荡' }
+        ]
+      },
+      {
+        weekday: '周四', dateNum: '12/3', fullLabel: '12月3日 周四', status: '已发布 · 3 段', published: true,
+        summary: '热身 + 体操技巧 + 16′ EMOM',
+        stages: [
+          { title: '热身', badge: '仅参考', badgeColor: '#59554C', text: '肩胛激活 + 跳绳双摇练习 6 分钟' },
+          { title: 'Part A · 技巧', badge: '自由计时', badgeColor: accent, text: '12 分钟练习胸触杠引体 / 摆浪节奏' },
+          { title: 'Part B · WOD', badge: 'EMOM × 16', badgeColor: accent, text: '奇数分：14 卡风阻单车；偶数分：12 哑铃高翻' }
+        ]
+      },
+      {
+        weekday: '周五', dateNum: '12/4', fullLabel: '12月4日 周五', status: '已发布 · 2 段', published: true,
+        summary: '重日硬拉 + 8′ 短冲刺',
+        stages: [
+          { title: 'Part A · 力量', badge: '自由计时', badgeColor: accent, text: '传统硬拉 Deadlift 5 × 5（渐增至 82%）' },
+          { title: 'Part B · WOD', badge: 'For Time · Cap 8′', badgeColor: accent, text: '21-15-9：哑铃魔鬼推 + 跳箱 60/50cm' }
+        ]
+      },
+      {
+        weekday: '周六', dateNum: '12/5', fullLabel: '12月5日 周六', status: '已发布 · 1 段', published: true,
+        summary: '双人团队长有氧 30′ AMRAP',
+        stages: [
+          { title: '双人团队 WOD', badge: '30′ AMRAP', badgeColor: accent, text: '两人轮替：400m 跑 + 30 划船卡 + 20 过头弓步' }
+        ]
+      },
+      {
+        weekday: '周日', dateNum: '12/6', fullLabel: '12月6日 周日', status: '待编排', published: false,
+        summary: '暂未发布课表，点击即可用分段编辑器提前录入',
+        stages: []
+      }
+    ];
+
+    const idx = this.state.selectedIndex;
+    const current = schedule[idx];
+
+    const days = schedule.map((d, i) => {
+      const active = i === idx;
+      return {
+        weekday: d.weekday,
+        dateNum: d.dateNum,
+        bg: active ? '#16150F' : '#FFFFFF',
+        color: active ? '#FFFFFF' : '#16150F',
+        border: active ? '#16150F' : '#E3DFD8',
+        dot: d.published ? (active ? '#FF6A3D' : '#2C7A46') : '#CBC5B9',
+        select: () => this.setState({ selectedIndex: i, showConflict: false, memberNotice: '' })
+      };
+    });
+
+    const coachRows = schedule.map((d) => ({
+      dayLabel: d.weekday + ' ' + d.dateNum,
+      status: d.status,
+      summary: d.summary,
+      pillBg: d.published ? '#E9F3EC' : '#F4F2EE',
+      pillColor: d.published ? '#225E36' : '#59554C',
+      actionLabel: d.published ? '编辑分段' : '+ 编排',
+      btnBg: d.published ? '#FBFAF8' : accent,
+      btnBorder: d.published ? '#E3DFD8' : accent,
+      btnColor: d.published ? '#16150F' : '#FFFFFF'
+    }));
+
+    return {
+      accent,
+      isMember,
+      isCoach: !isMember,
+      memberTabBg: isMember ? '#FFFFFF' : 'transparent',
+      memberTabColor: isMember ? '#16150F' : '#59554C',
+      coachTabBg: !isMember ? '#FFFFFF' : 'transparent',
+      coachTabColor: !isMember ? '#16150F' : '#59554C',
+      days,
+      selectedDayTitle: current.fullLabel,
+      selectedDayMeta: current.status,
+      selectedHasPlan: current.published,
+      selectedEmpty: !current.published,
+      selectedStages: current.stages,
+      showConflict: this.state.showConflict,
+      memberNotice: this.state.memberNotice,
+      codeInput: this.state.codeInput,
+      coachRows,
+      showMemberFooter: isMember && current.published,
+      memberCtaLabel: idx === 0 ? '载入今日课表' : '加入 ' + current.dateNum + ' 排期（到期自动生效）',
+      setMemberRole: () => this.setState({ roleOverride: 'member', showConflict: false, memberNotice: '' }),
+      setCoachRole: () => this.setState({ roleOverride: 'coach', showConflict: false, memberNotice: '' }),
+      onCodeChange: (e) => this.setState({ codeInput: e.target.value }),
+      redeemCode: () => this.setState({ memberNotice: '已通过搭子口令拉取 12/2 常规课，点击下方载入' }),
+      closeConflict: () => this.setState({ showConflict: false }),
+      loadSelectedDay: () => {
+        if (idx === 0) {
+          this.setState({ showConflict: true, memberNotice: '' });
+        } else {
+          this.setState({ memberNotice: '已加入 ' + current.dateNum + ' 排期，到当天打开 App 自动生效。' });
+        }
+      }
+    };
+  }
+}
+</script>
+</body>
+</html>

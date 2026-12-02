@@ -1,0 +1,233 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<title>02 统一分段编辑器</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<style>
+body { margin: 0; font-family: -apple-system, BlinkMacSystemFont, "PingFang SC", "Hiragino Sans GB", "Noto Sans SC", sans-serif; color: #16150F; -webkit-font-smoothing: antialiased; }
+a { color: inherit; text-decoration: none; }
+a:hover { opacity: 0.92; }
+button, input, textarea { font-family: inherit; }
+button { cursor: pointer; }
+button:focus-visible, a:focus-visible, input:focus-visible, textarea:focus-visible { outline: 2px solid #C2431C; outline-offset: 2px; }
+</style>
+</helmet>
+<div style="width: 390px; height: 844px; box-sizing: border-box; background: #F4F2EE; display: flex; flex-direction: column; overflow: hidden;">
+
+  <div style="padding: 14px 16px 12px 16px; background: #F4F2EE; border-bottom: 1px solid #E3DFD8; display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-shrink: 0;">
+    <a href="Main.dc.html" style="min-width: 48px; min-height: 44px; display: flex; align-items: center; font-size: 15px; font-weight: 600; color: #59554C;">取消</a>
+    <div style="font-size: 17px; font-weight: 800; color: #16150F; letter-spacing: -0.2px;">录入课表</div>
+    <button type="button" onClick="{{ cycleDate }}" aria-label="切换课表日期" style="min-height: 44px; padding: 0 12px; border-radius: 12px; border: 1px solid #E3DFD8; background: #FFFFFF; color: #16150F; font-size: 13px; font-weight: 700; display: flex; align-items: center; gap: 5px;">
+      <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="18" rx="3"></rect><line x1="16" y1="2" x2="16" y2="6"></line><line x1="8" y1="2" x2="8" y2="6"></line><line x1="3" y1="10" x2="21" y2="10"></line></svg>
+      <span>{{ targetDayLabel }}</span>
+    </button>
+  </div>
+
+  <div style="flex: 1 1 auto; min-height: 0; overflow-y: auto; padding: 14px 16px 20px 16px; display: flex; flex-direction: column; gap: 12px; box-sizing: border-box;">
+
+    <div style="background: #FFFFFF; border: 1px solid #E3DFD8; border-radius: 18px; padding: 12px; display: flex; flex-direction: column; gap: 10px;">
+      <div style="display: flex; align-items: center; justify-content: space-between; gap: 8px;">
+        <span style="font-size: 13px; font-weight: 700; color: #16150F;">自动识别并填入分段</span>
+        <span style="font-size: 11px; font-weight: 600; color: #59554C;">支持多页 PPT · 仅取目标当天</span>
+      </div>
+      <div style="display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px;">
+        <a href="AutoImport.dc.html" style="min-height: 44px; padding: 8px 10px; border-radius: 12px; background: {{ accentSoft }}; border: 1px solid {{ accentBorder }}; color: {{ accent }}; font-size: 13px; font-weight: 700; display: flex; align-items: center; justify-content: center; gap: 6px; box-sizing: border-box;">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M23 19a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4l2-3h6l2 3h4a2 2 0 0 1 2 2z"></path><circle cx="12" cy="13" r="4"></circle></svg>
+          <span>拍照 / 选图</span>
+        </a>
+        <button type="button" onClick="{{ togglePaste }}" style="min-height: 44px; padding: 8px 10px; border-radius: 12px; background: #FBFAF8; border: 1px solid #E3DFD8; color: #16150F; font-size: 13px; font-weight: 700; display: flex; align-items: center; justify-content: center; gap: 6px;">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="8" y="2" width="8" height="4" rx="1"></rect><path d="M16 4h2a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h2"></path></svg>
+          <span>粘贴文字</span>
+        </button>
+      </div>
+
+      <sc-if value="{{ showPaste }}" hint-placeholder-val="{{ false }}">
+        <div style="display: flex; flex-direction: column; gap: 8px; padding-top: 4px; border-top: 1px solid #ECE8E0;">
+          <label for="paste-box" style="font-size: 12px; font-weight: 600; color: #59554C;">粘贴微信群或笔记课表（LLM 拆段后追加到列表末尾）</label>
+          <textarea id="paste-box" value="{{ pasteText }}" onChange="{{ onPasteChange }}" rows="3" style="width: 100%; box-sizing: border-box; padding: 10px; border-radius: 12px; border: 1px solid #E3DFD8; background: #FBFAF8; font-size: 13px; line-height: 1.45; color: #16150F; resize: none;"></textarea>
+          <div style="display: flex; gap: 8px;">
+            <button type="button" onClick="{{ parseAndAppend }}" style="flex: 1 1 0; min-height: 44px; border-radius: 12px; border: none; background: {{ accent }}; color: #FFFFFF; font-size: 13px; font-weight: 700;">解析并追加分段</button>
+            <button type="button" onClick="{{ togglePaste }}" style="min-height: 44px; padding: 0 14px; border-radius: 12px; border: 1px solid #E3DFD8; background: #FFFFFF; color: #59554C; font-size: 13px; font-weight: 600;">收起</button>
+          </div>
+        </div>
+      </sc-if>
+    </div>
+
+    <sc-if value="{{ feedback }}" hint-placeholder-val="{{ false }}">
+      <div style="padding: 10px 12px; border-radius: 12px; background: #E9F3EC; color: #225E36; font-size: 12px; font-weight: 700;">{{ feedback }}</div>
+    </sc-if>
+
+    <div style="display: flex; flex-direction: column; gap: 10px;">
+      <sc-for list="{{ stages }}" as="stage" hint-placeholder-count="4">
+        <div style="background: #FFFFFF; border: 1px solid #E3DFD8; border-radius: 20px; padding: 14px; display: flex; flex-direction: column; gap: 10px;">
+          <div style="display: flex; align-items: center; gap: 6px;">
+            <span style="min-width: 24px; height: 24px; border-radius: 8px; background: {{ stage.indexBg }}; color: {{ stage.indexColor }}; font-size: 12px; font-weight: 800; display: flex; align-items: center; justify-content: center; flex-shrink: 0; font-variant-numeric: tabular-nums;">{{ stage.badgeNumber }}</span>
+            <input type="text" aria-label="分段名称" value="{{ stage.title }}" onChange="{{ stage.onTitleChange }}" style="flex: 1 1 0; min-width: 0; height: 44px; padding: 0 8px; border-radius: 10px; border: 1px solid transparent; background: transparent; font-size: 16px; font-weight: 800; color: #16150F; box-sizing: border-box;">
+            <button type="button" onClick="{{ stage.moveUp }}" disabled="{{ stage.isFirst }}" aria-label="上移分段" style="width: 44px; height: 44px; border-radius: 10px; border: 1px solid #ECE8E0; background: #FBFAF8; color: {{ stage.upColor }}; display: flex; align-items: center; justify-content: center; flex-shrink: 0; padding: 0;">
+              <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="18 15 12 9 6 15"></polyline></svg>
+            </button>
+            <button type="button" onClick="{{ stage.remove }}" aria-label="删除此分段" style="width: 44px; height: 44px; border-radius: 10px; border: 1px solid #ECE8E0; background: #FBFAF8; color: #7A5410; display: flex; align-items: center; justify-content: center; flex-shrink: 0; padding: 0;">
+              <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="3 6 5 6 21 6"></polyline><path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6"></path><path d="M10 11v6"></path><path d="M14 11v6"></path></svg>
+            </button>
+          </div>
+
+          <textarea aria-label="分段内容" value="{{ stage.text }}" onChange="{{ stage.onTextChange }}" rows="3" style="width: 100%; box-sizing: border-box; padding: 10px 12px; border-radius: 13px; border: 1px solid #E3DFD8; background: #FBFAF8; font-size: 14px; line-height: 1.5; color: #16150F; resize: none;"></textarea>
+
+          <div style="display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: wrap;">
+            <button type="button" onClick="{{ stage.toggleTimed }}" style="min-height: 44px; padding: 0 12px; border-radius: 11px; border: 1px solid {{ stage.timedBorder }}; background: {{ stage.timedBg }}; color: {{ stage.timedColor }}; font-size: 12px; font-weight: 700; display: flex; align-items: center; gap: 6px;">
+              <span style="width: 8px; height: 8px; border-radius: 999px; background: {{ stage.timedDot }}; display: inline-block;"></span>
+              <span>{{ stage.timedLabel }}</span>
+            </button>
+
+            <sc-if value="{{ stage.isTimed }}" hint-placeholder-val="{{ true }}">
+              <button type="button" onClick="{{ stage.cycleTimer }}" style="min-height: 44px; padding: 0 12px; border-radius: 11px; border: 1px solid #E3DFD8; background: #F4F2EE; color: #16150F; font-size: 12px; font-weight: 700; font-variant-numeric: tabular-nums; display: flex; align-items: center; gap: 5px;">
+                <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="13" r="8"></circle><path d="M12 9v4l2 2"></path><path d="M9 2h6"></path></svg>
+                <span>{{ stage.timerLabel }}</span>
+              </button>
+            </sc-if>
+          </div>
+        </div>
+      </sc-for>
+    </div>
+
+    <div style="background: #FFFFFF; border: 1px dashed #CBC5B9; border-radius: 18px; padding: 14px; display: flex; flex-direction: column; gap: 10px;">
+      <div style="font-size: 13px; font-weight: 700; color: #59554C;">+ 添加分段</div>
+      <div style="display: flex; flex-wrap: wrap; gap: 8px;">
+        <button type="button" onClick="{{ addWarmup }}" style="min-height: 44px; padding: 0 14px; border-radius: 12px; border: 1px solid #E3DFD8; background: #FBFAF8; color: #16150F; font-size: 13px; font-weight: 700;">+ 热身</button>
+        <button type="button" onClick="{{ addStrength }}" style="min-height: 44px; padding: 0 14px; border-radius: 12px; border: 1px solid #E3DFD8; background: #FBFAF8; color: #16150F; font-size: 13px; font-weight: 700;">+ 力量/技巧</button>
+        <button type="button" onClick="{{ addWod }}" style="min-height: 44px; padding: 0 14px; border-radius: 12px; border: 1px solid #E3DFD8; background: #FBFAF8; color: #16150F; font-size: 13px; font-weight: 700;">+ WOD</button>
+        <button type="button" onClick="{{ addCooldown }}" style="min-height: 44px; padding: 0 14px; border-radius: 12px; border: 1px solid #E3DFD8; background: #FBFAF8; color: #16150F; font-size: 13px; font-weight: 700;">+ 放松</button>
+        <button type="button" onClick="{{ addCustom }}" style="min-height: 44px; padding: 0 14px; border-radius: 12px; border: 1px solid {{ accentBorder }}; background: {{ accentSoft }}; color: {{ accent }}; font-size: 13px; font-weight: 700;">+ 自定义分段</button>
+      </div>
+    </div>
+
+  </div>
+
+  <div style="padding: 12px 16px 20px 16px; background: #FFFFFF; border-top: 1px solid #E3DFD8; display: flex; flex-direction: column; gap: 8px; flex-shrink: 0;">
+    <div style="display: flex; align-items: center; justify-content: space-between; font-size: 12px; font-weight: 600; color: #59554C;">
+      <span>{{ stageSummary }}</span>
+      <span>保存后直达今日课表</span>
+    </div>
+    <a href="TodayReady.dc.html" style="width: 100%; min-height: 54px; border-radius: 17px; background: {{ accent }}; color: #FFFFFF; font-size: 16px; font-weight: 800; display: flex; align-items: center; justify-content: center; box-sizing: border-box;">保存课表</a>
+  </div>
+
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"accent":{"editor":"color","default":"#C2431C","options":["#C2431C","#2C7A46","#1D63B8","#16150F"]},"$preview":{"width":390,"height":844}}'>
+class Component extends DCLogic {
+  constructor(props) {
+    super(props);
+    this.state = {
+      dayIndex: 0,
+      showPaste: false,
+      pasteText: 'Part C 核心加练\n3 轮不计时：\n45 秒平板支撑 + 15 悬垂举腿',
+      feedback: '',
+      nextId: 5,
+      stages: [
+        { id: 1, title: '热身', text: '划船 3 分钟\n2 轮：10 徒手深蹲 + 10 空杆高翻热身', isTimed: false, timerIndex: 0 },
+        { id: 2, title: '力量 / 技巧', text: '后蹲 Back Squat\n每 2 分钟 1 组 × 5 组，每组 3 次 @ 80%', isTimed: true, timerIndex: 1 },
+        { id: 3, title: 'WOD', text: '12 分钟 AMRAP：\n10 墙球 (9/6 kg)\n10 跨杠波比跳\n12 壶铃摆荡 (24/16 kg)', isTimed: true, timerIndex: 2 },
+        { id: 4, title: '放松', text: '髋屈肌、股四头肌与背阔肌静态拉伸各 90 秒', isTimed: false, timerIndex: 0 }
+      ]
+    };
+  }
+  renderVals() {
+    const accent = this.props.accent ?? '#C2431C';
+    const days = ['今天 12/2', '明天 12/3', '后天 12/4'];
+    const timers = ['自由计时', 'E2MOM × 5', '12′ AMRAP', 'For Time · Cap 15′', 'Tabata 20/10'];
+    const timedCount = this.state.stages.filter((s) => s.isTimed).length;
+    const stages = this.state.stages.map((stage, idx) => ({
+      id: stage.id,
+      badgeNumber: String(idx + 1),
+      title: stage.title,
+      text: stage.text,
+      isTimed: stage.isTimed,
+      isFirst: idx === 0,
+      upColor: idx === 0 ? '#BDB8AE' : '#16150F',
+      indexBg: stage.isTimed ? accent : '#E6E2DA',
+      indexColor: stage.isTimed ? '#FFFFFF' : '#59554C',
+      timedBg: stage.isTimed ? '#E9F3EC' : '#F4F2EE',
+      timedBorder: stage.isTimed ? '#B7D9C2' : '#E3DFD8',
+      timedColor: stage.isTimed ? '#225E36' : '#59554C',
+      timedDot: stage.isTimed ? '#2C7A46' : '#8C887E',
+      timedLabel: stage.isTimed ? '计入正式计时' : '仅作参考 · 不计时',
+      timerLabel: timers[stage.timerIndex % timers.length],
+      onTitleChange: (e) => {
+        const val = e.target.value;
+        this.setState({ stages: this.state.stages.map((s) => (s.id === stage.id ? { ...s, title: val } : s)) });
+      },
+      onTextChange: (e) => {
+        const val = e.target.value;
+        this.setState({ stages: this.state.stages.map((s) => (s.id === stage.id ? { ...s, text: val } : s)) });
+      },
+      toggleTimed: () => {
+        this.setState({ stages: this.state.stages.map((s) => (s.id === stage.id ? { ...s, isTimed: !s.isTimed } : s)) });
+      },
+      cycleTimer: () => {
+        this.setState({ stages: this.state.stages.map((s) => (s.id === stage.id ? { ...s, timerIndex: (s.timerIndex + 1) % timers.length } : s)) });
+      },
+      moveUp: () => {
+        if (idx === 0) return;
+        const next = this.state.stages.slice();
+        const tmp = next[idx - 1];
+        next[idx - 1] = next[idx];
+        next[idx] = tmp;
+        this.setState({ stages: next });
+      },
+      remove: () => {
+        this.setState({ stages: this.state.stages.filter((s) => s.id !== stage.id), feedback: '已删除分段「' + stage.title + '」' });
+      }
+    }));
+
+    const append = (title, text, isTimed, timerIndex) => {
+      const id = this.state.nextId;
+      this.setState({
+        nextId: id + 1,
+        stages: this.state.stages.concat([{ id, title, text, isTimed, timerIndex }]),
+        feedback: '已添加分段「' + title + '」'
+      });
+    };
+
+    return {
+      accent,
+      accentSoft: accent + '14',
+      accentBorder: accent + '45',
+      targetDayLabel: days[this.state.dayIndex % days.length],
+      showPaste: this.state.showPaste,
+      pasteText: this.state.pasteText,
+      feedback: this.state.feedback,
+      stages,
+      stageSummary: '共 ' + stages.length + ' 段 · ' + timedCount + ' 段计入正式计时',
+      cycleDate: () => this.setState({ dayIndex: (this.state.dayIndex + 1) % days.length }),
+      togglePaste: () => this.setState({ showPaste: !this.state.showPaste }),
+      onPasteChange: (e) => this.setState({ pasteText: e.target.value }),
+      parseAndAppend: () => {
+        const raw = (this.state.pasteText || '').trim();
+        if (!raw) return;
+        const lines = raw.split('\n');
+        const title = lines[0].slice(0, 14) || '新增分段';
+        const body = lines.length > 1 ? lines.slice(1).join('\n') : raw;
+        const id = this.state.nextId;
+        this.setState({
+          nextId: id + 1,
+          showPaste: false,
+          stages: this.state.stages.concat([{ id, title, text: body, isTimed: true, timerIndex: 0 }]),
+          feedback: 'LLM 已解析并追加 1 个分段到列表末尾'
+        });
+      },
+      addWarmup: () => append('热身', '5 分钟动态热身与关节激活', false, 0),
+      addStrength: () => append('力量 / 技巧', '5 组 × 5 次 严格推举 @ 75%', true, 0),
+      addWod: () => append('WOD', 'For Time (Cap 15′)：\n3 轮：400m 跑 + 15 哑铃抓举', true, 3),
+      addCooldown: () => append('放松', '下肢泡沫轴放松 5 分钟', false, 0),
+      addCustom: () => append('自定义分段', '输入本段训练要求与组数', true, 0)
+    };
+  }
+}
+</script>
+</body>
+</html>

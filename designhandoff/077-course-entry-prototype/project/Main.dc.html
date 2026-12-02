@@ -1,0 +1,177 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<title>01 今日 · 空态四入口</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<style>
+body { margin: 0; font-family: -apple-system, BlinkMacSystemFont, "PingFang SC", "Hiragino Sans GB", "Noto Sans SC", sans-serif; color: #16150F; -webkit-font-smoothing: antialiased; }
+a { color: inherit; text-decoration: none; }
+a:hover { opacity: 0.92; }
+button { font-family: inherit; cursor: pointer; }
+button:focus-visible, a:focus-visible { outline: 2px solid #C2431C; outline-offset: 2px; }
+</style>
+</helmet>
+<div style="width: 390px; height: 844px; box-sizing: border-box; background: #F4F2EE; display: flex; flex-direction: column; overflow: hidden; position: relative;">
+
+  <div style="flex: 1 1 auto; min-height: 0; overflow-y: auto; padding: 22px 20px 20px 20px; display: flex; flex-direction: column; gap: 14px; box-sizing: border-box;">
+
+    <div style="display: flex; align-items: flex-end; justify-content: space-between; gap: 12px;">
+      <div style="display: flex; flex-direction: column; gap: 4px;">
+        <div style="font-size: 13px; font-weight: 600; color: #59554C; letter-spacing: 0.2px;">12月2日 星期三</div>
+        <h1 style="margin: 0; font-size: 32px; font-weight: 800; letter-spacing: -0.6px; line-height: 1.1; color: #16150F;">今日训练</h1>
+      </div>
+      <div style="display: flex; align-items: center; gap: 8px;">
+        <a href="BoxSchedule.dc.html" aria-label="排期与未来课表" style="min-width: 44px; height: 44px; padding: 0 12px; border-radius: 13px; background: #FFFFFF; border: 1px solid #E3DFD8; display: flex; align-items: center; justify-content: center; gap: 5px; font-size: 13px; font-weight: 700; color: #16150F; box-sizing: border-box;">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="18" rx="3"></rect><line x1="16" y1="2" x2="16" y2="6"></line><line x1="8" y1="2" x2="8" y2="6"></line><line x1="3" y1="10" x2="21" y2="10"></line></svg>
+          <span>排期</span>
+        </a>
+        <button type="button" onClick="{{ toggleSettingsHint }}" aria-label="设置" style="width: 44px; height: 44px; border-radius: 13px; background: #FFFFFF; border: 1px solid #E3DFD8; display: flex; align-items: center; justify-content: center; color: #16150F; padding: 0;">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="3"></circle><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9c.26.6.85 1 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"></path></svg>
+        </button>
+      </div>
+    </div>
+
+    <sc-if value="{{ showReadiness }}" hint-placeholder-val="{{ true }}">
+      <div style="background: #FFFFFF; border: 1px solid #E3DFD8; border-radius: 20px; padding: 14px 16px; display: flex; align-items: center; justify-content: space-between; gap: 12px;">
+        <div style="display: flex; flex-direction: column; gap: 4px;">
+          <div style="display: flex; align-items: center; gap: 7px;">
+            <span style="width: 8px; height: 8px; border-radius: 999px; background: #2C7A46; display: inline-block;"></span>
+            <span style="font-size: 14px; font-weight: 700; color: #2C7A46;">准备状态：良好</span>
+          </div>
+          <div style="font-size: 12px; color: #59554C; font-variant-numeric: tabular-nums;">昨晚睡眠 7.6 小时 · HRV +4%</div>
+        </div>
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#59554C" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="9 18 15 12 9 6"></polyline></svg>
+      </div>
+    </sc-if>
+
+    <div style="background: #FFFFFF; border: 1px solid #E3DFD8; border-radius: 22px; padding: 18px; display: flex; flex-direction: column; gap: 14px;">
+      <div style="display: flex; align-items: baseline; justify-content: space-between; gap: 8px;">
+        <h2 style="margin: 0; font-size: 19px; font-weight: 800; color: #16150F; letter-spacing: -0.3px;">今天怎么练？</h2>
+        <span style="font-size: 12px; font-weight: 600; color: #59554C;">分段式课表</span>
+      </div>
+
+      <div style="display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px;">
+        <a href="StageEditor.dc.html" style="min-height: 138px; padding: 15px 14px; border-radius: 17px; background: {{ accentSoft }}; border: 1.5px solid {{ accentBorder }}; display: flex; flex-direction: column; justify-content: space-between; gap: 10px; box-sizing: border-box;">
+          <div style="width: 38px; height: 38px; border-radius: 12px; background: {{ accent }}; color: #FFFFFF; display: flex; align-items: center; justify-content: center;">
+            <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 5v14"></path><path d="M5 12h14"></path></svg>
+          </div>
+          <div style="display: flex; flex-direction: column; gap: 4px;">
+            <div style="font-size: 16px; font-weight: 800; color: #16150F;">录入课表</div>
+            <div style="font-size: 12px; line-height: 1.4; color: #59554C;">手动分段、多图 PPT 或粘贴解析</div>
+          </div>
+        </a>
+
+        <a href="BoxSchedule.dc.html" style="min-height: 138px; padding: 15px 14px; border-radius: 17px; background: #FBFAF8; border: 1px solid #E3DFD8; display: flex; flex-direction: column; justify-content: space-between; gap: 10px; box-sizing: border-box;">
+          <div style="width: 38px; height: 38px; border-radius: 12px; background: #ECE8E0; color: #16150F; display: flex; align-items: center; justify-content: center;">
+            <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"></path><circle cx="9" cy="7" r="4"></circle><path d="M23 21v-2a4 4 0 0 0-3-3.87"></path><path d="M16 3.13a4 4 0 0 1 0 7.75"></path></svg>
+          </div>
+          <div style="display: flex; flex-direction: column; gap: 4px;">
+            <div style="font-size: 16px; font-weight: 800; color: #16150F;">使用馆里的计划</div>
+            <div style="font-size: 12px; line-height: 1.4; color: #59554C;">主场馆日课、多天排期与口令</div>
+          </div>
+        </a>
+
+        <a href="BenchmarkQuickStart.dc.html" style="min-height: 138px; padding: 15px 14px; border-radius: 17px; background: #FBFAF8; border: 1px solid #E3DFD8; display: flex; flex-direction: column; justify-content: space-between; gap: 10px; box-sizing: border-box;">
+          <div style="width: 38px; height: 38px; border-radius: 12px; background: #ECE8E0; color: #16150F; display: flex; align-items: center; justify-content: center;">
+            <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 9H4.5a2.5 2.5 0 0 1 0-5H6"></path><path d="M18 9h1.5a2.5 2.5 0 0 0 0-5H18"></path><path d="M4 22h16"></path><path d="M10 14.66V17c0 .55-.47.98-.97 1.21C7.85 18.75 7 20.24 7 22"></path><path d="M14 14.66V17c0 .55.47.98.97 1.21C16.15 18.75 17 20.24 17 22"></path><path d="M18 2H6v7a6 6 0 0 0 12 0V2Z"></path></svg>
+          </div>
+          <div style="display: flex; flex-direction: column; gap: 4px;">
+            <div style="font-size: 16px; font-weight: 800; color: #16150F;">经典 Benchmark</div>
+            <div style="font-size: 12px; line-height: 1.4; color: #59554C;">Fran / Murph 等一键直接开练</div>
+          </div>
+        </a>
+
+        <button type="button" onClick="{{ openFreeWorkout }}" style="min-height: 138px; padding: 15px 14px; border-radius: 17px; background: #FBFAF8; border: 1px solid #E3DFD8; display: flex; flex-direction: column; justify-content: space-between; gap: 10px; text-align: left; box-sizing: border-box;">
+          <div style="width: 38px; height: 38px; border-radius: 12px; background: #ECE8E0; color: #16150F; display: flex; align-items: center; justify-content: center;">
+            <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polygon points="6 4 20 12 6 20 6 4"></polygon></svg>
+          </div>
+          <div style="display: flex; flex-direction: column; gap: 4px;">
+            <div style="font-size: 16px; font-weight: 800; color: #16150F;">无课表开练</div>
+            <div style="font-size: 12px; line-height: 1.4; color: #59554C;">直接启动自由计时与心率记录</div>
+          </div>
+        </button>
+      </div>
+    </div>
+
+    <div style="background: #FFFFFF; border: 1px solid #E3DFD8; border-radius: 18px; padding: 14px 16px; display: flex; align-items: center; justify-content: space-between; gap: 12px;">
+      <div style="display: flex; flex-direction: column; gap: 3px;">
+        <div style="font-size: 12px; font-weight: 700; color: #59554C;">主场馆 · IronForge Box</div>
+        <div style="font-size: 14px; font-weight: 700; color: #16150F;">今日常规课已发布（3 个分段）</div>
+      </div>
+      <a href="BoxSchedule.dc.html" style="min-height: 44px; padding: 0 14px; border-radius: 12px; background: #16150F; color: #FFFFFF; font-size: 13px; font-weight: 700; display: flex; align-items: center; justify-content: center; flex-shrink: 0;">查看</a>
+    </div>
+
+    <sc-if value="{{ freeWorkoutSheet }}" hint-placeholder-val="{{ false }}">
+      <div style="background: #16150F; color: #F5F3EF; border-radius: 20px; padding: 16px; display: flex; flex-direction: column; gap: 12px;">
+        <div style="display: flex; align-items: center; justify-content: space-between; gap: 8px;">
+          <div style="font-size: 15px; font-weight: 700;">无课表开练 · 选择设备</div>
+          <button type="button" onClick="{{ closeFreeWorkout }}" aria-label="关闭" style="width: 36px; height: 36px; border-radius: 10px; background: #29292D; border: none; color: #F5F3EF; display: flex; align-items: center; justify-content: center;">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><line x1="18" y1="6" x2="6" y2="18"></line><line x1="6" y1="6" x2="18" y2="18"></line></svg>
+          </button>
+        </div>
+        <div style="font-size: 13px; line-height: 1.45; color: #C6C2BA;">无需提前录入课表，训练中可随时手动记圈分段，结束后可补充记录动作与成绩。</div>
+        <div style="display: flex; gap: 8px;">
+          <button type="button" onClick="{{ startFreeWatch }}" style="flex: 1 1 0; min-height: 44px; border-radius: 12px; border: none; background: {{ accent }}; color: #FFFFFF; font-size: 14px; font-weight: 700;">联动 Watch 开练</button>
+          <button type="button" onClick="{{ startFreePhone }}" style="flex: 1 1 0; min-height: 44px; border-radius: 12px; border: 1px solid #39393D; background: #232327; color: #F5F3EF; font-size: 14px; font-weight: 700;">手机独立计时</button>
+        </div>
+      </div>
+    </sc-if>
+
+    <sc-if value="{{ noticeText }}" hint-placeholder-val="{{ false }}">
+      <div style="background: #EFECE6; border-radius: 14px; padding: 12px 14px; font-size: 13px; font-weight: 600; color: #16150F; display: flex; align-items: center; justify-content: space-between; gap: 8px;">
+        <span>{{ noticeText }}</span>
+        <button type="button" onClick="{{ clearNotice }}" style="border: none; background: transparent; color: {{ accent }}; font-size: 13px; font-weight: 700; min-height: 36px; padding: 0 6px;">知道了</button>
+      </div>
+    </sc-if>
+
+  </div>
+
+  <div style="height: 76px; background: #FFFFFF; border-top: 1px solid #E3DFD8; padding: 8px 20px 14px 20px; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; box-sizing: border-box; flex-shrink: 0;">
+    <a href="Main.dc.html" aria-current="page" style="display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px; color: {{ accent }}; font-size: 11px; font-weight: 700;">
+      <svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="18" rx="3"></rect><line x1="8" y1="2" x2="8" y2="6"></line><line x1="16" y1="2" x2="16" y2="6"></line><path d="M8 14h8"></path></svg>
+      <span>今日</span>
+    </a>
+    <a href="TodayReady.dc.html" style="display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px; color: #59554C; font-size: 11px; font-weight: 600;">
+      <svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="22 12 18 12 15 21 9 3 6 12 2 12"></polyline></svg>
+      <span>待练态示例</span>
+    </a>
+    <a href="BoxSchedule.dc.html" style="display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px; color: #59554C; font-size: 11px; font-weight: 600;">
+      <svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="8" r="5"></circle><path d="M20 21a8 8 0 0 0-16 0"></path></svg>
+      <span>馆课排期</span>
+    </a>
+  </div>
+
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"accent":{"editor":"color","default":"#C2431C","options":["#C2431C","#2C7A46","#1D63B8","#16150F"]},"showReadiness":{"editor":"boolean","default":true},"$preview":{"width":390,"height":844}}'>
+class Component extends DCLogic {
+  constructor(props) {
+    super(props);
+    this.state = { freeWorkoutSheet: false, noticeText: '' };
+  }
+  renderVals() {
+    const accent = this.props.accent ?? '#C2431C';
+    return {
+      accent,
+      accentSoft: accent + '14',
+      accentBorder: accent + '45',
+      showReadiness: this.props.showReadiness ?? true,
+      freeWorkoutSheet: this.state.freeWorkoutSheet,
+      noticeText: this.state.noticeText,
+      openFreeWorkout: () => this.setState({ freeWorkoutSheet: true, noticeText: '' }),
+      closeFreeWorkout: () => this.setState({ freeWorkoutSheet: false }),
+      startFreeWatch: () => this.setState({ freeWorkoutSheet: false, noticeText: '已向 Apple Watch 发起自由训练开练请求' }),
+      startFreePhone: () => this.setState({ freeWorkoutSheet: false, noticeText: '已进入手机独立自由计时看板' }),
+      toggleSettingsHint: () => this.setState({ noticeText: 'AI 解析授权在首次触发自动解析时按需弹窗，无需提前配置' }),
+      clearNotice: () => this.setState({ noticeText: '' })
+    };
+  }
+}
+</script>
+</body>
+</html>

@@ -1,0 +1,95 @@
+{
+  "v": 3,
+  "createdOnFiles": {
+    "v": 1,
+    "at": "2026-12-02T09:47:00Z"
+  },
+  "title": "SlashWOD 课表录入与编排原型",
+  "launch": {
+    "view": "canvas"
+  },
+  "pages": [],
+  "boards": {
+    "Main.dc.html": {
+      "x": 0,
+      "y": 0,
+      "w": 390,
+      "h": 844,
+      "title": "01 今日 · 空态四入口",
+      "is_interactive": true,
+      "radius": 36
+    },
+    "StageEditor.dc.html": {
+      "x": 470,
+      "y": 0,
+      "w": 390,
+      "h": 844,
+      "title": "02 统一分段编辑器",
+      "is_interactive": true,
+      "radius": 36
+    },
+    "AutoImport.dc.html": {
+      "x": 940,
+      "y": 0,
+      "w": 390,
+      "h": 844,
+      "title": "03 多图 PPT 与文字解析",
+      "is_interactive": true,
+      "radius": 36
+    },
+    "TodayReady.dc.html": {
+      "x": 0,
+      "y": 1260,
+      "w": 390,
+      "h": 844,
+      "title": "04 今日待练与开练锁定",
+      "is_interactive": true,
+      "radius": 36
+    },
+    "BoxSchedule.dc.html": {
+      "x": 470,
+      "y": 1260,
+      "w": 390,
+      "h": 844,
+      "title": "05 馆里计划 · 多天编排",
+      "is_interactive": true,
+      "radius": 36
+    },
+    "BenchmarkQuickStart.dc.html": {
+      "x": 940,
+      "y": 1260,
+      "w": 390,
+      "h": 844,
+      "title": "06 经典 Benchmark 快启",
+      "is_interactive": true,
+      "radius": 36
+    }
+  },
+  "order": [
+    "Main.dc.html",
+    "StageEditor.dc.html",
+    "AutoImport.dc.html",
+    "TodayReady.dc.html",
+    "BoxSchedule.dc.html",
+    "BenchmarkQuickStart.dc.html"
+  ],
+  "notes": {
+    "row1_title": {
+      "x": 0,
+      "y": -260,
+      "text": "主路径 · 今日入口与统一分段录入",
+      "kind": "title1",
+      "maxW": 1330,
+      "color": "gray"
+    },
+    "row2_title": {
+      "x": 0,
+      "y": 1000,
+      "text": "延伸路径 · 待练锁定、馆课多天编排与经典库",
+      "kind": "title1",
+      "maxW": 1330,
+      "color": "gray"
+    }
+  },
+  "designSystems": []
+}
