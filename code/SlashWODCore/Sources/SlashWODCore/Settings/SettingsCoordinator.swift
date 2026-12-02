@@ -124,6 +124,19 @@ public struct AIConsentReceipt: Codable, Equatable, Sendable {
             quickCompleted: quickOnboardingCompleted)
     }
 
+    public func setCourseImportConsent(allow: Bool, includesImages: Bool, providerModelTraining: Bool? = nil) throws {
+        let purposes: Set<AIConsentPurpose> = includesImages ? [.courseParsing, .whiteboardImageUpload] : [.courseParsing]
+        let updatedPurposes = allow ? purposes : purposes.filter { needsExplanation($0) }
+        var next = updatedPurposes.reduce(consent) { $1.setting(allow, in: $0) }
+        var reviewed = reviewedPurposes.union(updatedPurposes)
+        if let providerModelTraining {
+            next = AIConsentPurpose.providerModelTraining.setting(providerModelTraining, in: next)
+            reviewed.insert(.providerModelTraining)
+        }
+        try applyConsent(next, enabled: isEnabled, reviewed: reviewed,
+            quickCompleted: quickOnboardingCompleted)
+    }
+
     public func enableQuickAI(whiteboardImageUpload: Bool, providerModelTraining: Bool? = nil) throws {
         var next = Self.quickPurposes.reduce(consent) { $1.setting(true, in: $0) }
         next = AIConsentPurpose.whiteboardImageUpload.setting(whiteboardImageUpload, in: next)

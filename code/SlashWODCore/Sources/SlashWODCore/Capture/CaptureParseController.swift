@@ -81,6 +81,14 @@ public protocol CaptureImageOCR: Sendable {
             try coordinator.parsePastedText(text, useAI: useAI) { [weak self] in
                 self?.completeReview(token: token)
             }
+            if useAI, attempt == token {
+                armDeadline(token: token) { [weak self] in
+                    guard let self else { return }
+                    do { try self.coordinator.fallbackPastedText(text) }
+                    catch { self.coordinator.reportRecognitionFailure() }
+                    self.completeReview(token: token)
+                }
+            }
         } catch {
             cancel()
             throw error

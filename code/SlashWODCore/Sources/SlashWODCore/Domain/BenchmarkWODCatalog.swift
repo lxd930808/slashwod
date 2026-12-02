@@ -16,7 +16,7 @@ public struct BenchmarkWOD: Identifiable, Sendable {
 
     public func plan(enteredOn: CalendarDay, scheduledDay: CalendarDay, scaling: WorkoutScaling = .rx) throws -> ConfirmedPlan {
         let text = scaling == .rx ? rxText : scaledText
-        let stage = WorkoutStage(id: stageID, title: name, partRole: .wod, text: "\(name)\n\(text)", timer: timer)
+        let stage = WorkoutStage(id: stageID, title: name, partRole: .wod, text: "\(name)\n\(text)", timer: timer, stageKind: .wod)
         let subjects = movementIDs.enumerated().map { index, movement in
             AdviceSubject(id: "\(id)-\(index)", part: .wod, movement: movement, original: text)
         }

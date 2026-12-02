@@ -7,7 +7,7 @@ public struct ParsingProgress: Equatable, Sendable {
         public var title: String {
             switch self {
             case .recognition: "识别图片中的文字"
-            case .organizing: "AI 按三个分类整理"
+            case .organizing: "整理课表分段"
             case .result: "生成待核对结果"
             }
         }

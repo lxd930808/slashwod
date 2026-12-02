@@ -11,14 +11,14 @@ public enum CourseStageParser {
         let sourceIndices: [Int]
     }
 
-    private static let headingPattern = #"(?i)^\s*(?:[^:：]{1,25}(?:课表|馆课)\s*[:：]\s*)?(?:(热身(?:参考)?|warm[ -]?up|力量(?:[/／与和]技巧)?|技巧|体操|strength(?:\s*(?:&|and)\s*skill)?|skill|素质|conditioning|wod(?:\s*[0-9]{1,2})?)(?=\s|[0-9:：]|$)|(?:part\s+|第\s*)?([a-z]|[0-9]{1,2})(?:\s*[段节])?(?=\s*[:：.、)）·—–-]|$))\s*[:：.、)）·—–-]?\s*"#
+    private static let headingPattern = #"(?i)^\s*(?:[^:：]{1,25}(?:课表|馆课)\s*[:：]\s*)?(?:(热身(?:参考)?|warm[ -]?up|放松|cool[ -]?down|拉伸收尾|力量(?:[/／与和]技巧)?|技巧|体操|strength(?:\s*(?:&|and)\s*skill)?|skill|素质|conditioning|wod(?:\s*[0-9]{1,2})?)(?=\s|[0-9:：]|$)|(?:part\s+|第\s*)?([a-z]|[0-9]{1,2})(?:\s*[段节])?(?:\s+(?:力量(?:[/／]技巧)?|技巧|WOD|素质|放松|热身|strength|skill|conditioning|warm[ -]?up|cool[ -]?down))?(?=\s*[:：.、)）·—–-]|$))\s*[:：.、)）·—–-]?\s*"#
     private static let headingRegex = try? NSRegularExpression(pattern: headingPattern)
 
     static func sections(in sources: [String], defaultPart: TrainingPart = .wod, targetDay: CalendarDay? = nil) -> [Section] {
         var stages: [Section] = []
         var title = defaultPart.captureTitle
         var part = defaultPart
-        var warmup = false
+        var referenceKind: WorkoutStageKind?
         var entries: [(sourceIndex: Int, line: String)] = []
         var namedPart = false
         var hasBody = false
@@ -27,9 +27,10 @@ public enum CourseStageParser {
             let collapsed = collapseBilingualEntries(entries)
             let body = collapsed.map(\.line).joined(separator: "\n").trimmingCharacters(in: .whitespacesAndNewlines)
             guard !body.isEmpty else { return }
-            let role = namedPart ? inferredPart(body, defaultPart: part) : part
+            let role = referenceKind?.defaultRole ?? (namedPart ? inferredPart(body, defaultPart: part) : part)
             let stage = WorkoutStage(id: UUID().uuidString, title: title, partRole: role, text: body,
-                timer: warmup ? nil : StageTimerSpec.infer(from: body), isWarmup: warmup)
+                timer: referenceKind == nil ? StageTimerSpec.infer(from: body) : nil,
+                isWarmup: referenceKind != nil, stageKind: referenceKind ?? WorkoutStage.kind(for: role))
             stages.append(Section(stage: stage, sourceIndices: collapsed.map(\.sourceIndex)))
         }
         let separators = CharacterSet.newlines.union(CharacterSet(charactersIn: "；;"))
@@ -54,13 +55,13 @@ public enum CourseStageParser {
                     namedPart = partMarker != nil
                     let category = Range(match.range(at: 1), in: normalized)
                         .map { String(normalized[$0]).lowercased() } ?? ""
-                    warmup = category.hasPrefix("热身") || category.hasPrefix("warm")
+                    referenceKind = WorkoutStageKind.referenceKind(in: category.isEmpty ? String(prefixText) : category)
                     let body = String(line.dropFirst(prefixText.count))
                     if let partMarker {
                         title = "Part " + partMarker.uppercased()
-                        part = inferredPart(body, defaultPart: defaultPart)
-                    } else if warmup {
-                        title = "热身参考"
+                        part = inferredPart(line, defaultPart: defaultPart)
+                    } else if let referenceKind {
+                        title = referenceKind == .warmup ? "热身参考" : referenceKind.title
                         part = defaultPart
                     } else {
                         part = inferredPart(category, defaultPart: defaultPart)
@@ -83,7 +84,7 @@ public enum CourseStageParser {
         return WorkoutSource(id: id, occurrence: id, text: text, unitStatus: TrainingSection.textUnitStatus(text))
     }
 
-    private static func inferredPart(_ text: String, defaultPart: TrainingPart) -> TrainingPart {
+    static func inferredPart(_ text: String, defaultPart: TrainingPart) -> TrainingPart {
         if text.range(of: #"(?i)\b(?:wod(?:\s*[0-9]{1,2})?|amrap|for\s+time|tabata)\b|分钟循环|最多轮数|尽可能多轮|计时(?:完成|赛)"#, options: .regularExpression) != nil { return .wod }
         if text.range(of: #"(?i)素质|\bconditioning\b"#, options: .regularExpression) != nil { return .conditioning }
         if case .emom? = StageTimerSpec.infer(from: text) { return .strengthAndSkill }
@@ -106,8 +107,13 @@ public enum CourseStageParser {
         pattern: #"^\s*(?:[^\d]{0,16}?\s+)?(?:(20[0-9]{2})\s*年\s*)?(1[0-2]|0?[1-9])\s*月\s*(3[01]|[12][0-9]|0?[1-9])\s*[日号](?:\s+(?:[0-2]?[0-9]:[0-5][0-9](?::[0-5][0-9])?|周[一二三四五六日天]|星期[一二三四五六日天]))*\s*$"#
     )
 
+    private static let shortDateRegex = try? NSRegularExpression(
+        pattern: #"^\s*(1[0-2]|0?[1-9])[/.-](3[01]|[12][0-9]|0?[1-9])(?:\s*(?:周[一二三四五六日天]|星期[一二三四五六日天]|课表|馆课))*\s*$"#
+    )
+
     private static func parsedDateHeader(_ line: String) -> PartialDate? {
         let norm = line.folding(options: [.widthInsensitive], locale: Locale(identifier: "en_US_POSIX"))
+            .trimmingCharacters(in: CharacterSet(charactersIn: "【】[]：:").union(.whitespaces))
         let nsRange = NSRange(norm.startIndex..., in: norm)
         if let match = dottedOrISODateRegex?.firstMatch(in: norm, range: nsRange),
            let yRange = Range(match.range(at: 1), in: norm),
@@ -124,6 +130,13 @@ public enum CourseStageParser {
             let year = Range(match.range(at: 1), in: norm).flatMap { Int(norm[$0]) }
             guard (try? CalendarDay(year: year ?? 2024, month: month, day: day)) != nil else { return nil }
             return PartialDate(year: year, month: month, day: day)
+        }
+        if let match = shortDateRegex?.firstMatch(in: norm, range: nsRange),
+           let mRange = Range(match.range(at: 1), in: norm),
+           let dRange = Range(match.range(at: 2), in: norm),
+           let month = Int(norm[mRange]), let day = Int(norm[dRange]),
+           (try? CalendarDay(year: 2024, month: month, day: day)) != nil {
+            return PartialDate(year: nil, month: month, day: day)
         }
         return nil
     }
@@ -181,32 +194,14 @@ public enum CourseStageParser {
             blocks[blocks.count - 1].entries.append(entry)
         }
         let nonEmpty = blocks.filter { !$0.entries.isEmpty }
-        guard !nonEmpty.isEmpty else { return entries }
+        guard !nonEmpty.isEmpty else { return [] }
         guard let targetDay else { return nonEmpty[0].entries }
 
         let exactMatches = nonEmpty.filter { block in
             (block.date.year == nil || block.date.year == targetDay.year)
                 && block.date.month == targetDay.month && block.date.day == targetDay.day
         }
-        if !exactMatches.isEmpty {
-            return exactMatches.flatMap(\.entries)
-        }
-
-        var calendar = Calendar(identifier: .gregorian)
-        calendar.timeZone = TimeZone(secondsFromGMT: 0)!
-        let targetDate = calendar.date(from: DateComponents(year: targetDay.year, month: targetDay.month, day: targetDay.day))
-        func rank(_ date: PartialDate) -> (Int, Int) {
-            let resolvedYear = date.year ?? targetDay.year
-            guard let targetDate,
-                  let candidate = calendar.date(from: DateComponents(year: resolvedYear, month: date.month, day: date.day)),
-                  let delta = calendar.dateComponents([.day], from: targetDate, to: candidate).day else {
-                return (1, Int.max)
-            }
-            // 无精确命中时优先取不晚于目标日且最近的一天，其次取绝对距离最近的一天。
-            return (delta > 0 ? 1 : 0, abs(delta))
-        }
-        let chosenDate = nonEmpty.map(\.date).min { rank($0) < rank($1) } ?? nonEmpty[0].date
-        return nonEmpty.filter { $0.date == chosenDate }.flatMap(\.entries)
+        return exactMatches.flatMap(\.entries)
     }
 
     // MARK: - 同段中英文重复收敛为中文

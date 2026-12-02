@@ -32,7 +32,7 @@ public struct WorkoutParseRequest: Encodable, Sendable {
         guard aiEnabled, consent.courseParsing, images.isEmpty || consent.whiteboardImageUpload else {
             throw AIOutputError.notAuthorized
         }
-        guard (!sources.isEmpty || !images.isEmpty), images.count <= 5,
+        guard (!sources.isEmpty || !images.isEmpty), images.count <= SelectedImages.maxCount,
               images.allSatisfy({ $0.starts(with: [0xFF, 0xD8, 0xFF]) && $0.count <= 4_194_304 }), Set(sources.map(\.id)).count == sources.count,
               sources.allSatisfy({ !$0.id.isEmpty && !$0.occurrence.isEmpty && !$0.text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty }) else {
             throw AIOutputError.invalid("invalid sources")
@@ -221,10 +221,12 @@ enum VisualWorkoutParseValidator {
             guard !title.isEmpty, title.count <= 100, !text.isEmpty, text.count <= 6_000 else {
                 throw AIOutputError.invalid("visual stage bounds", code: .parseSchema)
             }
-            return WorkoutStage(id: UUID().uuidString, title: title, partRole: stage.part, text: text,
-                timer: stage.isWarmup ? nil : StageTimerSpec.infer(from: text), isWarmup: stage.isWarmup)
+            let kind = WorkoutStageKind.referenceKind(in: title)
+            let reference = stage.isWarmup || kind != nil
+            return WorkoutStage(id: UUID().uuidString, title: title, partRole: reference ? .conditioning : stage.part, text: text,
+                timer: reference ? nil : StageTimerSpec.infer(from: text), isWarmup: reference,
+                stageKind: kind ?? (reference ? .warmup : WorkoutStage.kind(for: stage.part)))
         }
-        guard stages.contains(where: { !$0.isWarmup }) else { throw AIOutputError.invalid("missing workout", code: .parseSchema) }
         return WorkoutParseReview(content: .fromStages(stages), candidates: [])
     }
 }

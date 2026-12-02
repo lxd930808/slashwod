@@ -29,6 +29,10 @@ public struct TrainingSessionState: Equatable, Sendable {
         self.plan = plan
         self.selectedStart = plan.flatMap { Self.parts(in: $0).first }
         self.availableStages = Self.stages(in: plan)
+        if plan?.content.stages?.contains(where: { $0.stageKind != nil }) == true, let first = availableStages.first {
+            selectedStart = first.partRole
+            selectedStartStageID = first.id
+        }
     }
 
     public var currentPart: TrainingPart? { openSegment?.part }

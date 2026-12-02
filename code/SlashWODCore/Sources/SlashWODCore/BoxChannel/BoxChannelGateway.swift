@@ -130,7 +130,7 @@ public struct BoxWorkoutPublication: Encodable, Sendable {
         self.workoutDate = BoxChannelInput.date(day)
         self.trackName = try BoxChannelInput.text(trackName, limit: 60)
         let stages = content.effectiveStages.filter { !$0.text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty }
-        guard (1...32).contains(stages.count), stages.contains(where: { !$0.isWarmup }),
+        guard stages.contains(where: { !$0.isWarmup }),
               Set(stages.map(\.id)).count == stages.count else { throw BoxChannelError.invalidWorkout }
         for stage in stages {
             _ = try BoxChannelInput.text(stage.id, limit: 100)

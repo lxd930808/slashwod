@@ -87,10 +87,20 @@ public struct MovementCatalog: Sendable {
     /// 白板原文中的自建名称仅作本机候选。拉丁缩写须有字词边界，避免把例如 SB 匹配到其他缩写内。
     public func customMatches(in whiteboardLine: String) -> [CatalogMovement] {
         guard !customMovements.isEmpty else { return [] }
+        return matchingMovements(in: whiteboardLine, from: movements.filter(\.isCustom))
+    }
+
+    /// Link only an unambiguous movement with an existing personal record.
+    func knownMovement(in whiteboardLine: String, among ids: Set<MovementID>) -> CatalogMovement? {
+        let matches = matchingMovements(in: whiteboardLine, from: movements.filter { ids.contains($0.id) })
+        return matches.count == 1 ? matches.first : nil
+    }
+
+    private func matchingMovements(in whiteboardLine: String, from candidates: [CatalogMovement]) -> [CatalogMovement] {
         let line = normalized(whiteboardLine).split(whereSeparator: \.isWhitespace).joined(separator: " ")
         let word = #"[\p{Latin}\p{Nd}]"#
-        return movements.filter { movement in
-            movement.isCustom && movement.aliases.contains { alias in
+        return candidates.filter { movement in
+            movement.aliases.contains { alias in
                 let name = normalized(alias).split(whereSeparator: \.isWhitespace).joined(separator: " ")
                 guard !name.isEmpty else { return false }
                 let first = name.prefix(1).range(of: word, options: .regularExpression) != nil

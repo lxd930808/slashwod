@@ -10,6 +10,7 @@ public struct CaptureReviewState: Codable, Equatable, Sendable {
     public var supplementing = false
     public var supplementalParsedStages: [TrainingPart: [WorkoutStage]]?
     public var supplementalParsedText: [TrainingPart: String] = [:]
+    var importedImageIDs: [ImageID]?
     public var recognizedSources: [WorkoutSource]?
     public var reviewedUsingLocalOCR: Bool?
     public var parseFallback: CaptureParseFallback?
@@ -32,6 +33,7 @@ public struct CaptureReviewState: Codable, Equatable, Sendable {
         supplementing = try values.decodeIfPresent(Bool.self, forKey: .supplementing) ?? false
         supplementalParsedStages = try values.decodeIfPresent([TrainingPart: [WorkoutStage]].self, forKey: .supplementalParsedStages)
         supplementalParsedText = try values.decodeIfPresent([TrainingPart: String].self, forKey: .supplementalParsedText) ?? [:]
+        importedImageIDs = try values.decodeIfPresent([ImageID].self, forKey: .importedImageIDs)
         recognizedSources = try values.decodeIfPresent([WorkoutSource].self, forKey: .recognizedSources)
         parseFallback = try values.decodeIfPresent(CaptureParseFallback.self, forKey: .parseFallback)
         parseDiagnosticCode = try values.decodeIfPresent(AIDiagnosticCode.self, forKey: .parseDiagnosticCode)

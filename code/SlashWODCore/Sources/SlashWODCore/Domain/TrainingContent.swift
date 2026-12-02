@@ -34,7 +34,7 @@ public enum StageTimerSpec: Codable, Equatable, Sendable {
         let minuteUnit = #"(?:minutes?\b|mins?\b|m\b|['’′]|分钟|分|:00\b)"#
         let capPattern = #"(?:\bcap\b|(?:时间上限|时限|关门(?:时间)?))\s*[:：]?\s*([0-9]+)(?::([0-9]{2})|\s*(?:分钟|分|mins?\b|minutes?\b))?(?![\w:.])"#
         for (index, line) in lines.enumerated() {
-            if let match = captures(#"(?<![\w:.-])([0-9]+)\s*"# + minuteUnit + #"\s*(?:amrap\b|循环|最多轮数|尽可能多轮)"#, in: line)
+            if let match = captures(#"(?<![\w.-])(?<![0-9]:)([0-9]+)\s*"# + minuteUnit + #"\s*(?:amrap\b|循环|最多轮数|尽可能多轮)"#, in: line)
                 ?? captures(#"\bamrap\b\s*:?\s*([0-9]+)(?:\s*"# + minuteUnit + #"|(?![\w.:]))"#, in: line),
                let minutes = Int(match[0]), minutes > 0 {
                 return .amrap(minutes: minutes)
@@ -42,6 +42,11 @@ public enum StageTimerSpec: Codable, Equatable, Sendable {
             if let match = captures(#"\b(?:(emom)|e([0-9]+)mom)\s*(?:[x×:]\s*)?([0-9]+)(?![\w.])"#, in: line),
                let minutes = match[0].isEmpty ? Int(match[1]) : 1,
                let rounds = Int(match[2]), minutes > 0, minutes <= Int.max / 60, rounds > 0 {
+                return .emom(everySeconds: minutes * 60, rounds: rounds)
+            }
+            if let match = captures(#"每\s*([0-9]+)\s*分钟\s*(?:做|完成)?\s*1\s*组\s*[x×*]\s*([0-9]+)\s*[轮组]"#, in: line),
+               let minutes = Int(match[0]), let rounds = Int(match[1]),
+               minutes > 0, minutes <= Int.max / 60, rounds > 0 {
                 return .emom(everySeconds: minutes * 60, rounds: rounds)
             }
             if let match = captures(#"每\s*([0-9]+)?\s*分钟\s*(?:[,，]\s*共|[x×*]|共)\s*([0-9]+)\s*(?:分钟|分|轮|组)?(?![0-9.])"#, in: line),
@@ -84,22 +89,69 @@ public enum StageTimerSpec: Codable, Equatable, Sendable {
     }
 }
 
+public enum WorkoutStageKind: String, Codable, CaseIterable, Sendable {
+    case warmup, strengthAndSkill, wod, cooldown, custom
+
+    public var title: String {
+        switch self {
+        case .warmup: "热身"
+        case .strengthAndSkill: "力量/技巧"
+        case .wod: "WOD"
+        case .cooldown: "放松"
+        case .custom: "自定义分段"
+        }
+    }
+
+    public var isReferenceByDefault: Bool { self == .warmup || self == .cooldown }
+
+    public var defaultRole: TrainingPart {
+        switch self {
+        case .strengthAndSkill: .strengthAndSkill
+        case .wod: .wod
+        case .warmup, .cooldown, .custom: .conditioning
+        }
+    }
+
+    static func referenceKind(in title: String) -> Self? {
+        let title = title.lowercased()
+        if title.range(of: #"放松|拉伸收尾|cool[ -]?down"#, options: .regularExpression) != nil { return .cooldown }
+        if title.range(of: #"热身|warm[ -]?up"#, options: .regularExpression) != nil { return .warmup }
+        return nil
+    }
+}
+
 public struct WorkoutStage: Codable, Equatable, Identifiable, Sendable {
     public let id: String
     public var title: String
     public var partRole: TrainingPart?
     public var text: String
     public var timer: StageTimerSpec?
+    /// Legacy storage flag shared by all reference-only stages.
     public var isWarmup: Bool
+    public var stageKind: WorkoutStageKind?
+    public var hasManualTimer: Bool?
+
+    public var resolvedKind: WorkoutStageKind {
+        stageKind ?? (isWarmup ? .warmup : Self.kind(for: partRole))
+    }
+
+    static func kind(for role: TrainingPart?) -> WorkoutStageKind {
+        switch role {
+        case .strengthAndSkill: .strengthAndSkill
+        case .wod: .wod
+        case .conditioning, nil: .custom
+        }
+    }
 
     public init(id: String, title: String, partRole: TrainingPart? = nil, text: String,
-                timer: StageTimerSpec? = nil, isWarmup: Bool = false) {
+                timer: StageTimerSpec? = nil, isWarmup: Bool = false, stageKind: WorkoutStageKind? = nil) {
         self.id = id
         self.title = title
         self.partRole = partRole
         self.text = text
         self.timer = timer
         self.isWarmup = isWarmup
+        self.stageKind = stageKind
     }
 }
 /// 自由文本可以包含多种明确单位，不为整个部分推断单一单位。
@@ -234,7 +286,7 @@ public struct TrainingContent: Codable, Equatable, Sendable {
 
 extension WorkoutStage {
     mutating func updatingText(_ newText: String) {
-        if timer == StageTimerSpec.infer(from: text) || timer == nil {
+        if hasManualTimer != true && (timer == StageTimerSpec.infer(from: text) || timer == nil) {
             timer = StageTimerSpec.infer(from: newText)
         }
         text = newText
@@ -242,10 +294,11 @@ extension WorkoutStage {
 }
 
 public struct SelectedImages: Codable, Equatable, Sendable {
+    public static let maxCount = 12
     public let references: [ImageID]
 
     public init(references: [ImageID]) throws {
-        guard references.count <= 5 else { throw ContractError.invalidValue("at most five images") }
+        guard references.count <= Self.maxCount else { throw ContractError.invalidValue("at most 12 images") }
         self.references = references
     }
 
@@ -385,10 +438,11 @@ public struct ConfirmedPlan: Codable, Equatable, Sendable {
                       parseFallback: c.decodeIfPresent(CaptureParseFallback.self, forKey: .parseFallback),
                       isFreeWorkout: c.decodeIfPresent(Bool.self, forKey: .isFreeWorkout) ?? false)
     }
-    public static func freeWorkout(on day: CalendarDay) throws -> ConfirmedPlan {
+    public static func freeWorkout(on day: CalendarDay, id: PlanID = PlanID(UUID()),
+                                   version: PlanVersionID = PlanVersionID(UUID()), mirrored: Bool = false) throws -> ConfirmedPlan {
         let first = WorkoutStage(id: "1", title: "Segment 1", partRole: .conditioning, text: "自由训练", timer: .free)
-        return try ConfirmedPlan(id: PlanID(UUID()), version: PlanVersionID(UUID()), enteredOn: day,
-            content: .fromStages([first]), watchSync: .notRequested,
+        return try ConfirmedPlan(id: id, version: version, enteredOn: day,
+            content: .fromStages([first]), watchSync: mirrored ? .acknowledged(version: version) : .notRequested,
             recommendations: RecommendationSet(items: [], insufficient: [], freshness: .current, generation: .notRequested),
             isFreeWorkout: true)
     }

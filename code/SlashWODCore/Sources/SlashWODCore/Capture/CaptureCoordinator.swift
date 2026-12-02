@@ -2,7 +2,11 @@ import Foundation
 import Combine
 
 public enum CaptureError: Error, Equatable {
-    case invalidImage, imageLimit, existingDraft, noDraft, unresolvedCandidates, emptyContent, pendingPlanChanged, missingReview, invalidMode, unavailablePlan
+    case workoutActive, invalidImage, imageLimit, existingDraft, noDraft, unresolvedCandidates, emptyContent, pendingPlanChanged, missingReview, invalidMode, unavailablePlan
+}
+
+public enum PlanImportResolution: Sendable {
+    case replace, appendStages
 }
 
 /// 草稿逐次落盘，确认与激活共用同一待练槽和 Watch 同步链路。
@@ -28,6 +32,7 @@ public enum CaptureError: Error, Equatable {
     private let gateway: any AIGateway
     private let planDelivery: PlanDeliveryLedger?
     private let transport: any DeviceSyncTransport
+    public var isTrainingActive: () -> Bool = { false }
     private var confirming = false
     @Published public private(set) var recommendationsSync: PlanSyncStatus = .notRequested
     private var attempt: UUID?
@@ -71,19 +76,20 @@ public enum CaptureError: Error, Equatable {
         queuedPlans.first { $0.id == id }
     }
 
-    @discardableResult public func schedule(_ plan: ConfirmedPlan, on day: CalendarDay, today: CalendarDay) throws -> ConfirmedPlan {
+    @discardableResult public func schedule(_ plan: ConfirmedPlan, on day: CalendarDay, today: CalendarDay, replacingCurrent: Bool = false) throws -> ConfirmedPlan {
+        guard !isTrainingActive() else { throw CaptureError.workoutActive }
         let data = repository.snapshot().contents
         let repeatsCurrent = data.preparation.pendingPlan?.id == plan.id
-        if repeatsCurrent, day == today, let current = data.preparation.pendingPlan { return current }
+        if repeatsCurrent, !replacingCurrent, day == today, let current = data.preparation.pendingPlan { return current }
         let retired = data.retiredPlans.contains { $0.id == plan.id }
         guard !retired else { throw CaptureError.unavailablePlan }
-        let scheduled = try ConfirmedPlan(id: repeatsCurrent ? PlanID(UUID()) : plan.id,
+        let scheduled = try ConfirmedPlan(id: repeatsCurrent && !replacingCurrent ? PlanID(UUID()) : plan.id,
             version: day == today || repeatsCurrent ? PlanVersionID(UUID()) : plan.version,
-            enteredOn: repeatsCurrent ? today : plan.enteredOn, content: plan.content, watchSync: .notRequested,
+            enteredOn: repeatsCurrent && !replacingCurrent ? today : plan.enteredOn, content: plan.content, watchSync: .notRequested,
             recommendations: repeatsCurrent ? .init(items: [], insufficient: [], freshness: .current, generation: .notRequested) : plan.recommendations,
             subjects: plan.subjects, scheduledDay: day, whiteboardImages: plan.whiteboardImages, boxReference: plan.boxReference,
             adjustedRecommendations: repeatsCurrent ? nil : plan.adjustedRecommendations, customMovements: plan.linkedCustomMovements ?? [],
-            parseFallback: plan.parseFallback)
+            parseFallback: plan.parseFallback, isFreeWorkout: plan.isFreeWorkout)
         var queue = data.preparation.queuedPlans.filter { $0.id != plan.id }
         guard day == today else {
             queue.append(scheduled)
@@ -91,12 +97,17 @@ public enum CaptureError: Error, Equatable {
             objectWillChange.send()
             return scheduled
         }
+        var retiredPlans = data.retiredPlans
         if let current = data.preparation.pendingPlan {
             queue.removeAll { $0.id == current.id }
-            queue.append(try current.withSyncStatus(.notRequested))
+            if replacingCurrent && current.id != scheduled.id {
+                retiredPlans.append(.init(id: current.id, version: current.version, reason: .replaced))
+            } else if current.id != scheduled.id {
+                queue.append(try current.withSyncStatus(.notRequested))
+            }
         }
         let next = try SyncCoordinator(plan: scheduled, sessionID: SessionID(UUID()), preparation: transport, planDelivery: planDelivery)
-        try savePreparation(draft: draft, pendingPlan: scheduled, queuedPlans: queue)
+        try savePreparation(draft: draft, pendingPlan: scheduled, retiredPlans: retiredPlans, queuedPlans: queue)
         sync = next
         confirmedPlan = scheduled
         recommendationsSync = next.recommendationsSync
@@ -180,18 +191,25 @@ public enum CaptureError: Error, Equatable {
         }
     }
 
-    @discardableResult public func importBoxWorkout(_ version: BoxWorkoutVersion, today: CalendarDay) throws -> ConfirmedPlan {
+    @discardableResult public func importBoxWorkout(_ version: BoxWorkoutVersion, today: CalendarDay,
+                                                       on day: CalendarDay? = nil, resolution: PlanImportResolution? = nil) throws -> ConfirmedPlan {
+        let day = day ?? today
         guard draft == nil else { throw CaptureError.existingDraft }
         let reference = version.reference
-        if let plan = pendingPlan, plan.effectiveScheduledDay == today, plan.boxReference == reference { return plan }
-        if let plan = queuedPlans.first(where: { $0.effectiveScheduledDay == today && $0.boxReference == reference }) {
-            return try activateQueuedPlan(id: plan.id, today: today)
+        if let plan = pendingPlan, plan.effectiveScheduledDay == day, plan.boxReference == reference {
+            if resolution == .appendStages { return try importPlan(plan, on: day, today: today, resolution: resolution) }
+            return plan
+        }
+        if let plan = queuedPlans.first(where: { $0.effectiveScheduledDay == day && $0.boxReference == reference }) {
+            if day != today { return plan }
+            return try importPlan(plan, on: day, today: today, resolution: resolution)
         }
         let content = version.trainingContent
         guard content.effectiveStages.contains(where: { !$0.isWarmup && !trimmed($0.text).isEmpty }) else {
             throw CaptureError.emptyContent
         }
-        let defaultUnit = repository.snapshot().contents.displayPreferences.weightUnit
+        let local = repository.snapshot().contents
+        let defaultUnit = local.displayPreferences.weightUnit
         func section(_ part: TrainingPart) -> TrainingSection {
             let section = content[part]
             return section.defaultWeightUnit == nil ? section.frozen(defaultUnit: defaultUnit) : section
@@ -200,8 +218,63 @@ public enum CaptureError: Error, Equatable {
             content: .init(strengthAndSkill: section(.strengthAndSkill), wod: section(.wod),
                            conditioning: section(.conditioning), stages: content.stages),
             watchSync: .notRequested, recommendations: .init(items: [], insufficient: [], freshness: .current, generation: .notRequested),
-            scheduledDay: today, boxReference: reference)
-        return try schedule(plan, on: today, today: today)
+            subjects: localSubjects(for: content, profile: local.abilities,
+                customMovements: local.abilities.customMovements, preserving: []),
+            scheduledDay: day, boxReference: reference, customMovements: local.abilities.customMovements)
+        return try importPlan(plan, on: day, today: today, resolution: resolution)
+    }
+
+    @discardableResult public func importPlan(_ plan: ConfirmedPlan, on day: CalendarDay, today: CalendarDay,
+                                             resolution: PlanImportResolution? = nil) throws -> ConfirmedPlan {
+        guard draft == nil else { throw CaptureError.existingDraft }
+        guard day == today, let current = pendingPlan, current.effectiveScheduledDay == today else {
+            return try schedule(plan, on: day, today: today)
+        }
+        switch resolution {
+        case .appendStages:
+            let additions = stagesWithUniqueIDs(plan.content.effectiveStages, after: current.content.effectiveStages)
+            let stages = current.content.effectiveStages + additions
+            let staged = TrainingContent.fromStages(stages)
+            let defaultUnit = repository.snapshot().contents.displayPreferences.weightUnit
+            func section(_ part: TrainingPart) -> TrainingSection {
+                let earlierUnit = trimmed(current.content[part].text).isEmpty ? nil : current.content[part].defaultWeightUnit
+                let unit = earlierUnit ?? plan.content[part].defaultWeightUnit ?? defaultUnit
+                return staged[part].frozen(defaultUnit: unit)
+            }
+            let content = TrainingContent(strengthAndSkill: section(.strengthAndSkill), wod: section(.wod),
+                conditioning: section(.conditioning), stages: stages)
+            let combined = try ConfirmedPlan(id: current.id, version: PlanVersionID(UUID()), enteredOn: current.enteredOn,
+                content: content, watchSync: .notRequested,
+                recommendations: .init(items: [], insufficient: [], freshness: .current, generation: .notRequested),
+                subjects: mergedSubjects(current.subjects, plan.subjects), scheduledDay: day, whiteboardImages: current.whiteboardImages,
+                customMovements: (current.linkedCustomMovements ?? []) + (plan.linkedCustomMovements ?? [])
+                    .filter { movement in !(current.linkedCustomMovements ?? []).contains { $0.id == movement.id } },
+                parseFallback: current.parseFallback)
+            return try schedule(combined, on: day, today: today, replacingCurrent: true)
+        case .replace:
+            return try schedule(plan, on: day, today: today, replacingCurrent: true)
+        case nil:
+            // 保留既有调用端的排期行为。今日入口显式传入用户选项。
+            return try schedule(plan, on: day, today: today)
+        }
+    }
+
+    public func beginBenchmark(_ plan: ConfirmedPlan, today: CalendarDay,
+                               resolution: PlanImportResolution = .replace) throws {
+        let appending = resolution == .appendStages && pendingPlan?.effectiveScheduledDay == today
+        try begin(on: today, editing: appending)
+        try saveStages(editableStages + stagesWithUniqueIDs(plan.content.effectiveStages, after: editableStages))
+        if let draft, var review {
+            review.subjects = appending ? mergedSubjects(review.subjects, plan.subjects) : plan.subjects
+            try commit(copy(draft), review: review)
+        }
+        useManualEntry()
+    }
+
+    @discardableResult public func activateScheduledPlanIfNeeded(today: CalendarDay) throws -> ConfirmedPlan? {
+        guard !isTrainingActive(), pendingPlan.map({ $0.effectiveScheduledDay.isoDateString < today.isoDateString }) ?? true,
+              let next = queuedPlans.first(where: { $0.effectiveScheduledDay == today }) else { return nil }
+        return try activateQueuedPlan(id: next.id, today: today)
     }
 
     @discardableResult public func activateQueuedPlan(id: PlanID, today: CalendarDay) throws -> ConfirmedPlan {
@@ -240,6 +313,35 @@ public enum CaptureError: Error, Equatable {
         try commit(value, review: state)
         screen = editing ? .review : .capture; failure = nil; confirmedPlan = nil
     }
+    public func beginStages(on today: CalendarDay, scheduledDay: CalendarDay? = nil,
+                            content: TrainingContent? = nil) throws {
+        try begin(on: today, scheduledDay: scheduledDay)
+        if let content, !content.effectiveStages.isEmpty { try saveStages(content.effectiveStages) }
+        useManualEntry()
+    }
+
+    public func setScheduledDay(_ day: CalendarDay?, today: CalendarDay) throws {
+        guard let draft, let review else { throw CaptureError.noDraft }
+        guard day.map({ $0.isoDateString >= today.isoDateString }) ?? true else { throw CaptureError.invalidMode }
+        let scheduled = day == today ? nil : day
+        guard scheduled != draft.scheduledDay || today != draft.enteredOn else { return }
+        cancelParsing()
+        try commit(TrainingDraft(id: draft.id, version: PlanVersionID(UUID()), enteredOn: today,
+            content: draft.content, images: draft.images, scheduledDay: scheduled), review: review)
+    }
+
+    public func discardDraftIfEmpty() throws {
+        guard let draft, draft.images.references.isEmpty, review?.importedImageIDs?.isEmpty != false else { return }
+        if let review, review.editing, let basePlan = review.basePlan {
+            guard unsavedEdits.isEmpty, unsavedStages == nil, draft.scheduledDay == nil,
+                  draft.content == basePlan.content, review.subjects == basePlan.subjects else { return }
+        } else {
+            guard editableStages.allSatisfy({ trimmed($0.text).isEmpty }),
+                  unsavedEdits.values.allSatisfy({ trimmed($0).isEmpty }) else { return }
+        }
+        try abandon()
+    }
+
     public func resume() throws {
         guard let draft else { throw CaptureError.noDraft }
         if review == nil { review = try files.loadReview(draft: draft) }
@@ -251,11 +353,12 @@ public enum CaptureError: Error, Equatable {
 
     public func abandon() throws {
         guard let draft else { return }
+        let importedImages = review?.importedImageIDs ?? []
         // 先落盘清槽。失败仍保留原草稿与图片，不能声称放弃成功。
         try savePreparation(draft: nil, pendingPlan: pendingPlan)
         cancelParsing(); self.draft = nil; review = nil; unsavedEdits = [:]; unsavedStages = nil; screen = .capture
         if let thumbnails {
-            for id in draft.images.references {
+            for id in draft.images.references + importedImages {
                 do { try thumbnails.remove(id) }
                 catch { cleanupWarning = "草稿缩略图清理未完成。" }
             }
@@ -268,7 +371,7 @@ public enum CaptureError: Error, Equatable {
     }
     public func addImages(_ data: [Data]) throws {
         guard let draft, var review else { throw CaptureError.noDraft }
-        guard draft.images.references.count + data.count <= 5 else { throw CaptureError.imageLimit }
+        guard draft.images.references.count + data.count <= SelectedImages.maxCount else { throw CaptureError.imageLimit }
         guard !data.isEmpty else { return }
         var ids = draft.images.references
         for bytes in data {
@@ -278,6 +381,13 @@ public enum CaptureError: Error, Equatable {
         try commit(copy(draft, images: try SelectedImages(references: ids)), review: review)
         cancelParsing()
     }
+    public func finishImageBatch() throws {
+        guard let draft, var review, screen == .review, !draft.images.references.isEmpty else { return }
+        review.importedImageIDs = Array((draft.images.references + (review.importedImageIDs ?? [])).prefix(WhiteboardThumbnails.limit))
+        review.recognizedSources = nil
+        try commit(copy(draft, images: SelectedImages(references: [])), review: review)
+    }
+
     public func removeImage(_ id: ImageID) throws {
         guard let draft, var review else { throw CaptureError.noDraft }
         guard draft.images.references.contains(id) else { return }
@@ -326,20 +436,45 @@ public enum CaptureError: Error, Equatable {
         try saveStages(stages)
     }
 
-    public func editStage(_ id: String, title: String? = nil, text: String? = nil, isWarmup: Bool? = nil) throws {
+    public func addStage(preset: WorkoutStageKind) throws {
+        try saveStages(editableStages + [WorkoutStage(id: UUID().uuidString, title: preset.title,
+            partRole: preset.defaultRole, text: "", isWarmup: preset.isReferenceByDefault, stageKind: preset)])
+    }
+
+    public func editStage(_ id: String, title: String? = nil, text: String? = nil, isWarmup: Bool? = nil, timer: StageTimerSpec? = nil, inferTimer: Bool = false) throws {
         var stages = editableStages
         guard let index = stages.firstIndex(where: { $0.id == id }) else { throw CaptureError.noDraft }
         if let title { stages[index].title = title }
         if let text {
             stages[index].updatingText(text)
-            if stages[index].isWarmup { stages[index].timer = nil }
+            if stages[index].stageKind == .custom {
+                stages[index].partRole = CourseStageParser.inferredPart(text, defaultPart: .conditioning)
+            }
+            if stages[index].isWarmup && stages[index].hasManualTimer != true { stages[index].timer = nil }
         }
         if let isWarmup {
+            stages[index].stageKind = stages[index].resolvedKind
             stages[index].isWarmup = isWarmup
-            if stages[index].partRole == nil { stages[index].partRole = .wod }
-            stages[index].timer = isWarmup ? nil : StageTimerSpec.infer(from: stages[index].text)
+            if stages[index].partRole == nil { stages[index].partRole = stages[index].resolvedKind.defaultRole }
+            if stages[index].hasManualTimer != true {
+                stages[index].timer = isWarmup ? nil : StageTimerSpec.infer(from: stages[index].text)
+            }
+        }
+        if !stages[index].isWarmup {
+            if let timer {
+                stages[index].timer = timer
+                stages[index].hasManualTimer = true
+            } else if inferTimer {
+                stages[index].timer = StageTimerSpec.infer(from: stages[index].text)
+                stages[index].hasManualTimer = nil
+            }
         }
         try saveStages(stages)
+    }
+
+    public func removeStage(_ id: String) throws {
+        guard editableStages.contains(where: { $0.id == id }) else { return }
+        try saveStages(editableStages.filter { $0.id != id })
     }
 
     public func removeEmptyStage(_ id: String) throws {
@@ -364,7 +499,19 @@ public enum CaptureError: Error, Equatable {
     private func saveStages(_ stages: [WorkoutStage]) throws {
         guard let draft, var state = review, unsavedEdits.isEmpty else { throw CaptureError.noDraft }
         cancelParsing()
-        let content = TrainingContent.fromStages(stages)
+        let orderedStages = stages.map { stage in
+            var stage = stage
+            stage.stageKind = stage.resolvedKind
+            if stage.partRole == nil { stage.partRole = stage.resolvedKind.defaultRole }
+            return stage
+        }
+        let staged = TrainingContent.fromStages(orderedStages)
+        func section(_ part: TrainingPart) -> TrainingSection {
+            guard let unit = draft.content[part].defaultWeightUnit else { return staged[part] }
+            return staged[part].frozen(defaultUnit: unit)
+        }
+        let content = TrainingContent(strengthAndSkill: section(.strengthAndSkill), wod: section(.wod),
+            conditioning: section(.conditioning), stages: orderedStages)
         for index in state.candidates.indices {
             guard let id = state.candidates[index].stageID else { continue }
             let previous = draft.content.effectiveStages.first { $0.id == id }
@@ -488,12 +635,21 @@ public enum CaptureError: Error, Equatable {
     public func parsePastedText(_ text: String, useAI: Bool, onComplete: (@MainActor () -> Void)? = nil) throws {
         let targetDay = draft.map { $0.scheduledDay ?? $0.enteredOn }
         let stages = CourseStageParser.stages(in: text, targetDay: targetDay)
-        guard stages.contains(where: { !$0.isWarmup }) else { throw CaptureError.emptyContent }
+        guard !stages.isEmpty else { throw CaptureError.emptyContent }
         let sources = stages.flatMap { $0.text.split(separator: "\n").map { CourseStageParser.source(for: String($0)) } }
-        try applyLocalReview(content: .fromStages(stages))
         if useAI, gateway.isEnabled {
             try requestParse(sources: sources, fallbackToLocal: true, pastedStages: stages, onComplete: onComplete)
-        } else { onComplete?() }
+        } else {
+            try applyLocalReview(content: .fromStages(stages))
+            onComplete?()
+        }
+    }
+
+    func fallbackPastedText(_ text: String) throws {
+        let targetDay = draft.map { $0.scheduledDay ?? $0.enteredOn }
+        let stages = CourseStageParser.stages(in: text, targetDay: targetDay)
+        guard !stages.isEmpty else { throw CaptureError.emptyContent }
+        try applyLocalReview(content: .fromStages(stages), fallback: .timeout, code: .netTimeout)
     }
 
     func parseImages(_ images: [Data], onFailure: @escaping @MainActor (AIGatewayFailure) -> Void,
@@ -669,7 +825,8 @@ public enum CaptureError: Error, Equatable {
 
     private func merge(_ result: WorkoutParseReview, into state: inout CaptureReviewState,
                        startingWith original: TrainingContent) -> TrainingContent {
-        var content = original
+        let previous = state
+        var content = state.supplementing ? original : .emptyCapture
         state.candidates = []
         state.subjects = []
         state.movementSuggestions = []
@@ -716,7 +873,70 @@ public enum CaptureError: Error, Equatable {
                 state.movementSuggestions?.append(contentsOf: result.movementSuggestions.filter { $0.part == part })
             }
         }
-        return content
+        guard !state.supplementing else { return content }
+        let existing = original.effectiveStages
+        guard !existing.isEmpty else { return content }
+        let unique = content.effectiveStages.filter { incoming in
+            !existing.contains { stage in
+                trimmed(stage.text) == trimmed(incoming.text) && stage.resolvedKind == incoming.resolvedKind
+            }
+        }
+        let additions = stagesWithUniqueIDs(unique, after: existing)
+        state.subjects = previous.subjects + state.subjects.filter { candidate in
+            !previous.subjects.contains { $0.part == candidate.part && $0.original == candidate.original && $0.movement == candidate.movement }
+        }
+        state.movementSuggestions = (previous.movementSuggestions ?? []) + (state.movementSuggestions ?? [])
+        let combined = TrainingContent.fromStages(existing + additions)
+        state.subjects.removeAll { !combined[$0.part].text.contains($0.original) }
+        state.movementSuggestions?.removeAll { !combined[$0.part].text.contains($0.original) }
+        if !result.candidates.isEmpty || !previous.candidates.isEmpty {
+            state.candidates = previous.candidates + state.candidates
+        }
+        return combined
+    }
+
+    private func stagesWithUniqueIDs(_ stages: [WorkoutStage], after existing: [WorkoutStage]) -> [WorkoutStage] {
+        var ids = Set(existing.map(\.id))
+        return stages.map { stage in
+            if ids.insert(stage.id).inserted { return stage }
+            let id = stage.id + "-" + UUID().uuidString
+            ids.insert(id)
+            var copy = WorkoutStage(id: id, title: stage.title, partRole: stage.partRole,
+                text: stage.text, timer: stage.timer, isWarmup: stage.isWarmup, stageKind: stage.stageKind)
+            copy.hasManualTimer = stage.hasManualTimer
+            return copy
+        }
+    }
+
+    private func localSubjects(for content: TrainingContent, profile: AbilityProfile,
+                               customMovements: [CustomMovementDefinition], preserving subjects: [AdviceSubject]) -> [AdviceSubject] {
+        let current = Set(profile.selections.compactMap { selection -> AbilityRecordID? in
+            if case .selected(let id) = selection.current { return id }
+            return nil
+        })
+        let known = Set(profile.records.filter { current.contains($0.id) }.map { $0.movement.id })
+        guard !known.isEmpty, let catalog = try? MovementCatalog(customMovements: customMovements) else { return subjects }
+        var linked = subjects
+        for stage in content.effectiveStages where !stage.isWarmup {
+            guard let part = stage.partRole else { continue }
+            for line in stage.text.split(whereSeparator: \.isNewline).map(String.init) {
+                guard content[part].text.contains(line),
+                      !linked.contains(where: { $0.part == part && $0.original == line }),
+                      let movement = catalog.knownMovement(in: line, among: known) else { continue }
+                linked.append(AdviceSubject(id: UUID().uuidString, part: part, movement: movement.id, original: line))
+            }
+        }
+        return linked
+    }
+
+    private func mergedSubjects(_ existing: [AdviceSubject], _ additions: [AdviceSubject]) -> [AdviceSubject] {
+        var result = existing
+        for subject in additions where !result.contains(where: {
+            $0.part == subject.part && $0.original == subject.original && $0.movement == subject.movement
+        }) {
+            result.append(AdviceSubject(id: UUID().uuidString, part: subject.part, movement: subject.movement, original: subject.original))
+        }
+        return result
     }
 
     private func captureSection(_ text: String) -> TrainingSection {
@@ -783,10 +1003,12 @@ public enum CaptureError: Error, Equatable {
     public func showRecognitionProgress() { cancelParsing(); screen = .parsing; failure = nil }
 
     @discardableResult public func confirm(today: CalendarDay? = nil) throws -> ConfirmedPlan {
+        guard !isTrainingActive() else { throw CaptureError.workoutActive }
         guard let draft, let review else { throw CaptureError.noDraft }
         guard canConfirm else { throw CaptureError.emptyContent }
         let old = pendingPlan
-        let isQueued = draft.scheduledDay.map { $0 != (today ?? draft.enteredOn) } ?? false
+        let target = today ?? draft.enteredOn
+        let isQueued = draft.scheduledDay.map { $0.isoDateString > target.isoDateString } ?? false
         guard isQueued || (old?.id == review.basePlan?.id && old?.version == review.basePlan?.version) else {
             throw CaptureError.pendingPlanChanged
         }
@@ -801,7 +1023,7 @@ public enum CaptureError: Error, Equatable {
             }
         }
         let previous = review.editing || review.supplementing ? old : nil
-        let archived = Array(draft.images.references.prefix(WhiteboardThumbnails.limit))
+        let archived = Array((draft.images.references + (review.importedImageIDs ?? [])).prefix(WhiteboardThumbnails.limit))
         if let thumbnails {
             do {
                 for id in archived { try thumbnails.archive(image(id), id: id) }
@@ -818,13 +1040,16 @@ public enum CaptureError: Error, Equatable {
                 for id in archived { try? thumbnails.remove(id) }
             }
         }
-        let customMovements = repository.snapshot().contents.abilities.customMovements
+        let abilities = repository.snapshot().contents.abilities
+        let customMovements = abilities.customMovements
         let knownIDs = Set(customMovements.map(\.id))
         let previousMovements = (previous?.linkedCustomMovements ?? []).filter { !knownIDs.contains($0.id) }
-        let plan = try ConfirmedPlan(id: review.editing || review.supplementing ? old?.id ?? draft.id : draft.id,
+        let subjects = localSubjects(for: content, profile: abilities,
+            customMovements: customMovements + previousMovements, preserving: review.subjects)
+        let plan = try ConfirmedPlan(id: !isQueued && (review.editing || review.supplementing) ? old?.id ?? draft.id : draft.id,
             version: PlanVersionID(UUID()), enteredOn: draft.enteredOn, content: content,
             watchSync: .notRequested, recommendations: RecommendationSet(items: [], insufficient: [], freshness: .current, generation: .notRequested),
-            subjects: review.subjects, scheduledDay: draft.scheduledDay ?? previous?.scheduledDay, whiteboardImages: imageIDs,
+            subjects: subjects, scheduledDay: isQueued ? draft.scheduledDay : (today ?? draft.scheduledDay ?? previous?.scheduledDay), whiteboardImages: imageIDs,
             boxReference: previous?.boxReference,
             adjustedRecommendations: content == previous?.content ? previous?.adjustedRecommendations : nil,
             customMovements: customMovements + previousMovements,
@@ -847,13 +1072,17 @@ public enum CaptureError: Error, Equatable {
         // 此后正式内容已经保存；清理／网络失败分别报告，不把保存成功退回可重复确认的草稿。
         cancelParsing(); self.draft = nil; self.review = nil; failure = nil; confirmedPlan = plan; sync = nextSync; screen = .completed
         clean(draft.id)
-        confirming = true
-        defer { confirming = false }
-        try advice.confirm(plan, subjects: review.subjects)
-        if let value = advice.pendingPlan { try nextSync.replacePlan(value) }
-        confirming = false
-        _ = try nextSync.sendPlan(id: MessageID(UUID()))
-        refreshConfirmedEffects()
+        do {
+            confirming = true
+            defer { confirming = false }
+            try advice.confirm(plan, subjects: subjects)
+            if let value = advice.pendingPlan { try nextSync.replacePlan(value) }
+            confirming = false
+            _ = try nextSync.sendPlan(id: MessageID(UUID()))
+            refreshConfirmedEffects()
+        } catch {
+            failure = "课表已保存，Watch 同步或个人建议可稍后重试。"
+        }
         return confirmedPlan ?? plan
     }
     public func setSessionCue(_ text: String, for part: TrainingPart, version: PlanVersionID) throws {
@@ -867,6 +1096,7 @@ public enum CaptureError: Error, Equatable {
     }
 
     private func saveSessionCues(_ updated: ConfirmedPlan) throws {
+        guard !isTrainingActive() else { throw CaptureError.workoutActive }
         try savePreparation(draft: draft, pendingPlan: updated)
         advice.applySavedSessionCue(updated)
         confirmedPlan = updated
