@@ -75,8 +75,8 @@ def validate_workout(content, stages):
             fail("Invalid unit status")
         if section.get("defaultWeightUnit") not in (None, "kg", "lb"):
             fail("Invalid weight unit")
-    if not isinstance(stages, list) or not 1 <= len(stages) <= 32:
-        fail("Expected 1–32 workout stages")
+    if not isinstance(stages, list) or not stages:
+        fail("Expected at least one workout stage")
     ids = set()
     has_workout = False
     timers = {
@@ -88,7 +88,7 @@ def validate_workout(content, stages):
         "restCountdown": (("seconds",), ()),
     }
     for stage in stages:
-        fields(stage, ("id", "title", "text", "isWarmup"), ("partRole", "timer"))
+        fields(stage, ("id", "title", "text", "isWarmup"), ("partRole", "timer", "stageKind", "hasManualTimer"))
         stage_id = text(stage["id"], 100, "stage ID", trim=False)
         if stage_id in ids:
             fail("Duplicate stage ID")
@@ -97,6 +97,10 @@ def validate_workout(content, stages):
         text(stage["text"], 24_000, "stage text", trim=False)
         if stage.get("partRole") not in (None, *PARTS) or type(stage["isWarmup"]) is not bool:
             fail("Invalid workout stage")
+        if stage.get("stageKind") not in (None, "warmup", "strengthAndSkill", "wod", "cooldown", "custom"):
+            fail("Invalid stage kind")
+        if "hasManualTimer" in stage and type(stage["hasManualTimer"]) is not bool:
+            fail("Invalid manual timer flag")
         has_workout |= not stage["isWarmup"]
         timer = stage.get("timer")
         if timer is not None:

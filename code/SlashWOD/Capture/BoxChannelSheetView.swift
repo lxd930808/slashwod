@@ -15,71 +15,33 @@ struct BoxChannelSheetView: View {
     let confirmedPlan: ConfirmedPlan?
     @Binding var incomingLink: BoxChannelLinkRoute?
     let calendar: Calendar
-    let onImport: (BoxWorkoutVersion) throws -> Void
+    let services: CaptureServices
+    let onImport: (BoxWorkoutVersion, CalendarDay?, PlanImportResolution) throws -> Void
 
     @Environment(\.colorScheme) private var scheme
     @Environment(\.dismiss) private var dismiss
-    @State private var schedule: BoxChannelRead<BoxDailySchedule>?
     @State private var sharedVersion: BoxWorkoutVersion?
+    @State private var sharePreview: BoxWorkoutVersion?
     @State private var pendingImport: BoxWorkoutVersion?
+    @State private var conflict: BoxWorkoutVersion?
+    @State private var showsConflict = false
     @State private var invitedBox: BoxChannel?
     @State private var input = ""
     @State private var failure: String?
     @State private var notice: String?
     @State private var request: Task<Void, Never>?
     @State private var requestID: UUID?
-    @State private var refreshTask: Task<Void, Never>?
-    @State private var refreshID: UUID?
-    @State private var refreshing = false
     @State private var showsScanner = false
 
     private var loading: Bool { request != nil }
 
     var body: some View {
         NavigationStack {
-            ReviewPage {
-                if let failure { ReviewNotice(failure) }
-                if let notice { Label(notice, systemImage: "checkmark.circle").font(.subheadline) }
-                if let pendingImport {
-                    ReviewCard {
-                        Text("\(pendingImport.trackName) · v\(pendingImport.versionNumber)").font(.headline)
-                        Button("存入今日待练") { importVersion(pendingImport) }
-                            .buttonStyle(DesignButtonStyle()).disabled(loading)
-                    }
-                }
-                if let invitedBox {
-                    ReviewCard {
-                        Text("场馆邀请").font(.caption.bold()).foregroundStyle(.secondary)
-                        Text(invitedBox.name).font(.headline)
-                        Button("订阅此场馆") { subscribe(invitedBox) }
-                            .buttonStyle(DesignButtonStyle()).disabled(loading)
-                    }
-                }
-                if let version = sharedVersion ?? latest, let code = try? BoxShareCode(version.shareCode) {
-                    shareCard(version, code: code)
-                } else if confirmedPlan != nil {
-                    NavigationLink { management(.tracks) } label: {
-                        Label("发布已核对课表，生成口令", systemImage: "square.and.arrow.up")
-                    }.buttonStyle(DesignButtonStyle()).disabled(loading)
-                }
-                redeemCard
-                channelCard
-                ForEach(gateway.subscriptions.filter { $0.id != gateway.currentBox?.id }) { subscription in
-                    ReviewCard {
-                        Text(subscription.box.name).font(.headline)
-                        Button("切换为主场馆") { subscribe(subscription.box) }
-                            .frame(minHeight: 44).disabled(loading)
-                    }
-                }
-            }
-            .navigationTitle("同馆频道与课表秒传")
-            .navigationBarTitleDisplayMode(.inline)
+            BoxSearchAndTrackView(gateway: gateway, confirmedPlan: confirmedPlan, calendar: calendar,
+                services: services, onPublished: { sharedVersion = $0 }, onImport: { version, day in
+                    importVersion(version, day: day)
+                }, onShare: { sharePreview = $0 }, extraContent: { channelExtras })
             .toolbar { ToolbarItem(placement: .cancellationAction) { Button("完成") { dismiss() }.disabled(loading) } }
-            .onAppear {
-                if schedule == nil && !refreshing {
-                    triggerRefresh()
-                }
-            }
             .sheet(isPresented: $showsScanner) {
                 NavigationStack {
                     BoxChannelScanner(onCode: { code in
@@ -96,6 +58,21 @@ struct BoxChannelSheetView: View {
                 }
             }
         }
+        .sheet(item: $sharePreview) { version in
+            if let code = try? BoxShareCode(version.shareCode) {
+                ReviewPage { shareCard(version, code: code) }
+                    .presentationDetents([.medium, .large])
+            }
+        }
+        .confirmationDialog("今日已有待练课表", isPresented: $showsConflict, titleVisibility: .visible) {
+            Button("替换今日课表", role: .destructive) {
+                if let conflict { saveImport(conflict, day: nil, resolution: .replace) }
+            }
+            Button("追加到今日课表末尾") {
+                if let conflict { saveImport(conflict, day: nil, resolution: .appendStages) }
+            }
+            Button("取消", role: .cancel) { conflict = nil }
+        }
         .interactiveDismissDisabled(loading)
         .onDisappear { cancelInFlightTasks() }
         .onChange(of: incomingLink, initial: true) { _, route in
@@ -105,8 +82,35 @@ struct BoxChannelSheetView: View {
         }
     }
 
-    private var latest: BoxWorkoutVersion? {
-        schedule?.value.tracks.compactMap(\.latest).max { $0.createdAt < $1.createdAt }
+    private var channelExtras: some View {
+        Group {
+            if let failure { ReviewNotice(failure) }
+            if let notice { Label(notice, systemImage: "checkmark.circle").font(.subheadline) }
+            if let pendingImport {
+                ReviewCard {
+                    Text("\(pendingImport.trackName) · v\(pendingImport.versionNumber)").font(.headline)
+                    Button("存入今日待练") { importVersion(pendingImport) }
+                        .buttonStyle(DesignButtonStyle()).disabled(loading)
+                }
+            }
+            if let invitedBox {
+                ReviewCard {
+                    Text("场馆邀请").font(.caption.bold()).foregroundStyle(.secondary)
+                    Text(invitedBox.name).font(.headline)
+                    Button("订阅此场馆") { subscribe(invitedBox) }.buttonStyle(DesignButtonStyle()).disabled(loading)
+                }
+            }
+            if let version = sharedVersion, let code = try? BoxShareCode(version.shareCode) {
+                shareCard(version, code: code)
+            }
+            redeemCard
+            ForEach(gateway.subscriptions.filter { $0.id != gateway.currentBox?.id }) { subscription in
+                ReviewCard {
+                    Text(subscription.box.name).font(.headline)
+                    Button("切换为主场馆") { subscribe(subscription.box) }.frame(minHeight: 44).disabled(loading)
+                }
+            }
+        }
     }
 
     private var redeemCard: some View {
@@ -129,44 +133,6 @@ struct BoxChannelSheetView: View {
                 .buttonStyle(DesignButtonStyle(primary: false)).disabled(loading)
             }
             if loading { ProgressView("正在读取频道") }
-        }
-    }
-
-    private var channelCard: some View {
-        ReviewCard {
-            Text("已订阅场馆").font(.headline)
-            if let current = gateway.currentBox?.box {
-                Text(current.name).font(.title3.bold())
-                Text("\(current.city) · \(current.isLocal ? "本机频道" : "云频道")")
-                    .font(.caption).foregroundStyle(.secondary)
-                if schedule?.isCached == true { Text("离线 · 显示上次获取的课表").font(.footnote).foregroundStyle(.secondary) }
-                if let latest {
-                    VStack(alignment: .leading, spacing: 6) {
-                        Text("\(latest.trackName) · v\(latest.versionNumber)").font(.subheadline.bold())
-                        Text(latest.authorNickname.map { "馆友 @\($0) 发布 · 已同步 \(latest.syncCount) 次" } ??
-                             "已同步 \(latest.syncCount) 次").font(.caption)
-                            .foregroundStyle(SlashWODColor.confirmed.color(for: scheme))
-                        Text(latest.stages.map(\.text).joined(separator: " · ")).font(.footnote).lineLimit(3)
-                    }
-                    .frame(maxWidth: .infinity, alignment: .leading).padding(12)
-                    .background(SlashWODColor.fieldBackground.color(for: scheme), in: RoundedRectangle(cornerRadius: 13))
-                    Button("同步到今日待练") { load(latest.shareCode) }.buttonStyle(DesignButtonStyle()).disabled(loading)
-                } else if refreshing {
-                    ProgressView("正在读取今日课表")
-                } else if schedule != nil {
-                    Text("该场馆今天还没有发布课表。").font(.subheadline).foregroundStyle(.secondary)
-                } else {
-                    Button("重试读取今日课表") { triggerRefresh() }.frame(minHeight: 44).disabled(loading)
-                }
-                NavigationLink { management(.tracks) } label: {
-                    Label("同日多班次 / 纠错版", systemImage: "rectangle.stack")
-                }.buttonStyle(DesignButtonStyle(primary: false)).disabled(loading)
-            } else {
-                Text("订阅你常去的场馆，即可查看每天的班次课表。").font(.subheadline)
-            }
-            NavigationLink { management(.search) } label: {
-                Label("搜索或新建 Box", systemImage: "magnifyingglass")
-            }.frame(minHeight: 44).disabled(loading)
         }
     }
 
@@ -201,62 +167,12 @@ struct BoxChannelSheetView: View {
         .background(SlashWODColor.watchBackground.color(for: scheme), in: RoundedRectangle(cornerRadius: 22))
     }
 
-    private func management(_ tab: BoxSearchAndTrackView.Tab) -> some View {
-        BoxSearchAndTrackView(gateway: gateway, confirmedPlan: confirmedPlan, calendar: calendar, initialTab: tab,
-            onPublished: { sharedVersion = $0; notice = nil },
-            onChanged: {
-                if sharedVersion?.boxID != gateway.currentBox?.id { sharedVersion = nil }
-                triggerRefresh()
-            }, onImport: { version in
-                cancelInFlightTasks()
-                try onImport(version)
-                dismiss()
-            })
-    }
-
-    private func triggerRefresh() {
-        refreshTask?.cancel()
-        guard let current = gateway.currentBox?.box else {
-            refreshID = nil
-            refreshTask = nil
-            refreshing = false
-            schedule = nil
-            return
-        }
-        let id = UUID()
-        refreshID = id
-        refreshing = true
-        refreshTask = Task { await runRefresh(box: current, id: id) }
-    }
-
-    private func runRefresh(box current: BoxChannel, id: UUID) async {
-        defer {
-            if refreshID == id {
-                refreshID = nil
-                refreshTask = nil
-                refreshing = false
-            }
-        }
-        do {
-            let value = try await gateway.daily(boxID: current.id, day: todayCalendarDay(Date(), calendar: calendar))
-            guard !Task.isCancelled, refreshID == id, gateway.currentBox?.id == current.id else { return }
-            schedule = value
-            failure = nil
-        } catch is CancellationError {
-        } catch {
-            guard !Task.isCancelled, refreshID == id, gateway.currentBox?.id == current.id else { return }
-            failure = error.localizedDescription
-        }
-    }
-
     private func subscribe(_ box: BoxChannel) {
         do {
             try gateway.subscribe(to: box)
             invitedBox = nil
             sharedVersion = nil
-            schedule = nil
             failure = nil
-            triggerRefresh()
         } catch { failure = error.localizedDescription }
     }
 
@@ -314,24 +230,33 @@ struct BoxChannelSheetView: View {
         request?.cancel()
         requestID = nil
         request = nil
-        refreshTask?.cancel()
-        refreshID = nil
-        refreshTask = nil
-        refreshing = false
     }
 
-    private func importVersion(_ version: BoxWorkoutVersion) {
+    private func importVersion(_ version: BoxWorkoutVersion, day: CalendarDay? = nil) {
+        let today = try? todayCalendarDay(.now, calendar: calendar)
+        if day == nil || day == today, let current = services.coordinator.pendingPlan,
+           current.effectiveScheduledDay == today {
+            conflict = version
+            showsConflict = true
+        } else {
+            saveImport(version, day: day, resolution: .replace)
+        }
+    }
+
+    private func saveImport(_ version: BoxWorkoutVersion, day: CalendarDay?, resolution: PlanImportResolution) {
         do {
-            try onImport(version)
+            try onImport(version, day, resolution)
             pendingImport = nil
+            conflict = nil
             cancelInFlightTasks()
             dismiss()
         } catch CaptureError.existingDraft {
             failure = "课表已取回。请先处理今日页的录入草稿，再存入待练。"
         } catch {
-            failure = "课表已取回，保存到今日待练失败。请重试。"
+            failure = "保存待练课表失败，请重试。"
         }
     }
+
 }
 
 struct BoxChannelQRCode: View {

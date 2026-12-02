@@ -3,28 +3,33 @@ import SlashWODUI
 import SwiftUI
 import UIKit
 
-struct BoxSearchAndTrackView: View {
-    enum Tab: String, CaseIterable, Identifiable {
-        case tracks = "同日多班次 / 纠错版"
-        case search = "搜索或新建 Box"
-        var id: Self { self }
+struct BoxSearchAndTrackView<ExtraContent: View>: View {
+    private enum Mode: String, CaseIterable {
+        case member = "学员选用"
+        case coach = "教练多天编排"
     }
 
     let gateway: any BoxChannelGateway
     let confirmedPlan: ConfirmedPlan?
     let calendar: Calendar
+    let services: CaptureServices
     let onPublished: (BoxWorkoutVersion) -> Void
-    let onChanged: () -> Void
-    let onImport: (BoxWorkoutVersion) throws -> Void
+    let onImport: (BoxWorkoutVersion, CalendarDay) -> Void
+    let onShare: (BoxWorkoutVersion) -> Void
+    @ViewBuilder let extraContent: () -> ExtraContent
 
     private struct ScheduleReloadID: Equatable {
         let boxID: BoxChannel.ID?
+        let day: CalendarDay?
         let revision: Int
     }
 
     @Environment(\.colorScheme) private var scheme
     @Environment(\.dismiss) private var dismiss
-    @State private var tab: Tab
+    @State private var mode = Mode.member
+    @State private var date = Date()
+    @State private var showsSearch = false
+    @State private var editorWorkspaces: [BoxEditorKey: BoxEditorWorkspace] = [:]
     @State private var query = ""
     @State private var results: BoxChannelRead<[BoxChannel]>?
     @State private var schedule: BoxChannelRead<BoxDailySchedule>?
@@ -39,39 +44,45 @@ struct BoxSearchAndTrackView: View {
     @State private var tracks = BoxChannel.defaultTracks.joined(separator: " / ")
     @State private var locally = false
     @State private var publisher: BoxWorkoutEditor.Route?
-    @State private var publication: BoxWorkoutVersion?
     @State private var invitation: BoxChannel?
-    @State private var pendingImport: BoxWorkoutVersion?
 
     private var loading: Bool { actionTask != nil }
 
-    init(gateway: any BoxChannelGateway, confirmedPlan: ConfirmedPlan?, calendar: Calendar, initialTab: Tab,
-         onPublished: @escaping (BoxWorkoutVersion) -> Void, onChanged: @escaping () -> Void,
-         onImport: @escaping (BoxWorkoutVersion) throws -> Void) {
-        self.gateway = gateway
-        self.confirmedPlan = confirmedPlan
-        self.calendar = calendar
-        self.onPublished = onPublished
-        self.onChanged = onChanged
-        self.onImport = onImport
-        _tab = State(initialValue: initialTab)
+    private var day: CalendarDay? { try? todayCalendarDay(date, calendar: calendar) }
+    private var today: CalendarDay? { try? todayCalendarDay(.now, calendar: calendar) }
+    private var visibleSchedule: BoxChannelRead<BoxDailySchedule>? {
+        guard schedule?.value.workoutDate == day?.isoDateString, schedule?.value.box.id == gateway.currentBox?.id else { return nil }
+        return schedule
     }
 
     var body: some View {
         ReviewPage(topPadding: 12) {
-            Picker("频道管理", selection: $tab) {
-                ForEach(Tab.allCases) { Text($0.rawValue).tag($0) }
-            }.pickerStyle(.segmented).frame(minHeight: 44)
             if let failure { ReviewNotice(failure) }
-            if tab == .tracks { classTab } else { searchTab }
+            if showsSearch {
+                searchTab
+            } else {
+                Picker("馆课模式", selection: $mode) {
+                    ForEach(Mode.allCases, id: \.self) { Text($0.rawValue).tag($0) }
+                }.pickerStyle(.segmented).frame(minHeight: 44)
+                classTab
+                extraContent()
+            }
         }
-        .navigationTitle("多班次与场馆管理")
+        .navigationTitle(showsSearch ? "搜索或新建场馆" : "馆里的计划")
+        .toolbar {
+            ToolbarItem(placement: .primaryAction) {
+                Button(showsSearch ? "返回馆课" : "找场馆", systemImage: showsSearch ? "calendar" : "magnifyingglass") {
+                    showsSearch.toggle()
+                    failure = nil
+                }
+            }
+        }
         .navigationBarTitleDisplayMode(.inline)
-        .task(id: ScheduleReloadID(boxID: gateway.currentBox?.id, revision: scheduleRevision)) {
+        .task(id: ScheduleReloadID(boxID: gateway.currentBox?.id, day: day, revision: scheduleRevision)) {
             await loadSchedule()
         }
-        .task(id: tab == .search ? query : nil) {
-            if tab == .search {
+        .task(id: showsSearch ? query : nil) {
+            if showsSearch {
                 do {
                     try await Task.sleep(for: .milliseconds(200))
                     let response = try await gateway.search(query)
@@ -86,19 +97,15 @@ struct BoxSearchAndTrackView: View {
             actionID = nil
             actionTask = nil
         }
-        .onChange(of: tab) { _, _ in failure = nil }
+        .onChange(of: date) { _, _ in selectedTrackName = nil; failure = nil }
         .onChange(of: name) { _, _ in creation = nil }
         .onChange(of: city) { _, _ in creation = nil }
         .onChange(of: tracks) { _, _ in creation = nil }
         .onChange(of: locally) { _, _ in creation = nil }
-        .sheet(item: $publisher) { route in
-            BoxWorkoutEditor(route: route, gateway: gateway) { version in
-                publication = version
+        .sheet(item: $publisher, onDismiss: { scheduleRevision += 1 }) { route in
+            BoxWorkoutEditor(route: route, services: services, calendar: calendar) { version in
                 onPublished(version)
-                onChanged()
-                scheduleRevision += 1
-            } onConflict: {
-                scheduleRevision += 1
+                editorWorkspaces[route.key] = nil
             }
         }
         .sheet(item: $invitation) { box in
@@ -119,45 +126,64 @@ struct BoxSearchAndTrackView: View {
     }
 
     private var selectedTrack: BoxDailyTrack? {
-        let tracks = schedule?.value.tracks ?? []
+        let tracks = visibleSchedule?.value.tracks ?? []
         return tracks.first { $0.id == selectedTrackName } ?? tracks.first { $0.latest != nil } ?? tracks.first
     }
 
     @ViewBuilder private var classTab: some View {
         if let box = gateway.currentBox?.box {
-            if let publication, publication.boxID == box.id {
-                ReviewCard {
-                    Text("\(publication.trackName) · v\(publication.versionNumber) 已发布").font(.headline)
-                    Button("查看口令与二维码") { dismiss() }.buttonStyle(DesignButtonStyle())
-                }
-            }
             ReviewCard {
                 Text(box.name).font(.title3.bold())
-                Text(Date(), format: .dateTime.month().day().weekday()).font(.subheadline).foregroundStyle(.secondary)
-                if schedule?.isCached == true { Text("离线 · 显示上次获取的课表").font(.footnote).foregroundStyle(.secondary) }
-                if let schedule, schedule.value.box.id == box.id {
+                dates
+                if mode == .coach {
+                    DatePicker("编排日期", selection: $date, in: calendar.startOfDay(for: .now)..., displayedComponents: .date)
+                }
+                if visibleSchedule?.isCached == true { Text("离线 · 显示上次获取的课表").font(.footnote).foregroundStyle(.secondary) }
+                if let schedule = visibleSchedule {
                     ForEach(schedule.value.tracks) { track in trackRow(track) }
                 } else {
-                    Button("刷新今日课表") { scheduleRevision += 1 }.frame(minHeight: 44).disabled(loading)
+                    if failure == nil { ProgressView("正在读取课表") }
+                    else { Button("重试读取课表") { scheduleRevision += 1 }.frame(minHeight: 44) }
                 }
                 Button("场馆邀请二维码") { invitation = box }.frame(minHeight: 44).disabled(loading)
             }
-            if let track = selectedTrack, schedule?.value.box.id == box.id {
+            if let track = selectedTrack {
                 trackActions(track: track, box: box)
             }
         } else {
             ReviewCard {
                 Text("先订阅一个场馆").font(.headline)
-                Button("搜索或新建 Box") { tab = .search }.buttonStyle(DesignButtonStyle())
+                Button("搜索或新建 Box") { showsSearch = true }.buttonStyle(DesignButtonStyle())
             }
         }
+    }
+
+    private var dates: some View {
+        ScrollView(.horizontal) {
+            HStack(spacing: 6) {
+                ForEach(0..<7) { offset in
+                    if let target = calendar.date(byAdding: .day, value: offset, to: calendar.startOfDay(for: .now)) {
+                        let selected = calendar.isDate(date, inSameDayAs: target)
+                        Button {
+                            date = target
+                        } label: {
+                            VStack(spacing: 3) {
+                                Text(offset == 0 ? "今天" : target.formatted(.dateTime.weekday(.abbreviated)))
+                                Text(target, format: .dateTime.month().day())
+                            }.font(.caption.bold()).padding(.horizontal, 9).frame(minHeight: 44)
+                                .background(SlashWODColor.accent.color(for: scheme).opacity(selected ? 0.18 : 0),
+                                    in: RoundedRectangle(cornerRadius: 10))
+                        }.buttonStyle(.plain).accessibilityAddTraits(selected ? .isSelected : [])
+                    }
+                }
+            }
+        }.scrollIndicators(.hidden).disabled(loading)
     }
 
     private func trackRow(_ track: BoxDailyTrack) -> some View {
         let selected = track.id == selectedTrack?.id
         return Button {
             selectedTrackName = track.id
-            pendingImport = nil
             failure = nil
         } label: {
             VStack(alignment: .leading, spacing: 5) {
@@ -167,7 +193,7 @@ struct BoxSearchAndTrackView: View {
                     Text("已同步 \(latest.syncCount) 次").font(.caption.bold())
                         .foregroundStyle(SlashWODColor.confirmed.color(for: scheme))
                 } else {
-                    Text("今日尚未发布").font(.footnote)
+                    Text("尚未发布").font(.footnote)
                 }
             }
             .foregroundStyle(SlashWODColor.textPrimary.color(for: scheme))
@@ -186,6 +212,8 @@ struct BoxSearchAndTrackView: View {
             if let latest = track.latest {
                 Text("当前版本 · v\(latest.versionNumber)").font(.headline)
                 versionSummary(latest)
+                Button("分享口令 / 二维码", systemImage: "qrcode") { onShare(latest) }
+                    .frame(minHeight: 44)
                 if !track.history.isEmpty {
                     DisclosureGroup("历史版本（\(track.history.count)）") {
                         ForEach(track.history) { version in
@@ -197,18 +225,21 @@ struct BoxSearchAndTrackView: View {
                         }
                     }
                 }
-                AdaptiveRow {
-                    Button("提交纠错修订版") { openEditor(box: box, track: track, revising: latest) }
-                        .buttonStyle(DesignButtonStyle(primary: false)).disabled(loading)
-                    Button("同步所选班次到今日") { sync(latest) }.buttonStyle(DesignButtonStyle()).disabled(loading)
+                if mode == .coach {
+                    Button("编辑分段并修订") { openEditor(box: box, track: track, revising: latest) }
+                        .buttonStyle(DesignButtonStyle()).disabled(loading)
+                } else {
+                    TodayWorkoutCards(content: latest.trainingContent, recommendations: nil, track: .standard)
+                    Button(day == today ? "载入今日课表" : "加入该日排期") { sync(latest) }
+                        .buttonStyle(DesignButtonStyle()).disabled(loading)
+                    if day != today { Text("排期到当天打开 App 自动生效。").font(.footnote).foregroundStyle(.secondary) }
                 }
+            } else if mode == .coach {
+                Button("编排课表") { openEditor(box: box, track: track, revising: nil) }.buttonStyle(DesignButtonStyle())
+            } else {
+                Text("该场馆尚未发布这一天的课表。").font(.footnote).foregroundStyle(.secondary)
             }
-            if confirmedPlan != nil {
-                Button("发布已核对课表") { openEditor(box: box, track: track, revising: nil) }
-                    .buttonStyle(DesignButtonStyle(primary: track.latest == nil)).disabled(loading)
-            } else if track.latest == nil {
-                Text("在今日核对一份课表后，即可发布到此班次。").font(.footnote).foregroundStyle(.secondary)
-            }
+
         }
     }
 
@@ -267,7 +298,7 @@ struct BoxSearchAndTrackView: View {
     }
 
     private func createBox() {
-        guard !loading else { return }
+        guard !loading, let day else { return }
         let id = UUID()
         actionID = id
         failure = nil
@@ -285,10 +316,9 @@ struct BoxSearchAndTrackView: View {
                 try Task.checkCancellation()
                 guard actionID == id else { return }
                 try gateway.subscribe(to: box)
-                onChanged()
                 selectedTrackName = nil
                 invitation = box
-                tab = .tracks
+                showsSearch = false
             } catch is CancellationError {
             } catch {
                 if actionID == id { failure = error.localizedDescription }
@@ -300,38 +330,43 @@ struct BoxSearchAndTrackView: View {
         guard !loading else { return }
         do {
             try gateway.subscribe(to: box)
-            onChanged()
             selectedTrackName = nil
-            pendingImport = nil
-            tab = .tracks
+            showsSearch = false
         } catch { failure = error.localizedDescription }
     }
 
     private func loadSchedule() async {
-        guard let box = gateway.currentBox?.box else { schedule = nil; return }
+        guard let box = gateway.currentBox?.box, let day else { schedule = nil; return }
         do {
-            let result = try await gateway.daily(boxID: box.id, day: todayCalendarDay(Date(), calendar: calendar))
+            let result = try await gateway.daily(boxID: box.id, day: day)
             try Task.checkCancellation()
-            if gateway.currentBox?.id == box.id {
+            if gateway.currentBox?.id == box.id && self.day == day {
                 schedule = result
                 failure = nil
             }
         } catch is CancellationError {
         } catch {
-            if gateway.currentBox?.id == box.id { failure = error.localizedDescription }
+            if gateway.currentBox?.id == box.id && self.day == day { failure = error.localizedDescription }
         }
     }
 
     private func openEditor(box: BoxChannel, track: BoxDailyTrack, revising: BoxWorkoutVersion?) {
-        guard !loading, let content = revising?.trainingContent ?? confirmedPlan?.content else { return }
+        guard !loading, let day, let today else { return }
+        let key = BoxEditorKey(box: box.id, day: day, track: track.trackName, version: revising?.versionNumber)
         do {
-            publisher = BoxWorkoutEditor.Route(box: box, day: try todayCalendarDay(Date(), calendar: calendar),
-                track: track.trackName, base: track.latest?.versionNumber, content: content)
-        } catch { failure = error.localizedDescription }
+            let workspace: BoxEditorWorkspace
+            if let existing = editorWorkspaces[key] { workspace = existing }
+            else {
+                workspace = try services.makeBoxEditor(today: today, day: day,
+                    content: revising?.trainingContent ?? (confirmedPlan?.effectiveScheduledDay == day ? confirmedPlan?.content : nil))
+                editorWorkspaces[key] = workspace
+            }
+            publisher = BoxWorkoutEditor.Route(key: key, box: box, workspace: workspace)
+        } catch { failure = "暂时无法打开编排草稿，请重试。" }
     }
 
     private func sync(_ latest: BoxWorkoutVersion) {
-        guard !loading else { return }
+        guard !loading, let day else { return }
         let id = UUID()
         actionID = id
         failure = nil
@@ -343,18 +378,12 @@ struct BoxSearchAndTrackView: View {
                 }
             }
             do {
-                let version: BoxWorkoutVersion
-                if let pendingImport, pendingImport.id == latest.id { version = pendingImport }
-                else {
-                    version = try await gateway.claim(BoxShareCode(latest.shareCode))
-                    try Task.checkCancellation()
-                    guard actionID == id else { return }
-                }
-                pendingImport = version
-                try onImport(version)
+                let version = try await gateway.claim(BoxShareCode(latest.shareCode))
+                try Task.checkCancellation()
+                guard actionID == id else { return }
+                onImport(version, day)
             } catch is CancellationError {
-            } catch CaptureError.existingDraft {
-                if actionID == id { failure = "课表已取回。请先处理今日页的录入草稿，再同步。" }
+
             } catch {
                 if actionID == id { failure = error.localizedDescription }
             }
@@ -362,118 +391,56 @@ struct BoxSearchAndTrackView: View {
     }
 }
 
+private struct BoxEditorKey: Hashable {
+    let box: String
+    let day: CalendarDay
+    let track: String
+    let version: Int?
+}
+
 private struct BoxWorkoutEditor: View {
     struct Route: Identifiable {
         let id = UUID()
+        let key: BoxEditorKey
         let box: BoxChannel
-        let day: CalendarDay
-        let track: String
-        let base: Int?
-        let content: TrainingContent
+        let workspace: BoxEditorWorkspace
     }
 
     let route: Route
-    let gateway: any BoxChannelGateway
+    let services: CaptureServices
+    let calendar: Calendar
     let onPublish: (BoxWorkoutVersion) -> Void
-    let onConflict: () -> Void
-
-    @Environment(\.dismiss) private var dismiss
     @State private var publicationID = UUID()
-    @State private var stages: [WorkoutStage]
     @State private var nickname = ""
     @State private var note = ""
-    @State private var failure: String?
-    @State private var busy = false
-    @State private var conflict = false
-
-    init(route: Route, gateway: any BoxChannelGateway, onPublish: @escaping (BoxWorkoutVersion) -> Void,
-         onConflict: @escaping () -> Void) {
-        self.route = route
-        self.gateway = gateway
-        self.onPublish = onPublish
-        self.onConflict = onConflict
-        _stages = State(initialValue: route.content.effectiveStages)
-    }
+    @State private var lastContent: TrainingContent?
 
     var body: some View {
-        NavigationStack {
-            ReviewPage {
-                ReviewCard {
-                    Text("\(route.box.name) · \(route.track)").font(.headline)
-                    Text(route.box.isLocal ? "课表仅保存在本机频道。" : "课表、修订说明和你填写的昵称会发布到公开频道。")
-                        .font(.footnote).foregroundStyle(.secondary)
-                    TextField("发布昵称（可选）", text: $nickname).textFieldStyle(.roundedBorder).frame(minHeight: 44)
-                    if let base = route.base {
-                        Text("基于 v\(base) 提交修订").font(.subheadline.bold())
-                        TextField("修订说明", text: $note, axis: .vertical)
-                            .textFieldStyle(.roundedBorder).frame(minHeight: 44)
-                    }
-                }
-                ForEach($stages) { $stage in
-                    ReviewCard {
-                        Text(stage.title).font(.headline)
-                        if route.base == nil { Text(stage.text).font(.subheadline) }
-                        else {
-                            TextField("训练内容", text: $stage.text, axis: .vertical)
-                                .lineLimit(3...8).textFieldStyle(.roundedBorder)
-                                .accessibilityLabel(stage.title + "训练内容")
-                        }
-                    }
-                }
-                if let failure { ReviewNotice(failure) }
-                if conflict {
-                    Button("返回最新版本") { dismiss() }.buttonStyle(DesignButtonStyle())
-                } else {
-                    Button(route.base == nil ? "发布并生成口令" : "发布修订版", action: publish)
-                        .buttonStyle(DesignButtonStyle()).disabled(busy)
-                }
-            }
-            .disabled(busy)
-            .navigationTitle(route.base == nil ? "发布已核对课表" : "提交纠错修订版")
-            .navigationBarTitleDisplayMode(.inline)
-            .toolbar { ToolbarItem(placement: .cancellationAction) { Button("取消") { dismiss() }.disabled(busy) } }
-            .interactiveDismissDisabled(busy)
-        }
-        .onChange(of: stages) { _, _ in publicationID = UUID() }
-        .onChange(of: nickname) { _, _ in publicationID = UUID() }
-        .onChange(of: note) { _, _ in publicationID = UUID() }
-    }
-
-    private func publish() {
-        guard !busy else { return }
-        busy = true
-        failure = nil
-        Task {
-            defer { busy = false }
-            do {
-                let content = route.base == nil ? route.content : revisedContent()
-                let input = try BoxWorkoutPublication(id: publicationID, day: route.day, trackName: route.track,
-                    content: content, authorNickname: nickname, revisionNote: note, basedOnVersion: route.base)
-                let version = try await gateway.publish(boxID: route.box.id, publication: input)
+        CaptureFlowView(model: route.workspace.model, parseController: route.workspace.parser,
+            settings: services.settings, calendar: calendar, fixedDay: route.key.day,
+            saveLabel: route.key.version == nil ? "发布并生成口令" : "发布修订版",
+            publicationFields: AnyView(fields)) { content in
+                if lastContent != content { publicationID = UUID(); lastContent = content }
+                let input = try BoxWorkoutPublication(id: publicationID, day: route.key.day, trackName: route.key.track,
+                    content: content, authorNickname: nickname, revisionNote: note, basedOnVersion: route.key.version)
+                let version = try await services.boxChannel.publish(boxID: route.box.id, publication: input)
                 onPublish(version)
-                dismiss()
-            } catch BoxChannelError.conflict {
-                conflict = true
-                failure = "已有馆友发布了新版。请返回查看，再决定如何修订。"
-                onConflict()
-            } catch { failure = error.localizedDescription }
-        }
+            }
+            .onChange(of: nickname) { _, _ in publicationID = UUID() }
+            .onChange(of: note) { _, _ in publicationID = UUID() }
     }
 
-    private func revisedContent() -> TrainingContent {
-        let updated = zip(stages, route.content.effectiveStages).map { edited, original in
-            var stage = edited
-            if stage.text != original.text, original.timer == nil || original.timer == StageTimerSpec.infer(from: original.text) {
-                stage.timer = StageTimerSpec.infer(from: stage.text)
+    private var fields: some View {
+        ReviewCard {
+            Text("\(route.box.name) · \(route.key.track)").font(.headline)
+            Text(ReviewText.day(route.key.day)).font(.subheadline)
+            Text(route.box.isLocal ? "课表发布到本机频道。" : "分段内容、发布昵称与修订说明会公开到场馆频道。")
+                .font(.footnote).foregroundStyle(.secondary)
+            TextField("发布昵称（可选）", text: $nickname).textFieldStyle(.roundedBorder).frame(minHeight: 44)
+            if let base = route.key.version {
+                Text("基于 v\(base) 提交修订").font(.subheadline.bold())
+                TextField("修订说明", text: $note, axis: .vertical).textFieldStyle(.roundedBorder).frame(minHeight: 44)
             }
-            return stage
         }
-        let revision = TrainingContent.fromStages(updated)
-        func section(_ part: TrainingPart) -> TrainingSection {
-            .init(text: revision[part].text, unitStatus: revision[part].unitStatus,
-                  defaultWeightUnit: route.content[part].defaultWeightUnit)
-        }
-        return .init(strengthAndSkill: section(.strengthAndSkill), wod: section(.wod),
-                     conditioning: section(.conditioning), stages: updated)
     }
 }

@@ -18,22 +18,16 @@ func todayPlanTitle(_ plan: ConfirmedPlan) -> String {
 
 struct TodayScheduleView: View {
     @ObservedObject var coordinator: CaptureCoordinator
-    let records: [TrainingRecord]
     let calendar: Calendar
     let onNewPlan: (CaptureRoute) -> Void
     let onActivated: () -> Void
     @Environment(\.dismiss) private var dismiss
     @Environment(\.colorScheme) private var scheme
-    @State private var category: BenchmarkWOD.Category?
-    @State private var search = ""
     @State private var date = Date()
     @State private var addsPlan = false
     @State private var repeatsPlan: ConfirmedPlan?
-    @State private var benchmark: BenchmarkWOD?
-    @State private var history: BenchmarkWOD?
     @State private var failure: String?
     @State private var confirmation: String?
-    @State private var scaling = WorkoutScaling.rx
 
     var body: some View {
         NavigationStack {
@@ -42,9 +36,8 @@ struct TodayScheduleView: View {
                 if let confirmation { ReviewNotice(confirmation) }
                 if addsPlan { schedulingForm }
                 queue
-                library
             }
-            .navigationTitle("待练排期与经典库")
+            .navigationTitle("待练排期")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) { Button("今日") { dismiss() } }
@@ -56,23 +49,7 @@ struct TodayScheduleView: View {
                     }.labelStyle(.iconOnly)
                 }
             }
-            .sheet(item: $benchmark) { item in
-                benchmarkActions(item)
-            }
-            .sheet(item: $history) { item in
-                NavigationStack {
-                    ReviewPage {
-                        ForEach(BenchmarkWODCatalog.history(for: item, in: records).records, id: \.id) { record in
-                            ReviewCard {
-                                Text(record.startedAt, format: .dateTime.year().month().day())
-                                Text(record.wodScore?.formattedText ?? "未录入结构化成绩").foregroundStyle(.secondary)
-                            }
-                        }
-                    }.navigationTitle("\(item.name) · 历史成绩")
-                        .navigationBarTitleDisplayMode(.inline)
-                        .toolbar { ToolbarItem(placement: .cancellationAction) { Button("完成") { history = nil } } }
-                }.presentationDetents([.medium, .large])
-            }
+
         }
     }
 
@@ -94,9 +71,9 @@ struct TodayScheduleView: View {
                         return
                     }
                     let scheduledDay = day == today ? nil : day
-                    guard coordinator.draft == nil else { throw CaptureError.existingDraft }
+                    try coordinator.discardDraftIfEmpty()
                     try coordinator.begin(on: today, scheduledDay: scheduledDay)
-                    onNewPlan(CaptureRoute(scheduledDay: scheduledDay))
+                    onNewPlan(CaptureRoute())
                 }
             }.buttonStyle(DesignButtonStyle())
         }
@@ -125,7 +102,7 @@ struct TodayScheduleView: View {
                     .background(SlashWODColor.confirmed.color(for: scheme).opacity(0.1), in: RoundedRectangle(cornerRadius: 12))
             }
             if coordinator.pendingPlan == nil, coordinator.queuedPlans.isEmpty {
-                Text("暂无待练课表。可排入经典库里的训练或录入新课表。").font(.subheadline).foregroundStyle(.secondary)
+                Text("暂无待练课表。可录入新课表。").font(.subheadline).foregroundStyle(.secondary)
             }
             ForEach(coordinator.queuedPlans, id: \.id) { plan in
                 Divider()
@@ -142,75 +119,6 @@ struct TodayScheduleView: View {
                     }.frame(minHeight: 44)
                 }
             }
-        }
-    }
-
-    private var library: some View {
-        Group {
-            Text("经典 Benchmark WOD").font(.title3.bold()).accessibilityAddTraits(.isHeader)
-            TextField("搜索课表或动作", text: $search).textFieldStyle(.roundedBorder).frame(minHeight: 44)
-                .autocorrectionDisabled()
-            Picker("经典课表分类", selection: $category) {
-                Text("全部").tag(nil as BenchmarkWOD.Category?)
-                ForEach(BenchmarkWOD.Category.allCases, id: \.self) { Text($0.rawValue).tag(Optional($0)) }
-            }.pickerStyle(.segmented).frame(minHeight: 44)
-            let results = BenchmarkWODCatalog.search(search, category: category)
-            if results.isEmpty { Text("没有符合条件的经典课表").font(.subheadline).foregroundStyle(.secondary) }
-            ForEach(results) { item in
-                libraryCard(item, results: BenchmarkWODCatalog.history(for: item, in: records))
-            }
-        }
-    }
-
-    private func libraryCard(_ item: BenchmarkWOD, results: BenchmarkWODCatalog.History) -> some View {
-        ReviewCard {
-            AdaptiveRow {
-                Text(item.name).font(.title3.bold())
-                Text(item.timer.todayLabel).font(.caption.bold()).foregroundStyle(.secondary)
-            }
-            if let best = results.bestSummary {
-                Label("个人最佳 \(best)", systemImage: "trophy.fill").font(.caption.bold())
-                    .foregroundStyle(SlashWODColor.attention.color(for: scheme))
-            }
-            Text(item.rxText).font(.subheadline)
-            AdaptiveRow {
-                if !results.records.isEmpty {
-                    Button("历史成绩（\(results.records.count) 次）") { history = item }.frame(minHeight: 44)
-                }
-                Button(results.records.isEmpty ? "载入挑战" : "再练一次") {
-                    scaling = .rx
-                    benchmark = item
-                }.frame(minHeight: 44).font(.subheadline.bold())
-            }
-        }
-    }
-
-    private func benchmarkActions(_ item: BenchmarkWOD) -> some View {
-        ReviewPage {
-            Text(item.name).font(.title2.bold())
-            Text(item.timer.todayLabel).font(.subheadline).foregroundStyle(.secondary)
-            Picker("课表档位", selection: $scaling) {
-                Text("Rx").tag(WorkoutScaling.rx)
-                Text("Scaled").tag(WorkoutScaling.scaled)
-            }.pickerStyle(.segmented).frame(minHeight: 44)
-            Text(scaling == .rx ? item.rxText : item.scaledText).font(.subheadline)
-            if let failure { ReviewNotice(failure) }
-            Button("设为今日待练") { schedule(item, tomorrow: false) }.buttonStyle(DesignButtonStyle())
-            Button("加入明日排期") { schedule(item, tomorrow: true) }.buttonStyle(DesignButtonStyle(primary: false))
-        }.presentationDetents([.medium, .large]).presentationDragIndicator(.visible)
-    }
-
-    private func schedule(_ item: BenchmarkWOD, tomorrow: Bool) {
-        run {
-            let now = Date()
-            let today = try todayCalendarDay(now, calendar: calendar)
-            let date = tomorrow ? calendar.date(byAdding: .day, value: 1, to: now) ?? now : now
-            let day = try todayCalendarDay(date, calendar: calendar)
-            let plan = try item.plan(enteredOn: today, scheduledDay: day, scaling: scaling)
-            try coordinator.schedule(plan, on: day, today: today)
-            benchmark = nil
-            if tomorrow { confirmation = "\(item.name) 已加入明日排期。" }
-            else { onActivated(); dismiss() }
         }
     }
 

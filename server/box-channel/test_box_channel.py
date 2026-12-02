@@ -85,6 +85,24 @@ class BoxChannelTests(unittest.TestCase):
         self.assertEqual(self.publish(box, based_on_version=1, revision_note="过期修订")[0], 409)
         self.assertEqual(self.request("GET", "/api/v1/share-codes/" + v1["share_code"]), (200, v1))
 
+    def test_multi_date_stage_kinds_round_trip(self):
+        box = self.create_box()
+        status, first = self.publish(box)
+        self.assertEqual(status, 201)
+        stages = [
+            {"id": "wod", "title": "WOD", "partRole": "wod", "text": "3 rounds", "isWarmup": False,
+             "stageKind": "wod", "hasManualTimer": True, "timer": {"free": {}}},
+            {"id": "cooldown", "title": "放松", "text": "Stretch", "isWarmup": True, "stageKind": "cooldown"},
+        ]
+        status, second = self.publish(box, workout_date="2026-11-27", stages=stages)
+        self.assertEqual(status, 201)
+        self.assertEqual(second["version_number"], 1)
+        daily = f"/api/v1/boxes/{box['id']}/daily"
+        self.assertEqual(self.request("GET", daily + "?date=2026-11-25")[1]["tracks"][0]["latest"], first)
+        self.assertEqual(self.request("GET", daily + "?date=2026-11-27")[1]["tracks"][0]["latest"]["stages"], stages)
+        stages[0]["stageKind"] = "invalid"
+        self.assertEqual(self.publish(box, workout_date="2026-11-28", stages=stages)[0], 400)
+
     def test_code_preview_claim_and_browser_link(self):
         box = self.create_box()
         _, workout = self.publish(box)
