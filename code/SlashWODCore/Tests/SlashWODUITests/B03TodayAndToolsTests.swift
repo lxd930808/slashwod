@@ -15,7 +15,7 @@ import Testing
         let shortSleep = ReadinessCalculator.calculate(nights: [sleep], trainings: [], at: date, calendar: calendar)
         try render(width: 320, scheme: scheme, size: size) {
             TodayReadinessCard(result: emptyResult, onDetails: {})
-            TodayEmptyActions(onCamera: {}, onPaste: {}, onBox: {}, onLibrary: {})
+            TodayEmptyActions(onRecord: {}, onBox: {}, onLibrary: {}, onFree: {})
         }
         let multiStage = TrainingContent.fromStages([
             .init(id: "warmup", title: "热身", text: "轻松划船", isWarmup: true),

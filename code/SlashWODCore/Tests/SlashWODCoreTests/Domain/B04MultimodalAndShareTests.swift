@@ -29,7 +29,7 @@ struct B04MultimodalAndShareTests {
         let gateway = ConsentAIGateway(backend: backend, enabled: true, grant: consent)
         let fallback = WorkoutSource(id: "fallback", occurrence: "fallback", text: "12min AMRAP 划船", unitStatus: .notApplicable)
         let output: Result<WorkoutParseReview, AIGatewayFailure> = await withCheckedContinuation { continuation in
-            gateway.parseMultimodal(images: [image], fallbackSources: [fallback]) { continuation.resume(returning: $0) }
+            gateway.parseMultimodal(images: Array(repeating: image, count: imageConsent ? 12 : 1), fallbackSources: [fallback]) { continuation.resume(returning: $0) }
         }
         let review = try output.get()
         let request = try #require(http.requests.first)
@@ -44,7 +44,7 @@ struct B04MultimodalAndShareTests {
             #expect(body["model"] as? String == "deepseek-vision-test")
             #expect((body["response_format"] as? [String: String])?["type"] == "json_object")
             let parts = try #require(messages[1]["content"] as? [[String: Any]])
-            #expect(parts.map { $0["type"] as? String } == ["text", "image_url"])
+            #expect(parts.map { $0["type"] as? String } == ["text"] + Array(repeating: "image_url", count: 12))
             let url = (parts[1]["image_url"] as? [String: String])?["url"]
             #expect(url == "data:image/jpeg;base64," + image.base64EncodedString())
             #expect(review.content.effectiveStages.map(\.isWarmup) == [true, false])
@@ -437,6 +437,256 @@ struct B04MultimodalAndShareTests {
             await progress(images.count)
             return [CourseStageParser.source(for: text)]
         }
+    }
+
+    @Test func presetStagesCanBeEditedReorderedAndDeletedWithoutAnEmptyDraft() throws {
+        let rig = try Rig()
+        defer { rig.clean() }
+        let flow = rig.flow
+        try flow.beginStages(on: Fixture.day)
+        for kind in WorkoutStageKind.allCases { try flow.addStage(preset: kind) }
+        #expect(flow.editableStages.map(\.stageKind) == WorkoutStageKind.allCases.map(Optional.some))
+        #expect(flow.editableStages.map(\.isWarmup) == [true, false, false, true, false])
+        let wod = flow.editableStages[2].id
+        try flow.editStage(wod, title: "主训练", text: "12 min AMRAP 划船")
+        #expect(flow.editableStages[2].timer == .amrap(minutes: 12))
+        try flow.editStage(wod, timer: .amrap(minutes: 12))
+        try flow.editStage(wod, text: "15 min AMRAP 划船")
+        #expect(flow.editableStages[2].timer == .amrap(minutes: 12))
+        try flow.editStage(wod, inferTimer: true)
+        #expect(flow.editableStages[2].timer == .amrap(minutes: 15))
+        try flow.moveStage(wod, by: -1)
+        #expect(flow.editableStages[1].id == wod)
+        try flow.removeStage(wod)
+        #expect(!flow.editableStages.contains { $0.id == wod })
+        try flow.discardDraftIfEmpty()
+        #expect(flow.draft == nil)
+        #expect(rig.repo.snapshot().contents.preparation.draft == nil)
+        try flow.beginStages(on: Fixture.day)
+        try flow.addImages([Data([1])])
+        try flow.discardDraftIfEmpty()
+        #expect(flow.draft != nil)
+    }
+
+    @Test func closingAnUnchangedCourseEditClearsTheDraftAndAllowsANewSchedule() throws {
+        let rig = try Rig()
+        defer { rig.clean() }
+        let flow = rig.flow
+        let today = Fixture.day
+        let tomorrow = try CalendarDay(year: 2026, month: 10, day: 1)
+        let benchmark = try #require(BenchmarkWODCatalog.search("Fran").first)
+        let plan = try flow.schedule(benchmark.plan(enteredOn: today, scheduledDay: today), on: today, today: today)
+
+        try flow.begin(on: today, editing: true)
+        try flow.discardDraftIfEmpty()
+
+        #expect(flow.draft == nil)
+        #expect(rig.repo.snapshot().contents.preparation.draft == nil)
+        #expect(flow.pendingPlan?.version == plan.version)
+        #expect(flow.pendingPlan?.content == plan.content)
+        try flow.begin(on: today, scheduledDay: tomorrow)
+        #expect(flow.draft?.scheduledDay == tomorrow)
+    }
+
+    enum CourseEditChange: CaseIterable, Sendable {
+        case deleteAllStages, scheduledDay, subjects, addedImage, importedImage
+    }
+
+    @Test(arguments: CourseEditChange.allCases)
+    func closingAChangedCourseEditPreservesTheDraft(_ change: CourseEditChange) throws {
+        let rig = try Rig()
+        defer { rig.clean() }
+        let flow = rig.flow
+        let today = Fixture.day
+        let benchmark = try #require(BenchmarkWODCatalog.search("Fran").first)
+        let plan = try flow.schedule(benchmark.plan(enteredOn: today, scheduledDay: today), on: today, today: today)
+        try flow.begin(on: today, editing: true)
+
+        switch change {
+        case .deleteAllStages:
+            for stage in flow.editableStages { try flow.removeStage(stage.id) }
+        case .scheduledDay:
+            let tomorrow = try CalendarDay(year: 2026, month: 10, day: 1)
+            try flow.setScheduledDay(tomorrow, today: today)
+        case .subjects:
+            try flow.unlinkMovement(#require(plan.subjects.first).id)
+        case .addedImage:
+            try flow.addImages([Self.image()])
+        case .importedImage:
+            try flow.addImages([Self.image()])
+            try flow.finishImageBatch()
+            #expect(flow.draft?.images.references.isEmpty == true)
+        }
+        let editedDraft = try #require(flow.draft)
+        let editedReview = try #require(flow.review)
+
+        try flow.discardDraftIfEmpty()
+
+        #expect(flow.draft == editedDraft)
+        #expect(flow.review == editedReview)
+        #expect(rig.repo.snapshot().contents.preparation.draft == editedDraft)
+        #expect(flow.pendingPlan?.version == plan.version)
+    }
+
+    @Test func pastedAndOCRImportsAppendOnlyTheTargetDayIncludingCooldown() throws {
+        let rig = try Rig()
+        defer { rig.clean() }
+        let target = try CalendarDay(year: 2026, month: 12, day: 2)
+        let other = try CalendarDay(year: 2026, month: 12, day: 1)
+        let flow = rig.flow
+        try flow.beginStages(on: other)
+        try flow.setScheduledDay(target, today: other)
+        try flow.addStage(preset: .strengthAndSkill)
+        let initial = try #require(flow.editableStages.first?.id)
+        try flow.editStage(initial, text: "前蹲 5×5")
+        let source = """
+        【12月1日 周二】
+        WOD：10 分钟波比
+        【12月2日 周三】
+        Part B WOD：12 min AMRAP 划船
+        Cool-down：髋屈肌拉伸
+        """
+        try flow.parsePastedText(source, useAI: false)
+        #expect(flow.editableStages.map(\.stageKind) == [.strengthAndSkill, .wod, .cooldown])
+        #expect(flow.editableStages.first?.id == initial)
+        #expect(flow.editableStages.last?.isWarmup == true)
+        #expect(flow.editableStages[1].timer == .amrap(minutes: 12))
+        #expect(!flow.editableStages.contains { $0.text.contains("波比") })
+        try flow.reviewRecognizedText([
+            CourseStageParser.source(for: "12/1"),
+            CourseStageParser.source(for: "WOD: 跳箱"),
+            CourseStageParser.source(for: "12/2"),
+            CourseStageParser.source(for: "热身：3 分钟空杆"),
+        ])
+        #expect(flow.editableStages.map(\.stageKind) == [.strengthAndSkill, .wod, .cooldown, .warmup])
+        #expect(CourseStageParser.stages(in: source, targetDay: Fixture.day).isEmpty)
+        let result = try VisualWorkoutParseValidator.validate(Data("""
+        {"version":1,"stages":[{"title":"拉伸收尾","part":"conditioning","text":"舒展","isWarmup":false}]}
+        """.utf8))
+        #expect(result.content.effectiveStages.first?.stageKind == .cooldown)
+        #expect(result.content.effectiveStages.first?.isWarmup == true)
+    }
+
+    @Test func eachParsedImageBatchReleasesTheSelectionLimitAndKeepsTheLatestReferences() throws {
+        let rig = try Rig()
+        defer { rig.clean() }
+        let flow = rig.flow
+        try flow.beginStages(on: Fixture.day)
+        let image = try Self.image()
+        try flow.addImages(Array(repeating: image, count: SelectedImages.maxCount))
+        try flow.reviewRecognizedText([CourseStageParser.source(for: "热身：空杆")])
+        try flow.finishImageBatch()
+        #expect(flow.draft?.images.references.isEmpty == true)
+        try flow.addImages([image])
+        let secondBatch = try #require(flow.draft?.images.references.first)
+        try flow.reviewRecognizedText([CourseStageParser.source(for: "WOD: 12 min AMRAP 跳箱")])
+        try flow.finishImageBatch()
+        let confirmed = try flow.confirm(today: Fixture.day)
+        #expect(confirmed.whiteboardImages.first == secondBatch)
+        #expect(confirmed.whiteboardImages.count == WhiteboardThumbnails.limit)
+        #expect(confirmed.content.effectiveStages.map(\.stageKind) == [.warmup, .wod])
+    }
+
+    @Test func scheduledCourseActivatesOnceAndBenchmarkCanAppendReplaceOrOpenAnEditableCopy() throws {
+        let rig = try Rig()
+        defer { rig.clean() }
+        let flow = rig.flow
+        let first = try #require(BenchmarkWODCatalog.search("Fran").first)
+        let second = try #require(BenchmarkWODCatalog.search("Cindy").first)
+        let today = try CalendarDay(year: 2026, month: 12, day: 2)
+        let tomorrow = try CalendarDay(year: 2026, month: 12, day: 3)
+        let later = try CalendarDay(year: 2026, month: 12, day: 4)
+        let early = try first.plan(enteredOn: Fixture.day, scheduledDay: Fixture.day)
+        let due = try second.plan(enteredOn: Fixture.day, scheduledDay: today)
+        let next = try first.plan(enteredOn: Fixture.day, scheduledDay: tomorrow)
+        try flow.schedule(early, on: Fixture.day, today: Fixture.day)
+        try flow.schedule(due, on: today, today: Fixture.day)
+        try flow.schedule(next, on: tomorrow, today: Fixture.day)
+        let sent = rig.transport.submitted.count
+        let active = try #require(try flow.activateScheduledPlanIfNeeded(today: today))
+        #expect(active.id == due.id)
+        #expect(rig.transport.submitted.count == sent + 1)
+        #expect(flow.queuedPlans.contains { $0.id == next.id })
+        #expect(try flow.activateScheduledPlanIfNeeded(today: today) == nil)
+
+        let scaled = try first.plan(enteredOn: today, scheduledDay: today, scaling: .scaled)
+        let appended = try flow.importPlan(scaled, on: today, today: today, resolution: .appendStages)
+        #expect(appended.id == active.id && appended.version != active.version)
+        #expect(appended.content.effectiveStages.map(\.title) == ["Cindy", "Fran"])
+        #expect(appended.content.effectiveStages.last?.text.contains(first.scaledText) == true)
+
+        try flow.beginBenchmark(scaled, today: today, resolution: .appendStages)
+        #expect(flow.editableStages.map(\.title) == ["Cindy", "Fran", "Fran"])
+        #expect(Set(flow.editableStages.map(\.id)).count == 3)
+        #expect(flow.pendingPlan?.version == appended.version)
+        try flow.abandon()
+
+        let replacement = try flow.importPlan(scaled, on: today, today: today, resolution: .replace)
+        #expect(replacement.content.effectiveStages.map(\.title) == ["Fran"])
+        #expect(!flow.queuedPlans.contains { $0.id == appended.id })
+        #expect(flow.queuedPlans.contains { $0.id == next.id })
+        #expect(try flow.activateScheduledPlanIfNeeded(today: later) == nil)
+    }
+
+    @Test(arguments: [SessionControlSource.watch, .phoneSolo])
+    func startSkipsReferenceStagesAndPreservesTimedWarmupAndCooldown(_ source: SessionControlSource) throws {
+        let rig = try Rig()
+        defer { rig.clean() }
+        let flow = rig.flow
+        try flow.beginStages(on: Fixture.day)
+        for kind in [WorkoutStageKind.warmup, .warmup, .wod, .cooldown, .cooldown] {
+            try flow.addStage(preset: kind)
+            let stage = try #require(flow.editableStages.last)
+            try flow.editStage(stage.id, text: stage.title + " 练习")
+        }
+        let stages = flow.editableStages
+        try flow.editStage(stages[1].id, isWarmup: false)
+        try flow.editStage(stages[3].id, isWarmup: false)
+        let plan = try flow.confirm(today: Fixture.day)
+        let synced = try plan.withSyncStatus(.acknowledged(version: plan.version))
+        let start = Date(timeIntervalSinceReferenceDate: 20_000)
+        var state = TrainingSessionState(plan: synced)
+        #expect(state.availableStages.map(\.id) == [stages[1].id, stages[2].id, stages[3].id])
+        state = try TrainingSessionStateMachine.reduce(state,
+            event: .command(.start(id: SessionID(UUID()), authorization: .ready), source: source), at: start).state
+        #expect(state.currentStage?.id == stages[1].id)
+        #expect(state.nextStage?.id == stages[2].id)
+        state = try TrainingSessionStateMachine.reduce(state, event: .command(.advanceStage(stages[2].id), source: source),
+            at: start.addingTimeInterval(60)).state
+        #expect(state.nextStage?.id == stages[3].id)
+        let snapshot = try #require(state.snapshot)
+        #expect(snapshot.content == plan.content)
+
+        try flow.begin(on: Fixture.day, editing: true)
+        try flow.editStage(stages[2].id, text: "准备阶段的修改")
+        flow.isTrainingActive = { true }
+        #expect(throws: CaptureError.workoutActive) { try flow.confirm(today: Fixture.day) }
+        #expect(flow.pendingPlan?.version == plan.version)
+        #expect(state.snapshot?.content == plan.content)
+    }
+
+    @Test func unmodifiedEditingDraftIsDiscardedSilentlyWhileModifiedEditIsPreserved() throws {
+        let rig = try Rig()
+        defer { rig.clean() }
+        let flow = rig.flow
+        try flow.beginStages(on: Fixture.day)
+        try flow.addStage(preset: .wod)
+        let stageID = try #require(flow.editableStages.first?.id)
+        try flow.editStage(stageID, text: "10 min AMRAP 10 波比")
+        _ = try flow.confirm(today: Fixture.day)
+
+        try flow.begin(on: Fixture.day, editing: true)
+        #expect(flow.draft != nil)
+        try flow.discardDraftIfEmpty()
+        #expect(flow.draft == nil)
+        #expect(rig.repo.snapshot().contents.preparation.draft == nil)
+
+        try flow.begin(on: Fixture.day, editing: true)
+        let editingStageID = try #require(flow.editableStages.first?.id)
+        try flow.editStage(editingStageID, text: "12 min AMRAP 10 波比")
+        try flow.discardDraftIfEmpty()
+        #expect(flow.draft != nil)
+        #expect(flow.editableStages.first?.text == "12 min AMRAP 10 波比")
     }
 
     @MainActor private final class Rig {

@@ -58,6 +58,29 @@ struct B05BoxChannelTests {
         #expect(switched.subscriptions.map(\.id) == [box.id, another.id])
     }
 
+    @Test func publishesAndImportsSeparateDaysWithStageSemantics() async throws {
+        let gateway = LocalSeededBoxChannelGateway()
+        let box = try await gateway.create(NewBoxChannel(name: "编排测试馆", city: "上海"))
+        let future = try CalendarDay(year: 2026, month: 11, day: 27)
+        let track = box.defaultTracks[0]
+        let cooldown = WorkoutStage(id: "cooldown", title: "放松", partRole: .conditioning,
+            text: "拉伸 5 分钟", isWarmup: true, stageKind: .cooldown)
+        let first = try await gateway.publish(boxID: box.id, publication: publication(track: track, text: "12 min AMRAP"))
+        let next = WorkoutStage(id: "wod", title: "WOD", partRole: .wod, text: "For Time 跳箱",
+            timer: .forTime(capMinutes: 10), stageKind: .wod)
+        let second = try await gateway.publish(boxID: box.id, publication: BoxWorkoutPublication(day: future,
+            trackName: track, content: .fromStages([next, cooldown])))
+        let firstSchedule = try await gateway.daily(boxID: box.id, day: day).value
+        let secondSchedule = try await gateway.daily(boxID: box.id, day: future).value
+        #expect(firstSchedule.tracks.first?.latest?.id == first.id)
+        #expect(secondSchedule.tracks.first?.latest?.id == second.id)
+        #expect(secondSchedule.tracks.first?.latest?.stages == [next, cooldown])
+        #expect(second.versionNumber == 1)
+        let claimed = try await gateway.claim(BoxShareCode(second.shareCode))
+        #expect(claimed.workoutDate == future.isoDateString)
+        #expect(claimed.trainingContent.effectiveStages == [next, cooldown])
+    }
+
     @Test func seededExampleIncludesThreeTracksAndOneRevision() async throws {
         let gateway = LocalSeededBoxChannelGateway()
         let box = try #require(try await gateway.search("上海 静安").value.first)
@@ -206,6 +229,18 @@ struct B05BoxChannelTests {
         #expect(throws: CaptureError.existingDraft) { try coordinator.importBoxWorkout(second, today: day) }
         #expect(coordinator.pendingPlan?.id == plan.id)
         #expect(coordinator.draft != nil)
+        try coordinator.discardDraftIfEmpty()
+        try coordinator.begin(on: day, editing: true)
+        try coordinator.discardDraftIfEmpty()
+        let future = try CalendarDay(year: 2026, month: 11, day: 26)
+        let scheduled = try coordinator.importBoxWorkout(second, today: day, on: future, resolution: .replace)
+        #expect(coordinator.pendingPlan?.id == plan.id)
+        #expect(scheduled.effectiveScheduledDay == future)
+        #expect(try coordinator.activateScheduledPlanIfNeeded(today: future)?.id == scheduled.id)
+        let appended = try coordinator.importBoxWorkout(second, today: future, resolution: .appendStages)
+        #expect(appended.id == scheduled.id)
+        #expect(appended.version != scheduled.version)
+        #expect(appended.content.effectiveStages.map(\.text) == Array(repeating: second.stages[0].text, count: 2))
     }
 
     private func publication(track: String, text: String, note: String? = nil, base: Int? = nil,

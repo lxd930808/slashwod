@@ -2,13 +2,13 @@ import Foundation
 import SlashWODCore
 import Testing
 
-@Test("草稿最多五张，解码不能绕过上限；本机只有一个草稿槽")
+@Test("草稿最多十二张，解码不能绕过上限；本机只有一个草稿槽")
 func draftImageLimit() throws {
-    let ids = (0..<5).map { _ in ImageID(UUID()) }
-    let five = try roundTrip(SelectedImages(references: ids))
-    #expect(five.references.count == 5)
+    let ids = (0..<12).map { _ in ImageID(UUID()) }
+    let twelve = try roundTrip(SelectedImages(references: ids))
+    #expect(twelve.references.count == 12)
     #expect(throws: (any Error).self) { try SelectedImages(references: ids + [ImageID(UUID())]) }
-    let data = try editingJSON(five) { $0["references"] = (0..<6).map { _ in UUID().uuidString } }
+    let data = try editingJSON(twelve) { $0["references"] = (0..<13).map { _ in UUID().uuidString } }
     #expect(throws: (any Error).self) { try JSONDecoder().decode(SelectedImages.self, from: data) }
     let preparation = try roundTrip(TrainingPreparation(draft: Fixture.draft, pendingPlan: Fixture.plan))
     #expect(preparation.draft?.confirmation == .draft)

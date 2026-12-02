@@ -55,18 +55,18 @@ private func source(_ id: String, _ text: String, occurrence: String? = nil,
 }
 
 @Suite("T08+T11 录入、草稿与解析核对") @MainActor struct CaptureTests {
-    @Test("图片上限：3 张相册＋2 张相机；第 6 张被拒且原 5 张不变；移除后可补选")
-    func combinedFiveImageLimit() throws {
+    @Test("图片上限：10 张相册＋2 张相机；第 13 张被拒且原 12 张不变；移除后可补选")
+    func combinedTwelveImageLimit() throws {
         let r = try CaptureRig(); defer { r.cleanup() }; try r.begin()
-        try r.flow.addImages(Array(repeating: Data("相册虚构图片".utf8), count: 3))
+        try r.flow.addImages(Array(repeating: Data("相册虚构图片".utf8), count: 10))
         try r.flow.addImages(Array(repeating: Data("拍照虚构图片".utf8), count: 2))
-        let five = r.flow.draft!
-        #expect(throws: CaptureError.imageLimit) { try r.flow.addImages([Data([6])]) }
-        #expect(r.flow.draft == five)
-        #expect(r.repository.snapshot().contents.preparation.draft == five)
-        try r.flow.removeImage(five.images.references[0])
-        try r.flow.addImages([Data([6])])
-        #expect(r.flow.draft?.images.references.count == 5)
+        let twelve = r.flow.draft!
+        #expect(throws: CaptureError.imageLimit) { try r.flow.addImages([Data([13])]) }
+        #expect(r.flow.draft == twelve)
+        #expect(r.repository.snapshot().contents.preparation.draft == twelve)
+        try r.flow.removeImage(twelve.images.references[0])
+        try r.flow.addImages([Data([13])])
+        #expect(r.flow.draft?.images.references.count == 12)
     }
     @Test("单草稿：再次录入不可覆盖；取消后原草稿图片和修改仍在，重启可继续")
     func cancellationPreservesSingleDraft() throws {
