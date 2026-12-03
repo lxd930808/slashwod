@@ -9,7 +9,7 @@ settings:
   base:
     # 语言模式，与 Package.swift 的 swiftLanguageModes: [.v6] 一致。
     SWIFT_VERSION: "6"
-    MARKETING_VERSION: "0.1.1"
+    MARKETING_VERSION: "0.1.2"
     CURRENT_PROJECT_VERSION: "1"
 packages:
   SlashWODCore:

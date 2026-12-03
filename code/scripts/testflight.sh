@@ -1,12 +1,28 @@
 #!/bin/bash
 set -euo pipefail
+set +x
 
-# 打包 iOS App（内嵌 watchOS App）并上传 App Store Connect，供 TestFlight 内部测试。
+# Xcode Cloud 不可用时，应急上传 iOS App（内嵌 watchOS App）供 TestFlight 内部测试。
 # 依赖本机 Xcode 已登录的账号和钥匙串中的 Apple Distribution 证书；不提交外部 Beta 审核。
-# 构建号按时间生成，两端一致；不修改 project.yml 中的版本。
+if [[ "${SLASHWOD_EMERGENCY_LOCAL_UPLOAD:-}" != "1" ]]; then
+    printf '%s\n' \
+        'TestFlight 已统一由 Xcode Cloud 发布并管理构建号，日常请勿从本机直传。' \
+        '仅当 Xcode Cloud 不可用且需要本机应急接管时，显式设置 SLASHWOD_EMERGENCY_LOCAL_UPLOAD=1 和 SLASHWOD_BUILD_NUMBER=<构建号>（纯数字）。' >&2
+    exit 1
+fi
+BUILD_NUMBER="${SLASHWOD_BUILD_NUMBER:-}"
+if [[ ! "$BUILD_NUMBER" =~ ^[0-9]+$ ]]; then
+    printf '✗ 应急上传必须显式指定纯数字 SLASHWOD_BUILD_NUMBER（构建号）。\n' >&2
+    exit 1
+fi
+
+remind_cloud_build_number() {
+    printf '应急上传后，请在 App Store Connect → Xcode Cloud → Settings → Build Number 将 Next Build Number 调高到大于 %s，或在下一版提升 MARKETING_VERSION，以免云端构建撞号或被本机构建盖住。\n' "$BUILD_NUMBER"
+}
+remind_cloud_build_number
+
 CODE_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 cd "$CODE_DIR"
-BUILD_NUMBER="${SLASHWOD_BUILD_NUMBER:-$(date +%Y%m%d%H%M)}"
 OUT_DIR="$CODE_DIR/DerivedData/testflight/$BUILD_NUMBER"
 ARCHIVE="$OUT_DIR/SlashWOD.xcarchive"
 mkdir -p "$OUT_DIR"
@@ -63,3 +79,4 @@ xcodebuild -exportArchive -archivePath "$ARCHIVE" -exportOptionsPlist Config/Exp
 
 printf '✓ 已上传构建 %s（版本 %s）\n日志：%s\n' "$BUILD_NUMBER" \
     "$(/usr/libexec/PlistBuddy -c 'Print :ApplicationProperties:CFBundleShortVersionString' "$ARCHIVE/Info.plist")" "$OUT_DIR"
+remind_cloud_build_number

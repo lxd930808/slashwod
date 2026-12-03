@@ -30,9 +30,12 @@ if [[ -z "$DEEPSEEK_KEY" || "$DEEPSEEK_KEY" == "LOCAL_ONLY_REPLACE_ME" ]]; then
     DEEPSEEK_KEY="LOCAL_ONLY_REPLACE_ME"
 fi
 
-BUILD_NUMBER="${SLASHWOD_BUILD_NUMBER:-$(date +%Y%m%d%H%M)}"
-if [[ ! "$BUILD_NUMBER" =~ ^[0-9]+$ ]]; then
-    echo "Invalid SLASHWOD_BUILD_NUMBER format; value not printed." >&2
+if [[ -n "${SLASHWOD_BUILD_NUMBER:-}" ]]; then
+    echo "Ignoring SLASHWOD_BUILD_NUMBER; Xcode Cloud manages the build number."
+fi
+BUILD_NUMBER="${CI_BUILD_NUMBER:-}"
+if [[ -n "$BUILD_NUMBER" && ! "$BUILD_NUMBER" =~ ^[0-9]+$ ]]; then
+    echo "Invalid CI_BUILD_NUMBER format; value not printed." >&2
     exit 1
 fi
 
@@ -49,10 +52,12 @@ fi
 # Both files are ignored by Git and exist only in this temporary cloud checkout.
 umask 077
 printf 'DEVELOPMENT_TEAM = %s\n' "$CI_TEAM_ID" > Config/Signing.local.xcconfig
-printf 'CURRENT_PROJECT_VERSION = %s\n' "$BUILD_NUMBER" >> Config/Signing.local.xcconfig
+if [[ -n "$BUILD_NUMBER" ]]; then
+    printf 'CURRENT_PROJECT_VERSION = %s\n' "$BUILD_NUMBER" >> Config/Signing.local.xcconfig
+    echo "Xcode Cloud build number: $BUILD_NUMBER"
+fi
 printf 'SLASHWOD_DEEPSEEK_API_KEY = %s\n' "$DEEPSEEK_KEY" > Config/Secrets.xcconfig
 unset DEEPSEEK_KEY
-echo "Xcode Cloud build number: $BUILD_NUMBER"
 
 xcodegen --version
 xcodegen generate --spec project.yml

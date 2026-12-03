@@ -1,12 +1,14 @@
 # Xcode Cloud 构建与内部 TestFlight
 
+内部 TestFlight 统一由 Xcode Cloud 上传和分发，构建号由 Xcode Cloud 自动递增。本机开发用 `code/scripts/check.sh` 自检，`code/scripts/testflight.sh` 仅供应急上传。
+
 ## 本次报错与修复
 
 Cloud Build 2 拉取 main `c0b9cee` 后，依赖解析报 `code/SlashWOD.xcodeproj does not exist`。项目使用 XcodeGen，生成工程不提交 Git；本机的 `check.sh` / `testflight.sh` 会先生成工程，云端此前没有执行这一步。
 
 `code/ci_scripts/ci_post_clone.sh` 现在负责：
 
-1. 检查云端团队与百炼配置。
+1. 检查云端团队与 DeepSeek 配置，并校验 Xcode Cloud 提供的构建号。
 2. 使用环境现有 XcodeGen；没有时通过 Homebrew 安装。最低版本由 `code/project.yml` 的 `minimumXcodeGenVersion` 检查。
 3. 写入 Git 忽略的临时 `Signing.local.xcconfig` / `Secrets.xcconfig`。
 4. 在 `code/` 下生成 `SlashWOD.xcodeproj`，再让 Xcode Cloud 继续解析依赖和构建。
@@ -19,11 +21,11 @@ Apple 规定 `ci_scripts` 与工程/工作区同级，因此这里是 `code/ci_s
 
 - 分支：修复所在分支；修复合入主干后使用 `main`。重试旧提交 `c0b9cee` 不会带上新脚本，需启动修复提交的新构建。
 - 工程：`code/SlashWOD.xcodeproj`；scheme：`SlashWOD`。
-- 环境：添加 `SLASHWOD_BAILIAN_API_KEY`，值填写 Mac 本机已有的百炼 API Key，勾选 **Secret**。不要把密钥发到聊天或提交到仓库，不需要 OpenRouter 密钥。
+- 环境：添加 `SLASHWOD_DEEPSEEK_API_KEY`，值填写 Mac 本机已有的 DeepSeek API Key，勾选 **Secret**。密钥只保存在本机配置和云端 Secret 中。
 - Actions：添加 iOS **Archive**，选择 **TestFlight (Internal Testing Only)**。现有日志是 `CI_XCODEBUILD_ACTION=build`，普通 Build 只编译，不能代替发布用的 Archive。
 - Post-Actions：添加内部 TestFlight 分发，选择已有内部测试组。
 
-云端使用 `CI_TEAM_ID` 生成两个 target 的团队配置；证书与 provisioning 交给 Xcode Cloud 的签名流程，不上传 Mac 私有证书。Release 仍由 `AI-Release.xcconfig` 固定百炼并清空 OpenRouter Key。构建缺少百炼密钥时允许普通 Build 编译并提示 AI 不可用；Archive 则提前失败，避免发布无法调用 AI 的安装包。
+云端使用 `CI_TEAM_ID` 生成 iOS 与 watchOS 共用的团队配置，证书与 provisioning 由 Xcode Cloud 管理。Release 通过 `AI-Release.xcconfig` 引入 DeepSeek 配置。缺少 DeepSeek 密钥时，普通 Build 仍可编译并提示 AI 不可用，Archive 会提前失败。
 
 ## 加 Test 动作
 
@@ -71,32 +73,38 @@ App Store Connect → SlashWOD → Xcode Cloud → 编辑工作流 → Actions �
 
 ## 接续构建号
 
+`ci_post_clone.sh` 将 Xcode Cloud 提供的 `CI_BUILD_NUMBER` 写入 Git 忽略的 `code/Config/Signing.local.xcconfig`，作为 iOS、watchOS 和扩展共用的 `CURRENT_PROJECT_VERSION`。这样归档会使用与 Xcode Cloud 导出包和 TestFlight 一致的构建号。`CI_BUILD_NUMBER` 为空或未设置时沿用 `project.yml` 的默认值 `"1"`。非空值必须是纯数字，格式错误时脚本在写配置和生成工程前退出。遗留的云端 `SLASHWOD_BUILD_NUMBER` 设置会被忽略。
 
-云端 post-clone 脚本自动使用 `date +%Y%m%d%H%M` 生成 12 位构建号，并将 `CURRENT_PROJECT_VERSION` 与 `DEVELOPMENT_TEAM` 一起写入 Git 忽略的 `code/Config/Signing.local.xcconfig`。iOS 与 watchOS 共用这份签名配置，因此使用同一个构建号，覆盖 `project.yml` 中的默认值 `"1"`。
+**同一版本下，过大的本机构建号可能盖住后续云端构建。** 2026-11-10，构建 `12` 成功分发进内部组 `nice`，但 TestFlight 仍向测试员显示 `0.1.0` 下构建号更大的本机包 `202611051651`。当时将版本提升至 `0.1.1` 以避开这一排序问题。详见 [codingplan/071](../codingplan/071-云端语义色像素测试偶发失败.md)。
 
-无需在 App Store Connect 编辑 Next Build Number，也不依赖 `CI_BUILD_NUMBER`。需要指定构建号时，可设置工作流环境变量 `SLASHWOD_BUILD_NUMBER`；值必须为纯数字，非法时脚本直接失败且不打印该值。未设置或为空时按日期生成。同一分钟内重复发布时需另指定更大的构建号。
+仅在 Xcode Cloud 不可用且必须从本机接管时，从仓库根目录运行以下命令，把 `19` 换成选定的纯数字构建号。两个环境变量均须显式设置，脚本已移除时间戳默认值。
 
-**注意：云端分发包的构建号不是这里生成的值。** Xcode Cloud 会在导出前用自己的 run number（`10`、`12`…）改写它，仓库侧不可控，详见下方「TestFlight 分发」。本节的规则只对本机 `testflight.sh` 上传的包完全成立。
+```sh
+SLASHWOD_EMERGENCY_LOCAL_UPLOAD=1 SLASHWOD_BUILD_NUMBER=19 ./code/scripts/testflight.sh
+```
 
-**构建号大小决定测试员看到哪个包。** 同一 `CFBundleShortVersionString` 下，TestFlight App 向测试员展示构建号最大的那个。2026-11-10 构建 12 成功分发进内部组 `nice` 且状态为「正在测试」，但测试员看不到——因为 `12` 小于 `0.1.0` 下本机上传的 `202611051651`，App 认为已是最新。解决办法见 [codingplan/071](../codingplan/071-云端语义色像素测试偶发失败.md) 的「版本号升到 0.1.1」一节。
-
-本机 `code/scripts/testflight.sh` 的构建号规则不变，同样默认按日期生成并允许 `SLASHWOD_BUILD_NUMBER` 覆盖。不要在 Cloud 脚本里执行它；云端由 post-clone 脚本写入构建号，由 Archive/Post-Actions 管理签名和分发。
+应急上传后，在 App Store Connect → Xcode Cloud → Settings → Build Number 中把 **Next Build Number** 调高到大于本机上传的构建号，或在下一版提升 `MARKETING_VERSION`，以免云端构建撞号或被本机构建盖住。
 
 ## 验证与排错
 
-- 新构建应显示执行 post-clone 脚本，并出现 `Xcode Cloud project ready: code/SlashWOD.xcodeproj`。
+- 云端 post-clone 日志应出现 `Xcode Cloud project ready: code/SlashWOD.xcodeproj` 和 `Xcode Cloud build number: <构建号>`。
 - 然后依赖解析、构建/Archive 应继续执行；若还有签名或依赖错误，按该新错误处理，不能因生成成功就视作发布成功。
-- 成功完成 Archive 和内部测试 Post-Action 后，再检查 TestFlight 构建处理及安装。
-- Linux 可运行 `bash -n code/ci_scripts/ci_post_clone.sh` 和 `python3 code/scripts/test-xcode-cloud-bootstrap.py`。后者仅用替身命令验证脚本编排与配置处理，不执行真实 XcodeGen、Xcode、签名或上传。
+- 成功完成 Archive 和内部测试 Post-Action 后，核对归档及分发包的 `CFBundleVersion` 与 TestFlight 显示的构建号，再检查处理状态与安装。
+- 从仓库根目录执行以下命令可在 Linux 上检查 Bash 语法，并用替身命令验证构建号配置和应急入口。真实 XcodeGen、Xcode、签名及上传需要 Apple 构建环境。
+
+```sh
+bash -n code/ci_scripts/ci_post_clone.sh
+bash -n code/scripts/testflight.sh
+python3 code/scripts/test-xcode-cloud-bootstrap.py
+python3 code/scripts/test-testflight-guardrails.py
+```
 
 ## 官方依据
 
 - [Writing custom build scripts](https://developer.apple.com/documentation/xcode/writing-custom-build-scripts)：脚本目录、命名与执行阶段。
-- [Environment variable reference](https://developer.apple.com/documentation/xcode/environment-variable-reference)：`CI_TEAM_ID`、`CI_XCODEBUILD_ACTION`。
+- [Environment variable reference](https://developer.apple.com/documentation/xcode/environment-variable-reference)：`CI_BUILD_NUMBER`、`CI_TEAM_ID`、`CI_XCODEBUILD_ACTION`。
 - [Creating a workflow that builds your app for distribution](https://developer.apple.com/documentation/xcode/creating-a-workflow-that-builds-your-app-for-distribution)：Archive、内部 TestFlight 与 Post-Actions。
 - [Setting the next build number for Xcode Cloud builds](https://developer.apple.com/documentation/xcode/setting-the-next-build-number-for-xcode-cloud-builds)：构建号、设置入口和角色权限。
-
-2026-11-03 核查官方文档。当前环境只能完成脚本级验证，真正云端构建及分发待执行。
 
 ## TestFlight 分发（2026-11-09 实测）
 
@@ -117,4 +125,4 @@ App Store Connect → SlashWOD → Xcode Cloud → 编辑工作流 `Default` →
 
 ### 构建号
 
-分发包的构建号由 Xcode Cloud 用自己的 build run number 改写，发生在 xcodebuild 之后、导出之前，仓库侧无法控制；唯一控制点是 Settings → Build Number → Edit Next Build Number（需 Admin／App Manager，API 无端点）。证据与推导见 [codingplan/070](../codingplan/070-云端构建号.md)。
+2026-11-09 的构建 10 中，归档保留当时脚本生成的时间戳 `202611082320`，Xcode Cloud 在 xcodebuild 后、导出前把分发包的构建号改为自己的 `10`。现在脚本在归档时也使用 Xcode Cloud 提供的构建号。历史产物对照见 [codingplan/070](../codingplan/070-云端构建号.md)。

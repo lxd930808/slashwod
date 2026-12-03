@@ -72,43 +72,55 @@ class CloudBootstrapTests(unittest.TestCase):
         return result
 
     def test_archive_generates_project_and_private_configuration(self):
-        result = self.run_script()
+        result = self.run_script(CI_BUILD_NUMBER="17")
         self.assertEqual(result.returncode, 0, result.stdout)
         self.assertTrue((self.code / "SlashWOD.xcodeproj/project.pbxproj").is_file())
         signing = self.code / "Config/Signing.local.xcconfig"
-        self.assertRegex(signing.read_text(),
-                         r"\ADEVELOPMENT_TEAM = TESTTEAM01\nCURRENT_PROJECT_VERSION = [0-9]{12}\n\Z")
-        build_number = signing.read_text().splitlines()[1].split(" = ")[1]
-        self.assertGreater(int(build_number), 202611051651)
+        self.assertEqual(signing.read_text(),
+                         "DEVELOPMENT_TEAM = TESTTEAM01\nCURRENT_PROJECT_VERSION = 17\n")
+        self.assertIn("Xcode Cloud build number: 17", result.stdout)
         self.assertEqual(signing.stat().st_mode & 0o777, 0o600)
         secret = self.code / "Config/Secrets.xcconfig"
         self.assertEqual(secret.read_text(), f"SLASHWOD_DEEPSEEK_API_KEY = {SYNTHETIC_KEY}\n")
         self.assertEqual(secret.stat().st_mode & 0o777, 0o600)
         self.assertNotIn("OPENROUTER", secret.read_text())
 
-    def test_build_number_override_is_written_to_shared_signing_configuration(self):
-        result = self.run_script(SLASHWOD_BUILD_NUMBER="202611091234")
-        self.assertEqual(result.returncode, 0, result.stdout)
-        self.assertEqual((self.code / "Config/Signing.local.xcconfig").read_text(),
-                         "DEVELOPMENT_TEAM = TESTTEAM01\nCURRENT_PROJECT_VERSION = 202611091234\n")
+    def test_missing_or_empty_cloud_build_number_leaves_project_default(self):
+        for overrides in ({}, {"CI_BUILD_NUMBER": ""}):
+            with self.subTest(overrides=overrides):
+                result = self.run_script(**overrides)
+                self.assertEqual(result.returncode, 0, result.stdout)
+                self.assertEqual((self.code / "Config/Signing.local.xcconfig").read_text(),
+                                 "DEVELOPMENT_TEAM = TESTTEAM01\n")
+                self.assertTrue((self.code / "SlashWOD.xcodeproj/project.pbxproj").is_file())
 
-    def test_empty_build_number_override_uses_date(self):
-        result = self.run_script(SLASHWOD_BUILD_NUMBER="")
-        self.assertEqual(result.returncode, 0, result.stdout)
-        self.assertRegex((self.code / "Config/Signing.local.xcconfig").read_text(),
-                         r"CURRENT_PROJECT_VERSION = [0-9]{12}\n\Z")
+    def test_legacy_build_number_is_ignored_without_printing_value(self):
+        for overrides, expected_version in (
+            ({"SLASHWOD_BUILD_NUMBER": "202611091234"}, ""),
+            ({"SLASHWOD_BUILD_NUMBER": "legacy-override", "CI_BUILD_NUMBER": "17"},
+             "CURRENT_PROJECT_VERSION = 17\n"),
+        ):
+            with self.subTest(overrides=overrides):
+                result = self.run_script(**overrides)
+                self.assertEqual(result.returncode, 0, result.stdout)
+                self.assertIn("Ignoring SLASHWOD_BUILD_NUMBER", result.stdout)
+                self.assertNotIn(overrides["SLASHWOD_BUILD_NUMBER"], result.stdout)
+                self.assertEqual((self.code / "Config/Signing.local.xcconfig").read_text(),
+                                 "DEVELOPMENT_TEAM = TESTTEAM01\n" + expected_version)
 
     def test_rejects_invalid_build_number_without_printing_value(self):
         for build_number in ["1.2.3", "$(touch injected)", "123\nOTHER_SETTING=1"]:
             with self.subTest(build_number=build_number):
-                result = self.run_script(SLASHWOD_BUILD_NUMBER=build_number)
+                result = self.run_script(CI_BUILD_NUMBER=build_number)
                 self.assertNotEqual(result.returncode, 0)
-                self.assertIn("Invalid SLASHWOD_BUILD_NUMBER format", result.stdout)
-                self.assertNotIn(build_number, result.stdout)
+                self.assertIn("Invalid CI_BUILD_NUMBER format", result.stdout)
+                for line in build_number.splitlines():
+                    self.assertNotIn(line, result.stdout)
                 self.assertFalse((self.code / "Config/Signing.local.xcconfig").exists())
                 self.assertFalse((self.code / "Config/Secrets.xcconfig").exists())
                 self.assertFalse((self.code / "SlashWOD.xcodeproj").exists())
                 self.assertFalse((self.code / "injected").exists())
+                self.assertFalse((self.root / "injected").exists())
 
     def test_installs_missing_generator(self):
         (self.bin / "xcodegen").unlink()
