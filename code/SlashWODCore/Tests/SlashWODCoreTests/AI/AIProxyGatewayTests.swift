@@ -119,7 +119,8 @@ struct AIProxyGatewayTests {
             return .init(status: 404)
         }
 
-        let (fixture, expected) = try AIFixture.load("normal")
+        let (fixture, raw) = try AIFixture.load("normal")
+        let expected = try aiJSON(try #require(raw["parseOutput"]))
         let chatEnvelope = try aiJSON([
             "choices": [[
                 "finish_reason": "stop",
@@ -201,7 +202,8 @@ struct AIProxyGatewayTests {
             return .init(status: 404)
         }
 
-        let (fixture, expected) = try AIFixture.load("normal")
+        let (fixture, raw) = try AIFixture.load("normal")
+        let expected = try aiJSON(try #require(raw["parseOutput"]))
         let chatEnvelope = try aiJSON([
             "choices": [[
                 "finish_reason": "stop",
