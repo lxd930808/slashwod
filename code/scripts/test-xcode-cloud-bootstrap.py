@@ -8,7 +8,8 @@ import unittest
 
 
 SCRIPT = Path(__file__).resolve().parents[1] / "ci_scripts/ci_post_clone.sh"
-SYNTHETIC_KEY = "sk-synthetic-cloud-fixture"
+SYNTHETIC_PROXY_URL = "https://ai.example.test/slashwod"
+SYNTHETIC_LEGACY_KEY = "sk-synthetic-cloud-fixture"
 XCODEGEN = """#!/bin/bash
 set -eu
 if [[ "$*" == "--version" ]]; then
@@ -16,7 +17,7 @@ if [[ "$*" == "--version" ]]; then
     exit 0
 fi
 [[ "$*" == "generate --spec project.yml" ]]
-[[ -f project.yml && -f Config/Signing.local.xcconfig && -f Config/Secrets.xcconfig ]]
+[[ -f project.yml && -f Config/Signing.local.xcconfig && -f Config/Proxy.local.xcconfig ]]
 if [[ "${FIXTURE_SKIP_PROJECT:-}" != "1" ]]; then
     mkdir -p SlashWOD.xcodeproj
     touch SlashWOD.xcodeproj/project.pbxproj
@@ -52,7 +53,7 @@ class CloudBootstrapTests(unittest.TestCase):
             "CI_XCODE_CLOUD": "TRUE",
             "CI_TEAM_ID": "TESTTEAM01",
             "CI_XCODEBUILD_ACTION": "archive",
-            "SLASHWOD_DEEPSEEK_API_KEY": SYNTHETIC_KEY,
+            "SLASHWOD_AI_PROXY_URL": SYNTHETIC_PROXY_URL,
             "FIXTURE_XCODEGEN": str(self.fixture_generator),
             "FIXTURE_BIN": str(self.bin),
         }
@@ -68,10 +69,10 @@ class CloudBootstrapTests(unittest.TestCase):
             ["/bin/bash", str(self.script)], cwd=self.root, env=env,
             stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True, timeout=10,
         )
-        self.assertNotIn(SYNTHETIC_KEY, result.stdout)
+        self.assertNotIn(SYNTHETIC_LEGACY_KEY, result.stdout)
         return result
 
-    def test_archive_generates_project_and_private_configuration(self):
+    def test_archive_generates_project_and_proxy_configuration_without_secrets(self):
         result = self.run_script(CI_BUILD_NUMBER="17")
         self.assertEqual(result.returncode, 0, result.stdout)
         self.assertTrue((self.code / "SlashWOD.xcodeproj/project.pbxproj").is_file())
@@ -80,10 +81,29 @@ class CloudBootstrapTests(unittest.TestCase):
                          "DEVELOPMENT_TEAM = TESTTEAM01\nCURRENT_PROJECT_VERSION = 17\n")
         self.assertIn("Xcode Cloud build number: 17", result.stdout)
         self.assertEqual(signing.stat().st_mode & 0o777, 0o600)
-        secret = self.code / "Config/Secrets.xcconfig"
-        self.assertEqual(secret.read_text(), f"SLASHWOD_DEEPSEEK_API_KEY = {SYNTHETIC_KEY}\n")
-        self.assertEqual(secret.stat().st_mode & 0o777, 0o600)
-        self.assertNotIn("OPENROUTER", secret.read_text())
+        proxy_cfg = self.code / "Config/Proxy.local.xcconfig"
+        self.assertEqual(
+            proxy_cfg.read_text(),
+            "SLASHWOD_AI_PROXY_URL = https:/$()/ai.example.test/slashwod\nSLASHWOD_BOX_SERVER_URL =\n",
+        )
+        self.assertEqual(proxy_cfg.stat().st_mode & 0o777, 0o600)
+        self.assertFalse((self.code / "Config/Secrets.xcconfig").exists())
+
+    def test_optional_box_server_url_is_escaped_into_proxy_config(self):
+        result = self.run_script(SLASHWOD_BOX_SERVER_URL="https://api.example.test")
+        self.assertEqual(result.returncode, 0, result.stdout)
+        proxy_cfg = self.code / "Config/Proxy.local.xcconfig"
+        self.assertEqual(
+            proxy_cfg.read_text(),
+            "SLASHWOD_AI_PROXY_URL = https:/$()/ai.example.test/slashwod\n"
+            "SLASHWOD_BOX_SERVER_URL = https:/$()/api.example.test\n",
+        )
+
+    def test_legacy_deepseek_key_is_ignored_and_never_written_to_disk(self):
+        result = self.run_script(SLASHWOD_DEEPSEEK_API_KEY=SYNTHETIC_LEGACY_KEY)
+        self.assertEqual(result.returncode, 0, result.stdout)
+        self.assertIn("Ignoring SLASHWOD_DEEPSEEK_API_KEY", result.stdout)
+        self.assertFalse((self.code / "Config/Secrets.xcconfig").exists())
 
     def test_missing_or_empty_cloud_build_number_leaves_project_default(self):
         for overrides in ({}, {"CI_BUILD_NUMBER": ""}):
@@ -117,7 +137,7 @@ class CloudBootstrapTests(unittest.TestCase):
                 for line in build_number.splitlines():
                     self.assertNotIn(line, result.stdout)
                 self.assertFalse((self.code / "Config/Signing.local.xcconfig").exists())
-                self.assertFalse((self.code / "Config/Secrets.xcconfig").exists())
+                self.assertFalse((self.code / "Config/Proxy.local.xcconfig").exists())
                 self.assertFalse((self.code / "SlashWOD.xcodeproj").exists())
                 self.assertFalse((self.code / "injected").exists())
                 self.assertFalse((self.root / "injected").exists())
@@ -134,30 +154,32 @@ class CloudBootstrapTests(unittest.TestCase):
         self.executable(self.bin / "brew", BREW)
         result = self.run_script(FIXTURE_BREW_FAIL="1")
         self.assertNotEqual(result.returncode, 0)
-        self.assertFalse((self.code / "Config/Secrets.xcconfig").exists())
+        self.assertFalse((self.code / "Config/Proxy.local.xcconfig").exists())
 
-    def test_missing_key_only_allowed_for_non_archive(self):
-        for key in ["", "LOCAL_ONLY_REPLACE_ME"]:
-            with self.subTest(key=key):
-                result = self.run_script(SLASHWOD_DEEPSEEK_API_KEY=key)
-                self.assertNotEqual(result.returncode, 0)
-                self.assertIn("Archive requires", result.stdout)
+    def test_missing_proxy_url_only_allowed_for_non_archive(self):
+        result = self.run_script(SLASHWOD_AI_PROXY_URL="")
+        self.assertNotEqual(result.returncode, 0)
+        self.assertIn("Archive requires SLASHWOD_AI_PROXY_URL", result.stdout)
         for action in ["build", "test"]:
             with self.subTest(action=action):
-                result = self.run_script(SLASHWOD_DEEPSEEK_API_KEY="", CI_XCODEBUILD_ACTION=action)
+                result = self.run_script(SLASHWOD_AI_PROXY_URL="", CI_XCODEBUILD_ACTION=action)
                 self.assertEqual(result.returncode, 0, result.stdout)
                 self.assertIn("AI will be unavailable", result.stdout)
 
-    def test_rejects_invalid_configuration_without_printing_secret(self):
+    def test_rejects_invalid_configuration_without_printing_value(self):
         for overrides in [
             {"CI_TEAM_ID": ""},
             {"CI_TEAM_ID": "TEAM\nOTHER_SETTING=1"},
-            {"SLASHWOD_DEEPSEEK_API_KEY": SYNTHETIC_KEY + "\nOTHER_SETTING=1"},
+            {"SLASHWOD_AI_PROXY_URL": "http://insecure.example.test"},
+            {"SLASHWOD_AI_PROXY_URL": "https://ai.example.test?token=1"},
+            {"SLASHWOD_AI_PROXY_URL": SYNTHETIC_PROXY_URL + "\nOTHER_SETTING=1"},
+            {"SLASHWOD_BOX_SERVER_URL": "http://insecure-box.example.test"},
+            {"SLASHWOD_BOX_SERVER_URL": "https://box.example.test?x=1"},
         ]:
             with self.subTest(overrides=list(overrides)):
                 result = self.run_script(**overrides)
                 self.assertNotEqual(result.returncode, 0)
-                self.assertFalse((self.code / "Config/Secrets.xcconfig").exists())
+                self.assertFalse((self.code / "Config/Proxy.local.xcconfig").exists())
 
     def test_detects_missing_generated_project(self):
         result = self.run_script(FIXTURE_SKIP_PROJECT="1")
@@ -172,7 +194,7 @@ class CloudBootstrapTests(unittest.TestCase):
                 self.assertNotEqual(result.returncode, 0)
                 self.assertIn("This script is for Xcode Cloud only", result.stdout)
                 self.assertFalse((self.code / "Config/Signing.local.xcconfig").exists())
-                self.assertFalse((self.code / "Config/Secrets.xcconfig").exists())
+                self.assertFalse((self.code / "Config/Proxy.local.xcconfig").exists())
                 self.assertFalse((self.code / "SlashWOD.xcodeproj").exists())
 
 

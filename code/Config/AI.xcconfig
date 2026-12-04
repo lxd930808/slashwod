@@ -1,5 +1,9 @@
-// 共享配置保存模型名与密钥占位符。实际密钥仅写入 Git 忽略的 Secrets.xcconfig。
+// Debug 共享配置：支持连本地代理（Proxy.local.xcconfig）或本机直连调试（Secrets.xcconfig）。
+// 实际服务地址与本机密钥仅写入 Git 忽略的本地文件。
 #include "Signing.xcconfig"
 SLASHWOD_DEEPSEEK_MODEL = deepseek-flash
+SLASHWOD_AI_PROXY_URL =
+SLASHWOD_BOX_SERVER_URL =
 SLASHWOD_DEEPSEEK_API_KEY = LOCAL_ONLY_REPLACE_ME
+#include? "Proxy.local.xcconfig"
 #include? "Secrets.xcconfig"

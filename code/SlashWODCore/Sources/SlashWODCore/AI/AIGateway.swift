@@ -11,6 +11,9 @@ public struct AIServiceIdentity: Equatable, Sendable {
     public static func deepseek(model: String) -> AIServiceIdentity {
         AIServiceIdentity(service: "deepseek-\(model)-api", scopeVersion: 1)
     }
+    public static func deepseekProxy(model: String) -> AIServiceIdentity {
+        AIServiceIdentity(service: "slashwod-proxy-deepseek-\(model)-v1", scopeVersion: 1)
+    }
 }
 public struct AIConsentGrant: Sendable {
     public let service: AIServiceIdentity

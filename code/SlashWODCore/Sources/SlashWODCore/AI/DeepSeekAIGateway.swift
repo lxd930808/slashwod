@@ -19,6 +19,37 @@ import Foundation
             transport: BackgroundAIHTTPTransport(identifier: identifier, stagingDirectory: stagingDirectory)),
             enabled: enabled, grant: grant)
     }
+
+    public static func makeProxy(enabled: Bool, grant: AIConsentGrant, prompts: PromptTemplate,
+                                 configuration: AIProxyConfiguration,
+                                 signer: AppAttestRequestSigner? = nil) -> any AIGateway {
+        ConsentAIGateway(
+            backend: DeepSeekBackend(
+                prompts: prompts,
+                proxyConfiguration: configuration,
+                signer: signer ?? AppAttestRequestSigner(configuration: configuration),
+                transport: SingleAttemptAIHTTPTransport()
+            ),
+            enabled: enabled,
+            grant: grant
+        )
+    }
+
+    public static func makeProxyBackground(enabled: Bool, grant: AIConsentGrant, prompts: PromptTemplate,
+                                           configuration: AIProxyConfiguration, stagingDirectory: URL,
+                                           identifier: String = "com.slashwod.ai.deepseek.proxy",
+                                           signer: AppAttestRequestSigner? = nil) -> any AIGateway {
+        ConsentAIGateway(
+            backend: DeepSeekBackend(
+                prompts: prompts,
+                proxyConfiguration: configuration,
+                signer: signer ?? AppAttestRequestSigner(configuration: configuration),
+                transport: BackgroundAIHTTPTransport(identifier: identifier, stagingDirectory: stagingDirectory)
+            ),
+            enabled: enabled,
+            grant: grant
+        )
+    }
 }
 
 @MainActor private final class UnconfiguredDeepSeekBackend: AIBackend {
@@ -349,17 +380,57 @@ final class BackgroundAIDelegate: AIHTTPRedirectBlocker, URLSessionDataDelegate,
 }
 
 @MainActor final class DeepSeekBackend: AIBackend {
-    var service: AIServiceIdentity { .deepseek(model: configuration.model) }
+    private enum Route {
+        case direct(DeepSeekLocalConfiguration)
+        case proxy(AIProxyConfiguration, AppAttestRequestSigner)
+
+        var service: AIServiceIdentity {
+            switch self {
+            case .direct(let cfg): .deepseek(model: cfg.model)
+            case .proxy(let cfg, _): .deepseekProxy(model: cfg.model)
+            }
+        }
+        var model: String {
+            switch self {
+            case .direct(let cfg): cfg.model
+            case .proxy(let cfg, _): cfg.model
+            }
+        }
+        var visionModel: String {
+            switch self {
+            case .direct(let cfg): cfg.visionModel
+            case .proxy(let cfg, _): cfg.visionModel
+            }
+        }
+        var endpoint: URL {
+            switch self {
+            case .direct: DeepSeekBackend.endpoint
+            case .proxy(let cfg, _): cfg.chatCompletionsURL
+            }
+        }
+    }
+
+    var service: AIServiceIdentity { route.service }
     // 开放平台隐私政策第七章：API 输入与输出可能用于训练及改进。
     let trainingUse = AIProviderTrainingUse.requiresSeparateConsent
     let supportsImageParsing = true
     private let prompts: PromptTemplate
-    private let configuration: DeepSeekLocalConfiguration
+    private let route: Route
     private let transport: any AIHTTPTransport
-    // 固定 DeepSeek 端点。
+    // 固定 DeepSeek 端点（直连模式）。
     static let endpoint = URL(string: "https://api.deepseek.com/chat/completions")!
+
     init(prompts: PromptTemplate, configuration: DeepSeekLocalConfiguration, transport: any AIHTTPTransport) {
-        self.prompts = prompts; self.configuration = configuration; self.transport = transport
+        self.prompts = prompts
+        self.route = .direct(configuration)
+        self.transport = transport
+    }
+
+    init(prompts: PromptTemplate, proxyConfiguration: AIProxyConfiguration,
+         signer: AppAttestRequestSigner, transport: any AIHTTPTransport) {
+        self.prompts = prompts
+        self.route = .proxy(proxyConfiguration, signer)
+        self.transport = transport
     }
     func parse(_ request: WorkoutParseRequest) async throws -> Data {
         if !request.images.isEmpty { return try await completeVisual(request) }
@@ -431,7 +502,7 @@ final class BackgroundAIDelegate: AIHTTPRedirectBlocker, URLSessionDataDelegate,
             promptLines.append("本机识别参考：\n" + hints)
         }
         let instruction = promptLines.joined(separator: "\n")
-        return try await send(.parseWorkout, model: configuration.visionModel, messages: [
+        return try await send(.parseWorkout, model: route.visionModel, messages: [
             .init(role: "system", content: .text(system)),
             .init(role: "user", content: .parts([.text(instruction)] + request.images.map(Body.Content.image)))
         ])
@@ -448,7 +519,7 @@ final class BackgroundAIDelegate: AIHTTPRedirectBlocker, URLSessionDataDelegate,
         let messages: PromptMessages
         do { messages = try render() }
         catch { throw AIGatewayFailure.missingConfiguration.withCode(.cfgMissing) }
-        return try await send(purpose, model: configuration.model, messages: [
+        return try await send(purpose, model: route.model, messages: [
             .init(role: "system", content: .text(messages.system)),
             .init(role: "user", content: .text(messages.user))
         ])
@@ -460,17 +531,26 @@ final class BackgroundAIDelegate: AIHTTPRedirectBlocker, URLSessionDataDelegate,
         case .parseAbility, .parseStrengthLog, .recoveryWording: .low
         }
         let diagnostics = AIRequestDiagnostics.current
-        diagnostics?.setModel(model, apiKey: configuration.apiKey)
+        switch route {
+        case .direct(let cfg): diagnostics?.setModel(model, apiKey: cfg.apiKey)
+        case .proxy: diagnostics?.setModel(model, apiKey: "")
+        }
         diagnostics?.effort = effort
         let body = Body(model: model, messages: messages, reasoning_effort: effort)
-        var request = URLRequest(url: Self.endpoint)
-        request.httpMethod = "POST"
-        request.setValue("Bearer \(configuration.apiKey)", forHTTPHeaderField: "Authorization")
-        request.setValue("application/json", forHTTPHeaderField: "Content-Type")
-        request.httpBody = try JSONEncoder().encode(body)
-        let (data, response) = try await transport.sendOnce(request)
+        let encodedBody = try JSONEncoder().encode(body)
+        let expectedURL = route.endpoint
+
+        var (data, response) = try await dispatch(encodedBody: encodedBody)
+        if case .proxy(_, let signer) = route,
+           response.statusCode == 401,
+           response.value(forHTTPHeaderField: "X-SlashWOD-Auth-Error") == "device_not_attested" {
+            // 服务端清空或迁移设备表时，仅自动重新注册并重签一次。
+            signer.resetAttestedKey()
+            (data, response) = try await dispatch(encodedBody: encodedBody)
+        }
+
         diagnostics?.httpStatus = response.statusCode
-        guard response.url == Self.endpoint, !(300...399).contains(response.statusCode) else {
+        guard response.url == expectedURL, !(300...399).contains(response.statusCode) else {
             throw AIGatewayFailure.invalidResponse(.netRedirect)
         }
         guard data.count <= maxAIHTTPResponseBytes else { throw AIGatewayFailure.invalidResponse(.netSize) }
@@ -494,6 +574,22 @@ final class BackgroundAIDelegate: AIHTTPRedirectBlocker, URLSessionDataDelegate,
         }
         return Data(content.utf8)
     }
+
+    private func dispatch(encodedBody: Data) async throws -> (Data, HTTPURLResponse) {
+        let request: URLRequest
+        switch route {
+        case .direct(let cfg):
+            var direct = URLRequest(url: Self.endpoint)
+            direct.httpMethod = "POST"
+            direct.setValue("Bearer \(cfg.apiKey)", forHTTPHeaderField: "Authorization")
+            direct.setValue("application/json", forHTTPHeaderField: "Content-Type")
+            direct.httpBody = encodedBody
+            request = direct
+        case .proxy(_, let signer):
+            request = try await signer.signedChatRequest(for: encodedBody)
+        }
+        return try await transport.sendOnce(request)
+    }
 }
 
 @MainActor public final class DeepSeekRecoveryWordingService: RecoveryWordingService {
@@ -505,9 +601,26 @@ final class BackgroundAIDelegate: AIHTTPRedirectBlocker, URLSessionDataDelegate,
         self.init(configuration: configuration, prompts: prompts, transport: SingleAttemptAIHTTPTransport())
     }
 
+    public convenience init(proxyConfiguration: AIProxyConfiguration, prompts: PromptTemplate,
+                            signer: AppAttestRequestSigner? = nil) {
+        self.init(
+            proxyConfiguration: proxyConfiguration,
+            prompts: prompts,
+            signer: signer ?? AppAttestRequestSigner(configuration: proxyConfiguration),
+            transport: SingleAttemptAIHTTPTransport()
+        )
+    }
+
     init(configuration: DeepSeekLocalConfiguration, prompts: PromptTemplate, transport: any AIHTTPTransport) {
         self.prompts = prompts
         backend = DeepSeekBackend(prompts: prompts, configuration: configuration, transport: transport)
+    }
+
+    init(proxyConfiguration: AIProxyConfiguration, prompts: PromptTemplate,
+         signer: AppAttestRequestSigner, transport: any AIHTTPTransport) {
+        self.prompts = prompts
+        backend = DeepSeekBackend(prompts: prompts, proxyConfiguration: proxyConfiguration,
+                                  signer: signer, transport: transport)
     }
 
     public func rewrite(_ request: RecoveryWordingRequest) async throws -> String {

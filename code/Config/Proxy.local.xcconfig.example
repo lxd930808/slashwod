@@ -1,0 +1,5 @@
+// 复制为同目录 Proxy.local.xcconfig，仅在本机配置服务端根地址。
+// 注意：xcconfig 会将 `//` 当作注释，必须写作 `:/$()/` 转义。
+// 若 AI 代理与同馆计划分享部署在同一域名下，两项填写相同地址即可。
+SLASHWOD_AI_PROXY_URL = https:/$()/api.example.com
+SLASHWOD_BOX_SERVER_URL = https:/$()/api.example.com

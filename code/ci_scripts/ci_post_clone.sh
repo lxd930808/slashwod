@@ -15,19 +15,33 @@ if [[ ! "$CI_TEAM_ID" =~ ^[A-Za-z0-9-]+$ ]]; then
     exit 1
 fi
 
-# Keep credentials out of logs and reject xcconfig syntax in the secret value.
-DEEPSEEK_KEY="${SLASHWOD_DEEPSEEK_API_KEY:-}"
-if [[ -n "$DEEPSEEK_KEY" && ! "$DEEPSEEK_KEY" =~ ^[A-Za-z0-9._-]+$ ]]; then
-    echo "Invalid SLASHWOD_DEEPSEEK_API_KEY format; value not printed." >&2
-    exit 1
+if [[ -n "${SLASHWOD_DEEPSEEK_API_KEY:-}" ]]; then
+    echo "Ignoring SLASHWOD_DEEPSEEK_API_KEY; Release builds use SLASHWOD_AI_PROXY_URL and never embed API keys."
 fi
-if [[ -z "$DEEPSEEK_KEY" || "$DEEPSEEK_KEY" == "LOCAL_ONLY_REPLACE_ME" ]]; then
-    if [[ "${CI_XCODEBUILD_ACTION:-}" == "archive" ]]; then
-        echo "Archive requires the SLASHWOD_DEEPSEEK_API_KEY Secret in workflow settings." >&2
+
+# Validate HTTPS proxy URL without printing potentially sensitive values on invalid format.
+PROXY_URL="${SLASHWOD_AI_PROXY_URL:-}"
+if [[ -n "$PROXY_URL" ]]; then
+    if [[ ! "$PROXY_URL" =~ ^https://[A-Za-z0-9.-]+(:[0-9]{1,5})?(/[A-Za-z0-9._~/-]*)?$ ]] || [[ "$PROXY_URL" == *'$('* ]]; then
+        echo "Invalid SLASHWOD_AI_PROXY_URL format (must be an https:// URL without query/fragment); value not printed." >&2
         exit 1
     fi
-    echo "No DeepSeek key configured: this build can compile, but AI will be unavailable."
-    DEEPSEEK_KEY="LOCAL_ONLY_REPLACE_ME"
+fi
+if [[ -z "$PROXY_URL" ]]; then
+    if [[ "${CI_XCODEBUILD_ACTION:-}" == "archive" ]]; then
+        echo "Archive requires SLASHWOD_AI_PROXY_URL in Xcode Cloud workflow environment settings." >&2
+        exit 1
+    fi
+    echo "No AI proxy URL configured: this build can compile, but AI will be unavailable."
+fi
+
+# Optional HTTPS Box Channel URL (when empty, app falls back to local seeded box channels).
+BOX_URL="${SLASHWOD_BOX_SERVER_URL:-}"
+if [[ -n "$BOX_URL" ]]; then
+    if [[ ! "$BOX_URL" =~ ^https://[A-Za-z0-9.-]+(:[0-9]{1,5})?(/[A-Za-z0-9._~/-]*)?$ ]] || [[ "$BOX_URL" == *'$('* ]]; then
+        echo "Invalid SLASHWOD_BOX_SERVER_URL format (must be an https:// URL without query/fragment); value not printed." >&2
+        exit 1
+    fi
 fi
 
 if [[ -n "${SLASHWOD_BUILD_NUMBER:-}" ]]; then
@@ -49,15 +63,27 @@ if ! command -v xcodegen >/dev/null 2>&1; then
     brew install xcodegen
 fi
 
-# Both files are ignored by Git and exist only in this temporary cloud checkout.
+# Generated files are ignored by Git and exist only in this temporary cloud checkout.
 umask 077
 printf 'DEVELOPMENT_TEAM = %s\n' "$CI_TEAM_ID" > Config/Signing.local.xcconfig
 if [[ -n "$BUILD_NUMBER" ]]; then
     printf 'CURRENT_PROJECT_VERSION = %s\n' "$BUILD_NUMBER" >> Config/Signing.local.xcconfig
     echo "Xcode Cloud build number: $BUILD_NUMBER"
 fi
-printf 'SLASHWOD_DEEPSEEK_API_KEY = %s\n' "$DEEPSEEK_KEY" > Config/Secrets.xcconfig
-unset DEEPSEEK_KEY
+if [[ -n "$PROXY_URL" ]]; then
+    # Escape `://` as `:/$()/` so Xcode does not parse `//` as an xcconfig comment.
+    ESCAPED_PROXY_URL="${PROXY_URL/https:\/\//https:\/\$()\/}"
+    printf 'SLASHWOD_AI_PROXY_URL = %s\n' "$ESCAPED_PROXY_URL" > Config/Proxy.local.xcconfig
+else
+    printf 'SLASHWOD_AI_PROXY_URL =\n' > Config/Proxy.local.xcconfig
+fi
+if [[ -n "$BOX_URL" ]]; then
+    ESCAPED_BOX_URL="${BOX_URL/https:\/\//https:\/\$()\/}"
+    printf 'SLASHWOD_BOX_SERVER_URL = %s\n' "$ESCAPED_BOX_URL" >> Config/Proxy.local.xcconfig
+else
+    printf 'SLASHWOD_BOX_SERVER_URL =\n' >> Config/Proxy.local.xcconfig
+fi
+unset PROXY_URL BOX_URL
 
 xcodegen --version
 xcodegen generate --spec project.yml

@@ -26,6 +26,7 @@ targets:
         CFBundleVersion: $(CURRENT_PROJECT_VERSION)
         SlashWODDeepSeekAPIKey: $(SLASHWOD_DEEPSEEK_API_KEY)
         SlashWODDeepSeekModel: $(SLASHWOD_DEEPSEEK_MODEL)
+        SlashWODAIProxyURL: $(SLASHWOD_AI_PROXY_URL)
         SlashWODBoxServerURL: $(SLASHWOD_BOX_SERVER_URL)
         SlashWODCloudKitContainer: iCloud.com.slashwod.SlashWOD
         CFBundleURLTypes:
@@ -45,6 +46,7 @@ targets:
     entitlements:
       path: SlashWOD/SlashWOD.entitlements
       properties:
+        com.apple.developer.devicecheck.appattest-environment: development
         com.apple.developer.healthkit: true
         com.apple.developer.icloud-container-identifiers: [iCloud.com.slashwod.SlashWOD]
         com.apple.developer.icloud-services: [CloudKit]

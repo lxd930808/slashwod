@@ -1,12 +1,13 @@
 import io
 import json
+import sys
 import tempfile
 import unittest
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 from types import SimpleNamespace
 
-from app import BoxChannel, Handler, MAX_BODY
+from app import BoxAttestVerifier, BoxChannel, BoxRateLimiter, Handler, MAX_BODY
 
 
 class MemoryConnection:
@@ -31,13 +32,23 @@ class BoxChannelTests(unittest.TestCase):
         self.addCleanup(directory.cleanup)
         self.db = BoxChannel(Path(directory.name) / "box.sqlite3")
 
-    def request(self, method, path, body=None, *, raw=None, length=None):
+    def request(self, method, path, body=None, *, raw=None, length=None, extra_headers=None,
+                rate_limiter=None, attest_verifier=None):
         data = json.dumps(body).encode() if body is not None else raw or b""
         header = f"{method} {path} HTTP/1.1\r\nHost: example.org\r\n"
         if method == "POST":
             header += f"Content-Type: application/json\r\nContent-Length: {len(data) if length is None else length}\r\n"
+        for k, v in (extra_headers or {}).items():
+            header += f"{k}: {v}\r\n"
         connection = MemoryConnection((header + "\r\n").encode() + data)
-        Handler(connection, ("test", 0), SimpleNamespace(store=self.db, quiet=True))
+        server = SimpleNamespace(
+            store=self.db,
+            quiet=True,
+            rate_limiter=rate_limiter,
+            attest_verifier=attest_verifier,
+            trust_proxy_headers=False,
+        )
+        Handler(connection, ("test", 0), server)
         headers, _, payload = connection.output.getvalue().partition(b"\r\n\r\n")
         return int(headers.split()[1]), json.loads(payload) if b"application/json" in headers else payload.decode()
 
@@ -146,3 +157,117 @@ class BoxChannelTests(unittest.TestCase):
         self.assertEqual(self.request("GET", "/api/v1/share-codes/%3Cbad%3E")[0], 400)
         self.assertEqual(self.request("GET", "/api/v1/share-codes/ZZZZZZ")[0], 404)
         self.assertEqual(self.request("GET", "/api/v1/boxes/nonexistent/daily?date=2026-11-25")[0], 404)
+
+    def test_healthz_and_rate_limiting_protections(self):
+        self.assertEqual(self.request("GET", "/healthz"), (200, {"status": "ok"}))
+        now = [1_800_000_000]
+        limiter = BoxRateLimiter(
+            self.db.path,
+            read_rpm=2,
+            create_per_hour=1,
+            create_global_daily=10,
+            publish_rpm=2,
+            publish_daily=10,
+            publish_global_daily=10,
+            claim_rpm=2,
+            clock=lambda: now[0],
+        )
+        status, box = self.request("POST", "/api/v1/boxes", {"name": "Box A", "city": "上海"}, rate_limiter=limiter)
+        self.assertEqual(status, 201)
+        # Second box creation within same hour must be rate-limited
+        status, _ = self.request("POST", "/api/v1/boxes", {"name": "Box B", "city": "上海"}, rate_limiter=limiter)
+        self.assertEqual(status, 429)
+
+        # Read limit (2/min)
+        self.assertEqual(self.request("GET", "/api/v1/boxes?q=Box", rate_limiter=limiter)[0], 200)
+        self.assertEqual(self.request("GET", "/api/v1/boxes?q=Box", rate_limiter=limiter)[0], 200)
+        self.assertEqual(self.request("GET", "/api/v1/boxes?q=Box", rate_limiter=limiter)[0], 429)
+
+        # Landing page includes copyable share code and deep link
+        now[0] += 61
+        section = {"text": "5x5 Squat", "unitStatus": "notApplicable"}
+        empty = {"text": "", "unitStatus": "notApplicable"}
+        status, workout = self.request(
+            "POST",
+            f"/api/v1/boxes/{box['id']}/daily",
+            {
+                "workout_date": "2026-12-04",
+                "track_name": "常规团课 WOD",
+                "content": {"strengthAndSkill": section, "wod": empty, "conditioning": empty},
+                "stages": [{"id": "s1", "title": "力量", "partRole": "strengthAndSkill", "text": "5x5 Squat", "isWarmup": False}],
+            },
+            rate_limiter=limiter,
+        )
+        self.assertEqual(status, 201)
+        status, html_page = self.request("GET", "/s/" + workout["share_code"], rate_limiter=limiter)
+        self.assertEqual(status, 200)
+        self.assertIn(workout["share_code"], html_page)
+        self.assertIn("slashwod://share?code=" + workout["share_code"], html_page)
+
+    def test_optional_app_attest_write_verification_shares_ai_proxy_store(self):
+        import importlib.util
+        ai_proxy_dir = Path(__file__).resolve().parent.parent / "ai-proxy"
+        if str(ai_proxy_dir) not in sys.path:
+            sys.path.insert(0, str(ai_proxy_dir))
+        spec = importlib.util.spec_from_file_location("ai_proxy_app_mod", ai_proxy_dir / "app.py")
+        ai_proxy_app = importlib.util.module_from_spec(spec)
+        sys.modules[spec.name] = ai_proxy_app
+        spec.loader.exec_module(ai_proxy_app)
+        spec_test = importlib.util.spec_from_file_location("ai_proxy_test_mod", ai_proxy_dir / "test_ai_proxy.py")
+        test_ai_proxy = importlib.util.module_from_spec(spec_test)
+        sys.modules[spec_test.name] = test_ai_proxy
+        spec_test.loader.exec_module(test_ai_proxy)
+
+        temp_dir = tempfile.TemporaryDirectory()
+        self.addCleanup(temp_dir.cleanup)
+        root = Path(temp_dir.name)
+        pki_dir = root / "pki"
+        pki_dir.mkdir()
+        pki = test_ai_proxy.SyntheticAppAttestPKI(pki_dir)
+        app_id = "TESTTEAM01.com.slashwod.SlashWOD"
+        ai_db_path = root / "ai-proxy.sqlite3"
+        now = [1_800_000_000]
+
+        ai_service = ai_proxy_app.AIProxyService(
+            ai_proxy_app.ProxyConfig(
+                db_path=str(ai_db_path),
+                deepseek_api_key="sk-fictional",
+                app_id=app_id,
+                root_ca_pem_path=str(pki.root_cert),
+            ),
+            clock=lambda: now[0],
+        )
+        device = pki.create_device("box-writer")
+        ch = ai_service.handle_challenge("127.0.0.1")["challenge"]
+        att_b64 = device.build_attestation(challenge=ch, app_id=app_id)
+        ai_service.handle_attest(json.dumps({"key_id": device.key_id_b64, "challenge": ch, "attestation": att_b64}).encode())
+
+        verifier = BoxAttestVerifier(ai_db_path, app_id, clock=lambda: now[0])
+
+        # Unsigned POST /api/v1/boxes must be rejected with 401
+        status, _ = self.request("POST", "/api/v1/boxes", {"name": "Unsigned Box", "city": "北京"}, attest_verifier=verifier)
+        self.assertEqual(status, 401)
+
+        # Signed POST /api/v1/boxes succeeds
+        body_bytes = json.dumps({"name": "Verified Box", "city": "北京"}).encode("utf-8")
+        ch2 = ai_service.handle_challenge("127.0.0.1")["challenge"]
+        assertion = device.build_assertion(
+            challenge=ch2, method="POST", path="/api/v1/boxes", body=body_bytes, app_id=app_id
+        )
+        status, box = self.request(
+            "POST",
+            "/api/v1/boxes",
+            raw=body_bytes,
+            extra_headers={
+                "X-SlashWOD-Key-ID": device.key_id_b64,
+                "X-SlashWOD-Challenge": ch2,
+                "X-SlashWOD-Assertion": assertion,
+            },
+            attest_verifier=verifier,
+        )
+        self.assertEqual(status, 201, box)
+        self.assertEqual(box["name"], "Verified Box")
+
+        # Public GET endpoints remain accessible without App Attest headers
+        self.assertEqual(self.request("GET", "/b/" + box["id"], attest_verifier=verifier)[0], 200)
+        self.assertEqual(self.request("GET", "/api/v1/boxes?q=Verified", attest_verifier=verifier)[0], 200)

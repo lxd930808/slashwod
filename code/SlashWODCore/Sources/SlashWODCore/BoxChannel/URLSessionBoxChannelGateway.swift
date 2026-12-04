@@ -38,13 +38,15 @@ private final class BoxChannelSessionTransport: BoxChannelHTTPTransport {
     private let baseURL: URL
     private let transport: any BoxChannelHTTPTransport
     private let local: LocalSeededBoxChannelGateway
+    private let writeSigner: AppAttestRequestSigner?
     private var store: BoxChannelStore { local.store }
 
-    public convenience init(baseURL: URL, storageURL: URL? = nil) throws {
-        try self.init(baseURL: baseURL, storageURL: storageURL, transport: BoxChannelSessionTransport())
+    public convenience init(baseURL: URL, storageURL: URL? = nil, writeSigner: AppAttestRequestSigner? = nil) throws {
+        try self.init(baseURL: baseURL, storageURL: storageURL, transport: BoxChannelSessionTransport(), writeSigner: writeSigner)
     }
 
-    public init(baseURL: URL, storageURL: URL? = nil, transport: any BoxChannelHTTPTransport) throws {
+    public init(baseURL: URL, storageURL: URL? = nil, transport: any BoxChannelHTTPTransport,
+                writeSigner: AppAttestRequestSigner? = nil) throws {
         guard let url = URLComponents(url: baseURL, resolvingAgainstBaseURL: false),
               ["https", "http"].contains(url.scheme?.lowercased()), let host = url.host, !host.isEmpty,
               url.user == nil, url.password == nil, url.query == nil, url.fragment == nil else {
@@ -53,6 +55,7 @@ private final class BoxChannelSessionTransport: BoxChannelHTTPTransport {
         self.baseURL = baseURL
         self.transport = transport
         self.local = .init(storageURL: storageURL)
+        self.writeSigner = writeSigner
         try store.selectOrigin(baseURL)
     }
 
@@ -79,7 +82,7 @@ private final class BoxChannelSessionTransport: BoxChannelHTTPTransport {
 
     public func create(_ input: NewBoxChannel, locally: Bool) async throws -> BoxChannel {
         if locally { return try await local.create(input) }
-        let box: BoxChannel = try await request(["boxes"], body: input)
+        let box: BoxChannel = try await request(["boxes"], body: input, signWrite: true)
         try? store.update { $0.remoteBoxes[box.id] = box }
         return box
     }
@@ -124,7 +127,7 @@ private final class BoxChannelSessionTransport: BoxChannelHTTPTransport {
     public func publish(boxID: String, publication: BoxWorkoutPublication) async throws -> BoxWorkoutVersion {
         if boxID.hasPrefix("local-") { return try await local.publish(boxID: boxID, publication: publication) }
         guard BoxChannelInput.validID(boxID) else { throw BoxChannelError.invalidLink }
-        let version: BoxWorkoutVersion = try await request(["boxes", boxID, "daily"], body: publication)
+        let version: BoxWorkoutVersion = try await request(["boxes", boxID, "daily"], body: publication, signWrite: true)
         guard version.boxID == boxID, version.id == publication.publicationID else { throw BoxChannelError.invalidResponse }
         try? store.update { store.cache([version], in: &$0) }
         return version
@@ -180,22 +183,35 @@ private final class BoxChannelSessionTransport: BoxChannelHTTPTransport {
     }
 
     private func request<T: Decodable>(_ path: [String], query: [URLQueryItem] = [],
-                                        body: (any Encodable)? = nil) async throws -> T {
+                                        body: (any Encodable)? = nil, signWrite: Bool = false) async throws -> T {
         var components = URLComponents(url: url(["api", "v1"] + path), resolvingAgainstBaseURL: false)!
         if !query.isEmpty {
             components.queryItems = query
             components.percentEncodedQuery = components.percentEncodedQuery?.replacingOccurrences(of: "+", with: "%2B")
         }
-        var request = URLRequest(url: components.url!, cachePolicy: .reloadIgnoringLocalCacheData, timeoutInterval: 4)
-        request.setValue("application/json", forHTTPHeaderField: "Accept")
-        if let body {
-            request.httpMethod = "POST"
-            request.httpBody = try JSONEncoder().encode(body)
-            request.setValue("application/json", forHTTPHeaderField: "Content-Type")
+        let encodedBody = try body.map { try JSONEncoder().encode($0) }
+        let sendOnce: () async throws -> (Data, HTTPURLResponse) = {
+            var request = URLRequest(url: components.url!, cachePolicy: .reloadIgnoringLocalCacheData, timeoutInterval: 4)
+            request.setValue("application/json", forHTTPHeaderField: "Accept")
+            if let encodedBody {
+                request.httpMethod = "POST"
+                request.httpBody = encodedBody
+                request.setValue("application/json", forHTTPHeaderField: "Content-Type")
+                if signWrite, let writeSigner, writeSigner.canSignRequests {
+                    try await writeSigner.applyAttestationHeaders(to: &request, body: encodedBody)
+                }
+            }
+            return try await transport.send(request)
         }
-        let data: Data, response: HTTPURLResponse
+        var data: Data, response: HTTPURLResponse
         do {
-            (data, response) = try await transport.send(request)
+            (data, response) = try await sendOnce()
+            if signWrite, let writeSigner, writeSigner.canSignRequests,
+               response.statusCode == 401,
+               response.value(forHTTPHeaderField: "X-SlashWOD-Auth-Error") == "device_not_attested" {
+                writeSigner.resetAttestedKey()
+                (data, response) = try await sendOnce()
+            }
         } catch let error as BoxChannelError {
             throw error
         } catch {
@@ -208,7 +224,7 @@ private final class BoxChannelSessionTransport: BoxChannelHTTPTransport {
         case 404: throw BoxChannelError.notFound
         case 409: throw BoxChannelError.conflict
         case 413: throw BoxChannelError.payloadTooLarge
-        case 408, 429, 500...599: throw BoxChannelError.unavailable
+        case 401, 403, 408, 429, 500...599: throw BoxChannelError.unavailable
         case 400, 422: throw BoxChannelError.invalidText
         default: throw BoxChannelError.invalidResponse
         }

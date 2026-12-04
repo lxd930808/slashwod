@@ -52,11 +52,24 @@ import UIKit
         #endif
         storageRoot = root
         try FileManager.default.createDirectory(at: root, withIntermediateDirectories: true)
+        let proxyConfiguration = try? AIProxyConfiguration.bundled()
+        let sharedProxySigner = proxyConfiguration.map { AppAttestRequestSigner(configuration: $0) }
         let boxStore = root.appendingPathComponent("box-channel.json")
-        let server = (Bundle.main.object(forInfoDictionaryKey: "SlashWODBoxServerURL") as? String)?
+        let rawBoxServer = (Bundle.main.object(forInfoDictionaryKey: "SlashWODBoxServerURL") as? String)?
             .trimmingCharacters(in: .whitespacesAndNewlines)
-        if Self.visualAuditScenario == nil, let server, let url = URL(string: server),
-           let remote = try? URLSessionBoxChannelGateway(baseURL: url, storageURL: boxStore) {
+        let boxServerURL: URL? = if let rawBoxServer, !rawBoxServer.isEmpty, !rawBoxServer.contains("$("),
+                                    let url = URL(string: rawBoxServer) {
+            {
+                #if DEBUG
+                url
+                #else
+                url.scheme?.lowercased() == "https" ? url : nil
+                #endif
+            }()
+        } else { nil }
+        if Self.visualAuditScenario == nil, let boxServerURL,
+           let remote = try? URLSessionBoxChannelGateway(baseURL: boxServerURL, storageURL: boxStore,
+                                                         writeSigner: sharedProxySigner) {
             boxChannel = remote
         } else {
             boxChannel = LocalSeededBoxChannelGateway(storageURL: boxStore)
@@ -89,11 +102,28 @@ import UIKit
         health = try HealthCoordinator(repository: repository, service: OwnerHealthDeletionService(transport: transport),
             journalStore: WorkoutFileStore(url: root.appendingPathComponent("health-journal.json")))
         let local = repository.snapshot().contents
-        let configuration = try? DeepSeekLocalConfiguration.bundled()
+        #if DEBUG
+        let directConfiguration: DeepSeekLocalConfiguration? = proxyConfiguration == nil
+            ? (try? DeepSeekLocalConfiguration.bundled())
+            : nil
+        #else
+        // 发布包禁止携带或使用任何客户端直连 DeepSeek API Key，统一经服务端代理转发。
+        let directConfiguration: DeepSeekLocalConfiguration? = nil
+        #endif
         let prompts = try? PromptTemplate.bundled()
         let recoveryService: (any RecoveryWordingService)?
-        if Self.visualAuditScenario == nil, let configuration, let prompts {
-            recoveryService = DeepSeekRecoveryWordingService(configuration: configuration, prompts: prompts)
+        if Self.visualAuditScenario == nil, let prompts {
+            if let proxyConfiguration, let sharedProxySigner {
+                recoveryService = DeepSeekRecoveryWordingService(
+                    proxyConfiguration: proxyConfiguration,
+                    prompts: prompts,
+                    signer: sharedProxySigner
+                )
+            } else if let directConfiguration {
+                recoveryService = DeepSeekRecoveryWordingService(configuration: directConfiguration, prompts: prompts)
+            } else {
+                recoveryService = nil
+            }
         } else { recoveryService = nil }
         let recoverySource: any RecoveryDataSource
         #if DEBUG && targetEnvironment(simulator)
@@ -107,7 +137,11 @@ import UIKit
             at: Date(), calendar: .current)
         readiness.recalculate(records: local.trainings, at: Date(), calendar: .current)
         // 先关闭所有用途，随后由 T18 比对持久收据的服务/范围与本机授权。
-        let service = AIServiceIdentity.deepseek(model: DeepSeekLocalConfiguration.modelName())
+        let service: AIServiceIdentity = if let proxyConfiguration {
+            .deepseekProxy(model: proxyConfiguration.model)
+        } else {
+            .deepseek(model: DeepSeekLocalConfiguration.modelName())
+        }
         let grant = AIConsentGrant(service: service, consent: initial.aiConsent)
         let base: any AIGateway
         let simulatedGateway: (any AIGateway)?
@@ -119,13 +153,35 @@ import UIKit
         if let simulatedGateway {
             base = simulatedGateway; configurationNotice = nil
         } else if (Self.visualAuditScenario == nil || Self.visualAuditScenario == "abilities-ai"),
-                  let prompts, let configuration {
+                  let prompts, let proxyConfiguration, let sharedProxySigner {
+            if Self.visualAuditScenario == nil {
+                let stagingDirectory = root.appendingPathComponent("DeepSeekRequests", isDirectory: true)
+                base = DeepSeekAIGateway.makeProxyBackground(
+                    enabled: false,
+                    grant: grant,
+                    prompts: prompts,
+                    configuration: proxyConfiguration,
+                    stagingDirectory: stagingDirectory,
+                    signer: sharedProxySigner
+                )
+            } else {
+                base = DeepSeekAIGateway.makeProxy(
+                    enabled: false,
+                    grant: grant,
+                    prompts: prompts,
+                    configuration: proxyConfiguration,
+                    signer: sharedProxySigner
+                )
+            }
+            configurationNotice = nil
+        } else if (Self.visualAuditScenario == nil || Self.visualAuditScenario == "abilities-ai"),
+                  let prompts, let directConfiguration {
             if Self.visualAuditScenario == nil {
                 let stagingDirectory = root.appendingPathComponent("DeepSeekRequests", isDirectory: true)
                 base = DeepSeekAIGateway.makeBackground(enabled: false, grant: grant, prompts: prompts,
-                    configuration: configuration, stagingDirectory: stagingDirectory)
+                    configuration: directConfiguration, stagingDirectory: stagingDirectory)
             } else {
-                base = DeepSeekAIGateway.make(enabled: false, grant: grant, prompts: prompts, configuration: configuration)
+                base = DeepSeekAIGateway.make(enabled: false, grant: grant, prompts: prompts, configuration: directConfiguration)
             }
             configurationNotice = nil
         } else {

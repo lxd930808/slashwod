@@ -1,1 +1,7 @@
-#include "AI.xcconfig"
+// Release / TestFlight 配置：严禁引入 Secrets.xcconfig，统一经服务端代理转发。
+#include "Signing.xcconfig"
+SLASHWOD_DEEPSEEK_MODEL = deepseek-flash
+SLASHWOD_DEEPSEEK_API_KEY = DISABLED_USE_PROXY
+SLASHWOD_AI_PROXY_URL =
+SLASHWOD_BOX_SERVER_URL =
+#include? "Proxy.local.xcconfig"

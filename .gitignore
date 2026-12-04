@@ -31,6 +31,7 @@ xcuserdata/
 *.provisionprofile
 **/Secrets.xcconfig
 **/Signing.local.xcconfig
+**/Proxy.local.xcconfig
 
 # Local scratch files; shared agent instructions and plans stay tracked
 .venv/

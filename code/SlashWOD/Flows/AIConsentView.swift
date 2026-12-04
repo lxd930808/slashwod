@@ -90,6 +90,9 @@ struct AIConsentView: View {
             if purpose != .providerModelTraining && !model.consent.providerModelTraining {
                 ReviewNotice("使用在线 AI 还需单独同意「供应商模型训练」。")
             }
+            if AIProxyConfiguration.isConfigured() {
+                ReviewNotice("请求经由 SlashWOD 安全代理转发至 DeepSeek，代理仅做设备校验与限流，不保存内容正文。")
+            }
             ReviewNotice("留存期限尚未查明；撤回不会删除已发送的数据。")
             NavigationLink("AI 数据说明") { AIDataDisclosureView() }
             Text(purpose.value(in: model.consent) ? "当前：已同意" : "当前：未同意")

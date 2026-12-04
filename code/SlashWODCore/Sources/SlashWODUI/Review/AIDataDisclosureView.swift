@@ -26,6 +26,9 @@ public struct AIDataDisclosureView: View {
             }
             ReviewCard {
                 DesignSectionTitle("需要你知道")
+                if AIProxyConfiguration.isConfigured() {
+                    ReviewNotice("请求经由 SlashWOD 安全代理转发至 DeepSeek。代理仅用于 Apple 设备校验、限流与转发，不留存你的课表、图片或能力正文。")
+                }
                 ReviewNotice("DeepSeek 可能使用 API 输入和输出训练和改进模型。在线 AI 仅在你单独同意供应商模型训练后发送已授权的内容。")
                 ReviewNotice("关闭授权或暂停 AI，不会删除已经发送的数据。")
                 Link("DeepSeek 开放平台隐私政策",

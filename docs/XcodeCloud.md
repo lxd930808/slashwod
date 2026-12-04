@@ -8,9 +8,9 @@ Cloud Build 2 拉取 main `c0b9cee` 后，依赖解析报 `code/SlashWOD.xcodepr
 
 `code/ci_scripts/ci_post_clone.sh` 现在负责：
 
-1. 检查云端团队与 DeepSeek 配置，并校验 Xcode Cloud 提供的构建号。
+1. 检查云端团队与 HTTPS 代理地址（`SLASHWOD_AI_PROXY_URL`），并校验 Xcode Cloud 提供的构建号；忽略旧 `SLASHWOD_DEEPSEEK_API_KEY`，避免发布包嵌入任何供应商密钥。
 2. 使用环境现有 XcodeGen；没有时通过 Homebrew 安装。最低版本由 `code/project.yml` 的 `minimumXcodeGenVersion` 检查。
-3. 写入 Git 忽略的临时 `Signing.local.xcconfig` / `Secrets.xcconfig`。
+3. 写入 Git 忽略的临时 `Signing.local.xcconfig` / `Proxy.local.xcconfig`（自动将 `https://` 转义为 `https:/$()/`）。
 4. 在 `code/` 下生成 `SlashWOD.xcodeproj`，再让 Xcode Cloud 继续解析依赖和构建。
 
 Apple 规定 `ci_scripts` 与工程/工作区同级，因此这里是 `code/ci_scripts/`。日志显示的相对路径 `ci_scripts/ci_post_clone.sh` 不是要求把脚本放在仓库根目录。脚本需有可执行权限，并提交到工作流实际构建的分支。
@@ -21,11 +21,13 @@ Apple 规定 `ci_scripts` 与工程/工作区同级，因此这里是 `code/ci_s
 
 - 分支：修复所在分支；修复合入主干后使用 `main`。重试旧提交 `c0b9cee` 不会带上新脚本，需启动修复提交的新构建。
 - 工程：`code/SlashWOD.xcodeproj`；scheme：`SlashWOD`。
-- 环境：添加 `SLASHWOD_DEEPSEEK_API_KEY`，值填写 Mac 本机已有的 DeepSeek API Key，勾选 **Secret**。密钥只保存在本机配置和云端 Secret 中。
-- Actions：添加 iOS **Archive**，选择 **TestFlight (Internal Testing Only)**。现有日志是 `CI_XCODEBUILD_ACTION=build`，普通 Build 只编译，不能代替发布用的 Archive。
-- Post-Actions：添加内部 TestFlight 分发，选择已有内部测试组。
+- 环境：
+  - `SLASHWOD_AI_PROXY_URL`：服务端 AI 代理的 HTTPS 根地址（例如 `https://api.example.com`）。DeepSeek API Key 仅存放在服务端环境变量中，**不要再在 Release / Xcode Cloud 中注入 `SLASHWOD_DEEPSEEK_API_KEY`**。
+  - `SLASHWOD_BOX_SERVER_URL`（可选，开启同馆计划分享时配置）：同馆服务 HTTPS 根地址；与 AI 代理部署在同一域名下时直接填相同地址（例如 `https://api.example.com`）。留空则 App 使用本机示例频道。
+- Actions：添加 iOS **Archive**，按需选择 **TestFlight (Internal Testing Only)** 或外部公开测试分组。现有日志是 `CI_XCODEBUILD_ACTION=build`，普通 Build 只编译，不能代替发布用的 Archive。
+- Post-Actions：添加内部或外部 TestFlight 分发。
 
-云端使用 `CI_TEAM_ID` 生成 iOS 与 watchOS 共用的团队配置，证书与 provisioning 由 Xcode Cloud 管理。Release 通过 `AI-Release.xcconfig` 引入 DeepSeek 配置。缺少 DeepSeek 密钥时，普通 Build 仍可编译并提示 AI 不可用，Archive 会提前失败。
+云端使用 `CI_TEAM_ID` 生成 iOS 与 watchOS 共用的团队配置，证书与 provisioning 由 Xcode Cloud 管理。Release 通过 `AI-Release.xcconfig` 引入 `Proxy.local.xcconfig`，不引入 `Secrets.xcconfig`。缺少 `SLASHWOD_AI_PROXY_URL` 时，普通 Build 仍可编译并提示 AI 不可用，Archive 会提前失败。
 
 ## 加 Test 动作
 

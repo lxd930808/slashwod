@@ -47,6 +47,16 @@ if [[ ! "$MODEL" =~ ^[A-Za-z0-9][A-Za-z0-9._-]{0,99}$ ]]; then
     printf '✗ 发布包缺少有效的 DeepSeek 模型，已停止上传。\n' >&2
     exit 1
 fi
+PROXY_URL="$(/usr/libexec/PlistBuddy -c 'Print :SlashWODAIProxyURL' "$APP_PLIST" 2>/dev/null || true)"
+if [[ ! "$PROXY_URL" =~ ^https://[A-Za-z0-9.-]+ ]]; then
+    printf '✗ 发布包缺少有效的 HTTPS AI 代理地址（SlashWODAIProxyURL），已停止上传。\n' >&2
+    exit 1
+fi
+EMBEDDED_KEY="$(/usr/libexec/PlistBuddy -c 'Print :SlashWODDeepSeekAPIKey' "$APP_PLIST" 2>/dev/null || true)"
+if [[ -n "$EMBEDDED_KEY" && "$EMBEDDED_KEY" != "DISABLED_USE_PROXY" && "$EMBEDDED_KEY" != "LOCAL_ONLY_REPLACE_ME" ]]; then
+    printf '✗ 发布包不得嵌入 DeepSeek API 密钥（SlashWODDeepSeekAPIKey），已停止上传。\n' >&2
+    exit 1
+fi
 for LEGACY_KEY in SlashWODOpenRouterAPIKey SlashWODParseProvider SlashWODBailianAPIKey SlashWODBailianModel; do
     if /usr/libexec/PlistBuddy -c "Print :$LEGACY_KEY" "$APP_PLIST" >/dev/null 2>&1; then
         printf '✗ 发布包含旧 AI 服务配置，已停止上传。\n' >&2
