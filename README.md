@@ -33,4 +33,4 @@
 cd code && xcodegen generate && open SlashWOD.xcodeproj
 ```
 
-真机签名与百炼 API 密钥配置方法见 [code/README.md](code/README.md)（复制 `code/Config/*.example` 到对应本地忽略配置即可）。
+真机签名与 DeepSeek API 密钥配置方法见 [code/README.md](code/README.md)（复制 `code/Config/*.example` 到对应本地忽略配置即可）。
