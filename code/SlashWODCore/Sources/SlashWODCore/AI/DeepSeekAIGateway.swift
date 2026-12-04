@@ -380,7 +380,7 @@ final class BackgroundAIDelegate: AIHTTPRedirectBlocker, URLSessionDataDelegate,
 }
 
 @MainActor final class DeepSeekBackend: AIBackend {
-    private enum Route {
+    @MainActor private enum Route {
         case direct(DeepSeekLocalConfiguration)
         case proxy(AIProxyConfiguration, AppAttestRequestSigner)
 
@@ -418,7 +418,7 @@ final class BackgroundAIDelegate: AIHTTPRedirectBlocker, URLSessionDataDelegate,
     private let route: Route
     private let transport: any AIHTTPTransport
     // 固定 DeepSeek 端点（直连模式）。
-    static let endpoint = URL(string: "https://api.deepseek.com/chat/completions")!
+    nonisolated static let endpoint = URL(string: "https://api.deepseek.com/chat/completions")!
 
     init(prompts: PromptTemplate, configuration: DeepSeekLocalConfiguration, transport: any AIHTTPTransport) {
         self.prompts = prompts
