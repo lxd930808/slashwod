@@ -53,20 +53,26 @@ import UIKit
         storageRoot = root
         try FileManager.default.createDirectory(at: root, withIntermediateDirectories: true)
         let proxyConfiguration = try? AIProxyConfiguration.bundled()
-        let sharedProxySigner = proxyConfiguration.map { AppAttestRequestSigner(configuration: $0) }
+        let sharedProxySigner: AppAttestRequestSigner?
+        if let proxyConfiguration {
+            sharedProxySigner = AppAttestRequestSigner(configuration: proxyConfiguration)
+        } else {
+            sharedProxySigner = nil
+        }
         let boxStore = root.appendingPathComponent("box-channel.json")
         let rawBoxServer = (Bundle.main.object(forInfoDictionaryKey: "SlashWODBoxServerURL") as? String)?
             .trimmingCharacters(in: .whitespacesAndNewlines)
-        let boxServerURL: URL? = if let rawBoxServer, !rawBoxServer.isEmpty, !rawBoxServer.contains("$("),
-                                    let url = URL(string: rawBoxServer) {
-            {
-                #if DEBUG
-                url
-                #else
-                url.scheme?.lowercased() == "https" ? url : nil
-                #endif
-            }()
-        } else { nil }
+        let boxServerURL: URL?
+        if let rawBoxServer, !rawBoxServer.isEmpty, !rawBoxServer.contains("$("),
+           let url = URL(string: rawBoxServer) {
+            #if DEBUG
+            boxServerURL = url
+            #else
+            boxServerURL = url.scheme?.lowercased() == "https" ? url : nil
+            #endif
+        } else {
+            boxServerURL = nil
+        }
         if Self.visualAuditScenario == nil, let boxServerURL,
            let remote = try? URLSessionBoxChannelGateway(baseURL: boxServerURL, storageURL: boxStore,
                                                          writeSigner: sharedProxySigner) {
