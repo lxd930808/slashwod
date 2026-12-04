@@ -190,27 +190,15 @@ private final class BoxChannelSessionTransport: BoxChannelHTTPTransport {
             components.percentEncodedQuery = components.percentEncodedQuery?.replacingOccurrences(of: "+", with: "%2B")
         }
         let encodedBody = try body.map { try JSONEncoder().encode($0) }
-        let sendOnce: () async throws -> (Data, HTTPURLResponse) = {
-            var request = URLRequest(url: components.url!, cachePolicy: .reloadIgnoringLocalCacheData, timeoutInterval: 4)
-            request.setValue("application/json", forHTTPHeaderField: "Accept")
-            if let encodedBody {
-                request.httpMethod = "POST"
-                request.httpBody = encodedBody
-                request.setValue("application/json", forHTTPHeaderField: "Content-Type")
-                if signWrite, let writeSigner, writeSigner.canSignRequests {
-                    try await writeSigner.applyAttestationHeaders(to: &request, body: encodedBody)
-                }
-            }
-            return try await transport.send(request)
-        }
+        let targetURL = components.url!
         var data: Data, response: HTTPURLResponse
         do {
-            (data, response) = try await sendOnce()
+            (data, response) = try await sendRequestOnce(url: targetURL, encodedBody: encodedBody, signWrite: signWrite)
             if signWrite, let writeSigner, writeSigner.canSignRequests,
                response.statusCode == 401,
                response.value(forHTTPHeaderField: "X-SlashWOD-Auth-Error") == "device_not_attested" {
                 writeSigner.resetAttestedKey()
-                (data, response) = try await sendOnce()
+                (data, response) = try await sendRequestOnce(url: targetURL, encodedBody: encodedBody, signWrite: signWrite)
             }
         } catch let error as BoxChannelError {
             throw error
@@ -232,5 +220,19 @@ private final class BoxChannelSessionTransport: BoxChannelHTTPTransport {
         decoder.dateDecodingStrategy = .iso8601
         do { return try decoder.decode(T.self, from: data) }
         catch { throw BoxChannelError.invalidResponse }
+    }
+
+    private func sendRequestOnce(url: URL, encodedBody: Data?, signWrite: Bool) async throws -> (Data, HTTPURLResponse) {
+        var request = URLRequest(url: url, cachePolicy: .reloadIgnoringLocalCacheData, timeoutInterval: 4)
+        request.setValue("application/json", forHTTPHeaderField: "Accept")
+        if let encodedBody {
+            request.httpMethod = "POST"
+            request.httpBody = encodedBody
+            request.setValue("application/json", forHTTPHeaderField: "Content-Type")
+            if signWrite, let writeSigner, writeSigner.canSignRequests {
+                try await writeSigner.applyAttestationHeaders(to: &request, body: encodedBody)
+            }
+        }
+        return try await transport.send(request)
     }
 }
