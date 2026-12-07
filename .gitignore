@@ -24,16 +24,29 @@ xcuserdata/
 # Local credentials and signing assets
 .env
 .env.*
+*.env
 !.env.example
 *.p12
 *.p8
+*.pem
+*.key
+*.cer
+*.pfx
+id_rsa
+id_ed25519
 *.mobileprovision
 *.provisionprofile
 **/Secrets.xcconfig
 **/Signing.local.xcconfig
 **/Proxy.local.xcconfig
 
-# Local scratch files; shared agent instructions and plans stay tracked
+# Local server runtime databases
+*.sqlite3
+*.sqlite3-wal
+*.sqlite3-shm
+
+# Local scratch files and agent worktrees; shared agent instructions and plans stay tracked
+.worktrees/
 .venv/
 __pycache__/
 *.pyc
@@ -41,6 +54,7 @@ node_modules/
 *.swp
 *.swo
 *~
+*.xmind
 
 # Local phone backups and real-workout evaluation outputs
 手机导出数据/
