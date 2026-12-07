@@ -588,7 +588,11 @@ class Handler(BaseHTTPRequestHandler):
         if getattr(self.server, "trust_proxy_headers", False):
             forwarded = self.headers.get("X-Forwarded-For", "").strip()
             if forwarded:
-                return forwarded.split(",")[0].strip()
+                # Single trusted reverse proxy writes/appends the real peer IP on the right;
+                # ignore X-Real-IP so proxies that only manage X-Forwarded-For cannot be spoofed.
+                parts = [part.strip() for part in forwarded.split(",") if part.strip()]
+                if parts:
+                    return parts[-1]
         return self.client_address[0] if self.client_address else "unknown"
 
     def _check_rate(self, action, actor=None):

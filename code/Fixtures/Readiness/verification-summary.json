@@ -74,7 +74,7 @@
     "releaseProviderGate": "passed",
     "upload": "failed",
     "error": "exportArchive Failed to Use Accounts",
-    "reason": "Xcode has no signed-in Apple account for App Store Connect team 5CG5KNQGNH",
+    "reason": "Xcode has no signed-in Apple account for App Store Connect team YOUR_TEAM_ID",
     "authenticationHandoff": {
       "status": "failed",
       "steps": 0,

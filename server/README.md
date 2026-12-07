@@ -22,7 +22,7 @@ openssl x509 -in /etc/slashwod/Apple_App_Attestation_Root_CA.pem -noout -subject
 
 ```sh
 DEEPSEEK_API_KEY=sk-your-real-deepseek-key
-SLASHWOD_APP_ID=5CG5KNQGNH.com.slashwod.SlashWOD
+SLASHWOD_APP_ID=YOUR_TEAM_ID.com.slashwod.SlashWOD
 APPLE_APP_ATTEST_ROOT_CA=/etc/slashwod/Apple_App_Attestation_Root_CA.pem
 SLASHWOD_PROXY_DB=/var/lib/slashwod/ai-proxy.sqlite3
 SLASHWOD_BOX_DB=/var/lib/slashwod/box-channel.sqlite3
@@ -104,7 +104,7 @@ server {
         proxy_pass http://127.0.0.1:8081;
         proxy_http_version 1.1;
         proxy_set_header Host $host;
-        proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+        proxy_set_header X-Forwarded-For $remote_addr;
         client_max_body_size 15m;
         proxy_read_timeout 180s;
         proxy_send_timeout 180s;
@@ -115,7 +115,7 @@ server {
         proxy_pass http://127.0.0.1:8080;
         proxy_http_version 1.1;
         proxy_set_header Host $host;
-        proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+        proxy_set_header X-Forwarded-For $remote_addr;
         client_max_body_size 512k;
         proxy_read_timeout 15s;
     }

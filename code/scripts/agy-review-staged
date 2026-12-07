@@ -61,11 +61,16 @@ ASSIGNED_SECRET = re.compile(
     r"""(?im:^[+\- ]\s*["']?(?:[\w.-]*(?:api[_-]?key|access[_-]?token|client[_-]?secret|password))"""
     r"""["']?\s*[:=]\s*["']?(?P<value>[a-zA-Z0-9/+_.=-]{12,}))"""
 )
-SAFE_SECRET_PLACEHOLDERS = frozenset({"LOCAL_ONLY_REPLACE_ME", "SYNTHETIC_KEY"})
+SAFE_SECRET_PLACEHOLDERS = frozenset({
+    "LOCAL_ONLY_REPLACE_ME",
+    "SYNTHETIC_KEY",
+    "sk-your-real-deepseek-key",
+})
 
 
 def contains_secret(patch):
-    if STRONG_SECRET.search(patch):
+    if any(match.group(0) not in SAFE_SECRET_PLACEHOLDERS
+           for match in STRONG_SECRET.finditer(patch)):
         return True
     return any(match.group("value") not in SAFE_SECRET_PLACEHOLDERS
                for match in ASSIGNED_SECRET.finditer(patch))

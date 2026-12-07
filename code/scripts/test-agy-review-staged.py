@@ -89,6 +89,7 @@ class CommitReviewTests(unittest.TestCase):
     def test_known_placeholders_pass_secret_precheck(self):
         self.stage("AI.xcconfig", "SLASHWOD_DEEPSEEK_API_KEY = LOCAL_ONLY_REPLACE_ME\n")
         self.stage("test_bootstrap.py", 'env = {"SLASHWOD_DEEPSEEK_API_KEY": SYNTHETIC_KEY}\n')
+        self.stage("README.md", "DEEPSEEK_API_KEY=sk-your-real-deepseek-key\n")
         self.run_cmd(COMMAND)
         self.assertTrue(self.capture.exists())
 

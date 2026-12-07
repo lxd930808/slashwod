@@ -511,7 +511,11 @@ def make_handler(service: AIProxyService):
             if service.config.trust_proxy_headers:
                 forwarded = self.headers.get("X-Forwarded-For", "").strip()
                 if forwarded:
-                    return forwarded.split(",")[0].strip()
+                    # Single trusted reverse proxy writes/appends the real peer IP on the right;
+                    # ignore X-Real-IP so proxies that only manage X-Forwarded-For cannot be spoofed.
+                    parts = [part.strip() for part in forwarded.split(",") if part.strip()]
+                    if parts:
+                        return parts[-1]
             return self.client_address[0] if self.client_address else "unknown"
 
         def _read_body(self, max_bytes: int) -> bytes:

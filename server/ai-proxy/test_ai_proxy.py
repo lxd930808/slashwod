@@ -553,6 +553,43 @@ class AIProxyTests(unittest.TestCase):
         self.assertEqual(status, 401)
         self.assertEqual(data["error"], "invalid_challenge")
 
+    def test_challenge_rate_limit_ignores_spoofed_xff_prefix(self):
+        self.start_server(trust_proxy_headers=True, challenge_rpm_per_ip=2)
+
+        for spoofed in ("198.51.100.1", "198.51.100.2"):
+            status, _ = self.http_post(
+                "/api/v1/ai/challenge",
+                b"{}",
+                headers={"X-Forwarded-For": f"{spoofed}, 203.0.113.9"},
+            )
+            self.assertEqual(status, 200)
+
+        # Third request from the same real peer IP (rightmost) must still hit rate limit even with new spoofed prefix
+        status, data = self.http_post(
+            "/api/v1/ai/challenge",
+            b"{}",
+            headers={"X-Forwarded-For": "198.51.100.3, 203.0.113.9"},
+        )
+        self.assertEqual(status, 429)
+        self.assertEqual(data["error"], "challenge_rate_limited")
+
+        # Spoofed X-Real-IP must not bypass rate limit keyed by rightmost X-Forwarded-For IP
+        status, data = self.http_post(
+            "/api/v1/ai/challenge",
+            b"{}",
+            headers={"X-Real-IP": "203.0.113.10", "X-Forwarded-For": "198.51.100.4, 203.0.113.9"},
+        )
+        self.assertEqual(status, 429)
+        self.assertEqual(data["error"], "challenge_rate_limited")
+
+        # Distinct real peer IP still succeeds
+        status, _ = self.http_post(
+            "/api/v1/ai/challenge",
+            b"{}",
+            headers={"X-Forwarded-For": "203.0.113.10"},
+        )
+        self.assertEqual(status, 200)
+
 
 if __name__ == "__main__":
     unittest.main()

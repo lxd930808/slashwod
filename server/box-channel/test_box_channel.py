@@ -33,7 +33,7 @@ class BoxChannelTests(unittest.TestCase):
         self.db = BoxChannel(Path(directory.name) / "box.sqlite3")
 
     def request(self, method, path, body=None, *, raw=None, length=None, extra_headers=None,
-                rate_limiter=None, attest_verifier=None):
+                rate_limiter=None, attest_verifier=None, trust_proxy_headers=False):
         data = json.dumps(body).encode() if body is not None else raw or b""
         header = f"{method} {path} HTTP/1.1\r\nHost: example.org\r\n"
         if method == "POST":
@@ -46,7 +46,7 @@ class BoxChannelTests(unittest.TestCase):
             quiet=True,
             rate_limiter=rate_limiter,
             attest_verifier=attest_verifier,
-            trust_proxy_headers=False,
+            trust_proxy_headers=trust_proxy_headers,
         )
         Handler(connection, ("test", 0), server)
         headers, _, payload = connection.output.getvalue().partition(b"\r\n\r\n")
@@ -271,3 +271,44 @@ class BoxChannelTests(unittest.TestCase):
         # Public GET endpoints remain accessible without App Attest headers
         self.assertEqual(self.request("GET", "/b/" + box["id"], attest_verifier=verifier)[0], 200)
         self.assertEqual(self.request("GET", "/api/v1/boxes?q=Verified", attest_verifier=verifier)[0], 200)
+
+    def test_rate_limit_ignores_spoofed_xff_prefix(self):
+        limiter = BoxRateLimiter(self.db.path, read_rpm=2, clock=lambda: 1_800_000_000)
+        for spoofed in ("198.51.100.1", "198.51.100.2"):
+            status, _ = self.request(
+                "GET",
+                "/api/v1/boxes?q=test",
+                extra_headers={"X-Forwarded-For": f"{spoofed}, 203.0.113.9"},
+                rate_limiter=limiter,
+                trust_proxy_headers=True,
+            )
+            self.assertEqual(status, 200)
+
+        status, body = self.request(
+            "GET",
+            "/api/v1/boxes?q=test",
+            extra_headers={"X-Forwarded-For": "198.51.100.3, 203.0.113.9"},
+            rate_limiter=limiter,
+            trust_proxy_headers=True,
+        )
+        self.assertEqual(status, 429)
+        self.assertIn("Too many requests", body["error"])
+
+        # Spoofed X-Real-IP must not bypass rate limit keyed by rightmost X-Forwarded-For IP
+        status, _ = self.request(
+            "GET",
+            "/api/v1/boxes?q=test",
+            extra_headers={"X-Real-IP": "203.0.113.10", "X-Forwarded-For": "198.51.100.4, 203.0.113.9"},
+            rate_limiter=limiter,
+            trust_proxy_headers=True,
+        )
+        self.assertEqual(status, 429)
+
+        status, _ = self.request(
+            "GET",
+            "/api/v1/boxes?q=test",
+            extra_headers={"X-Forwarded-For": "203.0.113.10"},
+            rate_limiter=limiter,
+            trust_proxy_headers=True,
+        )
+        self.assertEqual(status, 200)

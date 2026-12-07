@@ -83,7 +83,18 @@ done
 printf '✓ 双端归档核验通过：iOS 主应用 + 分享扩展 + 小组件、watchOS 应用 + 表盘小组件均已内嵌（构建号 %s）。\n' "$BUILD_NUMBER"
 
 printf '▶ 上传 App Store Connect\n'
-xcodebuild -exportArchive -archivePath "$ARCHIVE" -exportOptionsPlist Config/ExportOptions.plist \
+TEAM_ID="${SLASHWOD_TEAM_ID:-}"
+if [[ -z "$TEAM_ID" && -f Config/Signing.local.xcconfig ]]; then
+    TEAM_ID="$(awk -F= '/^[[:space:]]*DEVELOPMENT_TEAM[[:space:]]*=/{gsub(/\/\/.*$/, "", $2); gsub(/[[:space:]]/, "", $2); print $2; exit}' Config/Signing.local.xcconfig)"
+fi
+if [[ -z "$TEAM_ID" || "$TEAM_ID" == "YOUR_TEAM_ID" || ! "$TEAM_ID" =~ ^[A-Za-z0-9-]+$ ]]; then
+    printf '✗ 缺少有效的 Apple Team ID：请在 Git 忽略的 code/Config/Signing.local.xcconfig 中设置 DEVELOPMENT_TEAM，或传入 SLASHWOD_TEAM_ID。\n' >&2
+    exit 1
+fi
+EXPORT_OPTIONS="$OUT_DIR/ExportOptions.plist"
+cp Config/ExportOptions.plist "$EXPORT_OPTIONS"
+/usr/libexec/PlistBuddy -c "Set :teamID $TEAM_ID" "$EXPORT_OPTIONS"
+xcodebuild -exportArchive -archivePath "$ARCHIVE" -exportOptionsPlist "$EXPORT_OPTIONS" \
     -exportPath "$OUT_DIR/export" -allowProvisioningUpdates > "$OUT_DIR/upload.log" 2>&1 \
     || { tail -n 40 "$OUT_DIR/upload.log" >&2; exit 1; }
 
