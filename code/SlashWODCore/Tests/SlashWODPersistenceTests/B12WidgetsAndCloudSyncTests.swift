@@ -346,8 +346,9 @@ struct B12WidgetsAndCloudSyncTests {
             hrv: 56, restingHeartRate: 53, sleepHours: 7.5) }
     }
 
-    private func makePlan() throws -> ConfirmedPlan {
-        try ConfirmedPlan(id: PlanID(UUID()), version: PlanVersionID(UUID()), enteredOn: PFixture.day,
+    private func makePlan(on day: CalendarDay? = nil) throws -> ConfirmedPlan {
+        let scheduled = try day ?? CalendarDay(year: 2026, month: 9, day: 30)
+        return try ConfirmedPlan(id: PlanID(UUID()), version: PlanVersionID(UUID()), enteredOn: scheduled,
             content: .fromStages([
                 WorkoutStage(id: "warmup", title: "热身", text: "跑步", isWarmup: true),
                 WorkoutStage(id: "a", title: "Part A", partRole: .strengthAndSkill, text: "高翻前蹲 82.5kg\n三组"),
