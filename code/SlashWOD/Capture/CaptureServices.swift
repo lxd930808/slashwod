@@ -234,10 +234,14 @@ import UIKit
             enabled: Self.visualAuditScenario == nil && UserDefaults.standard.bool(forKey: CloudAndWidgetUpdates.enabledKey),
             onMerge: { [weak coordinator, weak repository, weak readiness, weak settings] in
                 guard let repository, let coordinator else { return }
+                let now = Date()
+                if let today = try? CalendarDay(date: now, calendar: .current) {
+                    _ = try? coordinator.activateScheduledPlanIfNeeded(today: today)
+                }
                 let merged = repository.snapshot().contents
                 coordinator.advice.abilitiesConfirmed(merged.abilities)
                 coordinator.refreshConfirmedEffects()
-                readiness?.recalculate(records: merged.trainings, at: .now, calendar: .current)
+                readiness?.recalculate(records: merged.trainings, at: now, calendar: .current)
                 settings?.refreshRecoveryWording()
                 do { try restoreConnection() }
                 catch { coordinator.reportPreparationIssue("iCloud 已恢复待练课表，请重试连接手表。") }

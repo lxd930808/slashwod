@@ -1,3 +1,5 @@
+import Combine
+import Foundation
 import SlashWODCore
 import SlashWODUI
 import SwiftUI
@@ -34,15 +36,26 @@ private struct RootView: View {
     @AppStorage("T19.welcomeCompleted") private var welcomeCompleted = false
     @State private var selectedTab = AppTab.today
     @State private var incomingBoxLink: BoxChannelLinkRoute?
-    private let calendar: Calendar = {
+    @State private var currentDay: CalendarDay
+    private let calendar: Calendar
+
+    private static func makeCalendar() -> Calendar {
         var value = Calendar(identifier: .gregorian)
         value.timeZone = .current
         value.locale = Locale(identifier: "zh_CN")
         value.firstWeekday = 2
         return value
-    }()
+    }
+
+    private static func calendarDay(for date: Date, calendar: Calendar) -> CalendarDay {
+        let components = calendar.dateComponents([.year, .month, .day], from: date)
+        return try! CalendarDay(year: components.year!, month: components.month!, day: components.day!)
+    }
 
     init(initialServices: Result<CaptureServices, any Error>) {
+        let calendar = Self.makeCalendar()
+        self.calendar = calendar
+        _currentDay = State(initialValue: Self.calendarDay(for: Date(), calendar: calendar))
         if case .success(let services) = initialServices { _services = State(initialValue: services) }
         if case .failure = initialServices { _failure = State(initialValue: "本机资料未能打开，请重试；不会清空原有资料。") }
     }
@@ -105,11 +118,20 @@ private struct RootView: View {
         .onChange(of: scenePhase, initial: true) { _, phase in
             services?.workoutSceneDidChange(active: phase == .active)
             if phase == .active && CaptureServices.visualAuditScenario == nil {
+                currentDay = today
                 importSharedCourses()
                 Task {
                     try? await services?.health.retryRecoverableWrites()
                     await refreshReadiness()
                 }
+            }
+        }
+        .onReceive(NotificationCenter.default.publisher(for: .NSCalendarDayChanged).receive(on: DispatchQueue.main)) { _ in
+            guard CaptureServices.visualAuditScenario == nil else { return }
+            currentDay = today
+            if scenePhase == .active {
+                importSharedCourses()
+                Task { await refreshReadiness() }
             }
         }
         .onChange(of: services?.repository.snapshot().contents.preparation.draft?.id) { _, id in
@@ -139,7 +161,8 @@ private struct RootView: View {
                 TabView(selection: $selectedTab) {
                     Tab("今日", systemImage: "bolt", value: AppTab.today) {
                         NavigationStack {
-                            CaptureEntryView(services: services, catalog: catalog, calendar: calendar, incomingBoxLink: $incomingBoxLink,
+                            CaptureEntryView(services: services, catalog: catalog, calendar: calendar, currentDay: currentDay,
+                                incomingBoxLink: $incomingBoxLink,
                                 canOpenBoxLink: welcomeCompleted || CaptureServices.visualAuditScenario != nil,
                                 onReadiness: { selectedTab = .readiness })
                                 .safeAreaInset(edge: .bottom) { designTabs }
@@ -263,10 +286,7 @@ private struct RootView: View {
         }.buttonStyle(.plain).accessibilityLabel(title)
             .accessibilityAddTraits(selectedTab == value ? .isSelected : [])
     }
-    private var today: CalendarDay {
-        let components = calendar.dateComponents([.year, .month, .day], from: Date())
-        return try! CalendarDay(year: components.year!, month: components.month!, day: components.day!)
-    }
+    private var today: CalendarDay { Self.calendarDay(for: Date(), calendar: calendar) }
     private func load() {
         let reopening = services == nil
         do {

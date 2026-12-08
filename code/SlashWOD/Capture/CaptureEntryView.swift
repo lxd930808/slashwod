@@ -7,6 +7,7 @@ struct CaptureEntryView: View {
     let services: CaptureServices
     let catalog: MovementCatalog
     let calendar: Calendar
+    let currentDay: CalendarDay
     let onReadiness: () -> Void
     let canOpenBoxLink: Bool
     @Binding var incomingBoxLink: BoxChannelLinkRoute?
@@ -56,11 +57,12 @@ struct CaptureEntryView: View {
         }
     }
 
-    init(services: CaptureServices, catalog: MovementCatalog, calendar: Calendar,
+    init(services: CaptureServices, catalog: MovementCatalog, calendar: Calendar, currentDay: CalendarDay,
          incomingBoxLink: Binding<BoxChannelLinkRoute?>, canOpenBoxLink: Bool, onReadiness: @escaping () -> Void) {
         self.services = services
         self.catalog = catalog
         self.calendar = calendar
+        self.currentDay = currentDay
         self.onReadiness = onReadiness
         self.canOpenBoxLink = canOpenBoxLink
         _incomingBoxLink = incomingBoxLink
@@ -134,10 +136,10 @@ struct CaptureEntryView: View {
         }
         .onChange(of: incomingBoxLink, initial: true) { _, _ in showIncomingBoxLink() }
         .onChange(of: canOpenBoxLink) { _, _ in showIncomingBoxLink() }
-        .task(id: sheet == nil) {
-            guard sheet == nil, let box = services.boxChannel.currentBox,
-                  let today = try? todayCalendarDay(.now, calendar: calendar) else { todayBox = nil; return }
-            todayBox = try? await services.boxChannel.daily(boxID: box.id, day: today).value
+        .onChange(of: currentDay) { _, _ in previewID = nil }
+        .task(id: "\(sheet == nil)-\(currentDay.isoDateString)") {
+            guard sheet == nil, let box = services.boxChannel.currentBox else { todayBox = nil; return }
+            todayBox = try? await services.boxChannel.daily(boxID: box.id, day: currentDay).value
         }
         .confirmationDialog(selectedPlan == nil ? "无课表开练 · 选择设备" : "开始训练 · 选择设备",
                             isPresented: $showDevices, titleVisibility: .visible) {
@@ -161,8 +163,12 @@ struct CaptureEntryView: View {
         }
     }
 
+    private var headerDate: Date {
+        calendar.date(from: DateComponents(year: currentDay.year, month: currentDay.month, day: currentDay.day)) ?? Date()
+    }
+
     private var header: some View {
-        DesignPageTitle("今日训练", subtitle: Date().formatted(.dateTime.month().day().weekday(.wide))) {
+        DesignPageTitle("今日训练", subtitle: headerDate.formatted(.dateTime.month().day().weekday(.wide))) {
             HStack(spacing: 6) {
                 if let plan = selectedPlan {
                     Menu {
