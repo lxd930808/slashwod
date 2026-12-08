@@ -272,9 +272,25 @@ public enum PlanImportResolution: Sendable {
     }
 
     @discardableResult public func activateScheduledPlanIfNeeded(today: CalendarDay) throws -> ConfirmedPlan? {
-        guard !isTrainingActive(), pendingPlan.map({ $0.effectiveScheduledDay.isoDateString < today.isoDateString }) ?? true,
-              let next = queuedPlans.first(where: { $0.effectiveScheduledDay == today }) else { return nil }
-        return try activateQueuedPlan(id: next.id, today: today)
+        guard !isTrainingActive() else { return nil }
+        let current = pendingPlan
+        let isStale = current.map { $0.effectiveScheduledDay.isoDateString < today.isoDateString } ?? false
+        guard current == nil || isStale else { return nil }
+        if let current, draft != nil, review?.basePlan?.id == current.id { return nil }
+        if let next = queuedPlans.first(where: { $0.effectiveScheduledDay == today }) {
+            return try activateQueuedPlan(id: next.id, today: today)
+        }
+        guard isStale, let current else { return nil }
+        let data = repository.snapshot().contents
+        var queue = data.preparation.queuedPlans.filter { $0.id != current.id }
+        queue.append(try current.withSyncStatus(.notRequested))
+        try savePreparation(draft: draft, pendingPlan: nil, queuedPlans: queue)
+        advice.clearPending()
+        sync = nil
+        confirmedPlan = nil
+        recommendationsSync = .notRequested
+        objectWillChange.send()
+        return nil
     }
 
     @discardableResult public func activateQueuedPlan(id: PlanID, today: CalendarDay) throws -> ConfirmedPlan {

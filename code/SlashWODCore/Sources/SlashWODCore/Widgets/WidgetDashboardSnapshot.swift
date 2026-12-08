@@ -44,7 +44,7 @@ public struct WidgetDashboardSnapshot: Codable, Equatable, Sendable {
                   result.availability != .buildingBaseline else { return nil }
             return Readiness(level: result.level, score: readinessScore)
         }
-        if let pendingPlan, !pendingPlan.isFreeWorkout, Self.isOnOrBefore(pendingPlan.effectiveScheduledDay, today) {
+        if let pendingPlan, !pendingPlan.isFreeWorkout, pendingPlan.effectiveScheduledDay == today {
             stages = pendingPlan.content.effectiveStages.filter { !$0.isWarmup }.map { stage in
                 let title = stage.title.trimmingCharacters(in: .whitespacesAndNewlines)
                 let firstLine = stage.text.split(whereSeparator: \.isNewline)
@@ -71,7 +71,7 @@ public struct WidgetDashboardSnapshot: Codable, Equatable, Sendable {
         guard let today = try? Self.calendarDay(date, in: calendar), today != day else { return self }
         let counts = Dictionary(heatCells.map { ($0.day, $0.count) }, uniquingKeysWith: max)
         let sameMonth = day.year == today.year && day.month == today.month
-        return Self(day: today, stages: stages, monthlyTrainingCount: sameMonth ? monthlyTrainingCount : 0,
+        return Self(day: today, stages: [], monthlyTrainingCount: sameMonth ? monthlyTrainingCount : 0,
             monthlyTrainingDays: sameMonth ? monthlyTrainingDays : 0,
             heatCells: (try? Self.cells(through: date, calendar: calendar, counts: counts)) ?? [])
     }
@@ -105,10 +105,6 @@ public struct WidgetDashboardSnapshot: Codable, Equatable, Sendable {
     private static func calendarDay(_ date: Date, in calendar: Calendar) throws -> CalendarDay {
         let parts = calendar.dateComponents([.year, .month, .day], from: date)
         return try CalendarDay(year: parts.year!, month: parts.month!, day: parts.day!)
-    }
-
-    private static func isOnOrBefore(_ lhs: CalendarDay, _ rhs: CalendarDay) -> Bool {
-        (lhs.year, lhs.month, lhs.day) <= (rhs.year, rhs.month, rhs.day)
     }
 }
 

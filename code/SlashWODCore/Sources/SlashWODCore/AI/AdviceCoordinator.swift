@@ -156,6 +156,11 @@ import Foundation
               plan.content == snapshot.content else {
             throw ContractError.invalidValue("start belongs to another pending plan")
         }
+        clearPending()
+    }
+
+    /// 将当前待练移回排期或清空今日槽时调用；取消在途请求，避免晚到结果写回。
+    public func clearPending() {
         invalidateAttempt()
         pendingPlan = nil
         subjects = []

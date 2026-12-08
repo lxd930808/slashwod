@@ -282,7 +282,12 @@ struct B12WidgetsAndCloudSyncTests {
         let november = try WidgetDashboardSnapshot(records: local.trainings, pendingPlan: plan, readiness: nil,
             at: lastDayOfOctober, calendar: calendar).displayed(at: lastDayOfOctober.addingTimeInterval(86400), calendar: calendar)
         #expect(november.day.month == 11 && november.monthlyTrainingCount == 0)
-        #expect(snapshot.displayed(at: date.addingTimeInterval(86400), calendar: calendar).readiness == nil)
+        let nextDay = date.addingTimeInterval(86400)
+        let nextDayDisplayed = snapshot.displayed(at: nextDay, calendar: calendar)
+        #expect(nextDayDisplayed.readiness == nil && nextDayDisplayed.stages.isEmpty)
+        let nextDayRebuilt = try WidgetDashboardSnapshot(records: local.trainings, pendingPlan: plan, readiness: nil,
+            at: nextDay, calendar: calendar)
+        #expect(nextDayRebuilt.stages.isEmpty)
         let store = WidgetSnapshotStore(fileURL: directory.url.appending(path: "widget.json"))
         #expect(store.load() == nil)
         #expect(try store.save(snapshot))

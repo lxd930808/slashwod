@@ -626,6 +626,8 @@ struct B04MultimodalAndShareTests {
         #expect(!flow.queuedPlans.contains { $0.id == appended.id })
         #expect(flow.queuedPlans.contains { $0.id == next.id })
         #expect(try flow.activateScheduledPlanIfNeeded(today: later) == nil)
+        #expect(flow.pendingPlan == nil)
+        #expect(flow.queuedPlan(id: replacement.id)?.version == replacement.version)
     }
 
     @Test(arguments: [SessionControlSource.watch, .phoneSolo])
@@ -687,6 +689,57 @@ struct B04MultimodalAndShareTests {
         try flow.discardDraftIfEmpty()
         #expect(flow.draft != nil)
         #expect(flow.editableStages.first?.text == "12 min AMRAP 10 波比")
+    }
+
+    @Test func stalePendingPlanRollsIntoQueueNextDayAndCanBeReactivated() throws {
+        let rig = try Rig()
+        defer { rig.clean() }
+        let flow = rig.flow
+        let day1 = Fixture.day
+        let day2 = try CalendarDay(year: 2026, month: 9, day: 21)
+        try flow.beginStages(on: day1)
+        try flow.addStage(preset: .wod)
+        let stageID = try #require(flow.editableStages.first?.id)
+        try flow.editStage(stageID, text: "15 min AMRAP 10 卧推 15 划船")
+        let plan = try flow.confirm(today: day1)
+        #expect(flow.pendingPlan?.id == plan.id)
+        #expect(flow.advice.pendingPlan?.id == plan.id)
+
+        // 当天不收起。
+        #expect(try flow.activateScheduledPlanIfNeeded(today: day1) == nil)
+        #expect(flow.pendingPlan?.id == plan.id)
+
+        // 训练进行中不收起。
+        flow.isTrainingActive = { true }
+        #expect(try flow.activateScheduledPlanIfNeeded(today: day2) == nil)
+        #expect(flow.pendingPlan?.id == plan.id)
+        flow.isTrainingActive = { false }
+
+        // 正在编辑旧课表的草稿尚未结束时，不破坏其 basePlan。
+        try flow.begin(on: day1, editing: true)
+        #expect(try flow.activateScheduledPlanIfNeeded(today: day2) == nil)
+        #expect(flow.pendingPlan?.id == plan.id)
+        try flow.abandon()
+
+        // 跨日无新排期时，昨日未练课表自动归入排期队列，今日恢复空态。
+        #expect(try flow.activateScheduledPlanIfNeeded(today: day2) == nil)
+        #expect(flow.pendingPlan == nil)
+        #expect(flow.sync == nil && flow.confirmedPlan == nil && flow.advice.pendingPlan == nil)
+        let archived = try #require(flow.queuedPlan(id: plan.id))
+        #expect(archived.version == plan.version && archived.content == plan.content)
+        #expect(archived.enteredOn == day1 && archived.effectiveScheduledDay == day1)
+        #expect(archived.watchSync == .notRequested)
+
+        // 重复触发保持幂等，不重复入队。
+        #expect(try flow.activateScheduledPlanIfNeeded(today: day2) == nil)
+        #expect(flow.queuedPlans.count == 1)
+
+        // 用户仍可手动将昨日课表重新设为今日待练。
+        let reactivated = try flow.activateQueuedPlan(id: plan.id, today: day2)
+        #expect(reactivated.id == plan.id && reactivated.effectiveScheduledDay == day2)
+        #expect(flow.pendingPlan?.id == plan.id && flow.queuedPlans.isEmpty)
+        #expect(try flow.activateScheduledPlanIfNeeded(today: day2) == nil)
+        #expect(flow.pendingPlan?.id == plan.id)
     }
 
     @MainActor private final class Rig {
