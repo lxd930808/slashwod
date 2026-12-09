@@ -172,9 +172,11 @@ class CloudBootstrapTests(unittest.TestCase):
             {"CI_TEAM_ID": "TEAM\nOTHER_SETTING=1"},
             {"SLASHWOD_AI_PROXY_URL": "http://insecure.example.test"},
             {"SLASHWOD_AI_PROXY_URL": "https://ai.example.test?token=1"},
+            {"SLASHWOD_AI_PROXY_URL": "https://ai.example.test//bad"},
             {"SLASHWOD_AI_PROXY_URL": SYNTHETIC_PROXY_URL + "\nOTHER_SETTING=1"},
             {"SLASHWOD_BOX_SERVER_URL": "http://insecure-box.example.test"},
             {"SLASHWOD_BOX_SERVER_URL": "https://box.example.test?x=1"},
+            {"SLASHWOD_BOX_SERVER_URL": "https://box.example.test//bad"},
         ]:
             with self.subTest(overrides=list(overrides)):
                 result = self.run_script(**overrides)

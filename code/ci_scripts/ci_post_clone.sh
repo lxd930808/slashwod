@@ -22,7 +22,7 @@ fi
 # Validate HTTPS proxy URL without printing potentially sensitive values on invalid format.
 PROXY_URL="${SLASHWOD_AI_PROXY_URL:-}"
 if [[ -n "$PROXY_URL" ]]; then
-    if [[ ! "$PROXY_URL" =~ ^https://[A-Za-z0-9.-]+(:[0-9]{1,5})?(/[A-Za-z0-9._~/-]*)?$ ]] || [[ "$PROXY_URL" == *'$('* ]]; then
+    if [[ ! "$PROXY_URL" =~ ^https://[A-Za-z0-9.-]+(:[0-9]{1,5})?(/[A-Za-z0-9._~/-]*)?$ ]] || [[ "$PROXY_URL" == *'$('* ]] || [[ "${PROXY_URL#https://}" == *//* ]]; then
         echo "Invalid SLASHWOD_AI_PROXY_URL format (must be an https:// URL without query/fragment); value not printed." >&2
         exit 1
     fi
@@ -38,7 +38,7 @@ fi
 # Optional HTTPS Box Channel URL (when empty, app falls back to local seeded box channels).
 BOX_URL="${SLASHWOD_BOX_SERVER_URL:-}"
 if [[ -n "$BOX_URL" ]]; then
-    if [[ ! "$BOX_URL" =~ ^https://[A-Za-z0-9.-]+(:[0-9]{1,5})?(/[A-Za-z0-9._~/-]*)?$ ]] || [[ "$BOX_URL" == *'$('* ]]; then
+    if [[ ! "$BOX_URL" =~ ^https://[A-Za-z0-9.-]+(:[0-9]{1,5})?(/[A-Za-z0-9._~/-]*)?$ ]] || [[ "$BOX_URL" == *'$('* ]] || [[ "${BOX_URL#https://}" == *//* ]]; then
         echo "Invalid SLASHWOD_BOX_SERVER_URL format (must be an https:// URL without query/fragment); value not printed." >&2
         exit 1
     fi
@@ -72,14 +72,13 @@ if [[ -n "$BUILD_NUMBER" ]]; then
 fi
 if [[ -n "$PROXY_URL" ]]; then
     # Escape `://` as `:/$()/` so Xcode does not parse `//` as an xcconfig comment.
-    ESCAPED_PROXY_URL="${PROXY_URL/https:\/\//https:\/\$()\/}"
-    printf 'SLASHWOD_AI_PROXY_URL = %s\n' "$ESCAPED_PROXY_URL" > Config/Proxy.local.xcconfig
+    # Avoid `${var/pat/repl}` backslash escapes: macOS / Xcode Cloud Bash 3.2 emits literal `\/`.
+    printf 'SLASHWOD_AI_PROXY_URL = https:/$()/%s\n' "${PROXY_URL#https://}" > Config/Proxy.local.xcconfig
 else
     printf 'SLASHWOD_AI_PROXY_URL =\n' > Config/Proxy.local.xcconfig
 fi
 if [[ -n "$BOX_URL" ]]; then
-    ESCAPED_BOX_URL="${BOX_URL/https:\/\//https:\/\$()\/}"
-    printf 'SLASHWOD_BOX_SERVER_URL = %s\n' "$ESCAPED_BOX_URL" >> Config/Proxy.local.xcconfig
+    printf 'SLASHWOD_BOX_SERVER_URL = https:/$()/%s\n' "${BOX_URL#https://}" >> Config/Proxy.local.xcconfig
 else
     printf 'SLASHWOD_BOX_SERVER_URL =\n' >> Config/Proxy.local.xcconfig
 fi
