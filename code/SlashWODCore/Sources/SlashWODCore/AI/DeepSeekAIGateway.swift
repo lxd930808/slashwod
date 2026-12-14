@@ -1,4 +1,7 @@
 import Foundation
+#if canImport(Security)
+import Security
+#endif
 
 /// 只在组合根创建；业务层保存 any AIGateway。代理可复用 ConsentAIGateway 和 T10 类型。
 @MainActor public enum DeepSeekAIGateway {
@@ -102,6 +105,38 @@ private let maxAIHTTPResponseBytes = 4_194_304
     func sendOnce(_ request: URLRequest) async throws -> (Data, HTTPURLResponse)
 }
 
+/// 仅针对 TLS 1.3 大 ClientHello（如后量子 X25519MLKEM768 分片）在部分 5G 网络被中间盒 RST（-1200）的场景，
+/// 自动降级到单包 TLS 1.2 握手重试一次；证书不受信任等非握手截断错误绝不降级。
+@MainActor enum TLSHandshakeFallback {
+    private static var hostsPreferringTLS12: Set<String> = []
+
+    static func shouldRetryWithTLS12(after error: any Error) -> Bool {
+        guard let urlError = error as? URLError else { return false }
+        return urlError.code == .secureConnectionFailed
+    }
+
+    static func prefersTLS12(for url: URL?) -> Bool {
+        guard let host = url?.host?.lowercased() else { return false }
+        return hostsPreferringTLS12.contains(host)
+    }
+
+    static func recordTLS12Needed(for url: URL?) {
+        guard let host = url?.host?.lowercased(), !host.isEmpty else { return }
+        hostsPreferringTLS12.insert(host)
+    }
+
+    static func resetForTesting() {
+        hostsPreferringTLS12.removeAll()
+    }
+
+    static func applyTLS12Cap(to configuration: URLSessionConfiguration) {
+        #if canImport(Security)
+        configuration.tlsMinimumSupportedProtocolVersion = .TLSv12
+        configuration.tlsMaximumSupportedProtocolVersion = .TLSv12
+        #endif
+    }
+}
+
 /// 不使用 shared session：不缓存、不附加 cookie、不等待网络恢复、不转向另一地址。
 class AIHTTPRedirectBlocker: NSObject, URLSessionTaskDelegate, @unchecked Sendable {
     func urlSession(_ session: URLSession, task: URLSessionTask, willPerformHTTPRedirection response: HTTPURLResponse,
@@ -111,11 +146,12 @@ class AIHTTPRedirectBlocker: NSObject, URLSessionTaskDelegate, @unchecked Sendab
 }
 @MainActor final class SingleAttemptAIHTTPTransport: AIHTTPTransport {
     private let session: URLSession
+    private let tls12Session: URLSession
     init() {
-        let configuration = Self.configuration()
-        session = URLSession(configuration: configuration, delegate: AIHTTPRedirectBlocker(), delegateQueue: nil)
+        session = URLSession(configuration: Self.configuration(capTLS12: false), delegate: AIHTTPRedirectBlocker(), delegateQueue: nil)
+        tls12Session = URLSession(configuration: Self.configuration(capTLS12: true), delegate: AIHTTPRedirectBlocker(), delegateQueue: nil)
     }
-    static func configuration() -> URLSessionConfiguration {
+    static func configuration(capTLS12: Bool = false) -> URLSessionConfiguration {
         let configuration = URLSessionConfiguration.ephemeral
         configuration.waitsForConnectivity = false
         configuration.urlCache = nil
@@ -125,10 +161,24 @@ class AIHTTPRedirectBlocker: NSObject, URLSessionTaskDelegate, @unchecked Sendab
         configuration.requestCachePolicy = .reloadIgnoringLocalCacheData
         configuration.timeoutIntervalForRequest = 120
         configuration.timeoutIntervalForResource = 180
+        if capTLS12 { TLSHandshakeFallback.applyTLS12Cap(to: configuration) }
         return configuration
     }
     func sendOnce(_ request: URLRequest) async throws -> (Data, HTTPURLResponse) {
-        let (bytes, response) = try await session.bytes(for: request)
+        if TLSHandshakeFallback.prefersTLS12(for: request.url) {
+            return try await perform(request, on: tls12Session)
+        }
+        do {
+            return try await perform(request, on: session)
+        } catch {
+            guard TLSHandshakeFallback.shouldRetryWithTLS12(after: error) else { throw error }
+            let result = try await perform(request, on: tls12Session)
+            TLSHandshakeFallback.recordTLS12Needed(for: request.url)
+            return result
+        }
+    }
+    private func perform(_ request: URLRequest, on activeSession: URLSession) async throws -> (Data, HTTPURLResponse) {
+        let (bytes, response) = try await activeSession.bytes(for: request)
         guard let response = response as? HTTPURLResponse else { throw AIGatewayFailure.invalidResponse(.envDecode) }
         AIRequestDiagnostics.current?.httpStatus = response.statusCode
         guard response.url == request.url, !(300...399).contains(response.statusCode) else {
@@ -153,7 +203,10 @@ class AIHTTPRedirectBlocker: NSObject, URLSessionTaskDelegate, @unchecked Sendab
         }
         return (data, response)
     }
-    deinit { session.invalidateAndCancel() }
+    deinit {
+        session.invalidateAndCancel()
+        tls12Session.invalidateAndCancel()
+    }
 }
 
 @MainActor public final class BackgroundURLSessionEvents {
@@ -196,6 +249,11 @@ class AIHTTPRedirectBlocker: NSObject, URLSessionTaskDelegate, @unchecked Sendab
 }
 
 @MainActor final class BackgroundAIHTTPTransport: AIHTTPTransport {
+    struct TransferKey: Hashable, Sendable {
+        let session: ObjectIdentifier
+        let taskID: Int
+    }
+
     private struct Transfer {
         let task: URLSessionUploadTask?
         let file: URL?
@@ -209,21 +267,23 @@ class AIHTTPRedirectBlocker: NSObject, URLSessionTaskDelegate, @unchecked Sendab
     }
 
     private let session: URLSession
+    private let tls12Session: URLSession
     private let stagingDirectory: URL
     private let delegate: BackgroundAIDelegate
     private var startup: Task<Void, any Error>?
-    private var transfers: [Int: Transfer] = [:]
+    private var transfers: [TransferKey: Transfer] = [:]
     private var deliveries: [UUID: Task<Void, Never>] = [:]
 
     init(identifier: String, stagingDirectory: URL) {
         self.stagingDirectory = stagingDirectory
         delegate = BackgroundAIDelegate()
-        session = URLSession(configuration: Self.configuration(identifier: identifier), delegate: delegate, delegateQueue: .main)
+        session = URLSession(configuration: Self.configuration(identifier: identifier, capTLS12: false), delegate: delegate, delegateQueue: .main)
+        tls12Session = URLSession(configuration: Self.configuration(identifier: identifier + ".tls12", capTLS12: true), delegate: delegate, delegateQueue: .main)
         delegate.transport = self
         startup = Task { [weak self] in try await self?.removeOrphanedTransfers() }
     }
 
-    static func configuration(identifier: String) -> URLSessionConfiguration {
+    static func configuration(identifier: String, capTLS12: Bool = false) -> URLSessionConfiguration {
         let configuration = URLSessionConfiguration.background(withIdentifier: identifier)
         configuration.isDiscretionary = false
         configuration.sessionSendsLaunchEvents = true
@@ -235,6 +295,7 @@ class AIHTTPRedirectBlocker: NSObject, URLSessionTaskDelegate, @unchecked Sendab
         configuration.requestCachePolicy = .reloadIgnoringLocalCacheData
         configuration.timeoutIntervalForRequest = 120
         configuration.timeoutIntervalForResource = 180
+        if capTLS12 { TLSHandshakeFallback.applyTLS12Cap(to: configuration) }
         return configuration
     }
 
@@ -242,6 +303,20 @@ class AIHTTPRedirectBlocker: NSObject, URLSessionTaskDelegate, @unchecked Sendab
         try await startup?.value
         try Task.checkCancellation()
         guard let body = request.httpBody, let url = request.url else { throw AIGatewayFailure.invalidInput.withCode(.reqInput) }
+        if TLSHandshakeFallback.prefersTLS12(for: url) {
+            return try await performUpload(request, body: body, url: url, on: tls12Session)
+        }
+        do {
+            return try await performUpload(request, body: body, url: url, on: session)
+        } catch {
+            guard TLSHandshakeFallback.shouldRetryWithTLS12(after: error) else { throw error }
+            let result = try await performUpload(request, body: body, url: url, on: tls12Session)
+            TLSHandshakeFallback.recordTLS12Needed(for: url)
+            return result
+        }
+    }
+
+    private func performUpload(_ request: URLRequest, body: Data, url: URL, on activeSession: URLSession) async throws -> (Data, HTTPURLResponse) {
         let file = stagingDirectory.appendingPathComponent(UUID().uuidString + ".request")
         #if os(iOS)
         let options: Data.WritingOptions = [.atomic, .completeFileProtectionUntilFirstUserAuthentication]
@@ -251,23 +326,28 @@ class AIHTTPRedirectBlocker: NSObject, URLSessionTaskDelegate, @unchecked Sendab
         try body.write(to: file, options: options)
         var cleanRequest = request
         cleanRequest.httpBody = nil
-        let task = session.uploadTask(with: cleanRequest, fromFile: file)
-        let id = task.taskIdentifier
+        let task = activeSession.uploadTask(with: cleanRequest, fromFile: file)
+        let key = TransferKey(session: ObjectIdentifier(activeSession), taskID: task.taskIdentifier)
         let result = try await withTaskCancellationHandler {
             try await withCheckedThrowingContinuation { continuation in
-                transfers[id] = Transfer(task: task, file: file, url: url, continuation: continuation,
+                transfers[key] = Transfer(task: task, file: file, url: url, continuation: continuation,
                     delivery: BackgroundURLSessionEvents.responseDelivery?.completion, diagnostics: AIRequestDiagnostics.current)
                 task.resume()
             }
         } onCancel: {
-            Task { @MainActor [weak self] in self?.fail(id, with: CancellationError()) }
+            Task { @MainActor [weak self] in self?.fail(key, with: CancellationError()) }
         }
         try Task.checkCancellation()
         return result
     }
 
     private func removeOrphanedTransfers() async throws {
-        for task in await session.allTasks where transfers[task.taskIdentifier] == nil { task.cancel() }
+        for activeSession in [session, tls12Session] {
+            let sid = ObjectIdentifier(activeSession)
+            for task in await activeSession.allTasks where transfers[TransferKey(session: sid, taskID: task.taskIdentifier)] == nil {
+                task.cancel()
+            }
+        }
         // 新上传在 startup 完成后才创建，因此此处的请求文件均来自旧进程。
         try FileManager.default.createDirectory(at: stagingDirectory, withIntermediateDirectories: true)
         var directory = stagingDirectory
@@ -280,89 +360,94 @@ class AIHTTPRedirectBlocker: NSObject, URLSessionTaskDelegate, @unchecked Sendab
         }
     }
 
-    private func recordResponse(_ response: URLResponse, for id: Int) -> HTTPURLResponse? {
-        guard let transfer = transfers[id] else { return nil }
+    private func recordResponse(_ response: URLResponse, for key: TransferKey) -> HTTPURLResponse? {
+        guard let transfer = transfers[key] else { return nil }
         if let existing = transfer.response { return existing }
         // iOS 后台上传任务不会回调 didReceive(_:response:completionHandler:)，
         // 需在 didReceive(_:data:) 或 didCompleteWithError 时从 task.response 补录并校验。
         guard let http = response as? HTTPURLResponse else {
-            fail(id, with: AIGatewayFailure.invalidResponse(.envDecode))
+            fail(key, with: AIGatewayFailure.invalidResponse(.envDecode))
             return nil
         }
         transfer.diagnostics?.httpStatus = http.statusCode
         guard http.url == transfer.url, !(300...399).contains(http.statusCode) else {
-            fail(id, with: AIGatewayFailure.invalidResponse(.netRedirect))
+            fail(key, with: AIGatewayFailure.invalidResponse(.netRedirect))
             return nil
         }
         guard http.statusCode != 200 || http.expectedContentLength <= maxAIHTTPResponseBytes else {
-            fail(id, with: AIGatewayFailure.invalidResponse(.netSize))
+            fail(key, with: AIGatewayFailure.invalidResponse(.netSize))
             return nil
         }
-        transfers[id]?.response = http
+        transfers[key]?.response = http
         return http
     }
 
-    fileprivate func receive(_ response: URLResponse, for id: Int) -> URLSession.ResponseDisposition {
-        recordResponse(response, for: id) != nil ? .allow : .cancel
+    fileprivate func receive(_ response: URLResponse, for key: TransferKey) -> URLSession.ResponseDisposition {
+        recordResponse(response, for: key) != nil ? .allow : .cancel
     }
 
-    func receive(_ data: Data, response: URLResponse?, for id: Int) {
-        if transfers[id]?.response == nil, let response {
-            guard recordResponse(response, for: id) != nil else { return }
+    func receive(_ data: Data, response: URLResponse?, for key: TransferKey) {
+        if transfers[key]?.response == nil, let response {
+            guard recordResponse(response, for: key) != nil else { return }
         }
-        guard let transfer = transfers[id] else { return }
+        guard let transfer = transfers[key] else { return }
         if let http = transfer.response, http.statusCode != 200 { return }
         guard data.count <= maxAIHTTPResponseBytes - transfer.body.count else {
-            fail(id, with: AIGatewayFailure.invalidResponse(.netSize))
+            fail(key, with: AIGatewayFailure.invalidResponse(.netSize))
             return
         }
-        transfers[id]?.body.append(data)
+        transfers[key]?.body.append(data)
     }
 
-    fileprivate func recordRedirects(_ count: Int, for id: Int) {
-        if count > 0 { transfers[id]?.didRedirect = true }
+    fileprivate func recordRedirects(_ count: Int, for key: TransferKey) {
+        if count > 0 { transfers[key]?.didRedirect = true }
     }
 
-    func finished(_ id: Int, response: URLResponse?, error: (any Error)?) {
-        guard let transfer = transfers[id] else { return }
+    func finished(_ key: TransferKey, response: URLResponse?, error: (any Error)?) {
+        guard let transfer = transfers[key] else { return }
         if transfer.didRedirect {
-            finish(id, with: .failure(AIGatewayFailure.invalidResponse(.netRedirect)))
+            finish(key, with: .failure(AIGatewayFailure.invalidResponse(.netRedirect)))
         } else if let error {
-            finish(id, with: .failure(error))
+            finish(key, with: .failure(error))
         } else {
-            let http = transfer.response ?? response.flatMap { recordResponse($0, for: id) }
-            guard let finalTransfer = transfers[id] else { return }
+            let http = transfer.response ?? response.flatMap { recordResponse($0, for: key) }
+            guard let finalTransfer = transfers[key] else { return }
             guard let http else {
-                finish(id, with: .failure(AIGatewayFailure.invalidResponse(.envDecode)))
+                finish(key, with: .failure(AIGatewayFailure.invalidResponse(.envDecode)))
                 return
             }
             let body = http.statusCode == 200 ? finalTransfer.body : Data()
-            finish(id, with: .success((body, http)))
+            finish(key, with: .success((body, http)))
         }
     }
 
-    func awaitSyntheticTransfer(id: Int, url: URL, driver: @escaping @MainActor () -> Void) async throws -> (Data, HTTPURLResponse) {
-        try await withCheckedThrowingContinuation { continuation in
-            transfers[id] = Transfer(task: nil, file: nil, url: url, continuation: continuation,
+    func syntheticKey(id: Int) -> TransferKey {
+        TransferKey(session: ObjectIdentifier(session), taskID: id)
+    }
+
+    func awaitSyntheticTransfer(id: Int, url: URL, driver: @escaping @MainActor (TransferKey) -> Void) async throws -> (Data, HTTPURLResponse) {
+        let key = syntheticKey(id: id)
+        return try await withCheckedThrowingContinuation { continuation in
+            transfers[key] = Transfer(task: nil, file: nil, url: url, continuation: continuation,
                 delivery: nil, diagnostics: AIRequestDiagnostics.current)
-            driver()
+            driver(key)
         }
     }
 
-    private func fail(_ id: Int, with error: any Error) {
-        transfers[id]?.task?.cancel()
-        finish(id, with: .failure(error))
+    private func fail(_ key: TransferKey, with error: any Error) {
+        transfers[key]?.task?.cancel()
+        finish(key, with: .failure(error))
     }
 
-    private func finish(_ id: Int, with result: Result<(Data, HTTPURLResponse), any Error>) {
-        guard let transfer = transfers.removeValue(forKey: id) else { return }
+    private func finish(_ key: TransferKey, with result: Result<(Data, HTTPURLResponse), any Error>) {
+        guard let transfer = transfers.removeValue(forKey: key) else { return }
         // 文件可能已被系统移除；未能移除的文件会在下次初始化清理。
         if let file = transfer.file { try? FileManager.default.removeItem(at: file) }
         if let delivery = transfer.delivery {
-            let key = UUID()
-            deliveries[key] = Task { [weak self] in
+            let deliveryID = UUID()
+            deliveries[deliveryID] = Task { [weak self] in
                 for await _ in delivery {}
-                self?.deliveries[key] = nil
+                self?.deliveries[deliveryID] = nil
             }
         }
         transfer.continuation.resume(with: result)
@@ -372,28 +457,35 @@ class AIHTTPRedirectBlocker: NSObject, URLSessionTaskDelegate, @unchecked Sendab
         BackgroundURLSessionEvents.shared.completeEvents(for: identifier, after: Array(deliveries.values))
     }
 
-    deinit { session.invalidateAndCancel() }
+    deinit {
+        session.invalidateAndCancel()
+        tls12Session.invalidateAndCancel()
+    }
 }
 
 final class BackgroundAIDelegate: AIHTTPRedirectBlocker, URLSessionDataDelegate, @unchecked Sendable {
     @MainActor weak var transport: BackgroundAIHTTPTransport?
 
+    private static func key(_ session: URLSession, _ task: URLSessionTask) -> BackgroundAIHTTPTransport.TransferKey {
+        .init(session: ObjectIdentifier(session), taskID: task.taskIdentifier)
+    }
+
     // 会话的 delegateQueue 固定为 .main，按委托顺序处理数据、完成和事件批次。
     func urlSession(_ session: URLSession, dataTask: URLSessionDataTask, didReceive response: URLResponse,
                     completionHandler: @escaping @Sendable (URLSession.ResponseDisposition) -> Void) {
-        MainActor.assumeIsolated { completionHandler(transport?.receive(response, for: dataTask.taskIdentifier) ?? .cancel) }
+        MainActor.assumeIsolated { completionHandler(transport?.receive(response, for: Self.key(session, dataTask)) ?? .cancel) }
     }
 
     func urlSession(_ session: URLSession, dataTask: URLSessionDataTask, didReceive data: Data) {
-        MainActor.assumeIsolated { transport?.receive(data, response: dataTask.response, for: dataTask.taskIdentifier) }
+        MainActor.assumeIsolated { transport?.receive(data, response: dataTask.response, for: Self.key(session, dataTask)) }
     }
 
     func urlSession(_ session: URLSession, task: URLSessionTask, didFinishCollecting metrics: URLSessionTaskMetrics) {
-        MainActor.assumeIsolated { transport?.recordRedirects(metrics.redirectCount, for: task.taskIdentifier) }
+        MainActor.assumeIsolated { transport?.recordRedirects(metrics.redirectCount, for: Self.key(session, task)) }
     }
 
     func urlSession(_ session: URLSession, task: URLSessionTask, didCompleteWithError error: (any Error)?) {
-        MainActor.assumeIsolated { transport?.finished(task.taskIdentifier, response: task.response, error: error) }
+        MainActor.assumeIsolated { transport?.finished(Self.key(session, task), response: task.response, error: error) }
     }
 
     func urlSessionDidFinishEvents(forBackgroundURLSession session: URLSession) {

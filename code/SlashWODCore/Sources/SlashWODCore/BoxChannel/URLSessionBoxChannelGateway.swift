@@ -11,24 +11,46 @@ private final class BoxChannelRedirectPolicy: NSObject, URLSessionTaskDelegate {
     }
 }
 
-private final class BoxChannelSessionTransport: BoxChannelHTTPTransport {
+@MainActor private final class BoxChannelSessionTransport: BoxChannelHTTPTransport {
     private let session: URLSession
+    private let tls12Session: URLSession
 
-    nonisolated init() {
+    init() {
+        session = URLSession(configuration: Self.configuration(capTLS12: false), delegate: BoxChannelRedirectPolicy(), delegateQueue: nil)
+        tls12Session = URLSession(configuration: Self.configuration(capTLS12: true), delegate: BoxChannelRedirectPolicy(), delegateQueue: nil)
+    }
+
+    private static func configuration(capTLS12: Bool) -> URLSessionConfiguration {
         let configuration = URLSessionConfiguration.ephemeral
         configuration.timeoutIntervalForRequest = 4
         configuration.timeoutIntervalForResource = 8
         configuration.urlCache = nil
         configuration.httpShouldSetCookies = false
-        self.session = URLSession(configuration: configuration, delegate: BoxChannelRedirectPolicy(), delegateQueue: nil)
+        if capTLS12 { TLSHandshakeFallback.applyTLS12Cap(to: configuration) }
+        return configuration
     }
 
     deinit {
         session.invalidateAndCancel()
+        tls12Session.invalidateAndCancel()
     }
 
     func send(_ request: URLRequest) async throws -> (Data, HTTPURLResponse) {
-        let (data, response) = try await session.data(for: request)
+        if TLSHandshakeFallback.prefersTLS12(for: request.url) {
+            return try await perform(request, on: tls12Session)
+        }
+        do {
+            return try await perform(request, on: session)
+        } catch {
+            guard TLSHandshakeFallback.shouldRetryWithTLS12(after: error) else { throw error }
+            let result = try await perform(request, on: tls12Session)
+            TLSHandshakeFallback.recordTLS12Needed(for: request.url)
+            return result
+        }
+    }
+
+    private func perform(_ request: URLRequest, on activeSession: URLSession) async throws -> (Data, HTTPURLResponse) {
+        let (data, response) = try await activeSession.data(for: request)
         guard let response = response as? HTTPURLResponse else { throw BoxChannelError.invalidResponse }
         return (data, response)
     }

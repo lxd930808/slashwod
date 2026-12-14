@@ -1,4 +1,7 @@
 import Foundation
+#if canImport(Security)
+import Security
+#endif
 import SlashWODRepositoryTestSupport
 import Testing
 @testable import SlashWODCore
@@ -359,39 +362,70 @@ struct DeepSeekGatewayTests {
 
         // 1. iOS 后台上传典型顺序：不回调 didReceive response，直接在 didReceive data 与 finished 通过 task.response 提供响应。
         let payload = Data("{\"choices\":[{\"finish_reason\":\"stop\",\"message\":{\"content\":\"{}\"}}]}".utf8)
-        let (body1, resp1) = try await transport.awaitSyntheticTransfer(id: 1, url: url) {
-            transport.receive(payload.prefix(20), response: okResponse, for: 1)
-            transport.receive(payload.dropFirst(20), response: okResponse, for: 1)
-            transport.finished(1, response: okResponse, error: nil)
+        let (body1, resp1) = try await transport.awaitSyntheticTransfer(id: 1, url: url) { key in
+            transport.receive(payload.prefix(20), response: okResponse, for: key)
+            transport.receive(payload.dropFirst(20), response: okResponse, for: key)
+            transport.finished(key, response: okResponse, error: nil)
         }
         #expect(resp1.statusCode == 200 && body1 == payload)
 
         // 2. 即使 didReceive data 时 task.response 仍为空、仅 finished 时可见，也保留正文并校验。
-        let (body2, resp2) = try await transport.awaitSyntheticTransfer(id: 2, url: url) {
-            transport.receive(payload, response: nil, for: 2)
-            transport.finished(2, response: okResponse, error: nil)
+        let (body2, resp2) = try await transport.awaitSyntheticTransfer(id: 2, url: url) { key in
+            transport.receive(payload, response: nil, for: key)
+            transport.finished(key, response: okResponse, error: nil)
         }
         #expect(resp2.statusCode == 200 && body2 == payload)
 
         // 3. 非 200 响应不回调 didReceive response 时，返回对应状态码与空正文，不误报 E-ENV-DECODE。
         let unauthorized = HTTPURLResponse(url: url, statusCode: 401, httpVersion: "HTTP/2", headerFields: nil)!
-        let (body3, resp3) = try await transport.awaitSyntheticTransfer(id: 3, url: url) {
-            transport.receive(Data("{\"error\":\"invalid_assertion\"}".utf8), response: unauthorized, for: 3)
-            transport.finished(3, response: unauthorized, error: nil)
+        let (body3, resp3) = try await transport.awaitSyntheticTransfer(id: 3, url: url) { key in
+            transport.receive(Data("{\"error\":\"invalid_assertion\"}".utf8), response: unauthorized, for: key)
+            transport.finished(key, response: unauthorized, error: nil)
         }
         #expect(resp3.statusCode == 401 && body3.isEmpty)
 
         // 4. 响应地址被重定向到不同 URL 时拒收。
         let redirected = HTTPURLResponse(url: URL(string: "https://other.example.invalid/chat")!, statusCode: 200, httpVersion: "HTTP/2", headerFields: nil)!
         do {
-            _ = try await transport.awaitSyntheticTransfer(id: 4, url: url) {
-                transport.receive(payload, response: redirected, for: 4)
-                transport.finished(4, response: redirected, error: nil)
+            _ = try await transport.awaitSyntheticTransfer(id: 4, url: url) { key in
+                transport.receive(payload, response: redirected, for: key)
+                transport.finished(key, response: redirected, error: nil)
             }
             Issue.record("Expected redirect failure")
         } catch let failure as AIGatewayFailure {
             #expect(failure.diagnosticCode == .netRedirect)
         }
+    }
+
+    @Test func tls12FallbackOnlyAppliesToHandshakeResetAndCapsProtocolCleanly() {
+        TLSHandshakeFallback.resetForTesting()
+        defer { TLSHandshakeFallback.resetForTesting() }
+
+        #expect(TLSHandshakeFallback.shouldRetryWithTLS12(after: URLError(.secureConnectionFailed)))
+        #expect(!TLSHandshakeFallback.shouldRetryWithTLS12(after: URLError(.serverCertificateUntrusted)))
+        #expect(!TLSHandshakeFallback.shouldRetryWithTLS12(after: URLError(.serverCertificateHasBadDate)))
+        #expect(!TLSHandshakeFallback.shouldRetryWithTLS12(after: URLError(.timedOut)))
+        #expect(!TLSHandshakeFallback.shouldRetryWithTLS12(after: URLError(.notConnectedToInternet)))
+        #expect(!TLSHandshakeFallback.shouldRetryWithTLS12(after: CancellationError()))
+
+        let hostURL = URL(string: "https://proxy.example.test/api/v1/ai/challenge")!
+        let sameHostOtherPath = URL(string: "https://PROXY.EXAMPLE.TEST/api/v1/ai/chat/completions")!
+        let otherHost = URL(string: "https://other.example.test/api/v1/ai/challenge")!
+        #expect(!TLSHandshakeFallback.prefersTLS12(for: hostURL))
+        TLSHandshakeFallback.recordTLS12Needed(for: hostURL)
+        #expect(TLSHandshakeFallback.prefersTLS12(for: sameHostOtherPath))
+        #expect(!TLSHandshakeFallback.prefersTLS12(for: otherHost))
+
+        let single = SingleAttemptAIHTTPTransport.configuration(capTLS12: true)
+        #expect(!single.waitsForConnectivity && !single.httpShouldSetCookies && single.urlCache == nil)
+        let background = BackgroundAIHTTPTransport.configuration(identifier: "com.slashwod.ai.tls12.test", capTLS12: true)
+        #expect(!background.waitsForConnectivity && !background.httpShouldSetCookies && background.urlCache == nil)
+        #if canImport(Security)
+        #expect(single.tlsMinimumSupportedProtocolVersion == .TLSv12)
+        #expect(single.tlsMaximumSupportedProtocolVersion == .TLSv12)
+        #expect(background.tlsMinimumSupportedProtocolVersion == .TLSv12)
+        #expect(background.tlsMaximumSupportedProtocolVersion == .TLSv12)
+        #endif
     }
 
     @Test func brokenPromptConfigurationDoesNotBlameUserOrSend() async throws {
