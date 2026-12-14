@@ -350,6 +350,50 @@ struct DeepSeekGatewayTests {
         #expect(deliveries == ["second", "first"])
     }
 
+    @Test func backgroundUploadCollectsBodyAndStatusWithoutDidReceiveResponse() async throws {
+        let dir = FileManager.default.temporaryDirectory.appendingPathComponent("bg-upload-\(UUID().uuidString)", isDirectory: true)
+        defer { try? FileManager.default.removeItem(at: dir) }
+        let transport = BackgroundAIHTTPTransport(identifier: "com.slashwod.ai.bg.test.\(UUID().uuidString)", stagingDirectory: dir)
+        let url = URL(string: "https://proxy.example.test/api/v1/ai/chat/completions")!
+        let okResponse = HTTPURLResponse(url: url, statusCode: 200, httpVersion: "HTTP/2", headerFields: nil)!
+
+        // 1. iOS 后台上传典型顺序：不回调 didReceive response，直接在 didReceive data 与 finished 通过 task.response 提供响应。
+        let payload = Data("{\"choices\":[{\"finish_reason\":\"stop\",\"message\":{\"content\":\"{}\"}}]}".utf8)
+        let (body1, resp1) = try await transport.awaitSyntheticTransfer(id: 1, url: url) {
+            transport.receive(payload.prefix(20), response: okResponse, for: 1)
+            transport.receive(payload.dropFirst(20), response: okResponse, for: 1)
+            transport.finished(1, response: okResponse, error: nil)
+        }
+        #expect(resp1.statusCode == 200 && body1 == payload)
+
+        // 2. 即使 didReceive data 时 task.response 仍为空、仅 finished 时可见，也保留正文并校验。
+        let (body2, resp2) = try await transport.awaitSyntheticTransfer(id: 2, url: url) {
+            transport.receive(payload, response: nil, for: 2)
+            transport.finished(2, response: okResponse, error: nil)
+        }
+        #expect(resp2.statusCode == 200 && body2 == payload)
+
+        // 3. 非 200 响应不回调 didReceive response 时，返回对应状态码与空正文，不误报 E-ENV-DECODE。
+        let unauthorized = HTTPURLResponse(url: url, statusCode: 401, httpVersion: "HTTP/2", headerFields: nil)!
+        let (body3, resp3) = try await transport.awaitSyntheticTransfer(id: 3, url: url) {
+            transport.receive(Data("{\"error\":\"invalid_assertion\"}".utf8), response: unauthorized, for: 3)
+            transport.finished(3, response: unauthorized, error: nil)
+        }
+        #expect(resp3.statusCode == 401 && body3.isEmpty)
+
+        // 4. 响应地址被重定向到不同 URL 时拒收。
+        let redirected = HTTPURLResponse(url: URL(string: "https://other.example.invalid/chat")!, statusCode: 200, httpVersion: "HTTP/2", headerFields: nil)!
+        do {
+            _ = try await transport.awaitSyntheticTransfer(id: 4, url: url) {
+                transport.receive(payload, response: redirected, for: 4)
+                transport.finished(4, response: redirected, error: nil)
+            }
+            Issue.record("Expected redirect failure")
+        } catch let failure as AIGatewayFailure {
+            #expect(failure.diagnosticCode == .netRedirect)
+        }
+    }
+
     @Test func brokenPromptConfigurationDoesNotBlameUserOrSend() async throws {
         let http = RecordingAIHTTP()
         let backend = DeepSeekBackend(prompts: .init(directory: TestRepository.codeURL("missing-t09-prompts")),

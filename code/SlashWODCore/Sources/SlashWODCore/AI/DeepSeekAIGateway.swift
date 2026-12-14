@@ -197,8 +197,8 @@ class AIHTTPRedirectBlocker: NSObject, URLSessionTaskDelegate, @unchecked Sendab
 
 @MainActor final class BackgroundAIHTTPTransport: AIHTTPTransport {
     private struct Transfer {
-        let task: URLSessionUploadTask
-        let file: URL
+        let task: URLSessionUploadTask?
+        let file: URL?
         let url: URL
         let continuation: CheckedContinuation<(Data, HTTPURLResponse), any Error>
         let delivery: AsyncStream<Void>?
@@ -280,28 +280,38 @@ class AIHTTPRedirectBlocker: NSObject, URLSessionTaskDelegate, @unchecked Sendab
         }
     }
 
-    fileprivate func receive(_ response: URLResponse, for id: Int) -> URLSession.ResponseDisposition {
-        guard let transfer = transfers[id] else { return .cancel }
-        // iOS 后台会话自行跟随重定向。拒绝不同地址返回的响应，并检查同地址重定向的指标。
+    private func recordResponse(_ response: URLResponse, for id: Int) -> HTTPURLResponse? {
+        guard let transfer = transfers[id] else { return nil }
+        if let existing = transfer.response { return existing }
+        // iOS 后台上传任务不会回调 didReceive(_:response:completionHandler:)，
+        // 需在 didReceive(_:data:) 或 didCompleteWithError 时从 task.response 补录并校验。
         guard let http = response as? HTTPURLResponse else {
             fail(id, with: AIGatewayFailure.invalidResponse(.envDecode))
-            return .cancel
+            return nil
         }
         transfer.diagnostics?.httpStatus = http.statusCode
         guard http.url == transfer.url, !(300...399).contains(http.statusCode) else {
             fail(id, with: AIGatewayFailure.invalidResponse(.netRedirect))
-            return .cancel
+            return nil
         }
         guard http.statusCode != 200 || http.expectedContentLength <= maxAIHTTPResponseBytes else {
             fail(id, with: AIGatewayFailure.invalidResponse(.netSize))
-            return .cancel
+            return nil
         }
         transfers[id]?.response = http
-        return .allow
+        return http
     }
 
-    fileprivate func receive(_ data: Data, for id: Int) {
-        guard let transfer = transfers[id], transfer.response?.statusCode == 200 else { return }
+    fileprivate func receive(_ response: URLResponse, for id: Int) -> URLSession.ResponseDisposition {
+        recordResponse(response, for: id) != nil ? .allow : .cancel
+    }
+
+    func receive(_ data: Data, response: URLResponse?, for id: Int) {
+        if transfers[id]?.response == nil, let response {
+            guard recordResponse(response, for: id) != nil else { return }
+        }
+        guard let transfer = transfers[id] else { return }
+        if let http = transfer.response, http.statusCode != 200 { return }
         guard data.count <= maxAIHTTPResponseBytes - transfer.body.count else {
             fail(id, with: AIGatewayFailure.invalidResponse(.netSize))
             return
@@ -313,28 +323,41 @@ class AIHTTPRedirectBlocker: NSObject, URLSessionTaskDelegate, @unchecked Sendab
         if count > 0 { transfers[id]?.didRedirect = true }
     }
 
-    fileprivate func finished(_ id: Int, error: (any Error)?) {
+    func finished(_ id: Int, response: URLResponse?, error: (any Error)?) {
         guard let transfer = transfers[id] else { return }
         if transfer.didRedirect {
             finish(id, with: .failure(AIGatewayFailure.invalidResponse(.netRedirect)))
         } else if let error {
             finish(id, with: .failure(error))
-        } else if let response = transfer.response {
-            finish(id, with: .success((transfer.body, response)))
         } else {
-            finish(id, with: .failure(AIGatewayFailure.invalidResponse(.envDecode)))
+            let http = transfer.response ?? response.flatMap { recordResponse($0, for: id) }
+            guard let finalTransfer = transfers[id] else { return }
+            guard let http else {
+                finish(id, with: .failure(AIGatewayFailure.invalidResponse(.envDecode)))
+                return
+            }
+            let body = http.statusCode == 200 ? finalTransfer.body : Data()
+            finish(id, with: .success((body, http)))
+        }
+    }
+
+    func awaitSyntheticTransfer(id: Int, url: URL, driver: @escaping @MainActor () -> Void) async throws -> (Data, HTTPURLResponse) {
+        try await withCheckedThrowingContinuation { continuation in
+            transfers[id] = Transfer(task: nil, file: nil, url: url, continuation: continuation,
+                delivery: nil, diagnostics: AIRequestDiagnostics.current)
+            driver()
         }
     }
 
     private func fail(_ id: Int, with error: any Error) {
-        transfers[id]?.task.cancel()
+        transfers[id]?.task?.cancel()
         finish(id, with: .failure(error))
     }
 
     private func finish(_ id: Int, with result: Result<(Data, HTTPURLResponse), any Error>) {
         guard let transfer = transfers.removeValue(forKey: id) else { return }
         // 文件可能已被系统移除；未能移除的文件会在下次初始化清理。
-        try? FileManager.default.removeItem(at: transfer.file)
+        if let file = transfer.file { try? FileManager.default.removeItem(at: file) }
         if let delivery = transfer.delivery {
             let key = UUID()
             deliveries[key] = Task { [weak self] in
@@ -362,7 +385,7 @@ final class BackgroundAIDelegate: AIHTTPRedirectBlocker, URLSessionDataDelegate,
     }
 
     func urlSession(_ session: URLSession, dataTask: URLSessionDataTask, didReceive data: Data) {
-        MainActor.assumeIsolated { transport?.receive(data, for: dataTask.taskIdentifier) }
+        MainActor.assumeIsolated { transport?.receive(data, response: dataTask.response, for: dataTask.taskIdentifier) }
     }
 
     func urlSession(_ session: URLSession, task: URLSessionTask, didFinishCollecting metrics: URLSessionTaskMetrics) {
@@ -370,7 +393,7 @@ final class BackgroundAIDelegate: AIHTTPRedirectBlocker, URLSessionDataDelegate,
     }
 
     func urlSession(_ session: URLSession, task: URLSessionTask, didCompleteWithError error: (any Error)?) {
-        MainActor.assumeIsolated { transport?.finished(task.taskIdentifier, error: error) }
+        MainActor.assumeIsolated { transport?.finished(task.taskIdentifier, response: task.response, error: error) }
     }
 
     func urlSessionDidFinishEvents(forBackgroundURLSession session: URLSession) {
@@ -587,6 +610,8 @@ final class BackgroundAIDelegate: AIHTTPRedirectBlocker, URLSessionDataDelegate,
             request = direct
         case .proxy(_, let signer):
             request = try await signer.signedChatRequest(for: encodedBody)
+            // 清除 challenge/attest 控制请求的状态码，避免主请求尚未拿到响应前误报 httpStatus=200。
+            AIRequestDiagnostics.current?.httpStatus = nil
         }
         return try await transport.sendOnce(request)
     }

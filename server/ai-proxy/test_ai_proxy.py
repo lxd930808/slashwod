@@ -232,9 +232,10 @@ class SyntheticDevice:
         rp_id_hash = hashlib.sha256(app_id.encode("utf-8")).digest()
         auth_data = rp_id_hash + bytes([0x01]) + struct.pack(">I", count)
         client_data_hash = att.compute_request_client_data_hash(challenge, method, path, body)
+        nonce = hashlib.sha256(auth_data + client_data_hash).digest()
         sig_der = _run_openssl(
             ["dgst", "-sha256", "-sign", str(self.key_path)],
-            input_bytes=auth_data + client_data_hash,
+            input_bytes=nonce,
         )
         obj = {"signature": sig_der, "authenticatorData": auth_data}
         return base64.b64encode(encode_cbor(obj)).decode("ascii")
@@ -589,6 +590,49 @@ class AIProxyTests(unittest.TestCase):
             headers={"X-Forwarded-For": "203.0.113.10"},
         )
         self.assertEqual(status, 200)
+
+    def test_assertion_verifies_ecdsa_over_sha256_nonce_not_raw_concat(self):
+        device = SyntheticDevice(self.pki, self.root / "dev-nonce")
+        pub_pem = _run_openssl(["pkey", "-in", str(device.key_path), "-pubout"]).decode("ascii")
+        rp_id_hash = hashlib.sha256(self.APP_ID.encode("utf-8")).digest()
+        auth_data = rp_id_hash + bytes([0x01]) + struct.pack(">I", 1)
+        client_data_hash = att.compute_request_client_data_hash(
+            "chg-1", "POST", "/api/v1/ai/chat/completions", b"{}"
+        )
+
+        # Single-SHA256 over raw (auth_data || client_data_hash) must be rejected
+        raw_sig = _run_openssl(
+            ["dgst", "-sha256", "-sign", str(device.key_path)],
+            input_bytes=auth_data + client_data_hash,
+        )
+        raw_assertion = base64.b64encode(
+            encode_cbor({"signature": raw_sig, "authenticatorData": auth_data})
+        ).decode("ascii")
+        with self.assertRaises(att.AttestationError):
+            att.verify_assertion(
+                assertion_b64=raw_assertion,
+                public_key_pem=pub_pem,
+                last_sign_count=0,
+                app_id=self.APP_ID,
+                client_data_hash=client_data_hash,
+            )
+
+        # Apple App Attest signs nonce = SHA256(auth_data || client_data_hash) with ECDSA-SHA256
+        nonce_sig = _run_openssl(
+            ["dgst", "-sha256", "-sign", str(device.key_path)],
+            input_bytes=hashlib.sha256(auth_data + client_data_hash).digest(),
+        )
+        valid_assertion = base64.b64encode(
+            encode_cbor({"signature": nonce_sig, "authenticatorData": auth_data})
+        ).decode("ascii")
+        verified = att.verify_assertion(
+            assertion_b64=valid_assertion,
+            public_key_pem=pub_pem,
+            last_sign_count=0,
+            app_id=self.APP_ID,
+            client_data_hash=client_data_hash,
+        )
+        self.assertEqual(verified.sign_count, 1)
 
 
 if __name__ == "__main__":

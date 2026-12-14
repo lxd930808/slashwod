@@ -471,10 +471,12 @@ def verify_assertion(
     if sign_count <= last_sign_count:
         raise AttestationError("Assertion signCount did not strictly increase")
 
-    # Apple App Attest signs SHA256(authenticatorData || clientDataHash) with P-256 ECDSA
+    # Apple App Attest computes nonce = SHA256(authenticatorData || clientDataHash),
+    # then signs nonce with ECDSA-SHA256 (i.e. OpenSSL dgst -sha256 over the 32-byte nonce).
+    nonce = hashlib.sha256(auth_data + client_data_hash).digest()
     verify_ecdsa_sha256_signature(
         public_key_pem.encode("ascii"),
-        auth_data + client_data_hash,
+        nonce,
         signature,
     )
     return VerifiedAssertion(sign_count=sign_count)
