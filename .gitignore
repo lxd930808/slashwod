@@ -47,6 +47,7 @@ id_ed25519
 
 # Local scratch files and agent worktrees; shared agent instructions and plans stay tracked
 .worktrees/
+.codex/config.toml
 .venv/
 __pycache__/
 *.pyc
