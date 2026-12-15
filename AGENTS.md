@@ -26,4 +26,4 @@
 
 - 保留工作区中用户或其他 agent 的未提交改动，禁止未经要求的强推、破坏性重置或清理。未经用户要求，不推送远端、不擅自合并主干或发布 TestFlight / App Store。
 - 若本机启用提交前 `agy-review-staged` 审查钩子，聚焦真实运行缺陷、并发/状态错误与密钥隐私泄露；发起提交的 agent 根据阻断意见核实修复后重试，遇到误报说明依据交由用户决定。
-- 代码改动运行 `./code/scripts/check.sh`（或对应包的 `swift test` 与两端 `xcodebuild`）验证；权限弹窗、传感器采集、后台保活等模拟器无法充分验证的能力，如实说明待真机验证，不编造验证结果。
+- 代码改动运行 `./code/scripts/check.sh`（或对应包的 `swift test` 与两端 `xcodebuild`）验证；在 Linux 环境下若本机已配置 `.remote-mac.env`，可通过 `./code/scripts/remote-check.sh`（或按 `.agents/skills/remote-mac-check/SKILL.md` 经 Cua MCP）同步增量改动到远程 Mac 执行单测与双端构建，默认完成后自动还原远程工作区。权限弹窗、传感器采集、后台保活等模拟器无法充分验证的能力，如实说明待真机验证，不编造验证结果。
