@@ -33,7 +33,7 @@ func allContractVariantsRoundTrip() throws {
                   .retryPending(workout: nil, failure: .unknown), .retryPending(workout: Fixture.healthID, failure: .explained("虚构失败")), .deleted] {
         _ = try roundTrip(DeletedTraining(id: Fixture.session, healthDeletion: value))
     }
-    for value in [RetiredPlanReason.used, .replaced] {
+    for value in [RetiredPlanReason.used, .replaced, .deleted] {
         _ = try roundTrip(RetiredPlan(id: Fixture.planID, version: Fixture.version, reason: value))
     }
     for value in [RecommendationGeneration.notRequested, .generating, .completed, .insufficientInformation, .failed(.unknown)] {

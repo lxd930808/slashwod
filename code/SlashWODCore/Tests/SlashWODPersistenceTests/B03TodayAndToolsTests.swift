@@ -142,6 +142,60 @@ import SlashWODSyncTestSupport
         }
     }
 
+    @Test func removingQueuedPlanPersistsTombstoneAndPreservesPendingPlan() throws {
+        let rig = try Rig()
+        let flow = try rig.capture()
+        let today = PFixture.day
+        let tomorrow = try CalendarDay(year: 2026, month: 9, day: 21)
+        let later = try CalendarDay(year: 2026, month: 9, day: 23)
+        let item = try #require(BenchmarkWODCatalog.search("Annie").first)
+        let tomorrowPlan = try item.plan(enteredOn: today, scheduledDay: tomorrow)
+        let laterPlan = try item.plan(enteredOn: today, scheduledDay: later)
+        _ = try flow.schedule(tomorrowPlan, on: tomorrow, today: today)
+        _ = try flow.schedule(laterPlan, on: later, today: today)
+
+        // 仅允许删除排期队列中的课表，不能删除当前激活的今日待练。
+        #expect(throws: CaptureError.unavailablePlan) {
+            try flow.removeQueuedPlan(id: PFixture.planID)
+        }
+        #expect(flow.pendingPlan == PFixture.plan && flow.queuedPlans.map(\.id) == [tomorrowPlan.id, laterPlan.id])
+
+        // 训练进行中禁止修改排期队列。
+        flow.isTrainingActive = { true }
+        #expect(throws: CaptureError.workoutActive) {
+            try flow.removeQueuedPlan(id: tomorrowPlan.id)
+        }
+        flow.isTrainingActive = { false }
+        #expect(flow.queuedPlans.map(\.id) == [tomorrowPlan.id, laterPlan.id])
+
+        // 持久化失败时不丢弃原排期。
+        rig.store.writes = [.fail]
+        #expect(throws: PersistenceError.storageUnavailable) {
+            try flow.removeQueuedPlan(id: tomorrowPlan.id)
+        }
+        #expect(flow.queuedPlans.map(\.id) == [tomorrowPlan.id, laterPlan.id])
+
+        // 正常删除排期队列项：记录墓碑、不发 Watch 消息、重启后仍保持删除。
+        try flow.removeQueuedPlan(id: tomorrowPlan.id)
+        #expect(flow.pendingPlan == PFixture.plan)
+        #expect(flow.queuedPlans.map(\.id) == [laterPlan.id])
+        #expect(rig.transport.submitted.isEmpty)
+        #expect(rig.repo.snapshot().contents.retiredPlans.contains {
+            $0.id == tomorrowPlan.id && $0.version == tomorrowPlan.version && $0.reason == .deleted
+        })
+        #expect(throws: CaptureError.unavailablePlan) {
+            try flow.removeQueuedPlan(id: tomorrowPlan.id)
+        }
+
+        let reopenedRepo = try PFixture.repository(FaultInjectingDocumentStore(disk: rig.store.disk))
+        let reopened = try rig.capture(repository: reopenedRepo)
+        #expect(reopened.pendingPlan == PFixture.plan)
+        #expect(reopened.queuedPlans.map(\.id) == [laterPlan.id])
+        #expect(reopenedRepo.snapshot().contents.retiredPlans.contains {
+            $0.id == tomorrowPlan.id && $0.reason == .deleted
+        })
+    }
+
     @MainActor private final class Rig {
         let store = PFixture.fake()
         let receipt = PFixture.fake()

@@ -104,7 +104,12 @@ public enum BackupService {
                 if old != plan { notices.append("待练课表 \(plan.id.rawValue)：已有本机待练，跳过备份版本") }
                 else { notices.append("待练课表 \(plan.id.rawValue)：重复记录，未再添加") }
             } else if let old = retired.first(where: { $0.id == plan.id }) {
-                notices.append("待练课表 \(plan.id.rawValue)：\(old.reason == .used ? "已使用" : "已替换")，跳过")
+                let status: String = switch old.reason {
+                case .used: "已使用"
+                case .replaced: "已替换"
+                case .deleted: "已删除"
+                }
+                notices.append("待练课表 \(plan.id.rawValue)：\(status)，跳过")
             } else if localPlanIDs.contains(plan.id) {
                 notices.append("待练课表 \(plan.id.rawValue)：已有本机排期，跳过备份版本")
             } else {

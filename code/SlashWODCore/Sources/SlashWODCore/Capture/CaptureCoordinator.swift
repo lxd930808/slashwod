@@ -299,6 +299,33 @@ public enum PlanImportResolution: Sendable {
         return try schedule(queued, on: today, today: today)
     }
 
+    public func removeQueuedPlan(id: PlanID) throws {
+        guard !isTrainingActive() else { throw CaptureError.workoutActive }
+        let data = repository.snapshot().contents
+        guard let queued = data.preparation.queuedPlans.first(where: { $0.id == id }) else {
+            throw CaptureError.unavailablePlan
+        }
+        let remaining = data.preparation.queuedPlans.filter { $0.id != queued.id }
+        var retired = data.retiredPlans
+        if !retired.contains(where: { $0.id == queued.id }) {
+            retired.append(RetiredPlan(id: queued.id, version: queued.version, reason: .deleted))
+        }
+        try savePreparation(draft: draft, pendingPlan: pendingPlan, retiredPlans: retired, queuedPlans: remaining)
+        if confirmedPlan?.id == queued.id { confirmedPlan = pendingPlan }
+        objectWillChange.send()
+        if let thumbnails, !queued.whiteboardImages.isEmpty {
+            let current = repository.snapshot().contents
+            let plans = current.preparation.queuedPlans + [current.preparation.pendingPlan].compactMap { $0 }
+            let draftImages = (current.preparation.draft?.images.references ?? []) + (review?.importedImageIDs ?? [])
+            let references = Set(plans.flatMap(\.whiteboardImages) + draftImages + current.trainings.flatMap {
+                $0.whiteboardImages + $0.startSnapshot.whiteboardImages
+            })
+            for image in Set(queued.whiteboardImages).subtracting(references) {
+                try? thumbnails.remove(image)
+            }
+        }
+    }
+
     @discardableResult public func repeatTraining(_ record: TrainingRecord, on day: CalendarDay, today: CalendarDay) throws -> ConfirmedPlan {
         let snapshot = record.startSnapshot
         guard snapshot.content.effectiveStages.contains(where: { !$0.isWarmup && !trimmed($0.text).isEmpty }) else {

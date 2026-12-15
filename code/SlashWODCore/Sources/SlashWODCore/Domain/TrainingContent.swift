@@ -536,7 +536,7 @@ public struct TrainingPreparation: Codable, Equatable, Sendable {
 }
 
 /// 独立于待练槽持久保存，防止旧备份恢复已使用的课表。
-public enum RetiredPlanReason: String, Codable, Sendable { case used, replaced }
+public enum RetiredPlanReason: String, Codable, Sendable { case used, replaced, deleted }
 public struct RetiredPlan: Codable, Equatable, Sendable {
     public let id: PlanID
     public let version: PlanVersionID

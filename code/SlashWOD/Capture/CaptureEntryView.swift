@@ -27,6 +27,7 @@ struct CaptureEntryView: View {
     @State private var requestingWatchStart = false
     @State private var showDevices = false
     @State private var showDraftConflict = false
+    @State private var deletingQueuedPlan: ConfirmedPlan?
     @State private var todayBox: BoxDailySchedule?
 
     private var isTraining: Bool { liveWorkout.isActive || soloWorkout.isActive }
@@ -156,6 +157,18 @@ struct CaptureEntryView: View {
                 catch { failure = "草稿未能清理，请重试。" }
             }
         }
+        .confirmationDialog(
+            deletingQueuedPlan.map { "删除 \(ReviewText.day($0.effectiveScheduledDay)) 的排期课表？" } ?? "删除这条排期课表？",
+            isPresented: Binding(get: { deletingQueuedPlan != nil }, set: { if !$0 { deletingQueuedPlan = nil } }),
+            titleVisibility: .visible
+        ) {
+            if let plan = deletingQueuedPlan {
+                Button("删除排期", role: .destructive) {
+                    deletingQueuedPlan = nil
+                    deleteQueuedPlan(plan)
+                }
+            }
+        }
         .alert("请核对 Watch 训练状态", isPresented: $showWatchInstructions) {
             Button("好", role: .cancel) {}
         } message: {
@@ -281,6 +294,7 @@ struct CaptureEntryView: View {
             }
             if preview != nil {
                 Button("设为今日待练") { activate(plan) }.buttonStyle(DesignButtonStyle())
+                Button("删除排期", role: .destructive) { deletingQueuedPlan = plan }.frame(minHeight: 44)
             } else {
                 AdaptiveRow(spacing: 8) {
                     Button("编辑课表") { open(editing: true) }.buttonStyle(DesignButtonStyle(primary: false))
@@ -341,7 +355,7 @@ struct CaptureEntryView: View {
                 }
         case .schedule:
             TodayScheduleView(coordinator: coordinator, calendar: calendar, onNewPlan: { sheet = .capture($0) },
-                onActivated: { previewID = nil })
+                onActivated: { previewID = nil }, onDeleted: { if previewID == $0 { previewID = nil } })
         case .benchmark:
             BenchmarkQuickStartView(coordinator: coordinator, parseController: parseController, settings: settings,
                 records: services.repository.snapshot().contents.trainings, calendar: calendar, locked: planLocked,
@@ -369,6 +383,21 @@ struct CaptureEntryView: View {
             previewID = nil
             failure = nil
         } catch { failure = "未能设为今日待练，原排期仍保留。" }
+    }
+
+    private func deleteQueuedPlan(_ plan: ConfirmedPlan) {
+        do {
+            try coordinator.removeQueuedPlan(id: plan.id)
+            if previewID == plan.id { previewID = nil }
+            failure = nil
+        } catch CaptureError.workoutActive {
+            failure = "训练进行中，暂时不能删除排期。"
+        } catch CaptureError.unavailablePlan {
+            if previewID == plan.id { previewID = nil }
+            failure = "该排期已不在列表中。"
+        } catch {
+            failure = "排期未能删除，原排期仍保留。"
+        }
     }
 
     private func startWithWatch(_ plan: ConfirmedPlan) {

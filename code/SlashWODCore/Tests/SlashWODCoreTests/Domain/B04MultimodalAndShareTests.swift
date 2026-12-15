@@ -742,6 +742,39 @@ struct B04MultimodalAndShareTests {
         #expect(flow.pendingPlan?.id == plan.id)
     }
 
+    @Test func removingQueuedPlanCleansOnlyUnreferencedWhiteboardThumbnails() throws {
+        let rig = try Rig()
+        defer { rig.clean() }
+        let today = try CalendarDay(year: 2026, month: 9, day: 20)
+        let tomorrow = try CalendarDay(year: 2026, month: 9, day: 21)
+        let later = try CalendarDay(year: 2026, month: 9, day: 22)
+        let bytes = try Self.image()
+
+        // 1. 独享图片的未来排期：删除后应回收缩略图。
+        try rig.flow.begin(on: today, scheduledDay: tomorrow)
+        try rig.flow.addImages([bytes])
+        try rig.flow.parsePastedText(Self.course, useAI: false)
+        let exclusivePlan = try rig.flow.confirm(today: today)
+        let exclusiveImage = try #require(exclusivePlan.whiteboardImages.first)
+        #expect(try rig.thumbnails.image(exclusiveImage).count > 0)
+
+        // 2. 与今日待练共用图片的未来排期：删除排期后图片仍需保留给今日待练。
+        try rig.flow.begin(on: today)
+        try rig.flow.addImages([bytes])
+        try rig.flow.parsePastedText(Self.course, useAI: false)
+        let activePlan = try rig.flow.confirm(today: today)
+        let sharedImage = try #require(activePlan.whiteboardImages.first)
+        let repeatedQueued = try rig.flow.schedule(activePlan, on: later, today: today)
+        #expect(repeatedQueued.whiteboardImages == [sharedImage])
+
+        try rig.flow.removeQueuedPlan(id: exclusivePlan.id)
+        #expect(throws: (any Error).self) { try rig.thumbnails.image(exclusiveImage) }
+
+        try rig.flow.removeQueuedPlan(id: repeatedQueued.id)
+        #expect(try rig.thumbnails.image(sharedImage).count > 0)
+        #expect(rig.flow.pendingPlan?.id == activePlan.id && rig.flow.queuedPlans.isEmpty)
+    }
+
     @MainActor private final class Rig {
         let root = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
         let store = FaultInjectingDocumentStore(disk: .init())

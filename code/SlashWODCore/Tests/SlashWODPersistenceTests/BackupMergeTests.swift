@@ -16,9 +16,11 @@ enum BFixture {
         try AbilityProfile(records: records, selections: [AbilitySelection(key: key ?? records[0].key, current: current)], deletedRecordIDs: deleted)
     }
     static func data(trainings: [TrainingRecord] = [], deleted: [DeletedTraining] = [], abilities: AbilityProfile? = nil,
-                     pending: ConfirmedPlan? = nil, retired: [RetiredPlan] = [], draft: TrainingDraft? = nil) -> LocalData {
+                     pending: ConfirmedPlan? = nil, queued: [ConfirmedPlan] = [], retired: [RetiredPlan] = [],
+                     draft: TrainingDraft? = nil) -> LocalData {
         LocalData(trainings: trainings, deletedTrainings: deleted, abilities: abilities ?? PFixture.initial.abilities,
-            personalProfile: PFixture.initial.personalProfile, preparation: TrainingPreparation(draft: draft, pendingPlan: pending),
+            personalProfile: PFixture.initial.personalProfile,
+            preparation: TrainingPreparation(draft: draft, pendingPlan: pending, queuedPlans: queued),
             retiredPlans: retired, aiConsent: PFixture.initial.aiConsent, displayPreferences: PFixture.initial.displayPreferences)
     }
     static func file(_ data: LocalData) throws -> BackupFile { try BackupService.decode(BackupService.export(data)) }
@@ -122,13 +124,21 @@ enum BFixture {
         #expect(result.data.abilities.selections[0].current == .cleared)
         #expect(!result.notices.isEmpty)
     }
-    @Test("已使用及已替换课表在空首页也不复活", arguments: [RetiredPlanReason.used, .replaced])
+    @Test("已使用、已替换及已删除课表在空首页和排期队列都不复活", arguments: [RetiredPlanReason.used, .replaced, .deleted])
     func retiredPlanNeverReturns(reason: RetiredPlanReason) throws {
         let retired = RetiredPlan(id: PFixture.plan.id, version: PFixture.plan.version, reason: reason)
-        let result = try BackupService.merge(BFixture.file(BFixture.data(pending: PFixture.plan)),
+        let pendingResult = try BackupService.merge(BFixture.file(BFixture.data(pending: PFixture.plan)),
             into: BFixture.data(retired: [retired]))
-        #expect(result.data.preparation.pendingPlan == nil)
-        #expect(result.notices.contains { $0.contains(reason == .used ? "已使用" : "已替换") })
+        #expect(pendingResult.data.preparation.pendingPlan == nil)
+        let expected: String = switch reason {
+        case .used: "已使用"
+        case .replaced: "已替换"
+        case .deleted: "已删除"
+        }
+        #expect(pendingResult.notices.contains { $0.contains(expected) })
+        let queuedResult = try BackupService.merge(BFixture.file(BFixture.data(queued: [PFixture.plan])),
+            into: BFixture.data(retired: [retired]))
+        #expect(queuedResult.data.preparation.queuedPlans.isEmpty)
     }
     @Test("已有待练保留本机，跳过另一份并说明") func existingPendingPlanWins() throws {
         let other = try ConfirmedPlan(id: PlanID(UUID()), version: PlanVersionID(UUID()), enteredOn: PFixture.day,
