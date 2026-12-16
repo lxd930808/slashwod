@@ -98,7 +98,7 @@ public enum ReadinessCalculator {
 
     public static func calculate(nights: [RecoveryNight], records: [TrainingRecord],
                                  at date: Date, calendar: Calendar) -> ReadinessResult {
-        calculate(nights: nights, trainings: records.filter { $0.localSave == .saved && !$0.segments.isEmpty }
+        calculate(nights: nights, trainings: ReadinessTrendLookup.savedSessions(records).filter { !$0.segments.isEmpty }
             .map { ReadinessTrainingDay(date: $0.startedAt, load: $0.heartRateLoad?.result?.total) },
             at: date, calendar: calendar)
     }

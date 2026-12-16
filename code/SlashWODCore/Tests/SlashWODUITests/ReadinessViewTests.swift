@@ -6,6 +6,68 @@ import SlashWODCore
 @testable import SlashWODUI
 
 @MainActor @Suite("准备状态可视化") struct ReadinessViewTests {
+    @Test("同日两练、详情返回与删除刷新保持选择，移出窗口才回落")
+    func trendSelection() throws {
+        let calendar = ReviewFixture.calendar
+        let first = try ReviewFixture.record(noHeart: true)
+        let second = try ReviewFixture.record(start: first.startedAt.addingTimeInterval(3600))
+        let today = try CalendarDay(date: first.startedAt.addingTimeInterval(86400), calendar: calendar)
+        let yesterday = ReviewFixture.day
+        let keys = [yesterday, today]
+        #expect(ReadinessTrendView.day(at: -0.5, in: keys) == yesterday)
+        #expect(ReadinessTrendView.day(at: 0.49, in: keys) == yesterday)
+        #expect(ReadinessTrendView.day(at: 0.5, in: keys) == today)
+        #expect(ReadinessTrendView.day(at: 1.5, in: keys) == today)
+        #expect(ReadinessTrendView.day(at: .nan, in: keys) == nil)
+        let lookup = try ReadinessTrendLookup(records: [second, first], calendar: calendar)
+        let selection = lookup.selection(nil, in: keys)
+        #expect(selection == yesterday)
+        #expect(lookup.selection(today, in: keys) == today)
+        let sessions = lookup.sessions(on: yesterday)
+        #expect(sessions.map(\.id) == [first.id, second.id])
+        let row = try #require(sessions.first)
+        #expect(row.activeSeconds == 220 && row.rpe == nil && row.score == nil && row.missingLoad)
+        let refreshed = try ReadinessTrendLookup(records: [second, second], calendar: calendar)
+        #expect(refreshed.sessions(on: yesterday).map(\.id) == [second.id])
+        let empty = try ReadinessTrendLookup(records: [], calendar: calendar)
+        #expect(empty.selection(selection, in: keys) == yesterday)
+        #expect(empty.selection(selection, in: [today]) == today)
+        #expect(empty.selection(nil, in: keys) == today)
+    }
+
+    @Test("V3 仪表与选中日卡片在窄屏明暗和大字号下可渲染", arguments: [ColorScheme.light, .dark],
+          [DynamicTypeSize.large, .accessibility3])
+    func v3Cards(scheme: ColorScheme, size: DynamicTypeSize) throws {
+        let calendar = ReviewFixture.calendar
+        let records = try [ReviewFixture.record(noHeart: true),
+                           ReviewFixture.record(start: ReviewFixture.start.addingTimeInterval(3600))]
+        let lookup = try ReadinessTrendLookup(records: records, calendar: calendar)
+        let night = RecoveryNight(date: ReviewFixture.start, hrv: 48, sleepHours: 5.5,
+                                  coreHours: 3, deepHours: 1, remHours: 1.5)
+        let result = ReadinessCalculator.calculate(nights: [night], records: records,
+            at: ReviewFixture.start.addingTimeInterval(7200), calendar: calendar)
+        let content = VStack(spacing: 16) {
+            ReadinessGaugeCard(result: result, wording: result.level.message)
+            ReadinessTrendPreview(result: result)
+            ReadinessTrendView(result: result, calendar: calendar, lookup: lookup,
+                currentDay: ReviewFixture.day, onOpenToday: {}, onOpenSession: { _ in })
+        }.padding(.horizontal, 20).frame(width: 320)
+            .environment(\.colorScheme, scheme).environment(\.dynamicTypeSize, size)
+        let image = try #require(ImageRenderer(content: content).cgImage)
+        #expect(image.width == 320 && image.height > 600)
+
+        let empty = ReadinessCalculator.calculate(nights: [], records: [], at: ReviewFixture.start, calendar: calendar)
+        let emptyLookup = try ReadinessTrendLookup(records: [], calendar: calendar)
+        let day = try #require(empty.days.last)
+        let emptyContent = VStack {
+            ReadinessGaugeCard(result: empty, wording: empty.level.message)
+            ReadinessSelectedDayCard(day: day, key: ReviewFixture.day, lookup: emptyLookup,
+                onOpenToday: {}, onOpenSession: { _ in })
+        }.padding(.horizontal, 20).frame(width: 320)
+            .environment(\.colorScheme, scheme).environment(\.dynamicTypeSize, size)
+        #expect(ImageRenderer(content: emptyContent).cgImage != nil)
+    }
+
     @Test("恢复卡片区分昨晚与均值，提示文案可核对")
     func recoveryText() {
         let result = textResult(lastNightSleep: 5.7)

@@ -50,3 +50,39 @@ public struct DesignButtonStyle: ButtonStyle {
             .opacity(configuration.isPressed && enabled ? 0.7 : 1)
     }
 }
+
+public struct SlashBrandMark: View {
+    public init() {}
+    public var body: some View {
+        Path { path in
+            for offset in [CGFloat(0), 9] {
+                path.move(to: CGPoint(x: offset + 2, y: 16))
+                path.addLine(to: CGPoint(x: offset + 8, y: 0))
+            }
+        }.stroke(lineWidth: 4).frame(width: 19, height: 16).accessibilityHidden(true)
+    }
+}
+
+public struct V3CircleHeaderButton: ButtonStyle {
+    @Environment(\.colorScheme) private var scheme
+    public init() {}
+    public func makeBody(configuration: Configuration) -> some View {
+        configuration.label.font(.title3)
+            .foregroundStyle(SlashWODColor.textPrimary.color(for: scheme))
+            .frame(width: 44, height: 44)
+            .background(SlashWODColor.card.color(for: scheme), in: Circle())
+            .contentShape(Rectangle()).opacity(configuration.isPressed ? 0.65 : 1)
+    }
+}
+
+public struct V3HeroCard<Content: View>: View {
+    @Environment(\.colorScheme) private var scheme
+    private let content: Content
+    public init(@ViewBuilder content: () -> Content) { self.content = content() }
+    public var body: some View {
+        ReviewCard(background: .heroSurface) { content }
+            .foregroundStyle(SlashWODColor.heroTextPrimary.color(for: scheme),
+                             SlashWODColor.heroTextSecondary.color(for: scheme))
+            .tint(SlashWODColor.heroAccent.color(for: scheme))
+    }
+}

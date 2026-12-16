@@ -37,7 +37,7 @@ private struct RootView: View {
     @State private var selectedTab = AppTab.today
     @State private var incomingBoxLink: BoxChannelLinkRoute?
     @State private var currentDay: CalendarDay
-    private let calendar: Calendar
+    @State private var calendar: Calendar
 
     private static func makeCalendar() -> Calendar {
         var value = Calendar(identifier: .gregorian)
@@ -54,7 +54,7 @@ private struct RootView: View {
 
     init(initialServices: Result<CaptureServices, any Error>) {
         let calendar = Self.makeCalendar()
-        self.calendar = calendar
+        _calendar = State(initialValue: calendar)
         _currentDay = State(initialValue: Self.calendarDay(for: Date(), calendar: calendar))
         if case .success(let services) = initialServices { _services = State(initialValue: services) }
         if case .failure = initialServices { _failure = State(initialValue: "本机资料未能打开，请重试；不会清空原有资料。") }
@@ -69,7 +69,10 @@ private struct RootView: View {
                 } else if CaptureServices.visualAuditScenario == "readiness-consent" {
                     NavigationStack { AIConsentView(purpose: .recoveryWording, model: services.settings) }
                 } else if CaptureServices.visualAuditScenario == "readiness-trend" {
-                    NavigationStack { ReadinessAuditTrend(model: services.readiness) }
+                    NavigationStack {
+                        ReadinessAuditTrend(services: services, calendar: calendar,
+                            detail: detailActions(services: services, catalog: catalog))
+                    }
                 } else {
                     mainTabs(services: services, catalog: catalog)
                 }
@@ -118,6 +121,7 @@ private struct RootView: View {
         .onChange(of: scenePhase, initial: true) { _, phase in
             services?.workoutSceneDidChange(active: phase == .active)
             if phase == .active && CaptureServices.visualAuditScenario == nil {
+                calendar = Self.makeCalendar()
                 currentDay = today
                 importSharedCourses()
                 Task {
@@ -125,6 +129,12 @@ private struct RootView: View {
                     await refreshReadiness()
                 }
             }
+        }
+        .onReceive(NotificationCenter.default.publisher(for: .NSSystemTimeZoneDidChange).receive(on: DispatchQueue.main)) { _ in
+            guard CaptureServices.visualAuditScenario == nil else { return }
+            calendar = Self.makeCalendar()
+            currentDay = today
+            if scenePhase == .active { Task { await refreshReadiness() } }
         }
         .onReceive(NotificationCenter.default.publisher(for: .NSCalendarDayChanged).receive(on: DispatchQueue.main)) { _ in
             guard CaptureServices.visualAuditScenario == nil else { return }
@@ -139,7 +149,13 @@ private struct RootView: View {
         }
         .onChange(of: services?.repository.snapshot().contents.trainings) { _, _ in
             guard let services else { return }
-            services.readiness.recalculate(records: services.repository.snapshot().contents.trainings, at: Date(), calendar: calendar)
+            var date = Date()
+            #if DEBUG && targetEnvironment(simulator)
+            if let scenario = CaptureServices.visualAuditScenario, ReadinessVisualAudit.scenarios.contains(scenario) {
+                date = ReadinessVisualAudit.date
+            }
+            #endif
+            services.readiness.recalculate(records: services.repository.snapshot().contents.trainings, at: date, calendar: calendar)
             services.settings.refreshRecoveryWording()
         }
         .onChange(of: services?.repository.snapshot().contents.abilities.customMovements) { _, movements in
@@ -157,57 +173,65 @@ private struct RootView: View {
                 }
         }
     }
-    private func mainTabs(services: CaptureServices, catalog: MovementCatalog) -> some View {
-                TabView(selection: $selectedTab) {
-                    Tab("今日", systemImage: "bolt", value: AppTab.today) {
-                        NavigationStack {
-                            CaptureEntryView(services: services, catalog: catalog, calendar: calendar, currentDay: currentDay,
-                                incomingBoxLink: $incomingBoxLink,
-                                canOpenBoxLink: welcomeCompleted || CaptureServices.visualAuditScenario != nil,
-                                onReadiness: { selectedTab = .readiness })
-                                .safeAreaInset(edge: .bottom) { designTabs }
-                        }.toolbar(.hidden, for: .tabBar)
-                    }
-                    Tab("统计", systemImage: "calendar", value: AppTab.statistics) {
-                        NavigationStack {
-                            TrainingStatisticsView(records: services.repository.snapshot().contents.trainings.filter { $0.localSave == .saved },
-                                calendar: calendar, initialDate: Date(), catalog: catalog, strengthRepository: services.repository,
-                                currentRecord: { id in services.repository.detailedRecord(id: id) },
-                                onDelete: { record in
-                                    do { try await services.health.deleteTraining(record.id) }
-                                    catch {
-                                        // 本地已删但健康状态提交失败时，离开详情，墓碑仍显示待处理。
-                                        if services.repository.snapshot().contents.trainings.contains(where: { $0.id == record.id }) { throw error }
-                                    }
-                                    deletionResult = DeletionResultRoute(id: record.id)
-                                }, onRepeat: { record, destination in
-                                    let now = Date()
-                                    let today = try todayCalendarDay(now, calendar: calendar)
-                                    guard let date = calendar.date(byAdding: .day, value: destination == .tomorrow ? 1 : 0, to: now) else {
-                                        throw CaptureError.invalidMode
-                                    }
-                                    let day = try todayCalendarDay(date, calendar: calendar)
-                                    try services.coordinator.repeatTraining(record, on: day, today: today)
-                                    if destination == .today { selectedTab = .today }
-                                }) { record in
-                                    notesRoute = NotesRoute(record: record, services: services, catalog: catalog, enteredOn: today)
-                                }
-                                .safeAreaInset(edge: .bottom) { designTabs }
-                        }.toolbar(.hidden, for: .tabBar)
-                    }
-                    Tab("我的", systemImage: "person", value: AppTab.profile) {
-                        NavigationStack {
-                            AbilityProfileView(services: services, catalog: catalog, enteredOn: today)
-                                .safeAreaInset(edge: .bottom) { designTabs }
-                        }.toolbar(.hidden, for: .tabBar)
-                    }
-                    Tab("准备", systemImage: "waveform.path.ecg", value: AppTab.readiness) {
-                        NavigationStack {
-                            ReadinessPage(services: services, calendar: calendar)
-                                .safeAreaInset(edge: .bottom) { designTabs }
-                        }.toolbar(.hidden, for: .tabBar)
-                    }
+    private func detailActions(services: CaptureServices, catalog: MovementCatalog) -> TrainingDetailActions {
+        TrainingDetailActions(catalog: catalog, strengthRepository: services.repository,
+            currentRecord: { id in services.repository.detailedRecord(id: id) },
+            onDelete: { record in
+                do { try await services.health.deleteTraining(record.id) }
+                catch {
+                    // 本地已删但健康状态提交失败时，离开详情，墓碑仍显示待处理。
+                    if services.repository.snapshot().contents.trainings.contains(where: { $0.id == record.id }) { throw error }
                 }
+                deletionResult = DeletionResultRoute(id: record.id)
+            }, onRepeat: { record, destination in
+                let now = Date()
+                let today = try todayCalendarDay(now, calendar: calendar)
+                guard let date = calendar.date(byAdding: .day, value: destination == .tomorrow ? 1 : 0, to: now) else {
+                    throw CaptureError.invalidMode
+                }
+                let day = try todayCalendarDay(date, calendar: calendar)
+                try services.coordinator.repeatTraining(record, on: day, today: today)
+                if destination == .today { selectedTab = .today }
+            }, onNotes: { record in
+                notesRoute = NotesRoute(record: record, services: services, catalog: catalog, enteredOn: today)
+            })
+    }
+
+    private func mainTabs(services: CaptureServices, catalog: MovementCatalog) -> some View {
+        let detail = detailActions(services: services, catalog: catalog)
+        return TabView(selection: $selectedTab) {
+            Tab("今日", systemImage: "bolt", value: AppTab.today) {
+                NavigationStack {
+                    CaptureEntryView(services: services, catalog: catalog, calendar: calendar, currentDay: currentDay,
+                        incomingBoxLink: $incomingBoxLink,
+                        canOpenBoxLink: welcomeCompleted || CaptureServices.visualAuditScenario != nil,
+                        onReadiness: { selectedTab = .readiness })
+                        .safeAreaInset(edge: .bottom) { designTabs }
+                }.toolbar(.hidden, for: .tabBar)
+            }
+            Tab("统计", systemImage: "calendar", value: AppTab.statistics) {
+                NavigationStack {
+                    TrainingStatisticsView(records: services.repository.snapshot().contents.trainings.filter { $0.localSave == .saved },
+                        calendar: calendar, initialDate: Date(), catalog: detail.catalog,
+                        strengthRepository: detail.strengthRepository, currentRecord: detail.currentRecord,
+                        onDelete: detail.onDelete, onRepeat: detail.onRepeat, onNotes: detail.onNotes)
+                        .safeAreaInset(edge: .bottom) { designTabs }
+                }.toolbar(.hidden, for: .tabBar)
+            }
+            Tab("我的", systemImage: "person", value: AppTab.profile) {
+                NavigationStack {
+                    AbilityProfileView(services: services, catalog: catalog, enteredOn: today)
+                        .safeAreaInset(edge: .bottom) { designTabs }
+                }.toolbar(.hidden, for: .tabBar)
+            }
+            Tab("准备", systemImage: "waveform.path.ecg", value: AppTab.readiness) {
+                NavigationStack {
+                    ReadinessPage(services: services, calendar: calendar, currentDay: currentDay,
+                        detail: detail, onOpenToday: { selectedTab = .today })
+                        .safeAreaInset(edge: .bottom) { designTabs }
+                }.toolbar(.hidden, for: .tabBar)
+            }
+        }
     }
     #if DEBUG && targetEnvironment(simulator)
     @ViewBuilder private func strengthAudit(_ scenario: String, services: CaptureServices, catalog: MovementCatalog) -> some View {
@@ -268,10 +292,10 @@ private struct RootView: View {
             tab("我的", icon: "person", value: .profile)
             tab("准备", icon: "waveform.path.ecg", value: .readiness)
         }
-        .padding(.vertical, 6)
-        .background(SlashWODColor.card.color(for: colorScheme).opacity(0.8), in: RoundedRectangle(cornerRadius: 26))
-        .background(.ultraThinMaterial, in: RoundedRectangle(cornerRadius: 26))
-        .overlay { RoundedRectangle(cornerRadius: 26).strokeBorder(SlashWODColor.textPrimary.color(for: colorScheme).opacity(0.07)) }
+        .padding(6)
+        .background(SlashWODColor.card.color(for: colorScheme).opacity(0.94), in: Capsule())
+        .background(.ultraThinMaterial, in: Capsule())
+        .overlay { Capsule().strokeBorder(SlashWODColor.textPrimary.color(for: colorScheme).opacity(0.07)) }
         .shadow(color: SlashWODColor.textPrimary.color(for: colorScheme).opacity(0.12), radius: 15, y: 10)
         .padding(.horizontal, 16).padding(.bottom, 8)
     }
@@ -282,6 +306,8 @@ private struct RootView: View {
                 Text(title).font(.system(.caption2, weight: .semibold))
             }.frame(maxWidth: .infinity, minHeight: 48)
                 .foregroundStyle((selectedTab == value ? SlashWODColor.accent : .textSecondary).color(for: colorScheme))
+                .background(SlashWODColor.accent.color(for: colorScheme).opacity(selectedTab == value ? 0.09 : 0),
+                            in: Capsule())
                 .contentShape(Rectangle())
         }.buttonStyle(.plain).accessibilityLabel(title)
             .accessibilityAddTraits(selectedTab == value ? .isSelected : [])
@@ -334,3 +360,13 @@ private struct NotesRoute: Identifiable {
 }
 
 private struct DeletionResultRoute: Identifiable { let id: SessionID }
+
+@MainActor
+struct TrainingDetailActions {
+    let catalog: MovementCatalog
+    let strengthRepository: any TrainingReviewRepository
+    let currentRecord: (SessionID) -> TrainingRecord?
+    let onDelete: (TrainingRecord) async throws -> Void
+    let onRepeat: (TrainingRecord, SharedCourseDestination) throws -> Void
+    let onNotes: (TrainingRecord) -> Void
+}

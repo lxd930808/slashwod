@@ -12,7 +12,7 @@ public struct ReviewCard<Content: View>: View {
         VStack(alignment: .leading, spacing: 12) { content }
             .fixedSize(horizontal: false, vertical: true)
             .frame(maxWidth: .infinity, alignment: .leading).padding(16)
-            .background(background.color(for: scheme), in: RoundedRectangle(cornerRadius: 20))
+            .background(background.color(for: scheme), in: RoundedRectangle(cornerRadius: 22))
     }
 }
 

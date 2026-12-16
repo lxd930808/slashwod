@@ -5,34 +5,44 @@ import SlashWODUI
 struct ReadinessPage: View {
     let services: CaptureServices
     let calendar: Calendar
+    let currentDay: CalendarDay
+    let detail: TrainingDetailActions
+    let onOpenToday: () -> Void
     @ObservedObject private var model: ReadinessCoordinator
     @ObservedObject private var settings: SettingsCoordinator
-    init(services: CaptureServices, calendar: Calendar) {
+    init(services: CaptureServices, calendar: Calendar, currentDay: CalendarDay,
+         detail: TrainingDetailActions, onOpenToday: @escaping () -> Void) {
+        self.currentDay = currentDay
+        self.detail = detail
+        self.onOpenToday = onOpenToday
         self.services = services; self.calendar = calendar
         _model = ObservedObject(wrappedValue: services.readiness)
         _settings = ObservedObject(wrappedValue: services.settings)
     }
     var body: some View {
         ReviewPage(topPadding: 4) {
-            DesignPageTitle("准备状态", subtitle: model.result.calculatedAt.formatted(.dateTime.month().day().weekday(.wide))) {
+            let updated = model.result.calculatedAt.formatted(.dateTime.month().day().hour().minute())
+            DesignPageTitle("准备状态", subtitle: model.isReading ? "正在读取恢复数据" : "\(updated) 更新") {
                 NavigationLink { SettingsView(services: services) } label: {
-                    Image(systemName: "gearshape").font(.title2).frame(width: 44, height: 44)
-                }.accessibilityLabel("设置")
+                    Image(systemName: "gearshape")
+                }.buttonStyle(V3CircleHeaderButton()).accessibilityLabel("设置")
             }
-            Text(model.isReading ? "正在读取恢复数据" : "更新于 \(model.result.calculatedAt.formatted(.dateTime.hour().minute()))")
-                .font(.caption).foregroundStyle(.secondary)
-            ReadinessSummaryCard(result: model.result, wording: model.wording, showsSignalBasis: true)
+            ReadinessGaugeCard(result: model.result, wording: model.wording)
+            NavigationLink {
+                ReadinessTrendPage(services: services, model: model, calendar: calendar,
+                    currentDay: currentDay, detail: detail, onOpenToday: onOpenToday)
+            } label: {
+                ReadinessTrendPreview(result: model.result)
+            }.buttonStyle(.plain)
             if model.result.availability != .complete {
                 ReviewCard {
-                    if model.result.availability == .buildingBaseline {
-                        Text("正在建立基线").font(.headline)
-                        Text("已记录 \(model.result.baselineNights)/7 晚（还需 \(model.result.remainingNights) 晚）").font(.subheadline)
-                        ProgressView(value: Double(model.result.baselineNights), total: 7)
-                            .accessibilityLabel("建立个人基线")
-                            .accessibilityValue("已记录 \(model.result.baselineNights) 晚，还需 \(model.result.remainingNights) 晚")
-                        Text("按可读取分项中最少晚数计；已有基线的分项先行参考。")
-                            .font(.caption).foregroundStyle(.secondary)
-                    }
+                    Text(model.result.remainingNights > 0 ? "正在建立基线" : "可用分项已建立基线").font(.headline)
+                    Text("已记录 \(model.result.baselineNights)/7 晚").font(.subheadline)
+                    ProgressView(value: Double(model.result.baselineNights), total: 7)
+                        .accessibilityLabel("建立个人基线")
+                        .accessibilityValue("已记录 \(model.result.baselineNights) 晚，还需 \(model.result.remainingNights) 晚")
+                    Text("按可读取分项中最少晚数计。已有基线的分项先行参考。")
+                        .font(.caption).foregroundStyle(.secondary)
                     Text("暂无数据可能因未佩戴手表就寝，或系统未允许读取。")
                         .font(.footnote).foregroundStyle(.secondary)
                     Button("读取睡眠与恢复数据") { Task { await refresh(requestAccess: true) } }
@@ -42,8 +52,6 @@ struct ReadinessPage: View {
                 }
             }
             if let failure = model.readFailure { ReviewNotice(failure) }
-            ReadinessDetailsView(result: model.result)
-            ReadinessTrendView(result: model.result)
             ConsentChoiceLink(purpose: .recoveryWording, model: settings)
             if let failure = model.wordingFailure {
                 Text(failure).font(.caption).foregroundStyle(.secondary)
@@ -72,12 +80,46 @@ struct ReadinessPage: View {
     }
 }
 
+private struct ReadinessTrendPage: View {
+    let services: CaptureServices
+    @ObservedObject var model: ReadinessCoordinator
+    let calendar: Calendar
+    let currentDay: CalendarDay?
+    let detail: TrainingDetailActions
+    let onOpenToday: (() -> Void)?
+    @State private var sessionID: SessionID? = nil
+
+    var body: some View {
+        let records = services.repository.snapshot().contents.trainings
+        ReviewPage {
+            if let lookup = try? ReadinessTrendLookup(records: records, calendar: calendar) {
+                ReadinessTrendView(result: model.result, calendar: calendar, lookup: lookup,
+                    currentDay: currentDay, onOpenToday: onOpenToday, onOpenSession: { sessionID = $0 })
+            } else {
+                ReviewNotice("无法按当前日历整理训练记录。")
+            }
+        }
+        .navigationTitle("7 天恢复与负荷").navigationBarTitleDisplayMode(.inline)
+        .navigationDestination(item: $sessionID) { id in
+            if let record = detail.currentRecord(id) {
+                TrainingDetailView(record: record, calendar: calendar, catalog: detail.catalog,
+                    strengthRepository: detail.strengthRepository, currentRecord: detail.currentRecord,
+                    onDelete: detail.onDelete, onRepeat: detail.onRepeat, onNotes: detail.onNotes)
+            } else {
+                ReviewNotice("这次训练已删除。")
+            }
+        }
+    }
+}
+
 #if DEBUG && targetEnvironment(simulator)
 struct ReadinessAuditTrend: View {
-    @ObservedObject var model: ReadinessCoordinator
+    let services: CaptureServices
+    let calendar: Calendar
+    let detail: TrainingDetailActions
     var body: some View {
-        ReviewPage { ReadinessTrendView(result: model.result) }
-            .navigationTitle("7 天恢复与负荷趋势").navigationBarTitleDisplayMode(.inline)
+        ReadinessTrendPage(services: services, model: services.readiness, calendar: calendar,
+            currentDay: nil, detail: detail, onOpenToday: nil)
     }
 }
 #endif

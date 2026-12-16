@@ -4,6 +4,7 @@ public enum SlashWODColor: CaseIterable, Sendable {
     case accent, attention, confirmed, unknown
     case disabledBackground, disabledText, fieldBackground, border
     case watchBackground, watchCard, watchText, watchSecondary
+    case heroSurface, heroTextPrimary, heroTextSecondary, heroAccent, heroActionText
     case heartRatePeak
     case barbellSleeve, plateRed, plateBlue, plateYellow, plateGreen
     case plateWhite, plateBlack, plateFractional
@@ -32,13 +33,18 @@ public enum SlashWODColor: CaseIterable, Sendable {
     public func value(for appearance: Appearance) -> RGB {
         let pair: (light: UInt32, dark: UInt32)
         switch self {
-        case .background: pair = (0xF4F2EE, 0x0B0B0D)
+        case .background: pair = (0xF6F6F3, 0x0B0B0D)
         case .card: pair = (0xFFFFFF, 0x17171A)
-        case .textPrimary: pair = (0x16150F, 0xF5F3EF)
+        case .textPrimary: pair = (0x191A19, 0xF5F3EF)
         case .textSecondary: pair = (0x6E6A60, 0xA3A099)
         case .accent: pair = (0xC2431C, 0xFF6A3D)
         case .attention: pair = (0x7A5410, 0xF5B93F)
-        case .confirmed: pair = (0x2C7A46, 0x8FD7AE)
+        case .confirmed: pair = (0x147953, 0x8FD7AE)
+        case .heroSurface: pair = (0x191A19, 0x17171A)
+        case .heroTextPrimary: pair = (0xF6F6F3, 0xF5F3EF)
+        case .heroTextSecondary: pair = (0xA6A6A1, 0xA3A099)
+        case .heroAccent: pair = (0xFA501B, 0xFF6A3D)
+        case .heroActionText: pair = (0x191A19, 0x0B0B0D)
         case .unknown: pair = (0x8C887E, 0x7D7A74)
         case .disabledBackground: pair = (0xE6E2DA, 0x29292D)
         case .disabledText: pair = (0x938F86, 0x7D7A74)

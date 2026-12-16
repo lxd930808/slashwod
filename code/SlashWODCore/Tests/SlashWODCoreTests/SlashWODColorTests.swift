@@ -5,13 +5,18 @@ import Testing
 @Test("语义色数据基线与设计交接一致（非 UI 接线验证）")
 func paletteMatchesHandoff() {
     let expected: [(SlashWODColor, UInt32, UInt32)] = [
-        (.background, 0xF4F2EE, 0x0B0B0D),
+        (.background, 0xF6F6F3, 0x0B0B0D),
         (.card, 0xFFFFFF, 0x17171A),
-        (.textPrimary, 0x16150F, 0xF5F3EF),
+        (.textPrimary, 0x191A19, 0xF5F3EF),
         (.textSecondary, 0x6E6A60, 0xA3A099),
         (.accent, 0xC2431C, 0xFF6A3D),
         (.attention, 0x7A5410, 0xF5B93F),
-        (.confirmed, 0x2C7A46, 0x8FD7AE),
+        (.confirmed, 0x147953, 0x8FD7AE),
+        (.heroSurface, 0x191A19, 0x17171A),
+        (.heroTextPrimary, 0xF6F6F3, 0xF5F3EF),
+        (.heroTextSecondary, 0xA6A6A1, 0xA3A099),
+        (.heroAccent, 0xFA501B, 0xFF6A3D),
+        (.heroActionText, 0x191A19, 0x0B0B0D),
         (.unknown, 0x8C887E, 0x7D7A74),
         (.disabledBackground, 0xE6E2DA, 0x29292D),
         (.disabledText, 0x938F86, 0x7D7A74),
