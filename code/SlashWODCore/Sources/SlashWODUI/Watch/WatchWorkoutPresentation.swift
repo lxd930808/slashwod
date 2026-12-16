@@ -203,7 +203,7 @@ public struct WatchWorkoutPresentation: Equatable {
     public var focusMode: LiveFocusMode { state.liveFocusMode }
     public var focusTimer: LiveStageTimer? { state.liveStageTimer }
     public var strengthSets: LiveStrengthSets? { state.liveStrengthSets }
-    public var canCompleteStrengthSet: Bool { canCountRound && strengthSets?.canComplete == true }
+    public var canCompleteStrengthSet: Bool { state.plateGuide?.ready != false && canCountRound && strengthSets?.canComplete == true }
     public var focusStageIndex: Int? { state.availableStages.firstIndex { $0.id == currentStageID } }
     public var focusStageBadge: String {
         if focusMode == .free { return "自由训练" }
@@ -222,6 +222,9 @@ public struct WatchWorkoutPresentation: Equatable {
     }
     public var focusStrengthTarget: (title: String, text: String)? {
         guard focusMode == .strength, let stage = state.currentStage else { return nil }
+        if let guide = state.plateGuide, let target = guide.steps.last?.after {
+            return ("本次目标", "\(target.totalKg) kg")
+        }
         // 当前建议按类别存储，只在能明确归属唯一力量段时取用。
         if state.availableStages.filter({ $0.partRole == .strengthAndSkill }).count == 1,
            let advice = state.snapshot?.recommendations, advice.freshness == .current {
@@ -336,6 +339,7 @@ public enum WatchWorkoutCommand: Codable, Equatable, Sendable {
     case selectStart(TrainingPart), advanceTo(TrainingPart), switchPart, undo, countRound, undoLastRound, pause, resume, requestEnd, cancelEnd, confirmEnd
     case selectStartStage(String), advanceStage(String)
     case finishCurrentStageAndEnterTransition, resumeFromTransition(to: TrainingPart), startNextActiveSegment
+    case plateStep(PlateCommand)
     case startRestTimer(WorkoutRestPreset), cancelRestTimer, completeStrengthSet
 
     @MainActor public func perform(on controller: WorkoutController, at date: Date) async throws {
@@ -352,6 +356,7 @@ public enum WatchWorkoutCommand: Codable, Equatable, Sendable {
         case .startRestTimer(let preset): try controller.startRestTimer(preset)
         case .cancelRestTimer: controller.cancelRestTimer()
         case .undo: try await controller.undo(at: date)
+        case .plateStep(let step): try await controller.plateStep(step, at: date)
         case .completeStrengthSet: try await controller.completeStrengthSet(at: date)
         case .countRound: try await controller.countRound(at: date)
         case .undoLastRound: try await controller.undoLastRound(at: date)

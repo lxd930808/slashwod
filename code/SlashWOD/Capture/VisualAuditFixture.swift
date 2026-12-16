@@ -80,14 +80,27 @@ import SlashWODWorkout
         try coordinator.edit(.conditioning, text: "轻松跑 800 m")
         coordinator.showCapture()
     }
+    static func finishPlateAdvice(_ coordinator: CaptureCoordinator) {
+        guard let plan = coordinator.pendingPlan else { return }
+        Task { @MainActor in
+            try await Task.sleep(for: .seconds(16))
+            guard coordinator.pendingPlan?.version == plan.version else { return }
+            let completed = try ConfirmedPlan(id: plan.id, version: plan.version, enteredOn: plan.enteredOn,
+                content: plan.content, watchSync: plan.watchSync,
+                recommendations: RecommendationSet(items: [], insufficient: [], freshness: .current, generation: .completed))
+            coordinator.advice.restore(completed, subjects: [])
+            coordinator.refreshConfirmedEffects()
+        }
+    }
+
     static func data(scenario: String) throws -> LocalData {
         if ReadinessVisualAudit.scenarios.contains(scenario) { return try ReadinessVisualAudit.data(scenario: scenario) }
         let day = try CalendarDay(year: 2026, month: 9, day: 20)
         let content = TrainingContent(
-            strengthAndSkill: TrainingSection(text: "前蹲 5 × 5，60 kg\n每组间充分休息", unitStatus: .explicitInText),
-            wod: TrainingSection(text: "3 轮：划船 500 m，波比跳 12 次", unitStatus: .explicitInText),
+            strengthAndSkill: TrainingSection(text: scenario.hasPrefix("course-plates") ? "前蹲 5 × 5 @ 80% 1RM" : "前蹲 5 × 5，60 kg\n每组间充分休息", unitStatus: .explicitInText),
+            wod: TrainingSection(text: scenario.hasPrefix("course-plates") ? "AMRAP 12′ · 推举 60 / 40 kg" : "3 轮：划船 500 m，波比跳 12 次", unitStatus: .explicitInText),
             conditioning: TrainingSection(text: "轻松跑 800 m", unitStatus: .explicitInText))
-        let recommendations = RecommendationSet(items: [], insufficient: [], freshness: .current, generation: scenario == "advice-failed" ? .failed(.explained("视觉核对：个人建议暂时无法生成，可稍后重试")) : .notRequested)
+        let recommendations = RecommendationSet(items: [], insufficient: [], freshness: .current, generation: scenario == "course-plates-loading" ? .generating : scenario == "advice-failed" ? .failed(.explained("视觉核对：个人建议暂时无法生成，可稍后重试")) : .notRequested)
         let movement = MovementDefinition(id: MovementID(rawValue: "795f6b61-c8a0-5e83-9720-96b3788cc52c"), capability: .strength)
         let current = try AbilityRecord(id: AbilityRecordID(UUID()), movement: movement,
             performance: .strength(.repetitions(weight: Weight(value: 70, unit: .kg), count: RepetitionCount(5))), performedOn: day, enteredOn: day)
@@ -174,7 +187,7 @@ import SlashWODWorkout
         return try LocalData(trainings: scenario == "empty" ? [] : scenario == "energy" ? [record(hour: 9)] : [record(hour: 9), record(hour: 19, interrupted: true), record(hour: 12, failed: true)],
             deletedTrainings: [], abilities: scenario == "empty" ? AbilityProfile(records: [], selections: [], deletedRecordIDs: []) : abilities,
             personalProfile: PersonalProfile(nickname: scenario == "empty" ? nil : "视觉核对", birthMonth: nil, sex: nil, height: nil, bodyWeight: nil),
-            preparation: TrainingPreparation(draft: nil, pendingPlan: ["pending", "advice-failed"].contains(scenario) ? plan : nil), retiredPlans: [],
+            preparation: TrainingPreparation(draft: nil, pendingPlan: ["pending", "course-plates", "course-plates-loading", "advice-failed"].contains(scenario) ? plan : nil), retiredPlans: [],
             aiConsent: SettingsCoordinator.noConsent, displayPreferences: DisplayPreferences(weightUnit: .kg))
     }
 }

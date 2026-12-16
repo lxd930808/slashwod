@@ -433,18 +433,32 @@ public struct MonthSummaryCard: View {
             .accessibilityElement(children: .contain).accessibilityLabel(presentation.heading)
     }
     @ViewBuilder private var metrics: some View {
-        LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 8), count: size.isAccessibilitySize ? 1 : 4), alignment: .leading, spacing: 12) {
-            metric("训练天数", "\(presentation.totals.trainingDays) 天")
-            metric("训练次数", "\(presentation.totals.trainingCount) 次")
-            metric("累计时长", presentation.durationText)
-            EnergySummaryView(presentation.totals.activeEnergy, showCompleteness: false, showsUnit: true, valueFont: .subheadline.bold(), emptyMonth: presentation.isEmptyMonth)
-                .frame(maxWidth: .infinity, alignment: .leading)
-        }
+        ViewThatFits(in: .horizontal) {
+            if !size.isAccessibilitySize {
+                HStack(alignment: .top, spacing: 10) {
+                    monthlyMetrics
+                }.fixedSize(horizontal: true, vertical: false)
+            }
+            LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 8),
+                                     count: size.isAccessibilitySize ? 1 : 2),
+                      alignment: .leading, spacing: 12) {
+                monthlyMetrics
+            }
+        }.frame(maxWidth: .infinity, alignment: .leading)
         if let footnote = presentation.footnote {
             Text(footnote).font(.caption).foregroundStyle(SlashWODColor.textSecondary.color(for: scheme))
                 .fixedSize(horizontal: false, vertical: true)
         }
     }
+    @ViewBuilder private var monthlyMetrics: some View {
+        metric("训练天数", "\(presentation.totals.trainingDays) 天")
+        metric("训练次数", "\(presentation.totals.trainingCount) 次")
+        metric("累计时长", presentation.durationText)
+        EnergySummaryView(presentation.totals.activeEnergy, showCompleteness: false, showsUnit: true,
+                          valueFont: .subheadline.bold(), emptyMonth: presentation.isEmptyMonth)
+            .frame(maxWidth: .infinity, alignment: .leading)
+    }
+
     private func metric(_ title: String, _ value: String) -> some View {
         VStack(alignment: .leading, spacing: 6) {
             // 与活动热量标题行的说明按钮同高，四列数值保持同一基线。

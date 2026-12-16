@@ -21,6 +21,16 @@ public struct PhoneLiveWorkoutView: View {
         ReviewPage {
             if let state = model.state {
                 liveSummary(state)
+                if let guide = state.plateGuide {
+                    ReviewCard {
+                        Text(model.disconnected ? "配重 · 上次同步" : "配重 · Apple Watch").font(.caption.bold())
+                        Text("\(guide.title) · \(guide.change.after.totalKg.formatted()) kg").font(.title2.bold())
+                        Text(guide.change.after.summary)
+                        #if os(iOS) || os(macOS)
+                        if !guide.ready { PlateInstructions(change: guide.change) }
+                        #endif
+                    }
+                }
                 if model.isActive && model.disconnected { ReviewNotice(independentRecording)
                     .accessibilityHint("阶段与计时停留在最近核实状态；恢复连接不会自动执行失败操作") }
                 if typeSize.isAccessibilitySize { trainingControls }

@@ -17,8 +17,10 @@ public struct CustomMovementFormSheet: View {
     @State private var failure: String?
     private let save: (String, String, String, MovementCapability, AbilityPerformance?) throws -> Void
 
-    public init(weightUnit: WeightUnit, save: @escaping (String, String, String, MovementCapability, AbilityPerformance?) throws -> Void) {
+    public init(weightUnit: WeightUnit, category: MovementBrowseCategory = .strength,
+                save: @escaping (String, String, String, MovementCapability, AbilityPerformance?) throws -> Void) {
         _weightUnit = State(initialValue: weightUnit)
+        _metric = State(initialValue: category == .skill ? .skill : category == .aerobic ? .distance : .strength)
         self.save = save
     }
 

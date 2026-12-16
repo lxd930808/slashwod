@@ -11,6 +11,7 @@ public struct WatchWorkoutView: View, Equatable {
             && lhs.liveNotices == rhs.liveNotices
     }
 
+    @State private var showingPlates = false
     @State private var showingHealthExplanation = false
     @State private var livePageSelection: WatchWorkoutPresentation.LivePage = .focus
     @AppStorage("watchWorkoutStartCountdown") private var usesStartCountdown = true
@@ -73,6 +74,12 @@ public struct WatchWorkoutView: View, Equatable {
             }
         }
         .disabled(presentation.isProcessing)
+        .sheet(isPresented: $showingPlates) {
+            if let guide = presentation.state.plateGuide {
+                WatchPlates(guide: guide, command: command)
+                    .disabled(presentation.isProcessing || presentation.state.timing == .paused)
+            } else { Button("返回") { showingPlates = false } }
+        }
         .overlay {
             if presentation.isProcessing {
                 Group {
@@ -336,6 +343,7 @@ public struct WatchWorkoutView: View, Equatable {
                 Label("已暂停", systemImage: "pause.circle.fill")
                     .font(.caption.bold()).foregroundStyle(SlashWODColor.attention.color(for: .dark))
             }
+            plateEntry
             WatchLiveFocusView(presentation: presentation, command: command)
             sessionNotices
             if presentation.didRecover { recoveredBanner }
@@ -424,8 +432,18 @@ public struct WatchWorkoutView: View, Equatable {
             .accessibilityLabel("\(title)，\(value.map { "\($0) \(unit)" } ?? "暂无数据")")
     }
 
+    @ViewBuilder private var plateEntry: some View {
+        if let guide = presentation.state.plateGuide {
+            Button("\(guide.title) · \(guide.change.after.totalKg.formatted()) kg ›") { showingPlates = true }
+                .font(.footnote.bold())
+                .buttonStyle(WatchTrainingButtonStyle(primary: !guide.ready, compact: true))
+                .disabled(presentation.state.timing == .paused)
+        }
+    }
+
     private var transitionPage: some View {
         VStack(alignment: .leading, spacing: 10) {
+            plateEntry
             if let locked = presentation.lockedStage {
                 ReviewCard(background: .watchCard) {
                     WatchNotice("\(presentation.title(locked.part, stageID: locked.stageID)) 已拍表",

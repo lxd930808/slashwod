@@ -5,6 +5,7 @@ import SwiftUI
 
 public struct HeartRateReviewView: View {
     @Environment(\.colorScheme) private var scheme
+    @ScaledMetric(relativeTo: .caption2) private var peakLabelSpace: CGFloat = 23
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
     @ScaledMetric(relativeTo: .caption2) private var bandHeight = 24.0
     @State private var selectedDate: Date?
@@ -154,7 +155,7 @@ public struct HeartRateReviewView: View {
                     .symbolSize(35)
                     .foregroundStyle(SlashWODColor.accent.color(for: scheme))
                     .annotation(position: .top, spacing: 3,
-                                 overflowResolution: .init(x: .fit(to: .plot), y: .fit(to: .plot))) {
+                                 overflowResolution: .init(x: .fit(to: .plot), y: .disabled)) {
                         Text("最高 \(peak.beatsPerMinute, format: .number.precision(.fractionLength(0)))")
                             .font(.caption2.bold()).fixedSize()
                             .foregroundStyle(SlashWODColor.accent.color(for: scheme))
@@ -169,6 +170,7 @@ public struct HeartRateReviewView: View {
                 }
             }
         }
+        .chartYScale(range: .plotDimension(startPadding: 0, endPadding: peakLabelSpace))
         .chartYScale(domain: (verticalScale?.minimum ?? 0)...(verticalScale?.maximum ?? 1))
         .chartYAxis {
             if let verticalScale {

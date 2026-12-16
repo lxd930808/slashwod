@@ -105,6 +105,7 @@ private struct RootView: View {
         .task {
             if catalog == nil { load() }
             #if DEBUG && targetEnvironment(simulator)
+            if CaptureServices.visualAuditScenario == "abilities" { selectedTab = .profile }
             if let scenario = CaptureServices.visualAuditScenario, scenario.hasPrefix("readiness-") {
                 selectedTab = .readiness
             }

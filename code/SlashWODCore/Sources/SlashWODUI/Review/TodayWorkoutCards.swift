@@ -95,15 +95,15 @@ public struct TodayWorkoutCards: View {
             }
             Text(stage.text).font(.subheadline.weight(.semibold)).lineSpacing(3)
                 .fixedSize(horizontal: false, vertical: true)
-            if stage.partRole == .strengthAndSkill, let onPlate {
-                if track == .adjusted, recommendations == nil,
+            if let onPlate, StagePlates.offersAssistant(stage) {
+                if stage.partRole == .strengthAndSkill, track == .adjusted, recommendations == nil,
                    let target = PlateCalculator.prescribedTargetKg(in: stage.text),
                    let load = ScalingAssistant.targetLoad(standardKg: target, track: .adjusted),
                    load.totalKg <= target {
                     adviceText("今日配重约 \(load.totalKg) kg（20 kg 杆）")
                 }
                 Button { onPlate(stage) } label: {
-                    Label("配片速查", systemImage: "chevron.right").font(.subheadline.bold())
+                    Label(stage.partRole == .wod ? "WOD 配重" : "配重助手", systemImage: "chevron.right").font(.subheadline.bold())
                         .frame(minHeight: 44)
                 }
                 .buttonStyle(.plain)
@@ -221,6 +221,7 @@ public struct TodayEmptyActions: View {
                     .foregroundStyle(SlashWODColor.accent.color(for: scheme)).accessibilityHidden(true)
                 Text(title).font(.subheadline.bold())
                 Text(subtitle).font(.caption).foregroundStyle(.secondary)
+                    .lineLimit(2...)
             }
             .padding(12).frame(maxWidth: .infinity, minHeight: 104, alignment: .leading)
             .background(SlashWODColor.background.color(for: scheme), in: RoundedRectangle(cornerRadius: 15))
@@ -264,6 +265,15 @@ public struct TodayHeroWorkoutCard<Extras: View, Management: View>: View {
         self.management = management()
     }
 
+    private var primaryAction: some View {
+        Button(action: start) {
+            Label(preview ? "设为今日待练" : "开始训练", systemImage: preview ? "calendar" : "play.fill")
+                .font(.headline).frame(maxWidth: .infinity, minHeight: 54)
+                .foregroundStyle(SlashWODColor.heroActionText.color(for: scheme))
+                .background(SlashWODColor.heroAccent.color(for: scheme), in: RoundedRectangle(cornerRadius: 17))
+        }.buttonStyle(.plain)
+    }
+
     public var body: some View {
         V3HeroCard {
             HStack {
@@ -272,6 +282,7 @@ public struct TodayHeroWorkoutCard<Extras: View, Management: View>: View {
             }.foregroundStyle(SlashWODColor.heroAccent.color(for: scheme))
             Text(title).font(title.count > 16 ? .title2.bold() : .largeTitle.bold())
                 .fixedSize(horizontal: false, vertical: true).accessibilityAddTraits(.isHeader)
+            if preview { primaryAction }
             TodayWorkoutCards(content: content, recommendations: recommendations, track: track, hero: true, onPlate: plate)
             extras
             if !preview {
@@ -280,14 +291,8 @@ public struct TodayHeroWorkoutCard<Extras: View, Management: View>: View {
                     Button(action: adjust) { Text("调整方案").frame(maxWidth: .infinity, minHeight: 44).contentShape(Rectangle()) }
                     management.frame(maxWidth: .infinity, minHeight: 44)
                 }.font(.footnote.bold()).buttonStyle(.borderless)
-            }
-            Button(action: start) {
-                Label(preview ? "设为今日待练" : "开始训练", systemImage: preview ? "calendar" : "play.fill")
-                    .font(.headline).frame(maxWidth: .infinity, minHeight: 54)
-                    .foregroundStyle(SlashWODColor.heroActionText.color(for: scheme))
-                    .background(SlashWODColor.heroAccent.color(for: scheme), in: RoundedRectangle(cornerRadius: 17))
-            }.buttonStyle(.plain)
-            if preview {
+                primaryAction
+            } else {
                 Button(role: .destructive, action: delete) {
                     Text("删除排期").frame(maxWidth: .infinity, minHeight: 44).contentShape(Rectangle())
                 }.buttonStyle(.borderless)

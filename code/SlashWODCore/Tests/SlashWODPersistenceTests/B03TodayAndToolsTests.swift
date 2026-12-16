@@ -6,6 +6,51 @@ import SlashWODPersistenceTestSupport
 import SlashWODSyncTestSupport
 
 @Suite("B03 授权与多日排期") @MainActor struct B03TodayPersistenceTests {
+    @Test func plateEditorFollowsAdviceWithoutLosingPendingChanges() throws {
+        let rig = try Rig()
+        let flow = try rig.capture()
+        try flow.restorePendingConnection()
+        let original = try #require(flow.pendingPlan)
+        let stage = try #require(original.content.effectiveStages.first(where: StagePlates.offersAssistant))
+        let item = try #require(StagePlates(stage: stage, bar: .women, targetKg: 75, warmups: 2, compact: true))
+        for generation in [RecommendationGeneration.generating, .completed] {
+            let updated = try ConfirmedPlan(id: original.id, version: original.version, enteredOn: original.enteredOn,
+                content: original.content, watchSync: original.watchSync,
+                recommendations: RecommendationSet(items: [], insufficient: [], freshness: .current, generation: generation))
+            rig.advice.restore(updated, subjects: [])
+            flow.refreshConfirmedEffects()
+            if generation == .generating {
+                #expect(flow.plateSaveState(version: original.version) == .generating)
+                #expect(throws: CaptureError.pendingPlanChanged) { try flow.setCoursePlates([item], version: original.version) }
+            }
+        }
+        #expect(flow.plateSaveState(version: original.version) == .ready)
+        try flow.setCoursePlates([item], version: original.version)
+        #expect(flow.pendingPlan?.coursePlates == [item])
+        #expect(flow.pendingPlan?.recommendations.generation == .completed)
+        #expect(flow.plateSaveState(version: original.version) == .changed)
+    }
+
+    @Test func coursePlateVersionDelivery() throws {
+        let rig = try Rig()
+        let flow = try rig.capture()
+        let original = try #require(flow.pendingPlan)
+        let stage = try #require(original.content.effectiveStages.first { $0.partRole == .strengthAndSkill || $0.partRole == .wod })
+        let item = try #require(StagePlates(stage: stage, bar: .women, targetKg: 75, warmups: 2))
+        try flow.setCoursePlates([item], version: original.version)
+        let packet = try #require(rig.transport.submitted.last)
+        guard case .plan(let updated) = packet.message.payload else { Issue.record("未发送配重课表"); return }
+        #expect(updated.coursePlates == [item])
+        #expect(updated.version != original.version)
+        #expect(updated.content == original.content)
+        #expect(throws: CaptureError.pendingPlanChanged) { try flow.setCoursePlates([], version: original.version) }
+        let repository = try PFixture.repository(FaultInjectingDocumentStore(disk: rig.store.disk))
+        let reopened = try rig.capture(repository: repository)
+        #expect(reopened.pendingPlan?.coursePlates == [item])
+        reopened.isTrainingActive = { true }
+        #expect(throws: CaptureError.workoutActive) { try reopened.setCoursePlates([], version: updated.version) }
+    }
+
     @Test func quickConsentPersistsOneDecisionAcrossRestarts() throws {
         let rig = try Rig()
         let settings = try rig.settings()

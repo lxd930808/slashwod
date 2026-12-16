@@ -371,6 +371,7 @@ public struct ConfirmedPlan: Codable, Equatable, Sendable {
     public let parseFallback: CaptureParseFallback?
     public let boxReference: BoxPlanReference?
     public let adjustedRecommendations: RecommendationSet?
+    public let coursePlates: [StagePlates]?
     public let sessionCues: [TrainingPart: String]?
     public let scalingCues: [TrainingPart: String]?
     public let isFreeWorkout: Bool
@@ -382,7 +383,7 @@ public struct ConfirmedPlan: Codable, Equatable, Sendable {
                 scheduledDay: CalendarDay? = nil, whiteboardImages: [ImageID] = [], boxReference: BoxPlanReference? = nil,
                 adjustedRecommendations: RecommendationSet? = nil, sessionCues: [TrainingPart: String]? = nil,
                 scalingCues: [TrainingPart: String]? = nil, customMovements: [CustomMovementDefinition] = [],
-                parseFallback: CaptureParseFallback? = nil, isFreeWorkout: Bool = false) throws {
+                parseFallback: CaptureParseFallback? = nil, isFreeWorkout: Bool = false, coursePlates: [StagePlates]? = nil) throws {
         if case .acknowledged(let acknowledgedVersion) = watchSync, acknowledgedVersion != version {
             throw ContractError.invalidValue("acknowledgement belongs to another plan version")
         }
@@ -410,6 +411,11 @@ public struct ConfirmedPlan: Codable, Equatable, Sendable {
         self.parseFallback = parseFallback
         self.boxReference = boxReference
         self.adjustedRecommendations = adjustedRecommendations
+        let items = coursePlates ?? []
+        guard Set(items.map(\.stageID)).count == items.count, items.allSatisfy({ item in
+            content.effectiveStages.contains { item.matches($0) }
+        }) else { throw ContractError.invalidValue("invalid stage plates") }
+        self.coursePlates = items.isEmpty ? nil : items
         self.sessionCues = sessionCues
         self.scalingCues = scalingCues
         self.isFreeWorkout = isFreeWorkout
@@ -417,7 +423,7 @@ public struct ConfirmedPlan: Codable, Equatable, Sendable {
     }
     private enum CodingKeys: String, CodingKey {
         case id, version, enteredOn, content, watchSync, recommendations, subjects
-        case scheduledDay, whiteboardImages, boxReference, adjustedRecommendations, sessionCues, scalingCues, linkedCustomMovements, parseFallback, isFreeWorkout
+        case coursePlates, scheduledDay, whiteboardImages, boxReference, adjustedRecommendations, sessionCues, scalingCues, linkedCustomMovements, parseFallback, isFreeWorkout
     }
     public init(from decoder: any Decoder) throws {
         let c = try decoder.container(keyedBy: CodingKeys.self)
@@ -436,7 +442,8 @@ public struct ConfirmedPlan: Codable, Equatable, Sendable {
                       scalingCues: c.decodeIfPresent([TrainingPart: String].self, forKey: .scalingCues),
                       customMovements: c.decodeIfPresent([CustomMovementDefinition].self, forKey: .linkedCustomMovements) ?? [],
                       parseFallback: c.decodeIfPresent(CaptureParseFallback.self, forKey: .parseFallback),
-                      isFreeWorkout: c.decodeIfPresent(Bool.self, forKey: .isFreeWorkout) ?? false)
+                      isFreeWorkout: c.decodeIfPresent(Bool.self, forKey: .isFreeWorkout) ?? false,
+                      coursePlates: c.decodeIfPresent([StagePlates].self, forKey: .coursePlates))
     }
     public static func freeWorkout(on day: CalendarDay, id: PlanID = PlanID(UUID()),
                                    version: PlanVersionID = PlanVersionID(UUID()), mirrored: Bool = false) throws -> ConfirmedPlan {
@@ -459,12 +466,20 @@ public struct ConfirmedPlan: Codable, Equatable, Sendable {
         try updatingSessionCues(sessionCues, scalingCues: cues)
     }
 
+    public func replacingPlates(_ items: [StagePlates]) throws -> ConfirmedPlan {
+        try ConfirmedPlan(id: id, version: PlanVersionID(UUID()), enteredOn: enteredOn, content: content,
+            watchSync: .notRequested, recommendations: recommendations, subjects: subjects, scheduledDay: scheduledDay,
+            whiteboardImages: whiteboardImages, boxReference: boxReference, adjustedRecommendations: adjustedRecommendations,
+            sessionCues: sessionCues, scalingCues: scalingCues, customMovements: linkedCustomMovements ?? [],
+            parseFallback: parseFallback, isFreeWorkout: isFreeWorkout, coursePlates: items)
+    }
+
     private func updatingSessionCues(_ cues: [TrainingPart: String]?, scalingCues: [TrainingPart: String]?) throws -> ConfirmedPlan {
         try ConfirmedPlan(id: id, version: version, enteredOn: enteredOn, content: content,
             watchSync: watchSync, recommendations: recommendations, subjects: subjects, scheduledDay: scheduledDay,
             whiteboardImages: whiteboardImages, boxReference: boxReference, adjustedRecommendations: adjustedRecommendations,
             sessionCues: cues, scalingCues: scalingCues, customMovements: linkedCustomMovements ?? [], parseFallback: parseFallback,
-            isFreeWorkout: isFreeWorkout)
+            isFreeWorkout: isFreeWorkout, coursePlates: coursePlates)
     }
 
     public var sessionScaling: WorkoutScaling? {
@@ -502,7 +517,7 @@ public struct ConfirmedPlan: Codable, Equatable, Sendable {
             scheduledDay: scheduledDay, whiteboardImages: whiteboardImages, boxReference: boxReference,
             adjustedRecommendations: adjustedRecommendations, sessionCues: sessionCues,
             scalingCues: scalingCues, customMovements: linkedCustomMovements ?? [], parseFallback: parseFallback,
-            isFreeWorkout: isFreeWorkout)
+            isFreeWorkout: isFreeWorkout, coursePlates: coursePlates)
     }
 }
 

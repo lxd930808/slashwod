@@ -26,10 +26,16 @@ public struct MovementSelectionView: View {
     @State private var browse: MovementBrowse
     @State private var confirmedChoice: CatalogMovement?
     private let catalog: MovementCatalog
+    private let dismissOnSelection: Bool
     private let forAbility: Bool
     private let choose: (CatalogMovement) -> Void
-    public init(catalog: MovementCatalog, forAbility: Bool = true, choose: @escaping (CatalogMovement) -> Void) {
-        _browse = State(initialValue: MovementBrowse(catalog: catalog))
+    public init(catalog: MovementCatalog, forAbility: Bool = true,
+                initialCategory: MovementBrowseCategory = .all, dismissOnSelection: Bool = true,
+                choose: @escaping (CatalogMovement) -> Void) {
+        var selection = MovementBrowse(catalog: catalog)
+        selection.category = initialCategory
+        _browse = State(initialValue: selection)
+        self.dismissOnSelection = dismissOnSelection
         self.catalog = catalog; self.forAbility = forAbility; self.choose = choose
     }
     public var body: some View {
@@ -67,7 +73,11 @@ public struct MovementSelectionView: View {
             if let confirmedChoice { self.confirmedChoice = nil; choose(confirmedChoice) }
         }
     }
-    private func finish(_ movement: CatalogMovement) { confirmedChoice = movement; dismiss() }
+    private func finish(_ movement: CatalogMovement) {
+        guard dismissOnSelection else { choose(movement); return }
+        confirmedChoice = movement
+        dismiss()
+    }
     private var clearedSelection: MovementBrowse {
         var value = browse
         value.query = browse.query

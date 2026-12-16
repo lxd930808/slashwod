@@ -2,6 +2,10 @@ import Foundation
 
 /// 值状态只能通过 reducer 演进；无系统时钟、随机 ID、设备或存储副作用。
 public struct TrainingSessionState: Equatable, Sendable {
+    public fileprivate(set) var plateProgress: [String: Int] = [:]
+    public fileprivate(set) var plateRevision = 0
+    public fileprivate(set) var checkedStacks: [String: [PlateCalculator.Plate]] = [:]
+    public fileprivate(set) var skippedAt: [String: Int] = [:]
     public fileprivate(set) var phase: SessionPhase = .ready
     public fileprivate(set) var plan: ConfirmedPlan?
     public fileprivate(set) var selectedStart: TrainingPart?
@@ -326,7 +330,24 @@ public enum TrainingSessionStateMachine {
                 state.canUndoRound = false
                 state.openSegment = OpenSessionSegment(part: previous.part, startedAt: previous.interval.start, stageID: previous.stageID)
                 state.canUndo = false
+            case .plateStep(let step):
+                guard source == .watch, state.timing == .running, let guide = state.plateGuide,
+                      step == guide.command(step.action), !guide.ready else { throw SessionRejection.strengthSetUnavailable }
+                let id = guide.stage.id
+                switch step.action {
+                case .next: state.plateProgress[id] = guide.index + 1
+                case .back where guide.index > 0:
+                    state.plateProgress[id] = state.skippedAt.removeValue(forKey: id) ?? (guide.index - 1)
+                case .skip where !guide.isFinal:
+                    state.skippedAt[id] = guide.index
+                    state.plateProgress[id] = guide.steps.count - 1
+                case .stack(let plates) where plates.count <= 24 && guide.stage.partRole == .wod:
+                    state.checkedStacks[id] = plates
+                default: throw SessionRejection.strengthSetUnavailable
+                }
+                state.plateRevision += 1
             case .completeStrengthSet:
+                guard state.plateGuide?.ready != false else { throw SessionRejection.strengthSetUnavailable }
                 guard source == .watch, state.timing == .running,
                       let open = state.openSegment, state.strengthSets(through: now)?.canComplete == true else {
                     throw SessionRejection.strengthSetUnavailable

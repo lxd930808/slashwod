@@ -75,7 +75,11 @@ struct SessionDriver {
         }
         for (a, b) in zip(segments, segments.dropFirst()) {
             #expect(a.interval.end == b.interval.start)
-            #expect(TrainingPart.allCases.firstIndex(of: a.part)! < TrainingPart.allCases.firstIndex(of: b.part)!)
+            if b.kind == .transition {
+                #expect(a.kind == .active && a.part == b.part && a.stageID == b.stageID)
+            } else {
+                #expect(TrainingPart.allCases.firstIndex(of: a.part)! < TrainingPart.allCases.firstIndex(of: b.part)!)
+            }
         }
         #expect(pauses.allSatisfy { $0.interval.start >= start && $0.interval.end <= end })
         if let completion = state.completion {

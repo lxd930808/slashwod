@@ -1,12 +1,12 @@
 import Foundation
 
 public enum PlateCalculator {
-    public enum Bar: Int, CaseIterable, Identifiable, Sendable {
+    public enum Bar: Int, Codable, CaseIterable, Identifiable, Sendable {
         case men = 20, women = 15
         public var id: Int { rawValue }
     }
 
-    public enum Plate: Int, CaseIterable, Sendable {
+    public enum Plate: Int, Codable, CaseIterable, Sendable {
         // 以 1.25 kg 为单位，计算全程使用整数片重。
         case red = 20, blue = 16, yellow = 12, green = 8, white = 4, black = 2, fractional = 1
 
@@ -24,7 +24,7 @@ public enum PlateCalculator {
         }
     }
 
-    public struct Load: Equatable, Sendable {
+    public struct Load: Hashable, Sendable {
         public let bar: Bar
         public let platesPerSide: [Plate]
         public let totalKg: Decimal

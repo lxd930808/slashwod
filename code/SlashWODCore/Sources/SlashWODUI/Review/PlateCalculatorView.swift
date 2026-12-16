@@ -14,6 +14,10 @@ public struct PlateCalculatorView: View {
     @State private var manualMax = ""
     @State private var inputUnit: WeightUnit
     @State private var percent = 75
+    @State private var progressive = true
+    @State private var configuring = false
+    @State private var enteringTarget = false
+    @State private var edited: PlateCalculator.Plan?
 
     public init(profile: AbilityProfile, catalog: MovementCatalog, preferences: DisplayPreferences = WeightDisplay.defaultPreferences) {
         self.preferences = preferences
@@ -35,8 +39,99 @@ public struct PlateCalculatorView: View {
     }
 
     public var body: some View {
+        ReviewPage(topPadding: 8) {
+            Picker("配重模式", selection: $progressive) {
+                Text("单次配重").tag(false)
+                Text("渐进配重").tag(true)
+            }.pickerStyle(.segmented)
+            if progressive, !enteringTarget, let request, let load {
+                Button { configuring = true } label: {
+                    V3HeroCard {
+                        AdaptiveRow {
+                            Text(selectedReference?.label ?? (activeSource == .target ? "手输目标总重" : "手输 1RM"))
+                                .font(.headline)
+                            Spacer()
+                            Image(systemName: "slider.horizontal.3")
+                        }
+                        AdaptiveRow {
+                            Text(kgLabel(load.totalKg)).font(.largeTitle.bold())
+                            Spacer()
+                            VStack(alignment: .trailing) {
+                                if activeSource != .target, let baseKg {
+                                    Text("\(selectedReference.map { weightText($0.weight) } ?? kgLabel(baseKg)) × \(percent)%").font(.subheadline.bold())
+                                }
+                                Text("含杆总重").font(.caption)
+                            }
+                        }
+                        if request != load.totalKg {
+                            Text("目标 \(request.formatted(.number.precision(.fractionLength(0...2)))) kg，按可装重量取整。").font(.footnote)
+                        }
+                    }
+                }.buttonStyle(.plain).accessibilityHint("修改重量来源、百分比或杠铃杆")
+                if let plan {
+                    PlatePlanEditor(target: load, plan: plan, bar: $bar, configuring: $configuring, edited: $edited)
+                } else {
+                    ReviewNotice("目标不超过空杆或不足以加片，请调整目标或选择更轻的杆。")
+                    Button("修改配重设置") { configuring = true }
+                }
+            } else {
+                configuration
+                    .onAppear { if progressive { enteringTarget = true } }
+                if progressive, request != nil {
+                    Button("生成配重计划") { enteringTarget = false }.buttonStyle(DesignButtonStyle())
+                }
+                if progressive, request == nil {
+                    Text("输入目标总重，或选择档案里的力量成绩按比例配重。").font(.footnote).foregroundStyle(.secondary)
+                }
+            }
+            NavigationLink {
+                PlateTransferView(initial: PlateCalculator.loaded(bar: bar, plates: []))
+            } label: { Label("从杆上已有配重转入 WOD", systemImage: "arrow.left.arrow.right") }
+                .buttonStyle(DesignButtonStyle(primary: false))
+        }
+        .onChange(of: progressive) { enteringTarget = request == nil }
+        .onChange(of: load) { edited = nil }
+        .safeAreaInset(edge: .bottom) {
+            if progressive, !enteringTarget, let plan {
+                NavigationLink {
+                    PlateSessionView(plan: plan, title: selectedReference?.movement.chineseName ?? "配重")
+                } label: { Label("开始渐进配重", systemImage: "play.fill") }
+                    .buttonStyle(DesignButtonStyle()).padding().background(.regularMaterial)
+            }
+        }
+        .scrollDismissesKeyboard(.interactively)
+        .sheet(isPresented: $configuring) {
+            NavigationStack {
+                ReviewPage { configuration }
+                    .navigationTitle("配重设置")
+                    .toolbar {
+                        ToolbarItem(placement: .confirmationAction) {
+                            Button("完成") { configuring = false }
+                        }
+                    }
+            }.frame(minWidth: 300, minHeight: 420)
+        }
+    }
+
+    private var load: PlateCalculator.Load? {
+        request.flatMap { PlateCalculator.calculate(targetKg: $0, bar: bar) }
+    }
+
+    private var plan: PlateCalculator.Plan? {
+        guard let load else { return nil }
+        if let edited, edited.steps.last?.after.totalKg == load.totalKg, edited.steps.first?.after.bar == bar {
+            return edited
+        }
+        return PlateCalculator.Plan(bar: bar, startKg: Decimal(bar.rawValue), targetKg: load.totalKg, warmups: 3)
+    }
+
+    private var request: Decimal? {
+        guard let kg = baseKg, kg > 0, kg <= 1_000 else { return nil }
+        return activeSource == .target ? kg : kg * Decimal(percent) / 100
+    }
+
+    private var configuration: some View {
         ReviewCard {
-            Text("杠铃配片速查").font(.title3.bold())
             Picker("重量来源", selection: sourceSelection) {
                 Text("手输目标总重").tag(Source.target)
                 Text("手输 1RM").tag(Source.manualMax)
@@ -243,17 +338,4 @@ public struct PlateCalculatorView: View {
     }
 }
 
-private extension PlateCalculator.Plate {
-    var visual: (color: SlashWODColor, width: CGFloat, height: CGFloat, darkLabel: Bool) {
-        switch self {
-        case .red: (.plateRed, 37, 56, false)
-        case .blue: (.plateBlue, 32, 56, false)
-        case .yellow: (.plateYellow, 27, 56, true)
-        case .green: (.plateGreen, 22, 56, false)
-        case .white: (.plateWhite, 18, 46, true)
-        case .black: (.plateBlack, 15, 40, false)
-        case .fractional: (.plateFractional, 13, 34, true)
-        }
-    }
-}
 #endif

@@ -8,8 +8,14 @@ public enum WorkoutInput: Codable, Equatable, Sendable {
     case selectStage(String), advanceStage(String)
     case finishCurrentStageAndEnterTransition(heartRate: HeartRateSample? = nil)
     case resumeFromTransition(to: TrainingPart), startNextActiveSegment
+    case plateStep(PlateCommand)
     case countRound, undoLastRound, completeStrengthSet
     case requestEnd, cancelEnd, end, checkpoint, interrupted, recoveryFailed, recovered
+
+    var requiresDurableProgress: Bool {
+        if case .plateStep = self { return true }
+        return self == .completeStrengthSet
+    }
 
     func event(in state: TrainingSessionState, source: SessionControlSource = .watch) throws -> SessionEvent {
         switch self {
@@ -22,6 +28,7 @@ public enum WorkoutInput: Codable, Equatable, Sendable {
         case .resumeFromTransition(let part): .command(.resumeFromTransition(to: part), source: source)
         case .startNextActiveSegment: .command(.startNextActiveSegment, source: source)
         case .undo: .command(.undoLastSwitch, source: source)
+        case .plateStep(let step): .command(.plateStep(step), source: source)
         case .completeStrengthSet: .command(.completeStrengthSet, source: source)
         case .countRound: .command(.countRound, source: source)
         case .undoLastRound: .command(.undoLastRound, source: source)

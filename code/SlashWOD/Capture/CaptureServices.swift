@@ -36,7 +36,7 @@ import UIKit
         #if DEBUG && targetEnvironment(simulator)
         let value = ProcessInfo.processInfo.environment["SLASHWOD_VISUAL_AUDIT"]
         if ReadinessVisualAudit.scenarios.contains(value ?? "") { return value }
-        return ["empty", "populated", "pending", "capture", "abilities", "abilities-ai", "energy", "live", "live-paused", "advice-failed", "parsing", "heart-load-detail", "heart-load-statistics", "heart-load-settings", "strength-detail", "strength-editor", "strength-statistics", "strength-ai-loading", "strength-ai-result", "strength-ai-failure"].contains(value ?? "") ? value : nil
+        return ["empty", "populated", "pending", "course-plates", "course-plates-loading", "capture", "abilities", "abilities-ai", "energy", "live", "live-paused", "advice-failed", "parsing", "heart-load-detail", "heart-load-statistics", "heart-load-settings", "strength-detail", "strength-editor", "strength-statistics", "strength-ai-loading", "strength-ai-result", "strength-ai-failure"].contains(value ?? "") ? value : nil
         #else
         return nil
         #endif
@@ -263,6 +263,10 @@ import UIKit
         #if DEBUG && targetEnvironment(simulator)
         if let scenario = Self.visualAuditScenario {
             if scenario.hasPrefix("strength-ai-") { try settings.setConsent(.abilityParsing, to: true) }
+            if scenario == "course-plates-loading" {
+                try coordinator.restorePendingConnection()
+                VisualAuditFixture.finishPlateAdvice(coordinator)
+            }
             if scenario == "capture" || scenario == "parsing" { try VisualAuditFixture.prepareImages(coordinator) }
             if scenario == "live" || scenario == "live-paused" { try VisualAuditFixture.prepareLive(liveWorkout, scenario: scenario, root: root) }
             return

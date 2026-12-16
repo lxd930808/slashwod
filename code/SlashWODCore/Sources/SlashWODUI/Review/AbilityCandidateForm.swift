@@ -12,6 +12,8 @@ public struct AbilityCandidateForm: View {
     let prefill: AbilityFormPrefill?
     let initialSkill: SkillPerformance?
     let requireSkillTier: Bool
+    let manualUnit: WeightUnit?
+    let correction: AbilityRecord?
     let submitTitle: String
     let chooseMovement: (() -> Void)?
     let add: (AbilityPerformance, CalendarDay?) throws -> Void
@@ -32,8 +34,10 @@ public struct AbilityCandidateForm: View {
     @State private var loadedInitial = false
     public init(movement: CatalogMovement, enteredOn: CalendarDay, initial: AbilityRecord? = nil,
                 prefill: AbilityFormPrefill? = nil, initialSkill: SkillPerformance? = nil,
+                manualUnit: WeightUnit? = nil, correction: AbilityRecord? = nil,
                 requireSkillTier: Bool = false, submitTitle: String = "加入核对", chooseMovement: (() -> Void)? = nil,
                 add: @escaping (AbilityPerformance, CalendarDay?) throws -> Void) {
+        self.manualUnit = manualUnit; self.correction = correction
         self.movement = movement; self.enteredOn = enteredOn; self.initial = initial
         self.prefill = prefill; self.initialSkill = initialSkill; self.requireSkillTier = requireSkillTier
         self.submitTitle = submitTitle; self.chooseMovement = chooseMovement; self.add = add
@@ -41,23 +45,38 @@ public struct AbilityCandidateForm: View {
     public var body: some View {
         NavigationStack {
             ReviewPage {
-                MovementIdentityView(movement)
-                if let chooseMovement { Button("纠正动作选择", action: chooseMovement) }
+                if let chooseMovement {
+                    ReviewCard {
+                        AdaptiveRow {
+                            VStack(alignment: .leading) {
+                                Text(movement.chineseName).font(.headline)
+                                Text(movement.englishName).font(.caption).foregroundStyle(.secondary)
+                            }
+                            Spacer()
+                            Button("更换", action: chooseMovement)
+                        }
+                    }
+                } else { MovementIdentityView(movement) }
+                V3SectionTitle("成绩指标")
                 ReviewCard {
                     switch movement.capability {
                     case .strength:
-                        TextField("重量", text: $amount).textFieldStyle(.roundedBorder)
-                        Picker("重量单位（必选）", selection: $weightUnit) {
-                            Text("请选择单位").tag(Optional<WeightUnit>.none)
-                            ForEach(WeightUnit.allCases, id: \.self) { Text($0.rawValue).tag(Optional($0)) }
-                        }
-                        .tint((weightUnit == nil ? SlashWODColor.attention : .accent).color(for: scheme))
-                        if weightUnit == nil {
-                            Text("请选择单位").font(.caption).foregroundStyle(SlashWODColor.attention.color(for: scheme))
-                        }
-                        TextField("连续完成次数", text: $repetitions).textFieldStyle(.roundedBorder)
-                        if Int(repetitions.trimmingCharacters(in: .whitespacesAndNewlines)) == 1 {
-                            Toggle("单次最大", isOn: $oneRepMax)
+                        if manualUnit != nil {
+                            strengthFields
+                        } else {
+                            TextField("重量", text: $amount).textFieldStyle(.roundedBorder)
+                            Picker("重量单位（必选）", selection: $weightUnit) {
+                                Text("请选择单位").tag(Optional<WeightUnit>.none)
+                                ForEach(WeightUnit.allCases, id: \.self) { Text($0.rawValue).tag(Optional($0)) }
+                            }
+                            .tint((weightUnit == nil ? SlashWODColor.attention : .accent).color(for: scheme))
+                            if weightUnit == nil {
+                                Text("请选择单位").font(.caption).foregroundStyle(SlashWODColor.attention.color(for: scheme))
+                            }
+                            TextField("连续完成次数", text: $repetitions).textFieldStyle(.roundedBorder)
+                            if Int(repetitions.trimmingCharacters(in: .whitespacesAndNewlines)) == 1 {
+                                Toggle("单次最大", isOn: $oneRepMax)
+                            }
                         }
                     case .skill(preset: .continuousRepetitions):
                         if !requireSkillTier && skillTier == nil {
@@ -80,19 +99,76 @@ public struct AbilityCandidateForm: View {
                         if machine != nil { TextField("器械型号备注（可留空）", text: $machineModel).textFieldStyle(.roundedBorder) }
                     }
                     Toggle("填写完成日期（可选）", isOn: $includeDate)
-                    if includeDate { DatePicker("完成日期", selection: $performedDate, displayedComponents: .date) }
+                    if includeDate { DatePicker("完成日期", selection: $performedDate, in: ...Date(), displayedComponents: .date) }
                     Text("录入日期：\(ReviewText.day(enteredOn))").font(.caption)
                 }
-                if let failure { ReviewNotice(failure) }
-                Button(submitTitle) { submit() }.buttonStyle(AccessibleButtonStyle(bordered: true)).frame(minHeight: 44)
-                    .disabled(missingWeightUnit || (requireSkillTier && movement.capability == .skill(preset: .continuousRepetitions)
-                        && skillTier == nil))
-            }.navigationTitle("填写能力指标")
+                if let correction {
+                    ReviewCard {
+                        Text("原记录 · 录入于 \(ReviewText.day(correction.enteredOn))").font(.subheadline)
+                        Text(ReviewText.performance(correction.performance)).font(.headline)
+                        Text("纠正后保留原录入日期，不新增历史。").font(.caption).foregroundStyle(.secondary)
+                    }
+                }
+            }
+            .scrollDismissesKeyboard(.interactively)
+            .safeAreaInset(edge: .bottom) {
+                VStack {
+                    if let failure { ReviewNotice(failure) }
+                    Button(submitTitle) { submit() }.buttonStyle(DesignButtonStyle())
+                        .disabled(missingWeightUnit || (requireSkillTier && movement.capability == .skill(preset: .continuousRepetitions)
+                            && skillTier == nil))
+                }.padding().background(.regularMaterial)
+            }
+            .navigationTitle(manualUnit == nil ? "填写能力指标" : correction == nil ? "记录新成绩" : "纠正误录")
+            #if os(iOS)
+            .navigationBarTitleDisplayMode(.inline)
+            #endif
                 .toolbar { ToolbarItem(placement: .cancellationAction) { Button("取消") { dismiss() } } }
         }
         .onAppear { if !loadedInitial { loadInitial(); loadedInitial = true } }
+        .onChange(of: [amount, repetitions, seconds, machineModel]) { failure = nil }
+        .onChange(of: distanceUnit) { failure = nil }
+        .onChange(of: weightUnit) { failure = nil }
+        .onChange(of: skillTier) { failure = nil }
+        .onChange(of: oneRepMax) { failure = nil }
         .onChange(of: repetitions) { _, value in
-            if Int(value.trimmingCharacters(in: .whitespacesAndNewlines)) != 1 { oneRepMax = false }
+            if manualUnit == nil && Int(value.trimmingCharacters(in: .whitespacesAndNewlines)) != 1 { oneRepMax = false }
+        }
+    }
+    @ViewBuilder private var strengthFields: some View {
+        Picker("成绩类型", selection: $oneRepMax) {
+            Text("单次最大 · 1RM").tag(true)
+            Text("连续次数").tag(false)
+        }.pickerStyle(.segmented)
+        Text("重量").font(.subheadline.bold())
+        AdaptiveRow {
+            TextField("重量", text: $amount).font(.largeTitle.bold().monospacedDigit())
+                #if os(iOS)
+                .keyboardType(.decimalPad)
+                #endif
+            Picker("重量单位", selection: $weightUnit) {
+                ForEach(WeightUnit.allCases, id: \.self) { Text($0.rawValue).tag(Optional($0)) }
+            }.pickerStyle(.segmented).frame(width: 116)
+        }
+        HStack {
+            ForEach([Decimal(-5), -2.5, 2.5, 5], id: \.self) { delta in
+                Button {
+                    if let next = StrengthInput.adjusted(amount, by: delta) { amount = next }
+                } label: {
+                    Text((delta > 0 ? "+" : "") + ReviewText.decimal(delta))
+                        .font(.subheadline.bold()).frame(maxWidth: .infinity, minHeight: 44)
+                        .background(.tint.opacity(0.09), in: RoundedRectangle(cornerRadius: 10))
+                }.buttonStyle(.plain).foregroundStyle(.tint)
+                    .disabled(StrengthInput.adjusted(amount, by: delta) == nil)
+            }
+        }
+        if !oneRepMax {
+            Text("连续完成次数").font(.subheadline.bold())
+            TextField("次数", text: $repetitions).textFieldStyle(.roundedBorder)
+                #if os(iOS)
+                .keyboardType(.numberPad)
+                #endif
+            Text("连续完成 1 次也不会记为单次最大。").font(.caption).foregroundStyle(.secondary)
         }
     }
     private var missingWeightUnit: Bool {
@@ -105,6 +181,10 @@ public struct AbilityCandidateForm: View {
     }
     private func loadInitial() {
         guard let initial else {
+            if let manualUnit, prefill == nil {
+                weightUnit = manualUnit
+                oneRepMax = true
+            }
             if let initialSkill {
                 mastery = initialSkill.mastery
                 skillTier = initialSkill.tier
@@ -178,10 +258,8 @@ public struct AbilityCandidateForm: View {
             switch movement.capability {
             case .strength:
                 guard let weightUnit else { throw ContractError.invalidValue("weight unit") }
-                let weight = try Weight(value: ReviewText.inputDecimal(amount), unit: weightUnit)
-                let repetitions = try count()
-                guard !oneRepMax || repetitions.value == 1 else { throw ContractError.invalidValue("one rep max") }
-                performance = .strength(oneRepMax ? .oneRepMax(weight: weight) : .repetitions(weight: weight, count: repetitions))
+                performance = try StrengthInput.performance(amount: amount, unit: weightUnit,
+                    repetitions: manualUnit != nil && oneRepMax ? "1" : repetitions, maximum: oneRepMax)
             case .skill(preset: .continuousRepetitions):
                 if requireSkillTier, skillTier == nil { throw ContractError.invalidValue("choose skill tier") }
                 let level = try ReviewText.optionalInputRepetitions(repetitions).map(SkillLevel.continuousRepetitions)
@@ -215,10 +293,24 @@ public struct AbilityCandidateForm: View {
             }
             do {
                 try add(performance, day)
-                dismiss()
+                if manualUnit == nil { dismiss() }
             } catch { failure = "能力未能登记，请核对当前档案后重试。" }
         } catch { failure = "请核对数值、单位与次数，单次最大只能填写 1 次。" }
     }
 }
 
+enum StrengthInput {
+    static func adjusted(_ input: String, by delta: Decimal) -> String? {
+        guard let current = input.isEmpty ? Decimal.zero : try? ReviewText.inputDecimal(input),
+              current + delta > 0 else { return nil }
+        return ReviewText.decimal(current + delta)
+    }
+
+    static func performance(amount: String, unit: WeightUnit, repetitions: String, maximum: Bool) throws -> AbilityPerformance {
+        let weight = try Weight(value: ReviewText.inputDecimal(amount), unit: unit)
+        let count = try ReviewText.inputRepetitions(repetitions)
+        guard !maximum || count.value == 1 else { throw ContractError.invalidValue("one rep max") }
+        return .strength(maximum ? .oneRepMax(weight: weight) : .repetitions(weight: weight, count: count))
+    }
+}
 #endif

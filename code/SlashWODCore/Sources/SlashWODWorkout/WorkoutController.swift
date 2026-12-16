@@ -173,6 +173,7 @@ public final class WorkoutController {
         restTimerEndAt = nil
     }
     public func undo(at date: Date) async throws { try await execute(.undo, at: date) }
+    public func plateStep(_ step: PlateCommand, at date: Date) async throws { try await execute(.plateStep(step), at: date) }
     public func completeStrengthSet(at date: Date) async throws { try await execute(.completeStrengthSet, at: date) }
     public func countRound(at date: Date) async throws { try await execute(.countRound, at: date) }
     public func undoLastRound(at date: Date) async throws { try await execute(.undoLastRound, at: date) }
@@ -374,7 +375,7 @@ public final class WorkoutController {
             next.gaps.append(HeartRateGap(interval: try RecordedInterval(start: oldCutoff, end: date)))
         }
         // 打点没有系统效果，先落盘再公布；失败时可以安全重试。
-        if input == .completeStrengthSet {
+        if input.requiresDurableProgress {
             try persist(next, at: date)
             state = nextState; journal = next
             onChange?()

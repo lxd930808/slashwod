@@ -28,22 +28,23 @@ import Testing
     let repository: LocalTrainingRepository
     let controller: WorkoutController
 
-    init(free: Bool = false) throws {
+    init(free: Bool = false, plates: Bool = false) throws {
         let day = try CalendarDay(year: 2026, month: 9, day: 1)
         let version = PlanVersionID(UUID())
         if free {
             plan = try .freeWorkout(on: day)
         } else {
-            plan = try ConfirmedPlan(id: PlanID(UUID()), version: version, enteredOn: day,
-                content: .fromStages([
+            let content = TrainingContent.fromStages([
                     WorkoutStage(id: "a", title: "Part A · Clean", partRole: .strengthAndSkill, text: "E2MOM × 6\n2 Cleans"),
                     WorkoutStage(id: "b", title: "Part B · WOD", partRole: .wod, text: "12' AMRAP\nRow and thrusters"),
                     WorkoutStage(id: "c", title: "Part C · WOD", partRole: .wod, text: "For Time\nBurpees"),
                     WorkoutStage(id: "d", title: "Part D · Core", partRole: .conditioning, text: "3 Sets\n15 Sit-ups")
-                ]),
+                ])
+            let items = plates ? [try #require(StagePlates(stage: content.effectiveStages[0], bar: .men, targetKg: 100, warmups: 3))] : nil
+            plan = try ConfirmedPlan(id: PlanID(UUID()), version: version, enteredOn: day, content: content,
                 watchSync: .acknowledged(version: version),
                 recommendations: RecommendationSet(items: [], insufficient: [], freshness: .current,
-                    generation: .completed, partTexts: .init(wod: "划船配速 2:05，火箭推下调至 35 kg")))
+                    generation: .completed, partTexts: .init(wod: "划船配速 2:05，火箭推下调至 35 kg")), coursePlates: items)
         }
         repository = try LocalTrainingRepository(store: FaultInjectingDocumentStore(disk: .init()), initialData: WFixture.initial)
         controller = try WorkoutController(plan: plan, device: device,
@@ -72,6 +73,19 @@ import Testing
 
 @MainActor @Suite("B06 Watch 会话和界面")
 struct B06WatchFreeAndTransitionTests {
+    @Test("配重操作离线落盘，重放保持进度且不记正式组")
+    func plateJournal() async throws {
+        let rig = try B06Rig(plates: true)
+        try await rig.start()
+        let guide = try #require(rig.presentation.state.plateGuide)
+        #expect(!rig.presentation.canCompleteStrengthSet)
+        try await rig.command(.plateStep(guide.command(.next)), at: 3)
+        let restored = try rig.reload().replay()
+        #expect(restored.plateGuide == rig.presentation.state.plateGuide)
+        #expect(restored.plateGuide?.change.after.totalKg == 60)
+        #expect(restored.lastStrengthSetCompletedAt == nil)
+    }
+
     @Test("未同步有自由开练入口，真实同步窗口内暂停两个开练入口")
     func freeEntryAndSyncGate() throws {
         let home = WatchWorkoutPresentation(controller: nil, hasPreparedIdentity: false, authorization: .available)

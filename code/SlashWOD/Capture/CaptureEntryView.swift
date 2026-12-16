@@ -52,7 +52,7 @@ struct CaptureEntryView: View {
     private enum Sheet: Identifiable {
         case checkIn, adjustment(ConfirmedPlan), advice
         case capture(CaptureRoute), box(ConfirmedPlan?), schedule, benchmark
-        case tools(TodayToolRoute, ConfirmedPlan, ScalingAssistant.ReadinessTrack, Bool)
+        case tools(TodayToolRoute, ConfirmedPlan, Bool)
 
         var id: String {
             switch self {
@@ -63,7 +63,7 @@ struct CaptureEntryView: View {
             case .benchmark: "benchmark"
             case .box: "box"
             case .schedule: "schedule"
-            case .tools(let route, _, _, _): "tools-\(route.id)"
+            case .tools(let route, _, _): "tools-\(route.id)"
             }
         }
     }
@@ -237,18 +237,24 @@ struct CaptureEntryView: View {
     }
 
     private var scheduleBar: some View {
-        AdaptiveRow(spacing: 7) {
-            ScrollView(.horizontal) {
-                HStack(spacing: 7) {
-                    chip(coordinator.pendingPlan.map { "今日 · \(todayPlanTitle($0))" } ?? "今日",
-                         selected: preview == nil) { previewID = nil }
-                    ForEach(coordinator.queuedPlans, id: \.id) { plan in
-                        chip("\(ReviewText.day(plan.effectiveScheduledDay)) · \(todayPlanTitle(plan))", selected: previewID == plan.id) {
-                            previewID = plan.id
-                        }
-                    }
+        let chips = HStack(spacing: 7) {
+            chip(coordinator.pendingPlan.map { "今日 · \(todayPlanTitle($0))" } ?? "今日",
+                 selected: preview == nil) { previewID = nil }
+                .fixedSize(horizontal: coordinator.pendingPlan == nil, vertical: false)
+            ForEach(coordinator.queuedPlans, id: \.id) { plan in
+                let day = plan.effectiveScheduledDay
+                let date = day.year == currentDay.year ? "\(day.month)/\(day.day)" : ReviewText.day(day)
+                chip("\(date) · \(todayPlanTitle(plan))", selected: previewID == plan.id) {
+                    previewID = plan.id
                 }
-            }.scrollIndicators(.hidden)
+            }
+        }
+        return AdaptiveRow(spacing: 7) {
+            if coordinator.pendingPlan == nil && coordinator.queuedPlans.count == 1 {
+                chips.frame(maxWidth: .infinity, alignment: .leading)
+            } else {
+                ScrollView(.horizontal) { chips }.scrollIndicators(.hidden)
+            }
             Menu {
                 Button("个人排期") { sheet = .schedule }
                 Button("使用馆里的计划") { sheet = .box(selectedPlan) }
@@ -261,7 +267,8 @@ struct CaptureEntryView: View {
 
     private func chip(_ title: String, selected: Bool = false, action: @escaping () -> Void) -> some View {
         Button(action: action) {
-            Text(title).font(.caption.bold()).lineLimit(1).padding(.horizontal, 11).frame(minHeight: 44)
+            Text(title).font(.caption.bold()).lineLimit(1).truncationMode(.tail)
+                .frame(maxWidth: 164).padding(.horizontal, 11).frame(minHeight: 44)
                 .foregroundStyle(selected ? SlashWODColor.card.color(for: scheme) : SlashWODColor.textPrimary.color(for: scheme))
                 .background((selected ? SlashWODColor.textPrimary : .card).color(for: scheme), in: RoundedRectangle(cornerRadius: 11))
         }.buttonStyle(.plain).accessibilityAddTraits(selected ? [.isSelected] : [])
@@ -329,6 +336,12 @@ struct CaptureEntryView: View {
     }
 
     @ViewBuilder private func heroExtras(_ plan: ConfirmedPlan) -> some View {
+        ForEach(plan.coursePlates ?? [], id: \.stageID) { item in
+            if let stage = plan.content.effectiveStages.first(where: { $0.id == item.stageID }) {
+                Label("\(stage.title) · \(item.targetKg.formatted()) kg · \(item.bar.rawValue) kg 杆", systemImage: "dumbbell")
+                    .font(.footnote.bold())
+            }
+        }
         if let source = plan.boxReference {
             Text("\(source.boxName) · \(source.trackName) · v\(source.versionNumber)").font(.subheadline.bold())
             if let note = source.revisionNote { Text(note).font(.footnote).foregroundStyle(.secondary) }
@@ -422,10 +435,14 @@ struct CaptureEntryView: View {
             BenchmarkQuickStartView(coordinator: coordinator, parseController: parseController, settings: settings,
                 records: services.repository.snapshot().contents.trainings, calendar: calendar, locked: planLocked,
                 onUsed: { previewID = nil })
-        case .tools(let route, let plan, let track, let canApply):
-            TodayToolsSheet(route: route, plan: plan, track: track,
-                abilities: services.repository.snapshot().contents.abilities, catalog: catalog,
-                applyPlate: canApply ? { try coordinator.setSessionCue($0, for: .strengthAndSkill, version: plan.version) } : nil,
+        case .tools(let route, let plan, let canApply):
+            let contents = services.repository.snapshot().contents
+            TodayToolsSheet(route: route, plan: plan, coordinator: coordinator,
+                abilities: contents.abilities, catalog: catalog, preferences: contents.displayPreferences,
+                applyPlates: canApply ? { items in
+                    guard !planLocked else { throw CaptureError.workoutActive }
+                    try coordinator.setCoursePlates(items, version: plan.version)
+                } : nil,
                 applyScaling: canApply ? { try coordinator.setSessionScaling($0, version: plan.version) } : nil)
         }
     }
@@ -468,7 +485,7 @@ struct CaptureEntryView: View {
     }
 
     private func showTools(_ route: TodayToolRoute, plan: ConfirmedPlan) {
-        sheet = .tools(route, plan, track, preview == nil)
+        sheet = .tools(route, plan, preview == nil)
     }
 
     private func activate(_ plan: ConfirmedPlan) {

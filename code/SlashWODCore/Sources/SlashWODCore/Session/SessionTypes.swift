@@ -26,6 +26,7 @@ public enum SessionAction: Equatable, Sendable {
     case resumeFromTransition(to: TrainingPart)
     case startNextActiveSegment
     case undoLastSwitch
+    case plateStep(PlateCommand)
     case countRound, undoLastRound, completeStrengthSet
     case pause, resume, requestEnd, cancelEnd, confirmEnd
 }

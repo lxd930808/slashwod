@@ -1128,6 +1128,33 @@ public enum PlanImportResolution: Sendable {
         }
         return confirmedPlan ?? plan
     }
+    public enum PlateSaveState: Equatable, Sendable {
+        case ready, generating, changed, training
+    }
+
+    public func plateSaveState(version: PlanVersionID) -> PlateSaveState {
+        guard !isTrainingActive() else { return .training }
+        guard !confirming, let current = pendingPlan, current.version == version else { return .changed }
+        return current.recommendations.generation == .generating ? .generating : .ready
+    }
+
+    public func setCoursePlates(_ items: [StagePlates], version: PlanVersionID) throws {
+        let status = plateSaveState(version: version)
+        guard status != .training else { throw CaptureError.workoutActive }
+        guard status == .ready, let current = pendingPlan else { throw CaptureError.pendingPlanChanged }
+        let updated = try current.replacingPlates(items)
+        let next = try SyncCoordinator(plan: updated, sessionID: SessionID(UUID()), preparation: transport, planDelivery: planDelivery)
+        try savePreparation(draft: draft, pendingPlan: updated)
+        sync = next
+        confirmedPlan = updated
+        recommendationsSync = next.recommendationsSync
+        advice.restore(updated, subjects: updated.subjects)
+        do {
+            _ = try next.sendPlan(id: MessageID(UUID()))
+            refreshConfirmedEffects()
+        } catch { failure = "配重已保存，请稍后重试同步到 Watch。" }
+    }
+
     public func setSessionCue(_ text: String, for part: TrainingPart, version: PlanVersionID) throws {
         guard let plan = pendingPlan, plan.version == version else { throw CaptureError.pendingPlanChanged }
         try saveSessionCues(plan.withSessionCue(text, for: part))
