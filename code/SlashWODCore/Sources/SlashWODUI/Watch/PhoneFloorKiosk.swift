@@ -25,6 +25,7 @@ public struct PhoneFloorKiosk: View {
     let onSensors: (() -> Void)?
     let onAwake: (Bool) -> Void
     let onOrientation: (Bool) -> Void
+    @Environment(\.dynamicTypeSize) private var typeSize
     @State private var requestsLandscape = false
     @State private var rotatedByRequest = false
     @State private var showEnd = false
@@ -93,7 +94,22 @@ public struct PhoneFloorKiosk: View {
     }
 
     @ViewBuilder private func board(_ layout: PhoneKioskLayout, width: CGFloat) -> some View {
-        if layout == .landscape {
+        if layout == .landscape && typeSize.isAccessibilitySize {
+            // 矮屏下固定操作区会挤掉计时和课表，改为整页滚动。
+            ScrollView {
+                VStack(spacing: 10) {
+                    sourceStatus
+                    timer(landscape: true)
+                    roundButtons(landscape: true)
+                    controls
+                    vitals
+                    course
+                    stageControl
+                }.padding(.horizontal, 16).padding(.bottom, 12)
+            }
+            .safeAreaInset(edge: .top, spacing: 4) { header(landscape: true) }
+            .accessibilityIdentifier("PhoneKiosk.landscape")
+        } else if layout == .landscape {
             HStack(alignment: .top, spacing: 12) {
                 VStack(spacing: 8) {
                     ScrollView {
@@ -120,6 +136,7 @@ public struct PhoneFloorKiosk: View {
         } else {
             ScrollView {
                 VStack(spacing: 10) {
+                    if typeSize.isAccessibilitySize { sourceStatus }
                     timer(landscape: false)
                     vitals
                     roundButtons(landscape: false)
@@ -139,11 +156,11 @@ public struct PhoneFloorKiosk: View {
                 Image(systemName: "chevron.down").frame(width: 44, height: 44)
             }.accessibilityLabel("离开看板")
             VStack(alignment: .leading, spacing: 2) {
-                Text(active ? "地面常亮看板" : "地面看板").font(.caption.bold())
-                Text(source).font(.caption2).foregroundStyle(secondary)
-                if let notice {
-                    Text(notice).font(.caption2).foregroundStyle(SlashWODColor.attention.color(for: .dark))
+                HStack(spacing: 6) {
+                    SlashBrandMark().foregroundStyle(accent)
+                    Text(active ? "常亮看板" : "地面看板").font(.caption.bold())
                 }
+                if !typeSize.isAccessibilitySize { sourceStatus }
             }
             Spacer(minLength: 0)
             if let onSensors {
@@ -171,10 +188,23 @@ public struct PhoneFloorKiosk: View {
         .buttonStyle(.plain)
     }
 
+    private var sourceStatus: some View {
+        VStack(alignment: .leading, spacing: 2) {
+            Text(source).font(.caption).foregroundStyle(secondary)
+            if let notice {
+                Text(notice).font(.caption).foregroundStyle(SlashWODColor.attention.color(for: .dark))
+            }
+        }.frame(maxWidth: .infinity, alignment: .leading)
+    }
+
     private func timer(landscape: Bool) -> some View {
         let live = state.liveStageTimer
         let currentSeconds = live?.remainingSeconds ?? live?.elapsed ?? transitionSeconds
         return VStack(alignment: .leading, spacing: 2) {
+            if active && !running {
+                Label("已暂停", systemImage: "pause.circle.fill")
+                    .font(.headline).foregroundStyle(SlashWODColor.attention.color(for: .dark))
+            }
             Text(transitioning ? stageTitle : "\(stageTitle) · \(state.liveTimerSpec.workoutLabel)")
                 .font(.caption.bold()).foregroundStyle(accent)
             HStack(alignment: .firstTextBaseline, spacing: 8) {
@@ -213,7 +243,7 @@ public struct PhoneFloorKiosk: View {
     private var vitals: some View {
         let bpm = heartRate?.beatsPerMinute
         let zone = LiveHeartRateZone(bpm: bpm, maximum: maximum)
-        return HStack(alignment: .top, spacing: 8) {
+        return AdaptiveRow(spacing: 8) {
             vital(title: "心率", value: bpm.map { $0.formatted(.number.precision(.fractionLength(0))) },
                   unit: zone.map { "bpm · \($0.label)" } ?? "bpm", color: zone?.color ?? .textPrimary)
             vital(title: "活动热量", value: energy?.kilocalories.map(ReviewText.kilocalories), unit: "kcal（估算）", color: .textPrimary)
@@ -229,7 +259,7 @@ public struct PhoneFloorKiosk: View {
                 .accessibilityLabel(value ?? "无数据")
             Text(unit).font(.caption2).foregroundStyle(secondary)
         }.frame(maxWidth: .infinity, alignment: .leading)
-            .padding(10).background(surface, in: RoundedRectangle(cornerRadius: 16))
+            .padding(10).background(surface, in: RoundedRectangle(cornerRadius: 22))
     }
 
     @ViewBuilder private func roundButtons(landscape: Bool) -> some View {
@@ -277,7 +307,7 @@ public struct PhoneFloorKiosk: View {
                     Text("下一段 · \(next.title)").font(.caption).foregroundStyle(secondary)
                 }
             }.frame(maxWidth: .infinity, alignment: .leading)
-                .padding(11).background(surface, in: RoundedRectangle(cornerRadius: 16))
+                .padding(11).background(surface, in: RoundedRectangle(cornerRadius: 22))
         }
     }
 
@@ -294,7 +324,7 @@ public struct PhoneFloorKiosk: View {
         if active {
             HStack(spacing: 8) {
                 Button(running ? "暂停" : "继续训练") { onAction(running ? .pause : .resume) }
-                    .buttonStyle(DesignButtonStyle(primary: false))
+                    .buttonStyle(DesignButtonStyle(primary: !running, accent: .attention))
                 Button("结束训练") { showEnd = true }
                     .buttonStyle(DesignButtonStyle(primary: false))
             }.disabled(!controlsAvailable)

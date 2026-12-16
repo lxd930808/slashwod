@@ -13,6 +13,10 @@ struct BenchmarkQuickStartView: View {
 
     @Environment(\.dismiss) private var dismiss
     @Environment(\.colorScheme) private var scheme
+    @Environment(\.dynamicTypeSize) private var typeSize
+    @Environment(\.verticalSizeClass) private var verticalSize
+    private var inlinePreview: Bool { typeSize.isAccessibilitySize || verticalSize == .compact }
+
     @State private var search = ""
     @State private var category: BenchmarkWOD.Category?
     @State private var selection: BenchmarkWOD?
@@ -32,43 +36,58 @@ struct BenchmarkQuickStartView: View {
     var body: some View {
         NavigationStack {
             ReviewPage {
-                TextField("搜索课表或动作", text: $search).textFieldStyle(.roundedBorder).frame(minHeight: 44)
-                    .autocorrectionDisabled()
-                Picker("经典课表分类", selection: $category) {
-                    Text("全部").tag(nil as BenchmarkWOD.Category?)
-                    ForEach(BenchmarkWOD.Category.allCases, id: \.self) { Text($0.rawValue).tag(Optional($0)) }
-                }.pickerStyle(.segmented).frame(minHeight: 44)
+                let chosenID = selected?.id
+                CaptureSearchField(prompt: "搜索课表或动作", query: $search)
+                if typeSize.isAccessibilitySize {
+                    categoryPicker.pickerStyle(.menu)
+                } else {
+                    categoryPicker.pickerStyle(.segmented)
+                }
                 if let failure { ReviewNotice(failure) }
                 if results.isEmpty { ContentUnavailableView.search(text: search) }
                 ForEach(results) { item in
+                    let isSelected = chosenID == item.id
                     Button { selection = item } label: {
                         ReviewCard {
-                            HStack {
-                                Text(item.name).font(.headline)
+                            AdaptiveRow(spacing: 6) {
+                                Text(item.name).font(.title3.bold())
                                 Text(item.category.rawValue).font(.caption).foregroundStyle(.secondary)
                                 Spacer()
                                 Text(item.timer.todayLabel).font(.caption.bold())
-                                if selected?.id == item.id { Image(systemName: "checkmark.circle.fill").accessibilityHidden(true) }
+                                if isSelected {
+                                    Image(systemName: "checkmark.circle.fill")
+                                        .foregroundStyle(SlashWODColor.accent.color(for: scheme)).accessibilityHidden(true)
+                                }
                             }
-                            Text(item.rxText).font(.footnote).lineLimit(2)
+                            Text(scaling == .rx ? item.rxText : item.scaledText).font(.footnote).lineLimit(2)
                             if let best = BenchmarkWODCatalog.history(for: item, in: records).bestSummary {
                                 Label("个人最佳 · \(best)", systemImage: "trophy.fill").font(.caption.bold())
                                     .foregroundStyle(SlashWODColor.attention.color(for: scheme))
                             }
                         }
-                    }.buttonStyle(.plain).accessibilityAddTraits(selected?.id == item.id ? .isSelected : [])
+                    }.buttonStyle(.plain).accessibilityAddTraits(isSelected ? .isSelected : [])
+                        .overlay {
+                            if isSelected {
+                                RoundedRectangle(cornerRadius: 22).strokeBorder(SlashWODColor.accent.color(for: scheme), lineWidth: 2)
+                            }
+                        }
+                    if inlinePreview && isSelected { preview(item) }
                 }
             }
             .safeAreaInset(edge: .bottom) {
-                if let selected { preview(selected) }
+                if !inlinePreview, let selected {
+                    preview(selected).padding(.horizontal, 16).padding(.vertical, 6).background(.bar)
+                }
             }
             .navigationTitle("经典 Benchmark").navigationBarTitleDisplayMode(.inline)
             .toolbar { ToolbarItem(placement: .cancellationAction) { Button("返回") { dismiss() } } }
         }
         .confirmationDialog("今日已有待练课表", isPresented: $showingConflict, titleVisibility: .visible) {
-            Button("替换今日课表", role: .destructive) { use(resolution: .replace) }
             Button("追加到今日课表末尾") { use(resolution: .appendStages) }
+            Button("替换今日课表", role: .destructive) { use(resolution: .replace) }
             Button("取消", role: .cancel) { action = nil }
+        } message: {
+            if let selected { Text("载入「\(selected.name)」时，追加会保留已有分段，替换会移除原课表。") }
         }
         .sheet(isPresented: $editor, onDismiss: {
             if coordinator.screen == .completed, action == .edit {
@@ -80,24 +99,34 @@ struct BenchmarkQuickStartView: View {
         }
     }
 
+    private var categoryPicker: some View {
+        Picker("经典课表分类", selection: $category) {
+            Text("全部").tag(nil as BenchmarkWOD.Category?)
+            ForEach(BenchmarkWOD.Category.allCases, id: \.self) { Text($0.rawValue).tag(Optional($0)) }
+        }.frame(minHeight: 44)
+    }
+
     private func preview(_ item: BenchmarkWOD) -> some View {
-        VStack(alignment: .leading, spacing: 6) {
+        V3HeroCard {
             AdaptiveRow {
-                Text(item.name).font(.headline)
+                CaptureHeading(item.name)
                 Picker("课表档位", selection: $scaling) {
                     Text("Rx").tag(WorkoutScaling.rx)
                     Text("Scaled").tag(WorkoutScaling.scaled)
-                }.pickerStyle(.segmented)
+                }.pickerStyle(.segmented).frame(minHeight: 44)
             }
-            ScrollView {
-                Text(scaling == .rx ? item.rxText : item.scaledText)
-                    .font(.footnote).frame(maxWidth: .infinity, alignment: .leading)
-            }.frame(maxHeight: 85).defaultScrollAnchor(.top)
+            let details = Text(scaling == .rx ? item.rxText : item.scaledText)
+                .font(.footnote).frame(maxWidth: .infinity, alignment: .leading)
+            if inlinePreview {
+                details
+            } else {
+                ScrollView { details }.frame(height: 85).id(item.id)
+            }
             AdaptiveRow {
                 Button("加入编辑器微调") { request(.edit) }.buttonStyle(DesignButtonStyle(primary: false))
                 Button("直接使用") { request(.direct) }.buttonStyle(DesignButtonStyle())
             }.disabled(locked)
-        }.padding(14).background(.bar)
+        }.environment(\.colorScheme, .dark)
     }
 
     private func request(_ action: Action) {

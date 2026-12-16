@@ -48,7 +48,7 @@ struct TodayScheduleView: View {
                         date = Date()
                         repeatsPlan = nil
                         addsPlan.toggle()
-                    }.labelStyle(.iconOnly)
+                    }.labelStyle(.iconOnly).buttonStyle(V3CircleHeaderButton())
                 }
             }
             .confirmationDialog(
@@ -73,6 +73,7 @@ struct TodayScheduleView: View {
 
     private var schedulingForm: some View {
         ReviewCard {
+            CaptureHeading(repeatsPlan == nil ? "排新课表" : "再排一天")
             let now = Date()
             let earliest = repeatsPlan == nil ? now : calendar.date(byAdding: .day, value: 1, to: now) ?? now
             DatePicker("课表排期", selection: $date, in: calendar.startOfDay(for: earliest)..., displayedComponents: .date)
@@ -98,14 +99,13 @@ struct TodayScheduleView: View {
     }
 
     private var queue: some View {
-        ReviewCard {
-            Text("待练排期（\(coordinator.queuedPlans.count + (coordinator.pendingPlan == nil ? 0 : 1)) 份）")
-                .font(.headline).accessibilityAddTraits(.isHeader)
+        Group {
+            CaptureHeading("待练排期（\(coordinator.queuedPlans.count + (coordinator.pendingPlan == nil ? 0 : 1)) 份）")
             if let plan = coordinator.pendingPlan {
-                VStack(alignment: .leading, spacing: 5) {
+                V3HeroCard {
                     Text(plan.watchSync == .acknowledged(version: plan.version) ? "当前激活 · Watch 已同步" : "当前激活")
-                        .font(.caption.bold()).foregroundStyle(SlashWODColor.confirmed.color(for: scheme))
-                    Text(todayPlanTitle(plan)).font(.headline)
+                        .font(.caption.bold()).foregroundStyle(SlashWODColor.confirmed.color(for: .dark))
+                    Text(todayPlanTitle(plan)).font(.title2.bold())
                     Text(plan.content.effectiveStages.filter { !$0.isWarmup }.map(\.text).joined(separator: " · "))
                         .font(.footnote).foregroundStyle(.secondary).lineLimit(2)
                     AdaptiveRow {
@@ -116,16 +116,16 @@ struct TodayScheduleView: View {
                             addsPlan = true
                         }.frame(minHeight: 44)
                     }
-                }.padding(10).frame(maxWidth: .infinity, alignment: .leading)
-                    .background(SlashWODColor.confirmed.color(for: scheme).opacity(0.1), in: RoundedRectangle(cornerRadius: 12))
+                }.environment(\.colorScheme, .dark)
             }
             if coordinator.pendingPlan == nil, coordinator.queuedPlans.isEmpty {
                 Text("暂无待练课表。可录入新课表。").font(.subheadline).foregroundStyle(.secondary)
             }
             ForEach(coordinator.queuedPlans, id: \.id) { plan in
-                Divider()
-                VStack(alignment: .leading, spacing: 5) {
-                    Text("\(ReviewText.day(plan.effectiveScheduledDay)) · \(todayPlanTitle(plan))").font(.subheadline.bold())
+                ReviewCard {
+                    Label(ReviewText.day(plan.effectiveScheduledDay), systemImage: "calendar")
+                        .font(.subheadline.bold()).foregroundStyle(SlashWODColor.accent.color(for: scheme))
+                    Text(todayPlanTitle(plan)).font(.headline)
                     Text(plan.content.effectiveStages.filter { !$0.isWarmup }.map(\.text).joined(separator: " · "))
                         .font(.footnote).foregroundStyle(.secondary).lineLimit(2)
                     AdaptiveRow {
@@ -135,10 +135,10 @@ struct TodayScheduleView: View {
                                 onActivated()
                                 dismiss()
                             }
-                        }.frame(minHeight: 44)
+                        }.buttonStyle(DesignButtonStyle())
                         Button("删除排期", role: .destructive) {
                             pendingDeletion = plan
-                        }.frame(minHeight: 44)
+                        }.buttonStyle(.borderless).frame(minHeight: 44)
                     }
                 }
             }

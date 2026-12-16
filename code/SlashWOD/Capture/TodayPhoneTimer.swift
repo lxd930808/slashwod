@@ -67,27 +67,53 @@ struct TodayPhoneTimer: View {
 
     private var setup: some View {
         Group {
-            if let plan {
-                let stages = TrainingSessionState(plan: plan).availableStages
-                if stages.count > 1 {
-                    Picker("起始阶段", selection: $stageID) {
-                        Text("从第一阶段开始").tag(String?.none)
-                        ForEach(stages) { stage in Text(stage.title).tag(Optional(stage.id)) }
-                    }.frame(minHeight: 44)
+            V3HeroCard {
+                CaptureHeading("iPhone · 独立计时")
+                Text(plan.map(todayPlanTitle) ?? "自由训练").font(.title.bold())
+                if let plan {
+                    let stages = TrainingSessionState(plan: plan).availableStages
+                    if let first = stages.first(where: { $0.id == stageID }) ?? stages.first {
+                        Label("起始分段 · \(first.title)", systemImage: "flag.fill").font(.headline)
+                        Text((first.timer ?? .free).todayLabel).font(.subheadline.bold())
+                            .foregroundStyle(SlashWODColor.heroAccent.color(for: .dark))
+                    }
+                    if stages.count > 1 {
+                        Picker("起始阶段", selection: $stageID) {
+                            Text("从第一阶段开始").tag(String?.none)
+                            ForEach(stages) { stage in Text(stage.title).tag(Optional(stage.id)) }
+                        }.pickerStyle(.menu).frame(minHeight: 44)
+                    }
+                } else {
+                    Label("自由计时 · 可随时分段", systemImage: "timer").font(.subheadline.bold())
                 }
-                TodayWorkoutCards(content: plan.content, recommendations: plan.recommendations, track: .standard)
-                WhiteboardPhotosView(ids: plan.whiteboardImages)
+            }.environment(\.colorScheme, .dark)
+            ReviewCard {
+                DesignSectionTitle("设备与提示")
+                Button { sensors = true } label: {
+                    HStack {
+                        VStack(alignment: .leading, spacing: 5) {
+                            Label("蓝牙心率带", systemImage: "heart.circle").font(.headline)
+                            Text(sensorLabel).font(.subheadline).foregroundStyle(.secondary)
+                        }
+                        Spacer(minLength: 4)
+                        Image(systemName: "chevron.right").accessibilityHidden(true)
+                    }.frame(minHeight: 48).contentShape(Rectangle())
+                }.buttonStyle(.plain)
+                if let notice = controller.ble.notice { ReviewNotice(notice) }
+                Divider()
+                Toggle("每分钟最后 3 秒提示音", isOn: $cues).frame(minHeight: 44)
+                Button("授权 Apple 健康训练会话") {
+                    Task { await controller.requestSystemAuthorization() }
+                }.buttonStyle(DesignButtonStyle(primary: false)).disabled(controller.busy)
             }
-            Button { sensors = true } label: { Label(sensorLabel, systemImage: "heart.circle") }
-                .buttonStyle(DesignButtonStyle(primary: false))
-            Toggle("每分钟最后 3 秒提示音", isOn: $cues)
-                .frame(minHeight: 44)
-            Button("授权 Apple 健康训练会话") {
-                Task { await controller.requestSystemAuthorization() }
-            }.frame(minHeight: 44).disabled(controller.busy)
             if let notice = startFailure ?? controller.notice { ReviewNotice(notice) }
             Button("开练并进入常亮看板") { Task { await start() } }
                 .buttonStyle(DesignButtonStyle()).disabled(controller.busy)
+            if let plan {
+                CaptureHeading("完整课表")
+                TodayWorkoutCards(content: plan.content, recommendations: plan.recommendations, track: .standard)
+                WhiteboardPhotosView(ids: plan.whiteboardImages)
+            }
         }
     }
 
@@ -95,12 +121,15 @@ struct TodayPhoneTimer: View {
         Group {
             if let record = controller.lastCompleted {
                 ReviewCard {
-                    Label("已保存到训练记录", systemImage: "checkmark.circle.fill")
+                    Label("已保存到训练记录", systemImage: "checkmark.circle.fill").font(.headline)
                     Text("用时 \(WatchWorkoutPresentation.duration(record.activeWorkoutDuration)) · \(record.rounds?.count ?? 0) 轮")
                 }
             } else {
-                ReviewNotice(controller.notice ?? "训练已结束，记录待保存。")
-                Button("重试保存") { controller.retrySave() }.buttonStyle(DesignButtonStyle())
+                ReviewCard {
+                    CaptureHeading("训练记录待保存")
+                    ReviewNotice(controller.notice ?? "训练已结束，记录待保存。")
+                    Button("重试保存") { controller.retrySave() }.buttonStyle(DesignButtonStyle())
+                }
             }
             Button("返回今日") { dismiss() }.buttonStyle(DesignButtonStyle(primary: false))
         }

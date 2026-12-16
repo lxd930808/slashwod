@@ -23,7 +23,8 @@ struct CaptureReviewView: View {
         }
         ForEach(model.review?.candidates.filter { !$0.dismissedByManualEdit } ?? []) { group in
             ReviewCard {
-                Text("识别结果有差异").font(.subheadline.bold())
+                Label("识别结果有差异", systemImage: "text.magnifyingglass").font(.headline)
+                    .foregroundStyle(SlashWODColor.attention.color(for: scheme))
                 ForEach(group.sources, id: \.id) { source in
                     Button {
                         run { try model.resolve(group.id, sourceIDs: [source.id]) }
@@ -37,14 +38,13 @@ struct CaptureReviewView: View {
             }
         }
         if !stages.isEmpty {
-            Text("\(stages.count) 个分段 · \(stages.filter { !$0.isWarmup }.count) 段计时")
-                .font(.subheadline.bold()).accessibilityAddTraits(.isHeader)
+            CaptureHeading("\(stages.count) 个分段 · \(stages.filter { !$0.isWarmup }.count) 段计时")
         }
         ForEach(Array(stages.enumerated()), id: \.element.id) { index, stage in
             stageCard(stage, index: index)
         }
         ReviewCard {
-            Text("添加分段").font(.headline)
+            DesignSectionTitle("添加分段")
             LazyVGrid(columns: [GridItem(.adaptive(minimum: 118), alignment: .leading)], alignment: .leading, spacing: 6) {
                 ForEach(WorkoutStageKind.allCases, id: \.self) { kind in
                     Button { run { try model.addStage(preset: kind) } } label: {
@@ -71,18 +71,22 @@ struct CaptureReviewView: View {
     private func stageCard(_ stage: WorkoutStage, index: Int) -> some View {
         ReviewCard {
             HStack(spacing: 0) {
-                TextField("分段名称", text: Binding(get: { stage.title }, set: { title in
-                    run { try model.editStage(stage.id, title: title) }
-                })).font(.headline).frame(minHeight: 44).accessibilityLabel("分段名称")
+                Text("分段 \(index + 1)").font(.subheadline.bold())
+                    .foregroundStyle(SlashWODColor.accent.color(for: scheme))
+                    .accessibilityAddTraits(.isHeader)
+                Spacer(minLength: 4)
                 icon("arrow.up", label: "上移") { try model.moveStage(stage.id, by: -1) }.disabled(index == 0)
                 icon("arrow.down", label: "下移") { try model.moveStage(stage.id, by: 1) }
                     .disabled(index + 1 == model.editableStages.count)
                 icon("trash", label: "删除分段", role: .destructive) { try model.removeStage(stage.id) }
             }
+            TextField("分段名称", text: Binding(get: { stage.title }, set: { title in
+                run { try model.editStage(stage.id, title: title) }
+            }), axis: .vertical).font(.title3.bold()).frame(minHeight: 44).accessibilityLabel("分段名称")
             TextEditor(text: Binding(get: { stage.text }, set: { text in
                 run { try model.editStage(stage.id, text: text) }
             })).frame(minHeight: 98).scrollContentBackground(.hidden).padding(4)
-                .background(SlashWODColor.background.color(for: scheme), in: RoundedRectangle(cornerRadius: 10))
+                .background(SlashWODColor.fieldBackground.color(for: scheme), in: RoundedRectangle(cornerRadius: 14))
                 .accessibilityLabel("分段正文")
             Toggle(stage.isWarmup ? "仅作参考 · 不计时" : "计入正式计时", isOn: Binding(get: { !stage.isWarmup }, set: { timed in
                 run { try model.editStage(stage.id, isWarmup: !timed) }
@@ -91,7 +95,7 @@ struct CaptureReviewView: View {
                 Button { timerStage = stage } label: {
                     Label((stage.timer ?? StageTimerSpec.infer(from: stage.text) ?? .free).todayLabel, systemImage: "timer").font(.subheadline.bold())
                         .frame(minHeight: 44)
-                }.accessibilityHint("调整计时赛制")
+                }.buttonStyle(DesignButtonStyle(primary: false)).accessibilityHint("调整计时赛制")
             }
         }
     }
@@ -108,7 +112,6 @@ struct CaptureReviewView: View {
 }
 
 private struct StageTimerEditor: View {
-    let text: String
     let save: (StageTimerSpec?) -> Void
     @Environment(\.dismiss) private var dismiss
     @State private var kind: StageTimerKind
@@ -118,9 +121,9 @@ private struct StageTimerEditor: View {
     @State private var rounds = 8
     @State private var work = 20
     @State private var rest = 10
+    @State private var countdown = 90
 
     init(text: String, initial: StageTimerSpec?, save: @escaping (StageTimerSpec?) -> Void) {
-        self.text = text
         self.save = save
         let timer = initial ?? StageTimerSpec.infer(from: text) ?? .free
         _kind = State(initialValue: timer.kind)
@@ -131,7 +134,8 @@ private struct StageTimerEditor: View {
             _interval = State(initialValue: seconds); _rounds = State(initialValue: count)
         case .tabata(let seconds, let rest, let count):
             _work = State(initialValue: seconds); _rest = State(initialValue: rest); _rounds = State(initialValue: count)
-        case .free, .restCountdown: break
+        case .restCountdown(let seconds): _countdown = State(initialValue: seconds)
+        case .free: break
         }
     }
 
@@ -144,7 +148,7 @@ private struct StageTimerEditor: View {
                     Text("For Time").tag(StageTimerKind.forTime)
                     Text("EMOM").tag(StageTimerKind.emom)
                     Text("Tabata").tag(StageTimerKind.tabata)
-                    if kind == .restCountdown { Text("休息倒计时").tag(StageTimerKind.restCountdown) }
+                    Text("休息倒计时").tag(StageTimerKind.restCountdown)
                 }
                 switch kind {
                 case .amrap: Stepper("时长 \(minutes) 分钟", value: $minutes, in: 1...max(180, minutes))
@@ -153,7 +157,8 @@ private struct StageTimerEditor: View {
                 case .tabata:
                     Stepper("训练 \(work) 秒", value: $work, in: 1...max(300, work))
                     Stepper("休息 \(rest) 秒", value: $rest, in: 1...max(300, rest))
-                case .free, .restCountdown: EmptyView()
+                case .restCountdown: Stepper("休息 \(countdown) 秒", value: $countdown, in: 1...max(900, countdown))
+                case .free: EmptyView()
                 }
                 if kind == .emom || kind == .tabata {
                     Stepper("轮数 \(rounds)", value: $rounds, in: 1...max(100, rounds))
@@ -175,7 +180,7 @@ private struct StageTimerEditor: View {
         case .forTime: .forTime(capMinutes: cap == 0 ? nil : cap)
         case .emom: .emom(everySeconds: interval, rounds: rounds)
         case .tabata: .tabata(workSeconds: work, restSeconds: rest, rounds: rounds)
-        case .restCountdown: StageTimerSpec.infer(from: text)
+        case .restCountdown: .restCountdown(seconds: countdown)
         }
     }
 

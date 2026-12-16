@@ -65,13 +65,15 @@ struct BoxChannelSheetView: View {
             }
         }
         .confirmationDialog("今日已有待练课表", isPresented: $showsConflict, titleVisibility: .visible) {
-            Button("替换今日课表", role: .destructive) {
-                if let conflict { saveImport(conflict, day: nil, resolution: .replace) }
-            }
             Button("追加到今日课表末尾") {
                 if let conflict { saveImport(conflict, day: nil, resolution: .appendStages) }
             }
+            Button("替换今日课表", role: .destructive) {
+                if let conflict { saveImport(conflict, day: nil, resolution: .replace) }
+            }
             Button("取消", role: .cancel) { conflict = nil }
+        } message: {
+            if let conflict { Text("载入「\(conflict.trackName)」时，追加会保留已有分段，替换会移除原课表。") }
         }
         .interactiveDismissDisabled(loading)
         .onDisappear { cancelInFlightTasks() }
@@ -95,7 +97,7 @@ struct BoxChannelSheetView: View {
             }
             if let invitedBox {
                 ReviewCard {
-                    Text("场馆邀请").font(.caption.bold()).foregroundStyle(.secondary)
+                    CaptureHeading("场馆邀请")
                     Text(invitedBox.name).font(.headline)
                     Button("订阅此场馆") { subscribe(invitedBox) }.buttonStyle(DesignButtonStyle()).disabled(loading)
                 }
@@ -115,10 +117,11 @@ struct BoxChannelSheetView: View {
 
     private var redeemCard: some View {
         ReviewCard {
-            Text("输入搭子口令或短链").font(.headline)
+            CaptureHeading("输入搭子口令或短链")
             TextField("6 位英文字母或数字", text: $input)
                 .textInputAutocapitalization(.characters).autocorrectionDisabled()
-                .textFieldStyle(.roundedBorder).frame(minHeight: 44)
+                .textFieldStyle(.plain).font(.body.monospaced()).padding(.horizontal, 14).frame(minHeight: 48)
+                .background(SlashWODColor.fieldBackground.color(for: scheme), in: RoundedRectangle(cornerRadius: 14))
                 .submitLabel(.go).onSubmit { load(input) }
             AdaptiveRow {
                 Button("立即载入") { load(input) }.buttonStyle(DesignButtonStyle())
@@ -138,8 +141,8 @@ struct BoxChannelSheetView: View {
 
     private func shareCard(_ version: BoxWorkoutVersion, code: BoxShareCode) -> some View {
         let url = gateway.shareURL(for: .share(code))
-        return VStack(alignment: .leading, spacing: 12) {
-            Text("课表分享 · \(version.trackName)").font(.headline)
+        return V3HeroCard {
+            CaptureHeading("课表分享 · \(version.trackName)")
             AdaptiveRow {
                 VStack(alignment: .leading, spacing: 5) {
                     Text("6 位\(code.isLocal ? "本机" : "云")口令").font(.caption)
@@ -162,9 +165,7 @@ struct BoxChannelSheetView: View {
                     .buttonStyle(.bordered)
             }
         }
-        .padding(16).frame(maxWidth: .infinity, alignment: .leading)
-        .foregroundStyle(SlashWODColor.watchText.color(for: scheme))
-        .background(SlashWODColor.watchBackground.color(for: scheme), in: RoundedRectangle(cornerRadius: 22))
+        .environment(\.colorScheme, .dark)
     }
 
     private func subscribe(_ box: BoxChannel) {

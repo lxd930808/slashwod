@@ -4,6 +4,7 @@ import SwiftUI
 struct WatchLiveFocusView: View {
     let presentation: WatchWorkoutPresentation
     let command: (WatchWorkoutCommand) -> Void
+    @Environment(\.dynamicTypeSize) private var typeSize
     @ScaledMetric(relativeTo: .largeTitle) private var clockSize = 44.0
     @ScaledMetric(relativeTo: .title3) private var vitalSize = 23.0
 
@@ -23,7 +24,7 @@ struct WatchLiveFocusView: View {
         let counted = presentation.state.currentRoundCount
         return Group {
             card {
-                HStack(alignment: .center, spacing: 5) {
+                AdaptiveRow(spacing: 5) {
                     clock(wodClockTitle(spec, timer: timer),
                           value: spec.kind == .forTime ? timer?.elapsed : timer?.remainingSeconds ?? timer?.elapsed)
                         .layoutPriority(1)
@@ -37,7 +38,7 @@ struct WatchLiveFocusView: View {
                     }
                     .accessibilityIdentifier("Watch.roundCount")
                 }
-                HStack(spacing: 6) {
+                AdaptiveRow(spacing: 6) {
                     if let progress = timer?.progress {
                         ProgressView(value: progress)
                             .progressViewStyle(.linear)
@@ -52,12 +53,12 @@ struct WatchLiveFocusView: View {
                 vitalCard("活动热量", value: presentation.activeEnergy?.kilocalories.map(ReviewText.kilocalories),
                           unit: "kcal")
             }
-            HStack(spacing: 6) {
+            AdaptiveRow(spacing: 6) {
                 roundButton("+1 轮")
                 Button("撤回") { command(.undoLastRound) }
                     .font(.caption.bold())
                     .buttonStyle(WatchTrainingButtonStyle(compact: true))
-                    .frame(maxWidth: 56)
+                    .frame(maxWidth: typeSize.isAccessibilitySize ? .infinity : 56)
                     .disabled(!presentation.canUndoRound)
                     .accessibilityLabel("撤销上一轮")
             }
@@ -92,7 +93,7 @@ struct WatchLiveFocusView: View {
         let label = delta.map { "上轮 \(time) · \($0 > 0 ? "+" : "")\($0)s" } ?? "上轮 \(time)"
         let color: SlashWODColor = (delta ?? 0) > 0 ? .attention : (delta ?? 0) < 0 ? .confirmed : .watchText
         return Text(label)
-            .font(.caption2.bold()).monospacedDigit().minimumScaleFactor(0.75).lineLimit(1)
+            .font(.caption2.bold()).monospacedDigit().minimumScaleFactor(0.75).lineLimit(typeSize.isAccessibilitySize ? nil : 1)
             .foregroundStyle(color.color(for: .dark))
             .padding(.horizontal, 5).padding(.vertical, 2)
             .background(color.color(for: .dark).opacity(0.14), in: Capsule())
@@ -111,7 +112,7 @@ struct WatchLiveFocusView: View {
                     Text(sets.total.map { "第 \(sets.number) / \($0) 组" } ?? "第 \(sets.number) 组")
                         .font(.caption.bold())
                 }
-                HStack(alignment: .center, spacing: 5) {
+                AdaptiveRow(spacing: 5) {
                     clock(strengthClockTitle(sets, isInterval: isInterval),
                           value: isInterval ? timer?.remainingSeconds : isResting ? sets?.rest?.remainingSeconds : timer?.elapsed,
                           color: .confirmed)
@@ -125,7 +126,7 @@ struct WatchLiveFocusView: View {
                 }
             }
             heartRate(isResting ? "组间恢复心率" : "实时心率")
-            HStack(spacing: 6) {
+            AdaptiveRow(spacing: 6) {
                 Button("完成本组") { command(.completeStrengthSet) }
                     .font(.footnote.bold())
                     .buttonStyle(WatchTrainingButtonStyle(primary: true, compact: true))
@@ -155,7 +156,7 @@ struct WatchLiveFocusView: View {
     private var free: some View {
         Group {
             card {
-                HStack {
+                AdaptiveRow(spacing: 4) {
                     if let segment = presentation.state.openSegment?.stageID {
                         Text("分段 \(segment)").font(.caption.bold())
                     }
@@ -164,7 +165,7 @@ struct WatchLiveFocusView: View {
                         caption("总长 \(WatchWorkoutPresentation.duration(duration))")
                     }
                 }
-                HStack(alignment: .center, spacing: 5) {
+                AdaptiveRow(spacing: 5) {
                     clock("本段用时", value: presentation.focusTimer?.elapsed, color: .watchText)
                         .layoutPriority(1)
                     sideValue("\(presentation.state.currentRoundCount) 轮")
@@ -172,7 +173,7 @@ struct WatchLiveFocusView: View {
                 }
             }
             heartRate("实时心率")
-            HStack(spacing: 6) {
+            AdaptiveRow(spacing: 6) {
                 roundButton("+1 轮打点")
                 Button("切新分段 ›") { command(.startNextActiveSegment) }
                     .font(.caption.bold())
@@ -188,7 +189,7 @@ struct WatchLiveFocusView: View {
 
     private func roundButton(_ title: String) -> some View {
         Button { command(.countRound) } label: {
-            Text(title).font(.headline.bold()).minimumScaleFactor(0.75).lineLimit(1)
+            Text(title).font(.headline.bold()).minimumScaleFactor(0.75).lineLimit(typeSize.isAccessibilitySize ? nil : 1)
         }
         .buttonStyle(WatchTrainingButtonStyle(primary: true, compact: true))
         .disabled(!presentation.canCountRound)
@@ -213,7 +214,7 @@ struct WatchLiveFocusView: View {
                 if value != nil { caption(unit) }
             }.lineLimit(1).minimumScaleFactor(0.7)
             if let zone {
-                Text(zone.label).font(.caption2.bold()).minimumScaleFactor(0.75).lineLimit(1)
+                Text(zone.label).font(.caption2.bold()).minimumScaleFactor(0.75).lineLimit(typeSize.isAccessibilitySize ? nil : 1)
                     .foregroundStyle(color.color(for: .dark))
                     .padding(.horizontal, 4).padding(.vertical, 1)
                     .background(color.color(for: .dark).opacity(0.14), in: Capsule())
@@ -229,18 +230,18 @@ struct WatchLiveFocusView: View {
             caption(title)
             Text(value.map(WatchWorkoutPresentation.duration) ?? "—")
                 .font(.system(size: clockSize, weight: .heavy, design: .rounded)).monospacedDigit()
-                .lineLimit(1).minimumScaleFactor(0.52)
-                .foregroundStyle(color.color(for: .dark))
+                .lineLimit(1).minimumScaleFactor(0.4)
+                .foregroundStyle((presentation.state.timing == .paused ? SlashWODColor.attention : color).color(for: .dark))
         }.frame(maxWidth: .infinity, alignment: .leading)
             .accessibilityElement(children: .combine)
     }
 
     private func sideValue(_ label: String) -> some View {
-        Text(label).font(.footnote.bold()).monospacedDigit().minimumScaleFactor(0.75).lineLimit(1)
+        Text(label).font(.footnote.bold()).monospacedDigit().minimumScaleFactor(0.75).lineLimit(typeSize.isAccessibilitySize ? nil : 1)
     }
 
     private func caption(_ label: String) -> some View {
-        Text(label).font(.caption2).lineLimit(1).minimumScaleFactor(0.75)
+        Text(label).font(.caption2).lineLimit(typeSize.isAccessibilitySize ? nil : 1).minimumScaleFactor(0.75)
             .foregroundStyle(SlashWODColor.watchSecondary.color(for: .dark))
     }
 

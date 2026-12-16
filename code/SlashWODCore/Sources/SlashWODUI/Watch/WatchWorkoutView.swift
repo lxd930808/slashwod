@@ -79,7 +79,8 @@ public struct WatchWorkoutView: View, Equatable {
                     if let remaining = presentation.startCountdown {
                         VStack(spacing: 4) {
                             Text("准备开练").font(.caption)
-                            Text("\(remaining)").font(.largeTitle.bold())
+                            Text("\(remaining)").font(.largeTitle.weight(.black))
+                                .foregroundStyle(SlashWODColor.heroAccent.color(for: .dark))
                         }.accessibilityElement(children: .combine)
                     } else {
                         ProgressView(presentation.operationLabel)
@@ -120,7 +121,10 @@ public struct WatchWorkoutView: View, Equatable {
 
     private var blocked: some View {
         VStack(alignment: .leading, spacing: 16) {
-            Text("SlashWOD").font(.headline).foregroundStyle(SlashWODColor.accent.color(for: .dark))
+            HStack(spacing: 6) {
+                SlashBrandMark()
+                Text("SlashWOD").font(.headline.weight(.heavy))
+            }.foregroundStyle(SlashWODColor.heroAccent.color(for: .dark))
             freeButton(primary: true)
             WatchNotice("训练内容未同步", symbol: "exclamationmark.circle", color: .attention)
             Text("要按课表训练，请在 iPhone 确认课表后检查同步。").font(.footnote)
@@ -142,7 +146,7 @@ public struct WatchWorkoutView: View, Equatable {
 
     private var startPage: some View {
         VStack(alignment: .leading, spacing: 12) {
-            HStack {
+            AdaptiveRow(spacing: 4) {
                 Text("从哪部分开始").font(.headline).foregroundStyle(SlashWODColor.accent.color(for: .dark))
                 Spacer(minLength: 2)
                 Label("已同步", systemImage: "checkmark").font(.caption2).foregroundStyle(SlashWODColor.confirmed.color(for: .dark))
@@ -383,7 +387,7 @@ public struct WatchWorkoutView: View, Equatable {
     private func timer(_ value: TimeInterval?, paused: Bool = false) -> some View {
         Text(value.map(WatchWorkoutPresentation.duration) ?? "暂无数据")
             .font(.system(size: timerSize, weight: .bold, design: .rounded)).monospacedDigit()
-            .minimumScaleFactor(0.7).lineLimit(1)
+            .minimumScaleFactor(0.4).lineLimit(1)
             .foregroundStyle((paused ? SlashWODColor.attention : .accent).color(for: .dark))
     }
 
@@ -430,7 +434,8 @@ public struct WatchWorkoutView: View, Equatable {
                 }
             }
             ReviewCard(background: .watchCard) {
-                Text("阶段间过渡休息").font(.headline)
+                Text(presentation.state.timing == .paused ? "过渡已暂停" : "阶段间过渡休息")
+                    .font(.headline).foregroundStyle(SlashWODColor.attention.color(for: .dark))
                 timer(presentation.transitionDuration, paused: true)
                 Text("独立计时 · 正式段用时已锁定")
                     .font(.caption2).foregroundStyle(.secondary)
@@ -501,7 +506,7 @@ public struct WatchWorkoutView: View, Equatable {
 
     private func stageResult(_ segment: TimedSegment) -> some View {
         let rounds = presentation.roundCount(in: segment)
-        return HStack(spacing: 6) {
+        return AdaptiveRow(spacing: 6) {
             Text(WatchWorkoutPresentation.duration(presentation.duration(of: segment))).font(.headline)
             if rounds > 0 || segment.part == .wod {
                 Text("\(rounds) 轮").font(.caption.bold())

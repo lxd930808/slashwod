@@ -598,6 +598,103 @@ import AppKit
         try render("WRecovering", interrupted.view)
         try await interrupted.controller.handleActiveWorkoutRecovery(at: WatchUIRig.date(60))
         try render("WInterrupted", interrupted.view)
+
+        let wod = try WatchUIRig(emptyFirst: true)
+        try await wod.start()
+        try await wod.command(.countRound, 12)
+        try await wod.command(.countRound, 28)
+        #expect(wod.view.focusMode == .wod)
+        #expect(wod.view.lapSplit?.seconds == 16)
+        #expect(wod.view.lapSplit?.delta == 4)
+        #expect(wod.view.canUndoRound)
+        try render("WOD-split-162pt", wod.view, width: 162)
+        try await wod.command(.undoLastRound, 29)
+        #expect(wod.view.state.currentRoundCount == 1)
+        try await wod.command(.finishCurrentStageAndEnterTransition, 40)
+        try wod.checkpoint(52)
+        #expect(wod.view.screen == .transition)
+        #expect(wod.view.transitionDuration == 12)
+        #expect(wod.view.activeDuration == 40)
+        #expect(!wod.view.canCountRound)
+        #expect(wod.view.recoveryHeartRate == nil)
+        for width: CGFloat in [162, 205] {
+            try render("WTransition-\(Int(width))pt", wod.view, width: width)
+        }
+    }
+
+    @MainActor private final class OfflinePreparation: DeviceSyncTransport {
+        let channel = SyncChannel.preparation
+        let isReachable = false
+        func send(_ packet: SyncPacket, completion: @escaping @MainActor @Sendable (SyncTransportResult) -> Void) {
+            completion(.notSent(.unknown))
+        }
+    }
+
+    @Test("手机看板与镜像页在窄屏、横屏和辅助字号下只读呈现已核实状态",
+          arguments: [DynamicTypeSize.large, .accessibility3])
+    func phoneTrainingRendering(size: DynamicTypeSize) async throws {
+        let rig = try WatchUIRig(emptyFirst: true)
+        try await rig.start()
+        try await rig.command(.countRound, 12)
+        let instance = UUID()
+        let wire = FakeWorkoutMirrorChannel()
+        let coordinator = try SyncCoordinator(plan: rig.plan, sessionID: rig.id, preparation: OfflinePreparation())
+        let receiver = try SyncReceiver(channel: .mirror(instance: instance), sessionID: rig.id,
+            planVersion: rig.plan.version, store: FaultInjectingDocumentStore(disk: .init()))
+        let binding = WorkoutMirrorBinding(wire: wire, coordinator: coordinator, receiver: receiver)
+        let model = PhoneLiveWorkout()
+        model.attach(binding, coordinator: coordinator)
+        binding.beginPhoneHandshake(instance: instance)
+
+        func publish(_ revision: UInt64) throws {
+            let frame = WorkoutMirrorFrame.snapshot(instance: instance, revision: revision,
+                journal: rig.controller.journal, lastHeartRate: nil)
+            wire.deliver(try JSONEncoder().encode(frame))
+            #expect(model.state == rig.controller.state)
+        }
+
+        func render<V: View>(_ view: V, in viewport: CGSize) throws {
+            let content = view.frame(width: viewport.width, height: viewport.height)
+                .environment(\.dynamicTypeSize, size).environment(\.colorScheme, .dark)
+            let renderer = ImageRenderer(content: content)
+            renderer.scale = 1
+            let image = try #require(renderer.cgImage)
+            #expect(image.width == Int(viewport.width))
+            #expect(image.height == Int(viewport.height))
+        }
+
+        func renderBoth() throws {
+            let state = try #require(model.state)
+            let sent = wire.submitted.count
+            let kiosk = PhoneFloorKiosk(state: state, heartRate: model.recentHeartRate(), energy: model.energy,
+                source: "Apple Watch 联动", controlsAvailable: model.kioskControlsAvailable,
+                notice: model.disconnected ? model.heartRateNotice : nil,
+                onAction: { _ in Issue.record("渲染不应触发训练指令") }, onClose: {})
+            for viewport in [CGSize(width: 320, height: 568), CGSize(width: 393, height: 852),
+                             CGSize(width: 568, height: 320)] {
+                try render(kiosk, in: viewport)
+                try render(PhoneLiveWorkoutView(model: model), in: viewport)
+            }
+            #expect(wire.submitted.count == sent)
+            #expect(model.state == state)
+        }
+
+        try publish(1)
+        #expect(model.kioskControlsAvailable)
+        #expect(model.state?.currentRoundCount == 1)
+        #expect(model.recentHeartRate() == nil)
+        try renderBoth()
+        try await rig.command(.pause, 20)
+        try rig.checkpoint(35)
+        try publish(2)
+        #expect(model.controls == [.resume, .requestEnd])
+        #expect(model.state?.liveStageTimer?.elapsed == 20)
+        try renderBoth()
+        wire.disconnect()
+        #expect(model.disconnected)
+        #expect(!model.kioskControlsAvailable)
+        #expect(model.state?.currentPart == .wod)
+        try renderBoth()
     }
     #endif
 

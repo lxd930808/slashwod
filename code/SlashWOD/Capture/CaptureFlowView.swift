@@ -58,13 +58,16 @@ struct CaptureFlowView: View {
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
-                    Button(mode == .photo ? "返回" : "取消", action: close).disabled(importing || saving)
+                    Button(action: close) {
+                        Label(mode == .photo ? "返回" : "取消", systemImage: mode == .photo ? "chevron.left" : "xmark")
+                    }.labelStyle(.iconOnly).buttonStyle(V3CircleHeaderButton()).disabled(importing || saving)
                 }
                 ToolbarItem(placement: .primaryAction) {
                     if fixedDay == nil {
                         Button { showingDate = true } label: {
                             Label(dateLabel, systemImage: "calendar").font(.subheadline.bold())
-                        }.disabled(busy || locked || mode == .photo)
+                        }.labelStyle(.titleAndIcon).tint(SlashWODColor.accent.color(for: scheme))
+                            .disabled(busy || locked || mode == .photo)
                             .accessibilityLabel("排期日期，" + dateLabel)
                             .popover(isPresented: $showingDate) {
                                 DatePicker("排期日期", selection: date, in: calendar.startOfDay(for: .now)..., displayedComponents: .date)
@@ -158,17 +161,19 @@ struct CaptureFlowView: View {
     private var editor: some View {
         Group {
             ReviewCard {
-                Text("自动识别并填入分段").font(.headline)
+                CaptureHeading("自动识别并填入分段")
                 if let targetDay {
                     Text("多日课表仅提取 \(ReviewText.day(targetDay)) 的内容").font(.footnote).foregroundStyle(.secondary)
                 }
                 AdaptiveRow {
                     Button { mode = .photo; message = nil } label: { Label("拍照 / 选图", systemImage: "camera") }
                     Button { mode = mode == .text ? nil : .text } label: { Label("粘贴文字", systemImage: "doc.on.clipboard") }
-                }.buttonStyle(AccessibleButtonStyle(bordered: true))
+                }.buttonStyle(DesignButtonStyle(primary: false))
                 if mode == .text {
                     PasteButton(payloadType: String.self) { if let first = $0.first { pastedText = first } }
-                    TextEditor(text: $pastedText).frame(minHeight: 100).accessibilityLabel("课表文字")
+                    TextEditor(text: $pastedText).frame(minHeight: 100).scrollContentBackground(.hidden)
+                        .padding(8).background(SlashWODColor.fieldBackground.color(for: scheme), in: RoundedRectangle(cornerRadius: 14))
+                        .accessibilityLabel("课表文字")
                     Button("解析并追加分段") { requestParse(.text) }.buttonStyle(DesignButtonStyle(primary: false))
                         .disabled(pastedText.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
                 }
@@ -182,9 +187,10 @@ struct CaptureFlowView: View {
     private var photoImport: some View {
         ReviewCard {
             AdaptiveRow {
-                Text("白板照片 / PPT 页面").font(.headline)
+                CaptureHeading("白板照片 / PPT 页面")
                 Spacer()
-                Text("\(SelectedImages.maxCount - remaining) / \(SelectedImages.maxCount)").monospacedDigit()
+                Text("\(SelectedImages.maxCount - remaining) / \(SelectedImages.maxCount)")
+                    .font(.headline.monospacedDigit()).foregroundStyle(SlashWODColor.accent.color(for: scheme))
             }
             if let targetDay { Text("仅提取 \(ReviewText.day(targetDay)) 的课表").font(.footnote).foregroundStyle(.secondary) }
             LazyVGrid(columns: Array(repeating: GridItem(.flexible()), count: 3)) {
@@ -195,7 +201,7 @@ struct CaptureFlowView: View {
                 PhotosPicker(selection: $photos, maxSelectionCount: max(1, remaining), selectionBehavior: .ordered, matching: .images) {
                     Label("相册多选", systemImage: "photo")
                 }
-            }.buttonStyle(AccessibleButtonStyle(bordered: true)).disabled(remaining <= 0 || locked)
+            }.buttonStyle(DesignButtonStyle(primary: false)).disabled(remaining <= 0 || locked)
             Text("识别结果会追加到分段末尾。").font(.footnote).foregroundStyle(.secondary)
         }.disabled(busy)
     }
@@ -387,5 +393,18 @@ struct CapturePrimaryButton: ButtonStyle {
             .foregroundStyle(SlashWODColor.card.color(for: scheme))
             .background(SlashWODColor.accent.color(for: scheme).opacity(enabled ? (configuration.isPressed ? 0.7 : 1) : 0.4),
                         in: RoundedRectangle(cornerRadius: 17))
+    }
+}
+
+struct CaptureHeading: View {
+    @Environment(\.colorScheme) private var scheme
+    let title: String
+    init(_ title: String) { self.title = title }
+
+    var body: some View {
+        HStack(spacing: 8) {
+            SlashBrandMark().foregroundStyle(SlashWODColor.accent.color(for: scheme))
+            Text(title).font(.headline)
+        }.accessibilityAddTraits(.isHeader)
     }
 }

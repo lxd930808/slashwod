@@ -26,6 +26,7 @@ struct BoxSearchAndTrackView<ExtraContent: View>: View {
 
     @Environment(\.colorScheme) private var scheme
     @Environment(\.dismiss) private var dismiss
+    @Environment(\.dynamicTypeSize) private var typeSize
     @State private var mode = Mode.member
     @State private var date = Date()
     @State private var showsSearch = false
@@ -61,9 +62,11 @@ struct BoxSearchAndTrackView<ExtraContent: View>: View {
             if showsSearch {
                 searchTab
             } else {
-                Picker("馆课模式", selection: $mode) {
-                    ForEach(Mode.allCases, id: \.self) { Text($0.rawValue).tag($0) }
-                }.pickerStyle(.segmented).frame(minHeight: 44)
+                if typeSize.isAccessibilitySize {
+                    modePicker.pickerStyle(.menu)
+                } else {
+                    modePicker.pickerStyle(.segmented)
+                }
                 classTab
                 extraContent()
             }
@@ -74,7 +77,7 @@ struct BoxSearchAndTrackView<ExtraContent: View>: View {
                 Button(showsSearch ? "返回馆课" : "找场馆", systemImage: showsSearch ? "calendar" : "magnifyingglass") {
                     showsSearch.toggle()
                     failure = nil
-                }
+                }.labelStyle(.iconOnly).buttonStyle(V3CircleHeaderButton())
             }
         }
         .navigationBarTitleDisplayMode(.inline)
@@ -125,6 +128,12 @@ struct BoxSearchAndTrackView<ExtraContent: View>: View {
         }
     }
 
+    private var modePicker: some View {
+        Picker("馆课模式", selection: $mode) {
+            ForEach(Mode.allCases, id: \.self) { Text($0.rawValue).tag($0) }
+        }.frame(minHeight: 44)
+    }
+
     private var selectedTrack: BoxDailyTrack? {
         let tracks = visibleSchedule?.value.tracks ?? []
         return tracks.first { $0.id == selectedTrackName } ?? tracks.first { $0.latest != nil } ?? tracks.first
@@ -133,12 +142,12 @@ struct BoxSearchAndTrackView<ExtraContent: View>: View {
     @ViewBuilder private var classTab: some View {
         if let box = gateway.currentBox?.box {
             ReviewCard {
-                Text(box.name).font(.title3.bold())
+                CaptureHeading(box.name)
                 dates
                 if mode == .coach {
                     DatePicker("编排日期", selection: $date, in: calendar.startOfDay(for: .now)..., displayedComponents: .date)
                 }
-                if visibleSchedule?.isCached == true { Text("离线 · 显示上次获取的课表").font(.footnote).foregroundStyle(.secondary) }
+                if visibleSchedule?.isCached == true { ReviewNotice("离线 · 显示上次获取的课表") }
                 if let schedule = visibleSchedule {
                     ForEach(schedule.value.tracks) { track in trackRow(track) }
                 } else {
@@ -152,7 +161,7 @@ struct BoxSearchAndTrackView<ExtraContent: View>: View {
             }
         } else {
             ReviewCard {
-                Text("先订阅一个场馆").font(.headline)
+                CaptureHeading("先订阅一个场馆")
                 Button("搜索或新建 Box") { showsSearch = true }.buttonStyle(DesignButtonStyle())
             }
         }
@@ -171,8 +180,9 @@ struct BoxSearchAndTrackView<ExtraContent: View>: View {
                                 Text(offset == 0 ? "今天" : target.formatted(.dateTime.weekday(.abbreviated)))
                                 Text(target, format: .dateTime.month().day())
                             }.font(.caption.bold()).padding(.horizontal, 9).frame(minHeight: 44)
-                                .background(SlashWODColor.accent.color(for: scheme).opacity(selected ? 0.18 : 0),
-                                    in: RoundedRectangle(cornerRadius: 10))
+                                .foregroundStyle((selected ? SlashWODColor.card : .textPrimary).color(for: scheme))
+                                .background((selected ? SlashWODColor.accent : .fieldBackground).color(for: scheme),
+                                    in: RoundedRectangle(cornerRadius: 14))
                         }.buttonStyle(.plain).accessibilityAddTraits(selected ? .isSelected : [])
                     }
                 }
@@ -187,7 +197,14 @@ struct BoxSearchAndTrackView<ExtraContent: View>: View {
             failure = nil
         } label: {
             VStack(alignment: .leading, spacing: 5) {
-                Text(track.trackName + (track.latest.map { " · v\($0.versionNumber)" } ?? "")).font(.subheadline.bold())
+                HStack {
+                    Text(track.trackName + (track.latest.map { " · v\($0.versionNumber)" } ?? "")).font(.headline)
+                    Spacer(minLength: 0)
+                    if selected {
+                        Image(systemName: "checkmark.circle.fill")
+                            .foregroundStyle(SlashWODColor.accent.color(for: scheme)).accessibilityHidden(true)
+                    }
+                }
                 if let latest = track.latest {
                     Text(latest.stages.map(\.text).joined(separator: " · ")).font(.footnote).lineLimit(2)
                     Text("已同步 \(latest.syncCount) 次").font(.caption.bold())
@@ -210,7 +227,7 @@ struct BoxSearchAndTrackView<ExtraContent: View>: View {
     private func trackActions(track: BoxDailyTrack, box: BoxChannel) -> some View {
         ReviewCard {
             if let latest = track.latest {
-                Text("当前版本 · v\(latest.versionNumber)").font(.headline)
+                DesignSectionTitle("当前版本 · v\(latest.versionNumber)")
                 versionSummary(latest)
                 Button("分享口令 / 二维码", systemImage: "qrcode") { onShare(latest) }
                     .frame(minHeight: 44)
@@ -256,11 +273,10 @@ struct BoxSearchAndTrackView<ExtraContent: View>: View {
     private var searchTab: some View {
         VStack(alignment: .leading, spacing: 14) {
             ReviewCard {
-                Text("搜索城市或场馆名称").font(.headline)
-                TextField("例如：上海 静安", text: $query).textFieldStyle(.roundedBorder)
-                    .autocorrectionDisabled().frame(minHeight: 44)
+                CaptureHeading("搜索城市或场馆名称")
+                CaptureSearchField(prompt: "例如：上海 静安", query: $query)
                 if results?.isCached == true {
-                    Text("离线 · 显示本机场馆和已缓存的结果").font(.footnote).foregroundStyle(.secondary)
+                    ReviewNotice("离线 · 显示本机场馆和已缓存的结果")
                 }
                 if let results {
                     if results.value.isEmpty { Text("未找到匹配的场馆").font(.subheadline) }
@@ -283,7 +299,7 @@ struct BoxSearchAndTrackView<ExtraContent: View>: View {
                 }
             }
             ReviewCard {
-                Text("新建场馆频道").font(.headline)
+                CaptureHeading("新建场馆频道")
                 TextField("场馆或社群名称", text: $name).textFieldStyle(.roundedBorder).frame(minHeight: 44)
                 TextField("城市", text: $city).textFieldStyle(.roundedBorder).frame(minHeight: 44)
                 TextField("默认班次，以 / 分隔", text: $tracks).textFieldStyle(.roundedBorder).frame(minHeight: 44)
@@ -432,7 +448,7 @@ private struct BoxWorkoutEditor: View {
 
     private var fields: some View {
         ReviewCard {
-            Text("\(route.box.name) · \(route.key.track)").font(.headline)
+            CaptureHeading("\(route.box.name) · \(route.key.track)")
             Text(ReviewText.day(route.key.day)).font(.subheadline)
             Text(route.box.isLocal ? "课表发布到本机频道。" : "分段内容、发布昵称与修订说明会公开到场馆频道。")
                 .font(.footnote).foregroundStyle(.secondary)
@@ -442,5 +458,27 @@ private struct BoxWorkoutEditor: View {
                 TextField("修订说明", text: $note, axis: .vertical).textFieldStyle(.roundedBorder).frame(minHeight: 44)
             }
         }
+    }
+}
+
+struct CaptureSearchField: View {
+    let prompt: String
+    @Binding var query: String
+    @Environment(\.colorScheme) private var scheme
+
+    var body: some View {
+        HStack(spacing: 8) {
+            Image(systemName: "magnifyingglass").foregroundStyle(.secondary).accessibilityHidden(true)
+            TextField(prompt, text: $query).textFieldStyle(.plain)
+                .autocorrectionDisabled().submitLabel(.search).frame(minHeight: 48)
+            if !query.isEmpty {
+                Button { query = "" } label: {
+                    Image(systemName: "xmark.circle.fill").frame(width: 44, height: 44)
+                }.buttonStyle(.plain).accessibilityLabel("清空搜索")
+            }
+        }
+        .padding(.leading, 14).padding(.trailing, 6)
+        .background(SlashWODColor.fieldBackground.color(for: scheme), in: RoundedRectangle(cornerRadius: 16))
+        .overlay(RoundedRectangle(cornerRadius: 16).strokeBorder(SlashWODColor.border.color(for: scheme)))
     }
 }

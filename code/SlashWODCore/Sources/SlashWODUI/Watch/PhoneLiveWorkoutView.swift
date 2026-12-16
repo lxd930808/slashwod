@@ -5,6 +5,7 @@ import SlashWODWorkout
 /// 浏览选项只影响展示；训练控制继续由 Watch 的镜像状态决定。
 public struct PhoneLiveWorkoutView: View {
     @ObservedObject private var model: PhoneLiveWorkout
+    @Environment(\.dynamicTypeSize) private var typeSize
     @State private var showKiosk = false
     @State private var browsingPart: TrainingPart?
     @ScaledMetric(relativeTo: .largeTitle) private var timerSize: CGFloat = 44
@@ -19,23 +20,10 @@ public struct PhoneLiveWorkoutView: View {
     public var body: some View {
         ReviewPage {
             if let state = model.state {
-                if model.isActive {
-                    Button("打开地面常亮看板") { showKiosk = true }
-                        .buttonStyle(DesignButtonStyle())
-                }
-                Label(state.phase == .finished ? "训练已结束" : state.timing == .paused ? "已暂停 · Apple Watch" : "记录中 · Apple Watch", systemImage: "circle.fill")
-                    .font(.footnote.bold()).foregroundStyle((state.timing == .paused ? SlashWODColor.attention : .accent).color(for: .dark))
-                AdaptiveRow {
-                    VStack(alignment: .leading, spacing: 4) {
-                        Text("当前阶段").font(.caption).foregroundStyle(.secondary)
-                        if let part = state.currentPart { Text(WatchWorkoutPresentation.title(part)).font(.title.bold()) }
-                    }
-                    Spacer()
-                    Text(stageDuration(state)).font(.system(size: timerSize, weight: .bold)).minimumScaleFactor(0.65).lineLimit(1)
-                        .foregroundStyle((state.timing == .paused ? SlashWODColor.textSecondary : .textPrimary).color(for: .dark))
-                }
+                liveSummary(state)
                 if model.isActive && model.disconnected { ReviewNotice(independentRecording)
                     .accessibilityHint("阶段与计时停留在最近核实状态；恢复连接不会自动执行失败操作") }
+                if typeSize.isAccessibilitySize { trainingControls }
                 if state.timing == .paused {
                     ReviewCard { ReviewNotice("已暂停，不计入时长、心率汇总和活动热量。") }
                 }
@@ -65,10 +53,15 @@ public struct PhoneLiveWorkoutView: View {
                 }
                 if let snapshot = state.snapshot, let part = browsingPart ?? state.currentPart ?? state.availableParts.first {
                     ReviewCard {
-                        HStack {
+                        AdaptiveRow {
                             DesignSectionTitle(WatchWorkoutPresentation.title(part))
                             Spacer()
-                            if part == state.currentPart { Text(state.timing == .paused ? "已暂停" : "进行中").font(.caption).foregroundStyle(SlashWODColor.accent.color(for: .dark)) }
+                            if part != state.currentPart {
+                                Text("仅浏览").font(.caption.bold()).foregroundStyle(.secondary)
+                            } else if model.isActive {
+                                Text(state.timing == .paused ? "已暂停" : "当前部分")
+                                    .font(.caption.bold()).foregroundStyle(SlashWODColor.accent.color(for: .dark))
+                            }
                         }
                         Text(snapshot.content[part].text).lineSpacing(5)
                         if let unitNote = snapshot.content[part].weightUnitNote { ReviewNotice(unitNote) }
@@ -85,6 +78,7 @@ public struct PhoneLiveWorkoutView: View {
                         ForEach(state.availableParts, id: \.self) { option in
                             Button(WatchWorkoutPresentation.title(option)) { browsingPart = option }
                                 .buttonStyle(DesignButtonStyle(primary: false))
+                                .accessibilityAddTraits(option == part ? .isSelected : [])
                                 .accessibilityHint("浏览其他部分不会切换阶段，也不生成分段")
                                 .overlay(RoundedRectangle(cornerRadius: 17).strokeBorder(option == part ? SlashWODColor.accent.color(for: .dark) : .clear))
                         }
@@ -101,17 +95,8 @@ public struct PhoneLiveWorkoutView: View {
             } else { Text("等待 Watch 镜像训练状态"); Button("重新核对连接") { model.retryAlignment() } }
         }
         .safeAreaInset(edge: .bottom) {
-            if !model.controls.isEmpty {
-                VStack(spacing: 10) {
-                    AdaptiveRow(spacing: 10) {
-                        ForEach(model.controls, id: \.self) { control in
-                            Button { model.perform(control) } label: { Label(title(control), systemImage: icon(control)) }
-                                .buttonStyle(DesignButtonStyle(primary: control == .resume || (control == .requestEnd && model.state?.timing != .paused), accent: control == .resume ? .attention : .accent))
-                                .accessibilityIdentifier("PhoneLive.\(control.rawValue)")
-                        }
-                    }
-                    Text("正式切换阶段请使用 Watch").font(.caption).foregroundStyle(.secondary)
-                }.padding(20).background(SlashWODColor.background.color(for: .dark))
+            if !typeSize.isAccessibilitySize && !model.controls.isEmpty {
+                trainingControls.padding(20).background(SlashWODColor.background.color(for: .dark))
             }
         }
         .navigationTitle("训练中")
@@ -169,6 +154,48 @@ public struct PhoneLiveWorkoutView: View {
             }.presentationDetents([.medium, .large]).presentationDragIndicator(.visible).preferredColorScheme(.dark)
         }
     }
+
+    @ViewBuilder private var trainingControls: some View {
+        if !model.controls.isEmpty {
+            VStack(spacing: 10) {
+                AdaptiveRow(spacing: 10) {
+                    ForEach(model.controls, id: \.self) { control in
+                        Button { model.perform(control) } label: { Label(title(control), systemImage: icon(control)) }
+                            .buttonStyle(DesignButtonStyle(primary: control == .resume || (control == .requestEnd && model.state?.timing != .paused), accent: control == .resume ? .attention : .accent))
+                            .accessibilityIdentifier("PhoneLive.\(control.rawValue)")
+                    }
+                }
+                Text("正式切换阶段请使用 Watch").font(.caption).foregroundStyle(.secondary)
+            }
+        }
+    }
+
+    private func liveSummary(_ state: TrainingSessionState) -> some View {
+        let paused = state.timing == .paused
+        let stale = model.isActive && model.connection != .aligned
+        let status = state.phase == .finished ? "训练已结束" : stale ? "上次同步" : paused ? "已暂停" : "记录中"
+        return V3HeroCard {
+            HStack(spacing: 8) {
+                SlashBrandMark()
+                Text("\(status) · Apple Watch").font(.subheadline.bold())
+            }.foregroundStyle((paused || stale ? SlashWODColor.attention : .heroAccent).color(for: .dark))
+            if state.openSegment?.kind == .transition {
+                Text("阶段过渡").font(.title2.bold())
+            } else if let title = state.currentStage?.title ?? state.currentPart.map(WatchWorkoutPresentation.title) {
+                Text(title).font(.title2.bold())
+            }
+            if model.isActive {
+                let duration = stageDuration(state)
+                Text(duration)
+                    .font(.system(size: timerSize, weight: .black, design: .rounded))
+                    .monospacedDigit().minimumScaleFactor(0.45).lineLimit(1)
+                    .accessibilityLabel("本段用时 " + duration)
+                Button("打开地面常亮看板") { showKiosk = true }
+                    .buttonStyle(DesignButtonStyle())
+            }
+        }
+    }
+
     private func kioskAction(_ action: PhoneFloorKiosk.Action) {
         switch action {
         case .countRound: model.performKiosk(.countRound)
