@@ -9,15 +9,15 @@ struct WelcomeView: View {
             ReviewPage {
                 Text("在 iPhone 准备课表，在 Apple Watch 记录训练。").font(.title2.bold())
                 ReviewCard {
-                    Text("直接开始，无需注册").font(.headline)
+                    V3SectionTitle("直接开始，无需注册")
                     Text("个人资料可以以后再填。录入课表和能力都有手动方式。")
                 }
                 ReviewCard {
-                    Text("用到时，再由你选择").font(.headline)
+                    V3SectionTitle("用到时，再由你选择")
                     Text("拍照时说明相机权限；首次开练前说明健康权限。AI 各项用途分别说明、分别同意。")
                 }
                 Text("未连接 Watch 也能准备内容；训练记录需要 Watch，并先同步课表。")
-                Button("进入今日", action: enter).buttonStyle(CapturePrimaryButton())
+                Button("进入今日", action: enter).buttonStyle(DesignButtonStyle())
             }.navigationTitle("为下一次训练准备")
         }.interactiveDismissDisabled()
     }
@@ -33,7 +33,7 @@ struct SystemSettingsLink: View {
 struct HealthPermissionHelpView: View {
     var body: some View {
         ReviewPage {
-            Text("训练由 Apple Watch 记录").font(.headline)
+            V3SectionTitle("训练由 Apple Watch 记录")
             Text("开始训练前需要以下健康授权").font(.subheadline)
             ReviewCard {
                 permission("保存训练", reason: "记录到 Apple「健康」")
@@ -65,7 +65,7 @@ struct CameraPermissionView: View {
     var body: some View {
         NavigationStack {
             ReviewPage {
-                Text("相机只在拍照时使用").font(.headline)
+                V3SectionTitle("相机只在拍照时使用")
                 if status == .notDetermined {
                     Button("继续到系统相机授权") {
                         requesting = true

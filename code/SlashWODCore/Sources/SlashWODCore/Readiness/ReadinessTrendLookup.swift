@@ -14,7 +14,7 @@ public struct ReadinessTrendLookup: Sendable {
         public let rpe: Int?
         public let missingLoad: Bool
 
-        init(_ record: TrainingRecord) {
+        public init(_ record: TrainingRecord) {
             id = record.id
             startedAt = record.startedAt
             title = record.isFreeWorkout ? "自由训练" : TrainingHistorySearch.wodName(in: record)

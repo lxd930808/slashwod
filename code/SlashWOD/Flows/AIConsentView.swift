@@ -72,7 +72,7 @@ struct AIConsentView: View {
     @State private var recoveryChoice = false
     var body: some View {
         ReviewPage {
-            Text("DeepSeek · \(DeepSeekLocalConfiguration.modelName())").font(.headline)
+            V3SectionTitle("DeepSeek · \(DeepSeekLocalConfiguration.modelName())")
             ReviewCard {
                 if purpose == .recoveryWording {
                     Toggle("上传恢复数据用于 AI 建议", isOn: $recoveryChoice)
@@ -80,11 +80,11 @@ struct AIConsentView: View {
                         .font(.footnote).foregroundStyle(.secondary)
                     Divider()
                 }
-                Text(purpose == .providerModelTraining ? "用途" : "会发送").font(.headline)
+                V3SectionTitle(purpose == .providerModelTraining ? "用途" : "会发送")
                 Text(purpose.disclosure)
             }
             ReviewCard {
-                Text(purpose == .providerModelTraining ? "范围" : "不同意也可以").font(.headline)
+                V3SectionTitle(purpose == .providerModelTraining ? "范围" : "不同意也可以")
                 Text(purpose.alternative)
             }
             if purpose != .providerModelTraining && !model.consent.providerModelTraining {

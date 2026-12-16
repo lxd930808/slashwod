@@ -27,7 +27,7 @@ struct SettingsView: View {
 
     var body: some View {
         ReviewPage {
-            Text("健康").font(.headline)
+            V3SectionTitle("健康")
             ReviewCard {
                 NavigationLink("健康权限") { HealthPermissionHelpView() }
                 if !services.health.pendingDeletions.isEmpty {
@@ -45,7 +45,7 @@ struct SettingsView: View {
                     }
                 }
             }
-            Text("AI").font(.headline)
+            V3SectionTitle("AI")
             if model.needsServiceConfirmation {
                 ReviewNotice("AI 服务已变更，请重新确认各项授权")
             }
@@ -81,7 +81,7 @@ struct SettingsView: View {
                 }
             }
             #endif
-            Text("重量单位").font(.headline)
+            V3SectionTitle("重量单位")
             ReviewCard {
                 Text("显示为")
                 Picker("显示为", selection: Binding(get: { services.repository.snapshot().contents.displayPreferences.weightUnit }, set: { unit in
@@ -92,7 +92,7 @@ struct SettingsView: View {
                 }.pickerStyle(.segmented)
                 Text("录入时未标单位的重量按此单位理解；切换只换算显示，不改原始记录。").font(.footnote)
             }
-            Text("iCloud 与备份").font(.headline)
+            V3SectionTitle("iCloud 与备份")
             ReviewCard {
                 Toggle("iCloud 自动同步", isOn: Binding(get: { cloud.isEnabled }, set: services.setCloudSyncEnabled))
                 Text("开启后，课表、训练成绩与能力历史自动同步到你的 iCloud 私有库。心率、热量、身体资料与个人建议保存在本机，可随本地备份导出。")
@@ -191,7 +191,7 @@ struct SettingsView: View {
                 .frame(maxWidth: .infinity, alignment: .leading)
                 .fixedSize(horizontal: false, vertical: true)
         }
-        .buttonStyle(.bordered)
+        .buttonStyle(DesignButtonStyle(primary: false))
         .accessibilityValue(model.recommendationRevocation == choice ? "已选择，产品未定" : "未选择")
     }
     private func perform(_ action: () throws -> Void) {

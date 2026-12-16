@@ -29,8 +29,8 @@ struct AbilityMaintenanceView: View {
                 Text(movement.isCustom ? "自建动作" : "\(movement.englishName) · 内置动作库")
                     .font(.footnote).foregroundStyle(.secondary)
             }
-            HStack {
-                Text("当前能力").font(.subheadline.bold()).foregroundStyle(.secondary)
+            AdaptiveRow {
+                V3SectionTitle("当前能力")
                 Spacer()
                 Picker("重量显示单位", selection: Binding(get: {
                     services.repository.snapshot().contents.displayPreferences.weightUnit
@@ -46,7 +46,7 @@ struct AbilityMaintenanceView: View {
                     if movementID == nil { Text(catalog.movement(id: key.movement)?.chineseName ?? key.movement.rawValue).font(.headline) }
                     let current = currentRecord(for: key)
                     AdaptiveRow {
-                        Text(target(key.target)).font(.subheadline).foregroundStyle(.secondary)
+                        Text(key.target.profileLabel).font(.subheadline).foregroundStyle(.secondary)
                         Spacer()
                         if let current { Button("纠正误录") { edit(current) }.font(.footnote) }
                     }
@@ -62,7 +62,7 @@ struct AbilityMaintenanceView: View {
             Text("不同指标互不覆盖。连续完成记录不代表该次数的极限；误录请纠错，真实能力变化请新增记录。")
                 .font(.caption).foregroundStyle(.secondary)
             ForEach(keys, id: \.self) { key in
-                Text("能力历史 · \(target(key.target))").font(.subheadline.bold()).foregroundStyle(.secondary)
+                V3SectionTitle("能力历史 · \(key.target.profileLabel)")
                 ReviewCard {
                     ForEach(profile.records.filter { $0.key == key }.sorted { ($0.enteredOn.year, $0.enteredOn.month, $0.enteredOn.day) > ($1.enteredOn.year, $1.enteredOn.month, $1.enteredOn.day) }, id: \.id) { record in
                         let isCurrent = currentRecord(for: key)?.id == record.id
@@ -85,11 +85,11 @@ struct AbilityMaintenanceView: View {
                     }
                 }
                 if let current = currentRecord(for: key) {
-                    Button("删除当前记录 · \(target(key.target))", role: .destructive) { actionOriginal = profile; deleting = current }
+                    Button("删除当前记录 · \(key.target.profileLabel)", role: .destructive) { actionOriginal = profile; deleting = current }
                         .buttonStyle(DesignButtonStyle(primary: false))
                 }
             }
-            Text("删除后该项显示「未设置」，不会自动改用历史成绩。").font(.caption).foregroundStyle(.secondary)
+            Text("删除当前记录后该项显示「未设置」，不会自动改用历史成绩。").font(.caption).foregroundStyle(.secondary)
             NavigationLink("填写新的能力变化") {
                 ManualAbilityView(services: services, catalog: catalog, enteredOn: enteredOn)
             }.buttonStyle(DesignButtonStyle())
@@ -180,8 +180,13 @@ struct AbilityMaintenanceView: View {
         guard let shown = try? WeightDisplay.display(weight, preferences: services.repository.snapshot().contents.displayPreferences) else { return "暂无数据" }
         return "\(ReviewText.decimal(shown.value)) \(shown.unit.rawValue)\(suffix)"
     }
-    private func target(_ target: AbilityTarget) -> String {
-        switch target {
+    private struct EditRoute: Identifiable { var id: AbilityRecordID { record.id }; let record: AbilityRecord; let original: AbilityProfile }
+    private struct PendingEdit { let record: AbilityRecord; let original: AbilityProfile; let review: AbilityReview }
+}
+
+extension AbilityTarget {
+    var profileLabel: String {
+        switch self {
         case .strengthRepetitions(let count): "连续 \(count.value) 次"
         case .oneRepMax: "单次最大"
         case .skill: "技巧能力"
@@ -189,6 +194,4 @@ struct AbilityMaintenanceView: View {
         case .machineCalories(let value): "器械 \(ReviewText.decimal(value.value)) cal"
         }
     }
-    private struct EditRoute: Identifiable { var id: AbilityRecordID { record.id }; let record: AbilityRecord; let original: AbilityProfile }
-    private struct PendingEdit { let record: AbilityRecord; let original: AbilityProfile; let review: AbilityReview }
 }

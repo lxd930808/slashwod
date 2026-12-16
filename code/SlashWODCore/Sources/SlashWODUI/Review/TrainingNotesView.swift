@@ -37,7 +37,7 @@ public struct TrainingNotesView: View {
                 ForEach(TrainingPart.allCases, id: \.self) { part in
                     if !editor.record.startSnapshot.content[part].text.isEmpty || !binding(part).wrappedValue.isEmpty {
                         ReviewCard {
-                            DesignSectionTitle(ReviewText.part(part))
+                            V3SectionTitle(ReviewText.part(part))
                             Text("原安排：\(editor.record.startSnapshot.content[part].text)").font(.caption)
                             TextField("实际做了什么（可留空）", text: binding(part), axis: .vertical).lineLimit(3...8)
                                 .padding(12).background(SlashWODColor.background.color(for: scheme), in: RoundedRectangle(cornerRadius: 12)).accessibilityLabel("\(ReviewText.part(part))实际完成补记")

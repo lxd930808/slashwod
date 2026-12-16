@@ -35,6 +35,7 @@ private struct RootView: View {
     @State private var deletionResult: DeletionResultRoute?
     @AppStorage("T19.welcomeCompleted") private var welcomeCompleted = false
     @State private var adjustmentRequested = false
+    @State private var readinessPath = NavigationPath()
     @State private var selectedTab = AppTab.today
     @State private var incomingBoxLink: BoxChannelLinkRoute?
     @State private var currentDay: CalendarDay
@@ -215,7 +216,11 @@ private struct RootView: View {
                     TrainingStatisticsView(records: services.repository.snapshot().contents.trainings.filter { $0.localSave == .saved },
                         calendar: calendar, initialDate: Date(), catalog: detail.catalog,
                         strengthRepository: detail.strengthRepository, currentRecord: detail.currentRecord,
-                        onDelete: detail.onDelete, onRepeat: detail.onRepeat, onNotes: detail.onNotes)
+                        onDelete: detail.onDelete, onRepeat: detail.onRepeat,
+                        onOpenReadinessTrend: {
+                            readinessPath = NavigationPath([ReadinessRoute.trend])
+                            selectedTab = .readiness
+                        }, onNotes: detail.onNotes)
                         .safeAreaInset(edge: .bottom) { designTabs }
                 }.toolbar(.hidden, for: .tabBar)
             }
@@ -226,7 +231,7 @@ private struct RootView: View {
                 }.toolbar(.hidden, for: .tabBar)
             }
             Tab("准备", systemImage: "waveform.path.ecg", value: AppTab.readiness) {
-                NavigationStack {
+                NavigationStack(path: $readinessPath) {
                     ReadinessPage(services: services, calendar: calendar, currentDay: currentDay,
                         detail: detail, onOpenToday: { selectedTab = .today }, onAdjust: {
                             adjustmentRequested = true

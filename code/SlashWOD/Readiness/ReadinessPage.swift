@@ -3,6 +3,8 @@ import SlashWODCore
 import SlashWODUI
 import SlashWODWorkout
 
+enum ReadinessRoute: Hashable { case trend }
+
 struct ReadinessPage: View {
     let services: CaptureServices
     let calendar: Calendar
@@ -41,10 +43,7 @@ struct ReadinessPage: View {
             ReadinessGaugeCard(result: model.result, wording: model.wording)
             PreWorkoutCheckInCard(summary: summary, edit: { checkingIn = true }, today: onOpenToday,
                 adjust: canAdjust ? onAdjust : nil)
-            NavigationLink {
-                ReadinessTrendPage(services: services, model: model, calendar: calendar,
-                    currentDay: currentDay, detail: detail, onOpenToday: onOpenToday)
-            } label: {
+            NavigationLink(value: ReadinessRoute.trend) {
                 ReadinessTrendPreview(result: model.result)
             }.buttonStyle(.plain)
             if model.result.availability != .complete {
@@ -74,6 +73,10 @@ struct ReadinessPage: View {
             }
             Text("训练决策参考，不做医疗判断。结论由本地规则计算。")
                 .font(.caption2).foregroundStyle(.secondary).frame(maxWidth: .infinity)
+        }
+        .navigationDestination(for: ReadinessRoute.self) { _ in
+            ReadinessTrendPage(services: services, model: model, calendar: calendar,
+                currentDay: currentDay, detail: detail, onOpenToday: onOpenToday)
         }
         .navigationTitle("准备").toolbar(.hidden, for: .navigationBar)
         .sheet(isPresented: $checkingIn) {

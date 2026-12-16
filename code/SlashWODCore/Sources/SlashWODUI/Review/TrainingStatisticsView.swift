@@ -2,9 +2,14 @@ import SlashWODCore
 import SwiftUI
 
 public struct TrainingStatisticsView: View {
-    @Environment(\.dynamicTypeSize) private var size
     @Environment(\.colorScheme) private var scheme
-    private let records: [TrainingRecord]
+    private let sourceRecords: [TrainingRecord]
+    @State private var removed: Set<SessionID> = []
+    private var records: [TrainingRecord] {
+        removed.isEmpty ? sourceRecords : sourceRecords.filter { !removed.contains($0.id) }
+    }
+    private let onOpenReadinessTrend: (() -> Void)?
+    @State private var selectedDay: CalendarDay?
     private let strengthRepository: (any TrainingReviewRepository)?
     private let calendar: Calendar
     private let catalog: MovementCatalog?
@@ -24,54 +29,48 @@ public struct TrainingStatisticsView: View {
 
     public init(records: [TrainingRecord], calendar: Calendar, initialDate: Date,
                 catalog: MovementCatalog?, strengthRepository: (any TrainingReviewRepository)? = nil, currentRecord: ((SessionID) -> TrainingRecord?)? = nil, onDelete: ((TrainingRecord) async throws -> Void)? = nil,
-                onRepeat: ((TrainingRecord, SharedCourseDestination) throws -> Void)? = nil, onNotes: @escaping (TrainingRecord) -> Void) {
-        self.records = records; self.calendar = calendar; self.catalog = catalog; self.onNotes = onNotes; self.onDelete = onDelete; self.currentRecord = currentRecord
+                onRepeat: ((TrainingRecord, SharedCourseDestination) throws -> Void)? = nil, onOpenReadinessTrend: (() -> Void)? = nil,
+                onNotes: @escaping (TrainingRecord) -> Void) {
+        self.onOpenReadinessTrend = onOpenReadinessTrend
+        self.sourceRecords = records; self.calendar = calendar; self.catalog = catalog; self.onNotes = onNotes; self.onDelete = onDelete; self.currentRecord = currentRecord
         self.strengthRepository = strengthRepository
         self.onRepeat = onRepeat
         _displayedMonth = State(initialValue: initialDate)
     }
     public var body: some View {
-        ReviewPage(topPadding: 4) {
-            DesignPageTitle("统计")
-            historySearchControls
-            if searching { historyResults }
-            monthNavigation
-            switch statistics {
-            case .success(let value):
-                let presentation = MonthlyPresentation(value)
-                MonthSummaryCard(presentation)
-                if let notice = presentation.policyNotice,
-                   let firstID = presentation.pendingRecordIDs.first,
-                   let record = records.first(where: { $0.id == firstID }) {
-                    NavigationLink {
-                        detail(record)
-                    } label: {
-                        ReviewAlignedRow(alignment: .center) {
-                            Text(notice).font(.footnote)
-                        } trailing: { Image(systemName: "chevron.right") }
+        ScrollViewReader { proxy in
+            ReviewPage(topPadding: 4) {
+                DesignPageTitle("训练统计", subtitle: "\(calendar.component(.year, from: displayedMonth)) 年 / 训练档案") {
+                    HStack(spacing: 8) {
+                        Button {
+                            searchFocused = false
+                            withAnimation { proxy.scrollTo("heart-rate-load-statistics", anchor: .top) }
+                        } label: { Image(systemName: "chart.xyaxis.line") }
+                        .accessibilityLabel("查看近 6 个月趋势")
+                        Button { searchFocused = true } label: { Image(systemName: "magnifyingglass") }
+                            .accessibilityLabel("搜索训练")
+                    }.buttonStyle(V3CircleHeaderButton())
+                }
+                historySearchControls
+                if searching { historyResults }
+                switch statistics {
+                case .success(let value):
+                    monthContent(value) {
+                        withAnimation { proxy.scrollTo("selected-training-day", anchor: .top) }
                     }
-                    .accessibilityHint(presentation.pendingRecordIDs.count > 1 ? "查看第一条未计入汇总的训练；其余可从日历查看" : "查看未计入汇总的训练")
+                    WODTypeCard(counts: value.wodTypeCounts)
+                    if let month = try? YearMonth(year: calendar.component(.year, from: displayedMonth),
+                                                  month: calendar.component(.month, from: displayedMonth)) {
+                        HeartRateLoadStatisticsCard(records: records, month: month, calendar: calendar)
+                            .id("heart-rate-load-statistics")
+                        RelativeVolumeStatisticsCard(records: records, month: month, calendar: calendar, catalog: catalog)
+                            .id("relative-volume-statistics")
+                    }
+                case .failure:
+                    ReviewNotice("统计暂不可用，未将读取失败显示为 0。请重新打开统计页。")
                 }
-                calendarCard(value)
-                if value.recordsByDay.isEmpty {
-                    Text("本月还没有训练").font(.subheadline).foregroundStyle(.secondary)
-                        .frame(maxWidth: .infinity)
-                }
-                WODTypeCard(counts: value.wodTypeCounts)
-                if let month = try? YearMonth(year: calendar.component(.year, from: displayedMonth), month: calendar.component(.month, from: displayedMonth)) {
-                    HeartRateLoadStatisticsCard(records: records, month: month, calendar: calendar).id("heart-rate-load-statistics")
-                    RelativeVolumeStatisticsCard(records: records, month: month, calendar: calendar, catalog: catalog)
-                        .id("relative-volume-statistics")
-                }
-            case .failure:
-                ReviewNotice("统计暂不可用，未将读取失败显示为 0。请重新打开统计页。")
             }
         }
-        .simultaneousGesture(DragGesture(minimumDistance: 40).onEnded { gesture in
-            if !searching, abs(gesture.translation.width) > abs(gesture.translation.height) * 1.5 {
-                moveMonth(gesture.translation.width < 0 ? 1 : -1)
-            }
-        })
         .navigationTitle("统计")
         #if os(iOS) || os(macOS)
         .sheet(isPresented: $selectingMovement) {
@@ -89,6 +88,59 @@ public struct TrainingStatisticsView: View {
         .toolbar(.hidden, for: .navigationBar)
         .scrollDismissesKeyboard(.interactively)
         #endif
+    }
+
+    @ViewBuilder func monthContent(_ value: MonthlyStatistics, reveal: @escaping () -> Void = {}) -> some View {
+        let presentation = MonthlyPresentation(value)
+        let day = value.selection(selectedDay, fallback: try? CalendarDay(date: displayedMonth, calendar: calendar))
+        ReviewCard {
+            monthNavigation
+            MonthSummaryCard(presentation, embedded: true)
+            Label("个人纪录 · \(value.personalRecordCount) 项 PR", systemImage: "trophy.fill")
+                .font(.subheadline.bold()).foregroundStyle(SlashWODColor.accent.color(for: scheme))
+            if let notice = presentation.policyNotice,
+               let firstID = presentation.pendingRecordIDs.first,
+               let record = records.first(where: { $0.id == firstID }) {
+                NavigationLink { detail(record) } label: {
+                    ReviewAlignedRow(alignment: .center) {
+                        Text(notice).font(.footnote)
+                    } trailing: { Image(systemName: "chevron.right") }
+                }
+                .accessibilityHint(presentation.pendingRecordIDs.count > 1 ? "查看第一条未计入汇总的训练；其余可从日历查看" : "查看未计入汇总的训练")
+            }
+            Divider()
+            TrainingMonthCalendar(calendar: calendar, displayedMonth: displayedMonth, value: value, selection: day) { date, list in
+                selectedDay = date
+                searchFocused = false
+                if list { reveal() }
+            }
+        }
+        .simultaneousGesture(DragGesture(minimumDistance: 40).onEnded { gesture in
+            if abs(gesture.translation.width) > abs(gesture.translation.height) * 1.5 {
+                moveMonth(gesture.translation.width < 0 ? 1 : -1)
+            }
+        })
+        if let day {
+            AdaptiveRow {
+                Text("\(day.month) 月 \(day.day) 日").font(.title3.bold()).accessibilityAddTraits(.isHeader)
+                Spacer(minLength: 0)
+                if let onOpenReadinessTrend {
+                    Button(action: onOpenReadinessTrend) {
+                        HStack { Text("7 天负荷"); Image(systemName: "chevron.right") }.font(.subheadline.bold())
+                    }
+                }
+            }.id("selected-training-day")
+            let entries = value.chronologicalRecords(on: day)
+            if entries.isEmpty {
+                Text(value.recordsByDay.isEmpty ? "本月还没有训练" : "当天没有训练记录")
+                    .font(.subheadline).foregroundStyle(.secondary)
+            }
+            ForEach(entries, id: \.id) { record in
+                NavigationLink { detail(record, day: day) } label: {
+                    TrainingSessionCard(record: record)
+                }.buttonStyle(.plain)
+            }
+        }
     }
 
     private var hasFilters: Bool { wodType != nil || scaling != nil || prOnly || movementID != nil }
@@ -123,7 +175,7 @@ public struct TrainingStatisticsView: View {
                     ForEach(WorkoutScaling.allCases, id: \.self) { option in
                         filterChip(option.label, selected: scaling == option) { scaling = scaling == option ? nil : option }
                     }
-                    ForEach([WODType.amrap, .forTime, .emom], id: \.self) { option in
+                    ForEach(WODType.allCases, id: \.self) { option in
                         filterChip(option.rawValue, selected: wodType == option) { wodType = wodType == option ? nil : option }
                     }
                     #if os(iOS) || os(macOS)
@@ -167,7 +219,7 @@ public struct TrainingStatisticsView: View {
             ForEach(WODProgressionSeries.aggregate(records: records, matching: Set(matches.map(\.id)))) { series in
                 WODProgressionCard(series: series)
             }
-            DesignSectionTitle("匹配到的训练记录 · \(matches.count)")
+            V3SectionTitle("匹配到的训练记录 · \(matches.count)")
             if matches.isEmpty {
                 Text("暂无匹配的训练").font(.subheadline).foregroundStyle(.secondary)
             }
@@ -202,43 +254,51 @@ public struct TrainingStatisticsView: View {
                     .accessibilityLabel("下个月")
             }
             if !calendar.isDate(displayedMonth, equalTo: Date(), toGranularity: .month) {
-                Button("回到本月") { displayedMonth = Date() }
+                Button("回到本月") { displayedMonth = Date(); selectedDay = nil }
                     .font(.subheadline).fixedSize(horizontal: false, vertical: true).frame(minHeight: 44)
             }
         }
     }
     private func moveMonth(_ offset: Int) {
         if let start = calendar.dateInterval(of: .month, for: displayedMonth)?.start,
-           let next = calendar.date(byAdding: .month, value: offset, to: start) { displayedMonth = next }
+           let next = calendar.date(byAdding: .month, value: offset, to: start) { displayedMonth = next; selectedDay = nil }
     }
-    private func detail(_ record: TrainingRecord) -> some View {
+    private func detail(_ record: TrainingRecord, day: CalendarDay? = nil) -> some View {
         TrainingDetailView(record: record, calendar: calendar, catalog: catalog, strengthRepository: strengthRepository,
-                           currentRecord: currentRecord, onDelete: onDelete, onRepeat: onRepeat, onNotes: onNotes)
+                           currentRecord: currentRecord, onDelete: onDelete.map { action in { deleted in
+                               try await action(deleted)
+                               if let day { selectedDay = day }
+                               removed.insert(deleted.id)
+                           } }, onRepeat: onRepeat, onNotes: onNotes)
     }
-    @ViewBuilder private func dayDestination(_ day: CalendarDay, entries: [TrainingRecord]) -> some View {
-        if entries.count == 1, let record = entries.first { detail(record) }
-        else {
-            TrainingDayListView(day: day, records: entries, calendar: calendar,
-                                catalog: catalog, strengthRepository: strengthRepository, currentRecord: currentRecord, onDelete: onDelete, onRepeat: onRepeat, onNotes: onNotes)
-        }
-    }
-    @ViewBuilder private func calendarCard(_ value: MonthlyStatistics) -> some View {
+}
+
+private struct TrainingMonthCalendar: View {
+    @Environment(\.dynamicTypeSize) private var size
+    @Environment(\.colorScheme) private var scheme
+    let calendar: Calendar
+    let displayedMonth: Date
+    let value: MonthlyStatistics
+    let selection: CalendarDay?
+    let select: (CalendarDay, Bool) -> Void
+
+    var body: some View {
         if let interval = calendar.dateInterval(of: .month, for: displayedMonth),
            let range = calendar.range(of: .day, in: .month, for: displayedMonth) {
             let leading = (calendar.component(.weekday, from: interval.start) - calendar.firstWeekday + 7) % 7
-            ReviewCard {
+            VStack(alignment: .leading, spacing: 8) {
                 if size.isAccessibilitySize {
                     ForEach(Array(range), id: \.self) { number in
-                        calendarDay(number, monthStart: interval.start, statistics: value)
+                        calendarDay(number, monthStart: interval.start)
                     }
                 } else {
                     // ViewThatFits 避免窄屏横向滚动与切月手势争抢；普通设备仍为七列日历。
                     ViewThatFits(in: .horizontal) {
-                        calendarGrid(range, leading: leading, monthStart: interval.start, statistics: value)
+                        calendarGrid(range, leading: leading, monthStart: interval.start)
                             .frame(minWidth: 308)
                         VStack(alignment: .leading) {
                             ForEach(Array(range), id: \.self) { number in
-                                calendarDay(number, monthStart: interval.start, statistics: value, list: true)
+                                calendarDay(number, monthStart: interval.start, list: true)
                             }
                         }
                     }
@@ -246,55 +306,71 @@ public struct TrainingStatisticsView: View {
                 if value.recordsByDay.values.joined().contains(where: { $0.conclusion.isInterrupted }) {
                     AdaptiveRow {
                         Label("有训练", systemImage: "circle.fill").foregroundStyle(SlashWODColor.accent.color(for: scheme))
-                        Label("含中断记录", systemImage: "circle.fill").foregroundStyle(SlashWODColor.attention.color(for: scheme))
+                        Label("含中断记录", systemImage: "minus").foregroundStyle(SlashWODColor.attention.color(for: scheme))
                     }.font(.caption)
                 }
             }
         }
     }
-    private func calendarGrid(_ range: Range<Int>, leading: Int, monthStart: Date, statistics: MonthlyStatistics) -> some View {
+    private func calendarGrid(_ range: Range<Int>, leading: Int, monthStart: Date) -> some View {
         LazyVGrid(columns: Array(repeating: GridItem(.flexible(minimum: 44), spacing: 0), count: 7), spacing: 4) {
             ForEach(0..<7, id: \.self) { index in
                 Text(calendar.veryShortWeekdaySymbols[(index + calendar.firstWeekday - 1) % 7]).font(.caption)
             }
             ForEach(0..<leading, id: \.self) { _ in Text(" ").frame(minHeight: 44).accessibilityHidden(true) }
             ForEach(Array(range), id: \.self) { number in
-                calendarDay(number, monthStart: monthStart, statistics: statistics)
+                calendarDay(number, monthStart: monthStart)
             }
         }
     }
-    @ViewBuilder private func calendarDay(_ number: Int, monthStart: Date, statistics: MonthlyStatistics, list: Bool = false) -> some View {
+    @ViewBuilder private func calendarDay(_ number: Int, monthStart: Date, list: Bool = false) -> some View {
         if let day = try? CalendarDay(year: calendar.component(.year, from: monthStart),
                                      month: calendar.component(.month, from: monthStart), day: number) {
-            let entries = statistics.recordsByDay[day] ?? []
+            let entries = value.recordsByDay[day] ?? []
             let presentation = TrainingCalendarDayPresentation(day: day, records: entries, calendar: calendar, now: Date())
-            if presentation.destination == .none {
-                dayLabel(presentation, list: list).accessibilityLabel(presentation.accessibilityLabel)
-            } else {
-                NavigationLink { dayDestination(day, entries: entries) } label: { dayLabel(presentation, list: list) }
-                    .buttonStyle(.plain)
-                    .accessibilityLabel(presentation.accessibilityLabel)
-                    .accessibilityHint(presentation.destination == .detail ? "查看训练详情" : "查看当天训练列表")
+            Button {
+                select(day, list || size.isAccessibilitySize)
+            } label: {
+                dayLabel(presentation, list: list, selected: selection == day)
             }
+            .buttonStyle(.plain)
+            .accessibilityLabel(presentation.accessibilityLabel)
+            .accessibilityAddTraits(selection == day ? .isSelected : [])
+            .accessibilityHint("在月历下方查看当天记录")
         }
     }
-    @ViewBuilder private func dayLabel(_ value: TrainingCalendarDayPresentation, list: Bool) -> some View {
+    @ViewBuilder private func dayLabel(_ value: TrainingCalendarDayPresentation, list: Bool, selected: Bool) -> some View {
         let fill = (value.includesInterruption ? SlashWODColor.attention : .accent).color(for: scheme)
         if size.isAccessibilitySize || list {
             HStack(alignment: .top) {
-                if value.count > 0 { Image(systemName: "circle.fill").foregroundStyle(fill).accessibilityHidden(true) }
+                if selected { Image(systemName: "checkmark.circle.fill").foregroundStyle(fill) }
+                else if value.count > 0 { Image(systemName: "circle.fill").foregroundStyle(fill).accessibilityHidden(true) }
                 Text("\(value.day.day) 日 · \(value.count == 0 ? "无训练记录" : "\(value.count) 次训练")\(value.isToday ? " · 今天" : "")\(value.includesInterruption ? " · 含中断记录" : "")")
                     .foregroundStyle(value.isFuture ? .secondary : .primary)
                     .fixedSize(horizontal: false, vertical: true)
             }.frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
+                .contentShape(Rectangle())
         } else {
-            Text("\(value.day.day)").monospacedDigit()
-                .foregroundStyle(value.count > 0 ? SlashWODColor.card.color(for: scheme) : (value.isFuture ? SlashWODColor.disabledText : .textPrimary).color(for: scheme))
-                .frame(width: 32, height: 32)
-                .background(value.count > 0 ? fill : .clear, in: Circle())
-                .padding(3)
-                .overlay { if value.isToday { Circle().strokeBorder(SlashWODColor.accent.color(for: scheme), lineWidth: 1.5) } }
+            let accent = SlashWODColor.accent.color(for: scheme)
+            let selectedInk: SlashWODColor = scheme == .dark ? .background : .card
+            let ink: SlashWODColor = selected ? selectedInk : (value.isFuture ? .disabledText : .textPrimary)
+            Text("\(value.day.day)").font(.subheadline.bold()).monospacedDigit()
+                .foregroundStyle(ink.color(for: scheme))
+                .lineLimit(1).minimumScaleFactor(0.7).frame(width: 34, height: 34)
+                .background(selected ? accent : accent.opacity(value.count > 0 ? 0.13 : 0), in: Circle())
+                .padding(2)
+                .overlay { if value.isToday { Circle().strokeBorder(accent, lineWidth: 1.5) } }
                 .frame(maxWidth: .infinity, minHeight: 44)
+                .overlay(alignment: .bottom) {
+                    HStack(spacing: 2) {
+                        if value.count > 1 {
+                            ForEach(0..<2, id: \.self) { _ in Circle().fill(accent).frame(width: 4, height: 4) }
+                        }
+                        if value.includesInterruption {
+                            Capsule().fill(fill).frame(width: 10, height: 4)
+                        }
+                    }
+                }
                 .contentShape(Rectangle())
         }
     }
@@ -306,7 +382,7 @@ public struct WODTypeCard: View {
     public init(counts: [WODType: Int]) { self.counts = counts }
     public var body: some View {
         ReviewCard {
-            Text("WOD 类型").font(.headline)
+            V3SectionTitle("WOD 类型")
             if ReviewText.sortedWODTypes(counts).isEmpty {
                 Text("本月暂无 WOD 记录").font(.subheadline).foregroundStyle(.secondary)
             }
@@ -344,21 +420,30 @@ public struct MonthSummaryCard: View {
     @Environment(\.dynamicTypeSize) private var size
     @Environment(\.colorScheme) private var scheme
     public let presentation: MonthlyPresentation
-    public init(_ presentation: MonthlyPresentation) { self.presentation = presentation }
+    private let embedded: Bool
+    public init(_ presentation: MonthlyPresentation) { self.init(presentation, embedded: false) }
+    init(_ presentation: MonthlyPresentation, embedded: Bool) {
+        self.presentation = presentation
+        self.embedded = embedded
+    }
     public var body: some View {
-        ReviewCard {
-            LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 8), count: size.isAccessibilitySize ? 1 : 4), alignment: .leading, spacing: 12) {
-                metric("训练天数", "\(presentation.totals.trainingDays) 天")
-                metric("训练次数", "\(presentation.totals.trainingCount) 次")
-                metric("累计时长", presentation.durationText)
-                EnergySummaryView(presentation.totals.activeEnergy, showCompleteness: false, showsUnit: true, valueFont: .subheadline.bold(), emptyMonth: presentation.isEmptyMonth)
-                    .frame(maxWidth: .infinity, alignment: .leading)
-            }
-            if let footnote = presentation.footnote {
-                Text(footnote).font(.caption).foregroundStyle(SlashWODColor.textSecondary.color(for: scheme))
-                    .fixedSize(horizontal: false, vertical: true)
-            }
-        }.accessibilityElement(children: .contain).accessibilityLabel(presentation.heading)
+        Group {
+            if embedded { metrics } else { ReviewCard { metrics } }
+        }
+            .accessibilityElement(children: .contain).accessibilityLabel(presentation.heading)
+    }
+    @ViewBuilder private var metrics: some View {
+        LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 8), count: size.isAccessibilitySize ? 1 : 4), alignment: .leading, spacing: 12) {
+            metric("训练天数", "\(presentation.totals.trainingDays) 天")
+            metric("训练次数", "\(presentation.totals.trainingCount) 次")
+            metric("累计时长", presentation.durationText)
+            EnergySummaryView(presentation.totals.activeEnergy, showCompleteness: false, showsUnit: true, valueFont: .subheadline.bold(), emptyMonth: presentation.isEmptyMonth)
+                .frame(maxWidth: .infinity, alignment: .leading)
+        }
+        if let footnote = presentation.footnote {
+            Text(footnote).font(.caption).foregroundStyle(SlashWODColor.textSecondary.color(for: scheme))
+                .fixedSize(horizontal: false, vertical: true)
+        }
     }
     private func metric(_ title: String, _ value: String) -> some View {
         VStack(alignment: .leading, spacing: 6) {

@@ -61,22 +61,23 @@ public struct SocialShareStudioView: View {
             }.pickerStyle(.segmented)
             preview
             ReviewCard {
+                V3SectionTitle("分享内容")
                 switch mode {
                 case .poster:
                     Picker("海报主题", selection: $theme) {
                         ForEach(PosterTheme.allCases) { Text($0.rawValue).tag($0) }
                     }.pickerStyle(.segmented)
-                    if artwork.venue != nil { Toggle("场馆水印", isOn: $options.showVenue) }
                 case .sticker, .photo:
                     if mode == .photo { photoControls }
                     Picker("贴纸样式", selection: $options.style) {
                         ForEach(StickerStyle.allCases) { Text($0.rawValue).tag($0) }
                     }.pickerStyle(.segmented)
-                    Toggle("心率轨迹", isOn: $options.showHeartRate)
-                        .disabled(artwork.heartRate?.runs.isEmpty != false)
                     Toggle("PR 金标", isOn: $options.showPR).disabled(artwork.highlight == nil)
-                    if artwork.venue != nil { Toggle("场馆水印", isOn: $options.showVenue) }
                 }
+                if artwork.hasHeartRate {
+                    Toggle("心率轨迹、峰值与负荷", isOn: $options.showHeartRate)
+                }
+                if artwork.venue != nil { Toggle("场馆水印", isOn: $options.showVenue) }
             }
             #if os(iOS)
             exportButtons
@@ -90,7 +91,7 @@ public struct SocialShareStudioView: View {
         switch mode {
         case .poster:
             ShareArtworkPreview(size: WorkoutPosterArtwork.size) {
-                WorkoutPosterArtwork(data: artwork, theme: theme, showVenue: options.showVenue)
+                WorkoutPosterArtwork(data: artwork, theme: theme, showVenue: options.showVenue, showHeartRate: options.showHeartRate)
             }
             .accessibilityLabel("9 比 16 打卡海报预览")
         case .sticker:
@@ -183,7 +184,7 @@ public struct SocialShareStudioView: View {
 
     private func exportBytes(_ mode: Mode) -> Data? {
         let image: CGImage? = switch mode {
-        case .poster: PosterAndStickerRenderer.poster(artwork, theme: theme, showVenue: options.showVenue)
+        case .poster: PosterAndStickerRenderer.poster(artwork, theme: theme, showVenue: options.showVenue, showHeartRate: options.showHeartRate)
         case .sticker: PosterAndStickerRenderer.sticker(artwork, options: options)
         case .photo: PosterAndStickerRenderer.composite(artwork, options: options, position: position, source: photo)
         }
@@ -255,7 +256,7 @@ private struct ShareArtworkPreview<Artwork: View>: View {
                 .environment(\.dynamicTypeSize, .medium)
                 .scaleEffect(geometry.size.width / size.width, anchor: .topLeading)
                 .frame(width: geometry.size.width, height: geometry.size.height, alignment: .topLeading)
-                .clipShape(RoundedRectangle(cornerRadius: 16))
+                .clipShape(RoundedRectangle(cornerRadius: 22))
         }
         .aspectRatio(ratio, contentMode: .fit)
         .frame(maxWidth: width)

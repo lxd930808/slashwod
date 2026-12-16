@@ -56,10 +56,12 @@ struct StickerOptions {
 
 struct ShareArtworkData {
     let score: String
+    let splits: String?
     let scoreLabel: String
     let course: String?
     let venue: String?
     let date: String
+    let hasHeartRate: Bool
     let peak: String
     let energy: String
     let load: String
@@ -92,12 +94,23 @@ struct ShareArtworkData {
             scoreLabel = hasActive ? (record.conclusion.isInterrupted ? "已记录的运动时长" : "有效运动时长") : "训练记录"
         }
 
+        let active = record.segments.filter { $0.kind == .active }
+        let times = active.prefix(3).map { segment in
+            let duration = segment.totalDuration(excluding: record.pauses)
+            return "\(ReviewText.part(segment.part)) \(ReviewText.duration(duration))"
+        }
+        splits = times.isEmpty ? nil : times.joined(separator: " · ") + (active.count > 3 ? " …" : "")
+
         let heartRate = try? TrainingStatistics.heartRate(for: record)
         self.heartRate = heartRate
         bounds = record.startedAt < record.recordedThrough ? record.startedAt...record.recordedThrough : nil
         if case .available(_, let maximum, _)? = heartRate?.summary {
+            hasHeartRate = true
             peak = maximum.value.formatted(.number.precision(.fractionLength(0))) + " bpm"
-        } else { peak = "—" }
+        } else {
+            hasHeartRate = heartRate?.runs.isEmpty == false || record.heartRateLoad?.result?.total != nil
+            peak = "—"
+        }
         if let kcal = record.activeEnergy.kilocalories {
             energy = ReviewText.kilocalories(kcal) + " kcal"
         } else { energy = "—" }
@@ -110,8 +123,8 @@ struct ShareArtworkData {
 @MainActor enum PosterAndStickerRenderer {
     static let scale: CGFloat = 3
 
-    static func poster(_ data: ShareArtworkData, theme: PosterTheme, showVenue: Bool) -> CGImage? {
-        render(WorkoutPosterArtwork(data: data, theme: theme, showVenue: showVenue), opaque: true)
+    static func poster(_ data: ShareArtworkData, theme: PosterTheme, showVenue: Bool, showHeartRate: Bool = true) -> CGImage? {
+        render(WorkoutPosterArtwork(data: data, theme: theme, showVenue: showVenue, showHeartRate: showHeartRate), opaque: true)
     }
 
     static func sticker(_ data: ShareArtworkData, options: StickerOptions) -> CGImage? {
@@ -147,12 +160,13 @@ struct WorkoutPosterArtwork: View {
     let data: ShareArtworkData
     let theme: PosterTheme
     let showVenue: Bool
+    var showHeartRate = true
 
     var body: some View {
         let scheme = theme.scheme
         let ink = SlashWODColor.textPrimary.color(for: scheme)
         let accent = SlashWODColor.accent.color(for: scheme)
-        VStack(alignment: .leading, spacing: 14) {
+        VStack(alignment: .leading, spacing: 10) {
             HStack {
                 Text("SlashWOD").font(.system(size: 21, weight: .black, design: .rounded))
                 Spacer()
@@ -175,12 +189,15 @@ struct WorkoutPosterArtwork: View {
                     Text(course).font(.system(size: 15, weight: .semibold)).lineLimit(3)
                 }.frame(maxWidth: .infinity, alignment: .leading)
             }
-            if let heartRate = data.heartRate, !heartRate.runs.isEmpty {
+            if let splits = data.splits {
+                Text(splits).font(.system(size: 14, weight: .bold, design: .monospaced)).lineLimit(2)
+            }
+            if showHeartRate, let heartRate = data.heartRate, !heartRate.runs.isEmpty {
                 Text("心率轨迹").font(.system(size: 11, weight: .bold)).foregroundStyle(accent)
                 ShareHeartRateTrace(review: heartRate, bounds: data.bounds, ink: accent).frame(height: 64)
             }
             Divider()
-            ShareMetrics(data: data)
+            ShareMetrics(showHeartRate: showHeartRate, data: data)
             Spacer(minLength: 6)
             Text(showVenue ? data.venue ?? "SLASHWOD TRAINING" : "SLASHWOD TRAINING")
                 .font(.system(size: 11, weight: .heavy, design: .monospaced))
@@ -204,7 +221,7 @@ struct WorkoutStickerArtwork: View {
     let options: StickerOptions
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 8) {
+        VStack(alignment: .leading, spacing: 5) {
             HStack {
                 Text("SLASHWOD").font(.system(size: 12, weight: .black, design: .monospaced))
                 Spacer()
@@ -221,11 +238,15 @@ struct WorkoutStickerArtwork: View {
                 .lineLimit(1).foregroundStyle(options.style.accent)
             Text(data.score).font(.system(size: 42, weight: .black, design: .rounded))
                 .monospacedDigit().lineLimit(1).minimumScaleFactor(0.3)
+            if let splits = data.splits {
+                Text(splits).font(.system(size: 12, weight: .bold, design: .monospaced))
+                    .lineLimit(1).minimumScaleFactor(0.75)
+            }
             if options.showHeartRate, let heartRate = data.heartRate, !heartRate.runs.isEmpty {
                 ShareHeartRateTrace(review: heartRate, bounds: data.bounds, ink: options.style.accent)
                     .frame(height: 30)
             }
-            ShareMetrics(data: data)
+            ShareMetrics(showHeartRate: options.showHeartRate, data: data)
             if options.showVenue, let venue = data.venue {
                 Text(venue).font(.system(size: 10, weight: .semibold)).lineLimit(1)
             }
@@ -244,13 +265,14 @@ struct WorkoutStickerArtwork: View {
 }
 
 private struct ShareMetrics: View {
+    let showHeartRate: Bool
     let data: ShareArtworkData
 
     var body: some View {
         HStack(spacing: 8) {
-            metric("峰值心率", data.peak)
+            if showHeartRate { metric("峰值心率", data.peak) }
             metric("活动热量估算", data.energy)
-            metric("心率负荷", data.load)
+            if showHeartRate { metric("心率负荷", data.load) }
         }
     }
 

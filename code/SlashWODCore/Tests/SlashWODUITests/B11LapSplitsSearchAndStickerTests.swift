@@ -186,6 +186,9 @@ struct B11LapSplitsSearchAndStickerTests {
         try render(detail.detailContent(for: record, exporting: false), scheme: scheme)
         let stats = try TrainingStatisticsView(records: [record, prior], calendar: calendar, initialDate: record.startedAt,
             catalog: MovementCatalog(), onNotes: { _ in })
+        let month = try TrainingStatistics.monthly(records: [record, prior, record],
+            month: ReviewFixture.month, calendar: calendar)
+        #expect(month.personalRecordCount == 1)
         let series = try #require(WODProgressionSeries.aggregate(records: [record, prior]).first)
         try render(VStack {
             stats.historySearchControls

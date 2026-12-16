@@ -221,7 +221,7 @@ struct RelativeVolumeStatisticsCard: View {
 
     var body: some View {
         ReviewCard {
-            Text("相对容量").font(.headline)
+            V3SectionTitle("相对容量")
             switch Result(catching: { try TrainingStatistics.relativeVolumeTrend(records: records, through: month, calendar: calendar) }) {
             case .success(let trend):
                 if let current = trend.last {

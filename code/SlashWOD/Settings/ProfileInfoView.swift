@@ -41,7 +41,7 @@ struct ProfileInfoView: View {
                 }
             }
             ReviewCard {
-                Text("心率负荷 · 最大心率").font(.headline)
+                V3SectionTitle("心率负荷 · 最大心率")
                 field("手动值（bpm）", text: binding(\.manualMaximumHeartRate), numeric: true)
                 Text("手动值优先，清空后恢复自动取值。参考值用于心率负荷估算，也随新课表同步到配对的 Apple Watch，用于实练心率分区。历史训练保留当时使用的参考值。").font(.footnote)
                 if let profile = try? draft?.confirmed(),
@@ -55,7 +55,7 @@ struct ProfileInfoView: View {
             }
             .id("maximum-heart-rate-settings")
             Text("全部可留空；留空的项目不会被推测。").font(.footnote)
-            Text("AI 建议").font(.headline)
+            V3SectionTitle("AI 建议")
             ReviewCard {
                 ConsentChoiceLink(purpose: .bodyInformation, model: services.settings)
                 Text("同意后，已填写的出生年月、性别、身高、体重会随建议请求发送。").font(.footnote)

@@ -86,3 +86,17 @@ public struct V3HeroCard<Content: View>: View {
             .tint(SlashWODColor.heroAccent.color(for: scheme))
     }
 }
+
+public struct V3SectionTitle: View {
+    @Environment(\.colorScheme) private var scheme
+    private let title: String
+
+    public init(_ title: String) { self.title = title }
+
+    public var body: some View {
+        HStack(alignment: .firstTextBaseline, spacing: 8) {
+            SlashBrandMark().foregroundStyle(SlashWODColor.accent.color(for: scheme))
+            Text(title).font(.headline).fixedSize(horizontal: false, vertical: true)
+        }.accessibilityAddTraits(.isHeader)
+    }
+}

@@ -11,7 +11,7 @@ struct WODProgressionCard: View {
         ReviewCard {
             AdaptiveRow(spacing: 8) {
                 VStack(alignment: .leading, spacing: 4) {
-                    DesignSectionTitle("同名 WOD · \(series.name)")
+                    V3SectionTitle("同名 WOD · \(series.name)")
                     Text("\(series.scaling.label) · \(series.points.count) 次 · \(metricLabel)")
                         .font(.caption).foregroundStyle(.secondary)
                 }.frame(maxWidth: .infinity, alignment: .leading)
@@ -115,5 +115,57 @@ struct TrainingSearchResultCard: View {
                 Text(metrics).font(.caption).foregroundStyle(.secondary)
             }
         }
+    }
+}
+
+extension MonthlyStatistics {
+    func selection(_ selected: CalendarDay?, fallback: CalendarDay?) -> CalendarDay? {
+        selected ?? recordsByDay.keys.max(by: { $0.day < $1.day }) ?? fallback
+    }
+
+    func chronologicalRecords(on day: CalendarDay) -> [TrainingRecord] {
+        (recordsByDay[day] ?? []).sorted {
+            if $0.startedAt != $1.startedAt { return $0.startedAt < $1.startedAt }
+            return $0.id.rawValue.uuidString < $1.id.rawValue.uuidString
+        }
+    }
+
+    var personalRecordCount: Int {
+        recordsByDay.values.joined().reduce(0) { count, record in
+            count + (record.segments.isEmpty ? 0 : record.prHighlights.count)
+        }
+    }
+}
+
+struct TrainingSessionCard: View {
+    let record: TrainingRecord
+
+    var body: some View {
+        let session = ReadinessTrendLookup.Session(record)
+        ReviewCard {
+            AdaptiveRow {
+                V3SectionTitle(session.title)
+                Spacer(minLength: 0)
+                Text(session.startedAt, format: .dateTime.hour().minute())
+                    .font(.subheadline.monospacedDigit()).foregroundStyle(.secondary)
+            }
+            if let score = session.score {
+                Text(score).font(.title2.bold())
+            } else if let seconds = session.activeSeconds {
+                Text("有效时长 \(ReviewText.duration(seconds))").font(.title2.bold())
+            } else {
+                Text("有效时长暂无数据")
+            }
+            if record.conclusion.isInterrupted { ReviewNotice("训练中断") }
+            if let highlight = record.prHighlights.first { TrainingPRBadge(highlight: highlight) }
+            AdaptiveRow {
+                if let rpe = session.rpe { Text("练后 RPE \(rpe)/10") }
+                Spacer(minLength: 0)
+                HStack { Text("详情"); Image(systemName: "chevron.right") }
+                    .foregroundStyle(.secondary)
+            }.font(.subheadline.bold())
+        }
+        .multilineTextAlignment(.leading)
+        .accessibilityElement(children: .combine)
     }
 }

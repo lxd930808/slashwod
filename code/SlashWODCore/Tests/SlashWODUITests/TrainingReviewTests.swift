@@ -15,7 +15,7 @@ enum ReviewFixture {
         wod: TrainingSection(text: "划船 500 m", unitStatus: .explicitInText), conditioning: TrainingSection(text: "", unitStatus: .notApplicable))
     static func record(interrupted: Bool = false, empty: Bool = false, noHeart: Bool = false,
                        energy: Decimal? = 100, completeness: EnergyCompleteness = .complete,
-                       start: Date = start,
+                       start: Date = start, checkIn: PreWorkoutCheckIn? = nil, rpe: Int? = nil,
                        content: TrainingContent = content, rounds: [TrainingRound]? = nil,
                        recommendations: RecommendationSet = RecommendationSet(items: [], insufficient: [], freshness: .current, generation: .notRequested)) throws -> TrainingRecord {
         func at(_ seconds: Double) -> Date { start.addingTimeInterval(seconds) }
@@ -32,8 +32,8 @@ enum ReviewFixture {
                 gaps: empty ? [] : [HeartRateGap(interval: RecordedInterval(start: at(30), end: at(60)))]),
             activeEnergy: EstimatedActiveEnergy(kilocalories: energy, completeness: completeness),
             startSnapshot: TrainingStartSnapshot(planID: PlanID(UUID()), planVersion: PlanVersionID(UUID()), enteredOn: day,
-                content: content, recommendations: recommendations),
-            notes: TrainingNotes(strengthAndSkill: nil, wod: nil, conditioning: nil), localSave: .saved, phoneSync: .acknowledged, rounds: rounds)
+                content: content, recommendations: recommendations, preWorkoutCheckIn: checkIn),
+            notes: TrainingNotes(strengthAndSkill: nil, wod: nil, conditioning: nil), localSave: .saved, phoneSync: .acknowledged, rounds: rounds, completionRPE: rpe)
     }
 }
 
@@ -289,3 +289,117 @@ struct TrainingReviewTests {
 #if os(macOS)
 import AppKit
 #endif
+
+
+@Suite("V3 月历与复盘") @MainActor
+struct ArchiveReviewTests {
+    private func month(_ records: [TrainingRecord]) throws -> MonthlyStatistics {
+        try TrainingStatistics.monthly(records: records, month: ReviewFixture.month, calendar: ReviewFixture.calendar)
+    }
+
+    @Test("选日按本地开练时间排列，去重并在删除后保留选中日")
+    func selectedDaySessions() throws {
+        let morning = try ReviewFixture.record(noHeart: true, rpe: 8)
+        let evening = try ReviewFixture.record(start: ReviewFixture.start.addingTimeInterval(8 * 3600))
+        let prior = try ReviewFixture.record(start: ReviewFixture.start.addingTimeInterval(-86400))
+        let day = ReviewFixture.day
+        let initial = try month([evening, prior, morning, evening])
+        #expect(initial.selection(nil, fallback: nil) == day)
+        #expect(initial.chronologicalRecords(on: day).map(\.id) == [morning.id, evening.id])
+        let session = ReadinessTrendLookup.Session(morning)
+        #expect(session.rpe == 8 && session.activeSeconds == 220)
+        let remaining = try month([morning, prior])
+        #expect(remaining.chronologicalRecords(on: day) == [morning])
+        let cleared = try month([prior])
+        #expect(cleared.selection(day, fallback: nil) == day)
+        #expect(cleared.chronologicalRecords(on: day).isEmpty)
+        let empty = try month([])
+        #expect(empty.selection(nil, fallback: day) == day)
+        #expect(empty.personalRecordCount == 0)
+    }
+
+    @Test("月历直出同日多练和空历史，辅助字号与窄屏展开列表",
+          arguments: [ColorScheme.light, .dark], [DynamicTypeSize.large, .accessibility3])
+    func archiveRendering(scheme: ColorScheme, size: DynamicTypeSize) throws {
+        let first = try ReviewFixture.record(noHeart: true, rpe: 7)
+        let last = try ReviewFixture.record(interrupted: true, start: ReviewFixture.start.addingTimeInterval(3600))
+        func render(_ records: [TrainingRecord], width: CGFloat) throws -> CGImage {
+            let stats = TrainingStatisticsView(records: records, calendar: ReviewFixture.calendar,
+                initialDate: ReviewFixture.start, catalog: nil, onOpenReadinessTrend: {}, onNotes: { _ in })
+            let source = try month(records)
+            let content = VStack(alignment: .leading, spacing: 16) {
+                stats.monthContent(source)
+            }
+            .padding(20).frame(width: width).background(SlashWODColor.background.color(for: scheme))
+            .environment(\.colorScheme, scheme).environment(\.dynamicTypeSize, size)
+            let image = try #require(ImageRenderer(content: content).cgImage)
+            #expect(image.width == Int(width))
+            return image
+        }
+        let empty = try render([], width: 393)
+        let single = try render([first], width: 393)
+        let both = try render([last, first], width: 393)
+        #expect(empty.height > 300)
+        #expect(both.height > single.height && single.height > empty.height)
+        if size.isAccessibilitySize {
+            #expect(empty.height >= 30 * 44)
+        } else {
+            let narrow = try render([], width: 320)
+            #expect(narrow.height > empty.height)
+        }
+        #if os(macOS)
+        for (state, image) in [("empty", empty), ("sessions", both)] {
+            let data = try #require(NSBitmapImageRep(cgImage: image).representation(using: .png, properties: [:]))
+            try data.write(to: URL(fileURLWithPath: "/private/tmp/slashwod-080-\(state)-\(scheme)-\(size).png"))
+        }
+        #endif
+    }
+
+    @Test("复盘从开练快照取自评，练后 RPE 独立，旧记录无空白卡",
+          arguments: [ColorScheme.light, .dark], [DynamicTypeSize.large, .accessibility3])
+    func frozenAndPostWorkoutEffort(scheme: ColorScheme, size: DynamicTypeSize) throws {
+        let checkIn = PreWorkoutCheckIn(day: ReviewFixture.day, feeling: .tired,
+            recordedAt: ReviewFixture.start.addingTimeInterval(-600))
+        let both = try ReviewFixture.record(checkIn: checkIn, rpe: 9)
+        let legacy = try ReviewFixture.record(rpe: 9)
+        let empty = try ReviewFixture.record()
+        let summary = TrainingEffortSummary(record: both)
+        #expect(summary.checkIn == checkIn && summary.rpe == 9)
+        #expect(TrainingEffortSummary(record: legacy).checkIn == nil)
+        #expect(TrainingEffortSummary(record: legacy).rpe == 9)
+        func render(_ record: TrainingRecord) throws -> CGImage {
+            let detail = TrainingDetailView(record: record, calendar: ReviewFixture.calendar, catalog: nil, onNotes: { _ in })
+            let content = detail.detailContent(for: record, exporting: true)
+                .padding(20).frame(width: 393).background(SlashWODColor.background.color(for: scheme))
+                .environment(\.colorScheme, scheme).environment(\.dynamicTypeSize, size)
+            return try #require(ImageRenderer(content: content).cgImage)
+        }
+        let full = try render(both)
+        let postOnly = try render(legacy)
+        let noEffort = try render(empty)
+        #expect(full.width == 393 && full.height > postOnly.height)
+        #expect(postOnly.height > noEffort.height)
+        #if os(macOS)
+        let png = try #require(NSBitmapImageRep(cgImage: full).representation(using: .png, properties: [:]))
+        try png.write(to: URL(fileURLWithPath: "/private/tmp/slashwod-080-effort-\(scheme)-\(size).png"))
+        #endif
+    }
+
+    #if os(iOS) || os(macOS)
+    @Test("分享分段扣除暂停，隐藏心率改变海报和贴纸输出")
+    func sharingMetrics() throws {
+        let artwork = ShareArtworkData(record: try ReviewFixture.record())
+        #expect(artwork.hasHeartRate)
+        let noHeart = ShareArtworkData(record: try ReviewFixture.record(noHeart: true))
+        #expect(!noHeart.hasHeartRate)
+        #expect(artwork.splits?.contains(ReviewText.duration(100)) == true)
+        let poster = try #require(PosterAndStickerRenderer.poster(artwork, theme: .dark, showVenue: false))
+        let privatePoster = try #require(PosterAndStickerRenderer.poster(artwork, theme: .dark,
+            showVenue: false, showHeartRate: false))
+        #expect(PosterAndStickerRenderer.pngData(poster) != PosterAndStickerRenderer.pngData(privatePoster))
+        let sticker = try #require(PosterAndStickerRenderer.sticker(artwork, options: .init()))
+        let privateSticker = try #require(PosterAndStickerRenderer.sticker(artwork, options: .init(showHeartRate: false)))
+        #expect(PosterAndStickerRenderer.pngData(sticker) != PosterAndStickerRenderer.pngData(privateSticker))
+    }
+    #endif
+}

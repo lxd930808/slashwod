@@ -11,7 +11,7 @@ struct TrainingScoreCard: View {
             }
             if let score = record.wodScore {
                 let name = TrainingHistorySearch.wodName(in: record) ?? "WOD 成绩"
-                Text(name).font(.subheadline.bold()).foregroundStyle(.secondary)
+                V3SectionTitle(name)
                 Text(score.formattedText + (score.value.isCapped ? " · \(score.scaling.label)" : ""))
                     .font(.title.bold()).monospacedDigit()
                 if case .timeCapped(_, _, let note?) = score.value, !note.isEmpty {
@@ -43,7 +43,7 @@ struct LapSplitCard: View {
 
     var body: some View {
         ReviewCard {
-            DesignSectionTitle("每轮耗时与掉速拆解")
+            V3SectionTitle("每轮耗时与掉速拆解")
             ForEach(analyses, id: \.segmentIndex) { analysis in
                 if analysis.segmentIndex != analyses.first?.segmentIndex { Divider() }
                 let title = record.startSnapshot.content.effectiveStages.first { $0.id == analysis.stageID }?.title

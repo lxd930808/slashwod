@@ -7,7 +7,7 @@ public struct HeartRateLoadCard: View {
     public init(snapshot: HeartRateLoadSnapshot?) { self.snapshot = snapshot }
     public var body: some View {
         ReviewCard {
-            Text("心率负荷 · 估算").font(.headline)
+            V3SectionTitle("心率负荷 · 估算")
             if let snapshot {
                 if let reference = snapshot.hrMaxUsed, let result = snapshot.result {
                     Text(result.total.map { "\(number($0)) AU" } ?? "暂无心率数据")
@@ -51,7 +51,7 @@ struct HeartRateLoadStatisticsCard: View {
     let calendar: Calendar
     var body: some View {
         ReviewCard {
-            Text("心率负荷 · 估算").font(.headline)
+            V3SectionTitle("心率负荷 · 估算")
             if let trend = try? TrainingStatistics.heartRateLoadTrend(records: records, through: month, calendar: calendar),
                let current = trend.last {
                 Text(current.total.map { "\(number($0)) AU" } ?? "本月暂无可计算的心率负荷").font(.title2.bold())

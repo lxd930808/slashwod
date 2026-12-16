@@ -114,7 +114,7 @@ public struct UnifiedCompletionSheetView: View {
 
     private var strengthCard: some View {
         ReviewCard {
-            Text("力量核对").font(.headline)
+            V3SectionTitle("力量核对")
             Toggle("记录组数、次数与重量", isOn: $strengthIncluded)
             if strengthIncluded {
                 if let settings = strengthAI?.settings, prefill.eligible || !strengthNote.isEmpty {
@@ -152,7 +152,7 @@ public struct UnifiedCompletionSheetView: View {
 
     private var scoreCard: some View {
         ReviewCard {
-            Text("WOD 成绩").font(.headline)
+            V3SectionTitle("WOD 成绩")
             Toggle("记录结构化成绩", isOn: $scoreIncluded)
             if scoreIncluded, let draft = Binding($score) {
                 if record.wodStagesForReview.count > 1 {
@@ -171,7 +171,7 @@ public struct UnifiedCompletionSheetView: View {
 
     private var effortCard: some View {
         ReviewCard {
-            Text("体感吃力程度 · RPE").font(.headline)
+            V3SectionTitle("练后体感 · RPE")
             HStack(spacing: 6) {
                 ForEach(7...10, id: \.self) { value in
                     Button { rpe = rpe == value ? nil : value } label: {
@@ -190,7 +190,7 @@ public struct UnifiedCompletionSheetView: View {
 
     private var notesCard: some View {
         ReviewCard {
-            Text("训练备注").font(.headline)
+            V3SectionTitle("训练备注")
             if record.hasStrengthAndSkillSegment || !strengthNote.isEmpty {
                 noteField("力量／技巧", text: $strengthNote)
             }

@@ -125,9 +125,11 @@ public struct TrainingDetailView: View {
             if record.wodScore != nil || !record.prHighlights.isEmpty {
                 TrainingScoreCard(record: record)
             }
+            TrainingEffortSummary(record: record)
             switch result {
             case .success(let review):
-                VStack(alignment: .leading, spacing: 7) {
+                ReviewCard {
+                    V3SectionTitle("训练概览")
                     Text("\(record.startedAt.formatted(date: .omitted, time: .shortened)) – \(record.conclusion.recordedThrough.formatted(date: .omitted, time: .shortened))")
                         .font(.subheadline.bold()).foregroundStyle(.secondary)
                     if let venue = record.startSnapshot.boxReference?.boxName {
@@ -158,7 +160,7 @@ public struct TrainingDetailView: View {
                 )
                 if record.heartRate.isSharded { ReviewNotice("原始心率曲线暂不可用") }
             case .failure:
-                Text("\(record.startedAt.formatted(date: .omitted, time: .shortened)) – \(record.conclusion.recordedThrough.formatted(date: .omitted, time: .shortened))").font(.headline)
+                V3SectionTitle("\(record.startedAt.formatted(date: .omitted, time: .shortened)) – \(record.conclusion.recordedThrough.formatted(date: .omitted, time: .shortened))")
                 TrainingRecordStatusView(record)
                 ReviewNotice("统计暂不可用，原始记录仍保留。未用 0 替代缺失结果。")
             }
@@ -179,7 +181,7 @@ public struct TrainingDetailView: View {
             let unassigned = record.segments.filter { $0.kind == .active && FreeWorkoutBinder.isUnmapped($0.stageID) }
             if !unassigned.isEmpty {
                 ReviewCard {
-                    Text("未匹配的实测分段").font(.headline)
+                    V3SectionTitle("未匹配的实测分段")
                     ForEach(Array(unassigned.enumerated()), id: \.offset) { _, segment in
                         DurationSummaryView(.available(seconds: segment.totalDuration(excluding: record.pauses),
                             completeness: record.conclusion.isInterrupted ? .incomplete : .complete), showCompleteness: false)
@@ -188,7 +190,7 @@ public struct TrainingDetailView: View {
             }
             if !record.segments.filter({ $0.kind == .transition }).isEmpty {
                 ReviewCard {
-                    Text("阶段过渡").font(.headline)
+                    V3SectionTitle("阶段过渡")
                     ForEach(Array(record.segments.filter { $0.kind == .transition }.enumerated()), id: \.offset) { _, segment in
                         DurationSummaryView(.available(seconds: segment.totalDuration(excluding: record.pauses),
                             completeness: record.conclusion.isInterrupted ? .incomplete : .complete), showCompleteness: false)
@@ -197,7 +199,7 @@ public struct TrainingDetailView: View {
             }
             if !exporting, let log = record.strengthLog, record.hasStrengthAndSkillSegment {
                 ReviewCard {
-                    Text("力量／技巧 · 相对容量").font(.headline)
+                    V3SectionTitle("力量／技巧 · 相对容量")
                     StrengthVolumeSummary(log: log, catalog: catalog)
                 }.id("strength-volume")
             }
@@ -262,7 +264,7 @@ public struct TrainingDetailView: View {
     @ViewBuilder private func partReviews(_ record: TrainingRecord, review: TrainingReview?, exporting: Bool) -> some View {
         let snapshot = record.startSnapshot
         ReviewAlignedRow(alignment: .firstTextBaseline) {
-            Text("分部分复盘").font(.title3.bold())
+            V3SectionTitle("分部分复盘")
         } trailing: {
             Text("按开练时的课表和建议").font(.caption).foregroundStyle(.secondary)
         }
@@ -287,9 +289,8 @@ public struct TrainingDetailView: View {
                     .flatMap { $0.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty ? nil : $0 }
                 ReviewCard {
                     HStack(alignment: .center, spacing: 10) {
-                        RoundedRectangle(cornerRadius: 2)
-                            .fill((skipped ? SlashWODColor.unknown : .accent).color(for: exporting ? .light : scheme))
-                            .frame(width: 4, height: 34)
+                        SlashBrandMark()
+                            .foregroundStyle((skipped ? SlashWODColor.unknown : .accent).color(for: exporting ? .light : scheme))
                         ReviewAlignedRow(alignment: .center) {
                             VStack(alignment: .leading, spacing: 4) {
                                 Text(ReviewText.part(part)).font(.headline)
@@ -337,10 +338,7 @@ public struct TrainingDetailView: View {
 
     private func completionSummary(_ record: TrainingRecord, exporting: Bool) -> some View {
         ReviewCard {
-            Text("练后复盘").font(.headline)
-            if let rpe = record.completionRPE ?? record.wodScore?.rpe {
-                LabeledContent("体感吃力程度", value: "RPE \(rpe)")
-            }
+            V3SectionTitle("练后复盘")
             if !record.prHighlights.isEmpty, !exporting, strengthRepository != nil, catalog != nil {
                 Button("查看 PR 高光") { reviewRoute = .highlights(record) }
             }
@@ -402,3 +400,40 @@ private struct DetailActivitySheet: UIViewControllerRepresentable {
     func updateUIViewController(_ controller: UIActivityViewController, context: Context) {}
 }
 #endif
+
+struct TrainingEffortSummary: View {
+    let checkIn: PreWorkoutCheckIn?
+    let rpe: Int?
+
+    init(record: TrainingRecord) {
+        checkIn = record.startSnapshot.preWorkoutCheckIn
+        rpe = record.completionRPE ?? record.wodScore?.rpe
+    }
+
+    var body: some View {
+        if checkIn != nil || rpe != nil {
+            ReviewCard {
+                AdaptiveRow(spacing: 16) {
+                    if let checkIn {
+                        VStack(alignment: .leading, spacing: 6) {
+                            Text("开练前自评").font(.subheadline.bold())
+                            Text(checkIn.feeling.label).font(.title2.bold())
+                            Text("开练前记录 · \(checkIn.recordedAt.formatted(.dateTime.hour().minute()))")
+                                .font(.caption).foregroundStyle(.secondary)
+                        }
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                        .accessibilityElement(children: .combine)
+                    }
+                    if let rpe {
+                        VStack(alignment: .leading, spacing: 6) {
+                            Text("练后 RPE").font(.subheadline.bold())
+                            Text("\(rpe)/10").font(.title2.bold())
+                        }
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                        .accessibilityElement(children: .combine)
+                    }
+                }
+            }
+        }
+    }
+}
