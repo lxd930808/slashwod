@@ -149,3 +149,42 @@ public enum ScalingAssistant {
 
     public static let adjustmentDescription = "计划重量先降约 10%，就近按可挂片重量取整。控制在 RPE 7 左右，缩短组次或放慢配速。"
 }
+
+public extension ScalingAssistant {
+    enum Adjustment: Equatable, Sendable {
+        case lighter
+        case protect(Limitation)
+        case replace(Equipment)
+
+        public func preview(for stage: WorkoutStage) -> String? {
+            guard !stage.isWarmup else { return nil }
+            switch self {
+            case .lighter:
+                guard stage.partRole == .strengthAndSkill,
+                      let target = PlateCalculator.prescribedTargetKg(in: stage.text),
+                      let load = ScalingAssistant.targetLoad(standardKg: target, track: .adjusted),
+                      load.totalKg < target else { return nil }
+                return "\(target) kg → \(load.totalKg) kg（20 kg 杆）"
+            case .protect(let limitation):
+                let options = ScalingAssistant.substitutions(for: limitation, courseText: stage.text)
+                return options.isEmpty ? nil : options.map { "\($0.movement) → \($0.alternative)" }.joined(separator: "\n")
+            case .replace(let equipment):
+                guard let source = ScalingAssistant.cardioPrescription(in: stage.text), source.equipment != equipment,
+                      let option = ScalingAssistant.equivalents(from: source.equipment, effort: source.effort)
+                        .first(where: { $0.equipment == equipment }) else { return nil }
+                let metres = option.metres.formatted(.number.precision(.fractionLength(0...1)))
+                let calories = option.calories.map { " / \($0.formatted(.number.precision(.fractionLength(0...1)))) Cal" } ?? ""
+                return "\(source.equipment.rawValue) → \(equipment.rawValue) 约 \(metres) m\(calories)"
+            }
+        }
+
+        public func cues(for content: TrainingContent) -> [TrainingPart: String] {
+            var lines: [TrainingPart: [String]] = [:]
+            for stage in content.effectiveStages {
+                guard let part = stage.partRole, let text = preview(for: stage) else { continue }
+                lines[part, default: []].append("\(stage.title) · \(text)")
+            }
+            return lines.mapValues { $0.joined(separator: "\n") }
+        }
+    }
+}

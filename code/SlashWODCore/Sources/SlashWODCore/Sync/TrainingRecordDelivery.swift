@@ -135,9 +135,9 @@ extension TrainingRecord {
                              notes: TrainingNotes? = nil, strengthLog: StrengthLog?? = nil,
                              heartRateLoad: HeartRateLoadSnapshot?? = nil, heartRate: HeartRateSeries? = nil,
                              conclusion: TrainingConclusion? = nil,
-                             review: CompletionReview? = nil) throws -> TrainingRecord {
+                             review: CompletionReview? = nil, snapshot: TrainingStartSnapshot? = nil) throws -> TrainingRecord {
         try TrainingRecord(id: id, startedAt: startedAt, conclusion: conclusion ?? self.conclusion, segments: segments,
-            pauses: pauses, heartRate: heartRate ?? self.heartRate, activeEnergy: activeEnergy, startSnapshot: startSnapshot,
+            pauses: pauses, heartRate: heartRate ?? self.heartRate, activeEnergy: activeEnergy, startSnapshot: snapshot ?? startSnapshot,
             notes: review?.notes ?? notes ?? self.notes, localSave: localSave, phoneSync: phoneSync, rounds: rounds,
             strengthLog: review == nil ? strengthLog ?? self.strengthLog : review?.strengthLog, heartRateLoad: heartRateLoad ?? self.heartRateLoad,
             wodScore: review == nil ? wodScore : review?.wodScore, prHighlights: review?.prHighlights ?? prHighlights, whiteboardImages: whiteboardImages,

@@ -46,12 +46,14 @@ extension PersistenceDocument {
     func replacing(trainings: [TrainingRecord]? = nil, preparation: TrainingPreparation? = nil,
                    retiredPlans: [RetiredPlan]? = nil, abilities: AbilityProfile? = nil,
                    deletedTrainings: [DeletedTraining]? = nil, personalProfile: PersonalProfile? = nil,
-                   aiConsent: AIConsent? = nil, displayPreferences: DisplayPreferences? = nil) -> PersistenceDocument {
+                   aiConsent: AIConsent? = nil, displayPreferences: DisplayPreferences? = nil,
+                   preWorkoutCheckIns: [PreWorkoutCheckIn]? = nil) -> PersistenceDocument {
         let d = contents
         return PersistenceDocument(contents: LocalData(trainings: trainings ?? d.trainings,
             deletedTrainings: deletedTrainings ?? d.deletedTrainings, abilities: abilities ?? d.abilities, personalProfile: personalProfile ?? d.personalProfile,
             preparation: preparation ?? d.preparation, retiredPlans: retiredPlans ?? d.retiredPlans,
-            aiConsent: aiConsent ?? d.aiConsent, displayPreferences: displayPreferences ?? d.displayPreferences))
+            aiConsent: aiConsent ?? d.aiConsent, displayPreferences: displayPreferences ?? d.displayPreferences,
+            preWorkoutCheckIns: preWorkoutCheckIns ?? d.preWorkoutCheckIns))
     }
 
     func replacing(_ record: TrainingRecord) -> PersistenceDocument {

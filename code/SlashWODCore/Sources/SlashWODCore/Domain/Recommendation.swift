@@ -115,11 +115,12 @@ public struct TrainingStartSnapshot: Codable, Equatable, Sendable {
     public let recommendations: RecommendationSet
     public let whiteboardImages: [ImageID]
     public let isFreeWorkout: Bool
+    public let preWorkoutCheckIn: PreWorkoutCheckIn?
     public let boxReference: BoxPlanReference?
 
     public init(planID: PlanID, planVersion: PlanVersionID, enteredOn: CalendarDay, content: TrainingContent,
                 recommendations: RecommendationSet, whiteboardImages: [ImageID] = [], isFreeWorkout: Bool = false,
-                boxReference: BoxPlanReference? = nil) {
+                boxReference: BoxPlanReference? = nil, preWorkoutCheckIn: PreWorkoutCheckIn? = nil) {
         self.planID = planID
         self.planVersion = planVersion
         self.enteredOn = enteredOn
@@ -128,16 +129,23 @@ public struct TrainingStartSnapshot: Codable, Equatable, Sendable {
         self.whiteboardImages = whiteboardImages
         self.isFreeWorkout = isFreeWorkout
         self.boxReference = boxReference
+        self.preWorkoutCheckIn = preWorkoutCheckIn
+    }
+
+    public func withCheckIn(_ value: PreWorkoutCheckIn?) -> Self {
+        Self(planID: planID, planVersion: planVersion, enteredOn: enteredOn, content: content,
+            recommendations: recommendations, whiteboardImages: whiteboardImages,
+            isFreeWorkout: isFreeWorkout, boxReference: boxReference, preWorkoutCheckIn: value)
     }
 
     public func omittingPersonalRecommendations() -> Self {
         Self(planID: planID, planVersion: planVersion, enteredOn: enteredOn, content: content,
             recommendations: .personalDataOmitted, whiteboardImages: whiteboardImages,
-            isFreeWorkout: isFreeWorkout, boxReference: boxReference)
+            isFreeWorkout: isFreeWorkout, boxReference: boxReference, preWorkoutCheckIn: nil)
     }
 
     private enum CodingKeys: String, CodingKey {
-        case planID, planVersion, enteredOn, content, recommendations, whiteboardImages, isFreeWorkout, boxReference
+        case planID, planVersion, enteredOn, content, recommendations, whiteboardImages, isFreeWorkout, boxReference, preWorkoutCheckIn
     }
     public init(from decoder: any Decoder) throws {
         let c = try decoder.container(keyedBy: CodingKeys.self)
@@ -148,7 +156,8 @@ public struct TrainingStartSnapshot: Codable, Equatable, Sendable {
             recommendations: c.decode(RecommendationSet.self, forKey: .recommendations),
             whiteboardImages: c.decodeIfPresent([ImageID].self, forKey: .whiteboardImages) ?? [],
             isFreeWorkout: c.decodeIfPresent(Bool.self, forKey: .isFreeWorkout) ?? false,
-            boxReference: c.decodeIfPresent(BoxPlanReference.self, forKey: .boxReference))
+            boxReference: c.decodeIfPresent(BoxPlanReference.self, forKey: .boxReference),
+            preWorkoutCheckIn: c.decodeIfPresent(PreWorkoutCheckIn.self, forKey: .preWorkoutCheckIn))
     }
 }
 

@@ -13,7 +13,7 @@ public enum FreeWorkoutBinder {
         guard !plan.isFreeWorkout else { throw ContractError.invalidValue("cannot bind a free workout as a course") }
         let snapshot = TrainingStartSnapshot(planID: plan.id, planVersion: plan.version, enteredOn: plan.enteredOn,
             content: plan.content, recommendations: plan.recommendations, whiteboardImages: plan.whiteboardImages,
-            boxReference: plan.boxReference)
+            boxReference: plan.boxReference, preWorkoutCheckIn: record.startSnapshot.preWorkoutCheckIn)
         return try alignSegments(record: record, snapshot: snapshot, swapped: swapped)
     }
 

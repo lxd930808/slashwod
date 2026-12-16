@@ -1,6 +1,7 @@
 import SwiftUI
 import SlashWODCore
 import SlashWODUI
+import SlashWODWorkout
 
 struct ReadinessPage: View {
     let services: CaptureServices
@@ -8,10 +9,20 @@ struct ReadinessPage: View {
     let currentDay: CalendarDay
     let detail: TrainingDetailActions
     let onOpenToday: () -> Void
+    let onAdjust: () -> Void
+    @State private var checkingIn = false
+    private var canAdjust: Bool {
+        services.coordinator.pendingPlan != nil && !services.liveWorkout.isActive && !services.soloWorkout.isActive
+    }
+    private var summary: ReadinessCheckInSummary {
+        ReadinessCheckInSummary(result: model.result, checkIn: PreWorkoutCheckIn.latest(
+            in: services.repository.snapshot().contents.preWorkoutCheckIns, on: currentDay, through: .now))
+    }
     @ObservedObject private var model: ReadinessCoordinator
     @ObservedObject private var settings: SettingsCoordinator
     init(services: CaptureServices, calendar: Calendar, currentDay: CalendarDay,
-         detail: TrainingDetailActions, onOpenToday: @escaping () -> Void) {
+         detail: TrainingDetailActions, onOpenToday: @escaping () -> Void, onAdjust: @escaping () -> Void) {
+        self.onAdjust = onAdjust
         self.currentDay = currentDay
         self.detail = detail
         self.onOpenToday = onOpenToday
@@ -28,6 +39,8 @@ struct ReadinessPage: View {
                 }.buttonStyle(V3CircleHeaderButton()).accessibilityLabel("设置")
             }
             ReadinessGaugeCard(result: model.result, wording: model.wording)
+            PreWorkoutCheckInCard(summary: summary, edit: { checkingIn = true }, today: onOpenToday,
+                adjust: canAdjust ? onAdjust : nil)
             NavigationLink {
                 ReadinessTrendPage(services: services, model: model, calendar: calendar,
                     currentDay: currentDay, detail: detail, onOpenToday: onOpenToday)
@@ -63,6 +76,11 @@ struct ReadinessPage: View {
                 .font(.caption2).foregroundStyle(.secondary).frame(maxWidth: .infinity)
         }
         .navigationTitle("准备").toolbar(.hidden, for: .navigationBar)
+        .sheet(isPresented: $checkingIn) {
+            PreWorkoutCheckInSheet(summary: summary) { feeling in
+                try services.repository.savePreWorkoutCheckIn(feeling, calendar: calendar)
+            }.id(currentDay)
+        }
         .task { await refresh() }
         .refreshable { await refresh() }
     }

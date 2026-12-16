@@ -198,12 +198,15 @@ public final class SyncReceiver {
     private func matchesDeliveredRecord(_ staged: TrainingRecord, durable: TrainingRecord) throws -> Bool {
         guard durable.conclusion.isInterrupted == staged.conclusion.isInterrupted,
               durable.recordedThrough == staged.recordedThrough else { return false }
+        // 只有手机补冻的自评允许缺席。来包已有自评时仍须匹配。
+        if let value = staged.startSnapshot.preWorkoutCheckIn, value != durable.startSnapshot.preWorkoutCheckIn { return false }
         let comparable = try durable.deliveryCopy(localSave: .notSaved, phoneSync: .acknowledged,
-            heartRateLoad: .some(staged.heartRateLoad), conclusion: staged.conclusion, review: CompletionReview(record: staged))
+            heartRateLoad: .some(staged.heartRateLoad), conclusion: staged.conclusion, review: CompletionReview(record: staged),
+            snapshot: durable.startSnapshot.withCheckIn(staged.startSnapshot.preWorkoutCheckIn))
         if comparable == staged { return true }
         guard staged.isFreeWorkout, !durable.isFreeWorkout else { return false }
         return [false, true].contains { swapped in
-            (try? FreeWorkoutBinder.alignSegments(record: staged, snapshot: durable.startSnapshot, swapped: swapped)) == comparable
+            (try? FreeWorkoutBinder.alignSegments(record: staged, snapshot: comparable.startSnapshot, swapped: swapped)) == comparable
         }
     }
 

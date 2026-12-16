@@ -11,7 +11,7 @@ public enum BackupService {
         let file = BackupFile(contents: try BackupContents(trainings: data.trainings.filter { $0.localSave == .saved },
             deletedTrainings: data.deletedTrainings, abilities: data.abilities, personalProfile: data.personalProfile,
             pendingPlan: data.preparation.pendingPlan, retiredPlans: data.retiredPlans,
-            queuedPlans: data.preparation.queuedPlans))
+            queuedPlans: data.preparation.queuedPlans, preWorkoutCheckIns: data.preWorkoutCheckIns))
         let encoder = JSONEncoder(); encoder.outputFormatting = [.sortedKeys]
         return try encoder.encode(file)
     }
@@ -146,9 +146,13 @@ public enum BackupService {
             }
             return text
         }
+        // 相同本地日和确认时间视为同一条，冲突时保留本机感受。
+        var seen = Dictionary(grouping: local.preWorkoutCheckIns, by: \.day).mapValues { Set($0.map(\.recordedAt)) }
+        let additional = incoming.preWorkoutCheckIns.filter { seen[$0.day, default: []].insert($0.recordedAt).inserted }
         return BackupMergeResult(data: LocalData(trainings: trainings, deletedTrainings: deleted, abilities: profile,
             personalProfile: personal, preparation: TrainingPreparation(draft: local.preparation.draft, pendingPlan: pending,
                 queuedPlans: queuedPlans),
-            retiredPlans: retired, aiConsent: local.aiConsent, displayPreferences: local.displayPreferences), notices: notices)
+            retiredPlans: retired, aiConsent: local.aiConsent, displayPreferences: local.displayPreferences,
+            preWorkoutCheckIns: additional + local.preWorkoutCheckIns), notices: notices)
     }
 }

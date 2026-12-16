@@ -19,7 +19,7 @@ public enum SessionStartAuthorization: Equatable, Sendable {
 public enum SessionAction: Equatable, Sendable {
     case selectStart(TrainingPart)
     case selectStartStage(String)
-    case start(id: SessionID, authorization: SessionStartAuthorization)
+    case start(id: SessionID, authorization: SessionStartAuthorization, checkIn: PreWorkoutCheckIn? = nil)
     case advance(to: TrainingPart)
     case advanceStage(String)
     case finishCurrentStageAndEnterTransition

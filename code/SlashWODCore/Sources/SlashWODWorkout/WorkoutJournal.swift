@@ -4,7 +4,7 @@ import SlashWODCore
 /// 已接纳 T03 输入的存储／传输表示，不另建一套状态表示。
 /// 解码始终重放原状态转换器；不修改 Domain 或 Session 的 Codable 契约。
 public enum WorkoutInput: Codable, Equatable, Sendable {
-    case select(TrainingPart), start(SessionID), advance(TrainingPart), undo, pause, resume
+    case select(TrainingPart), start(SessionID, checkIn: PreWorkoutCheckIn? = nil), advance(TrainingPart), undo, pause, resume
     case selectStage(String), advanceStage(String)
     case finishCurrentStageAndEnterTransition(heartRate: HeartRateSample? = nil)
     case resumeFromTransition(to: TrainingPart), startNextActiveSegment
@@ -14,7 +14,7 @@ public enum WorkoutInput: Codable, Equatable, Sendable {
     func event(in state: TrainingSessionState, source: SessionControlSource = .watch) throws -> SessionEvent {
         switch self {
         case .select(let part): .command(.selectStart(part), source: source)
-        case .start(let id): .command(.start(id: id, authorization: .ready), source: source)
+        case .start(let id, let checkIn): .command(.start(id: id, authorization: .ready, checkIn: checkIn), source: source)
         case .advance(let part): .command(.advance(to: part), source: source)
         case .selectStage(let id): .command(.selectStartStage(id), source: source)
         case .advanceStage(let id): .command(.advanceStage(id), source: source)

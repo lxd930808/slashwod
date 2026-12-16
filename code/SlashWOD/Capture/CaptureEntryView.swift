@@ -10,6 +10,7 @@ struct CaptureEntryView: View {
     let currentDay: CalendarDay
     let onReadiness: () -> Void
     let canOpenBoxLink: Bool
+    @Binding var adjustmentRequested: Bool
     @Binding var incomingBoxLink: BoxChannelLinkRoute?
     @ObservedObject private var coordinator: CaptureCoordinator
     @ObservedObject private var parseController: CaptureParseController
@@ -26,6 +27,11 @@ struct CaptureEntryView: View {
     @State private var showWatchInstructions = false
     @State private var requestingWatchStart = false
     @State private var showDevices = false
+    @State private var freeStart = false
+    @State private var followUp: FollowUp?
+    private enum FollowUp {
+        case adjustment(PlanVersionID), edit(PlanVersionID), tools(PlanVersionID)
+    }
     @State private var showDraftConflict = false
     @State private var deletingQueuedPlan: ConfirmedPlan?
     @State private var todayBox: BoxDailySchedule?
@@ -44,11 +50,15 @@ struct CaptureEntryView: View {
     }
 
     private enum Sheet: Identifiable {
+        case checkIn, adjustment(ConfirmedPlan), advice
         case capture(CaptureRoute), box(ConfirmedPlan?), schedule, benchmark
         case tools(TodayToolRoute, ConfirmedPlan, ScalingAssistant.ReadinessTrack, Bool)
 
         var id: String {
             switch self {
+            case .checkIn: "checkIn"
+            case .adjustment: "adjustment"
+            case .advice: "advice"
             case .capture(let route): "capture-\(route.id)"
             case .benchmark: "benchmark"
             case .box: "box"
@@ -59,7 +69,8 @@ struct CaptureEntryView: View {
     }
 
     init(services: CaptureServices, catalog: MovementCatalog, calendar: Calendar, currentDay: CalendarDay,
-         incomingBoxLink: Binding<BoxChannelLinkRoute?>, canOpenBoxLink: Bool, onReadiness: @escaping () -> Void) {
+         incomingBoxLink: Binding<BoxChannelLinkRoute?>, adjustmentRequested: Binding<Bool>,
+         canOpenBoxLink: Bool, onReadiness: @escaping () -> Void) {
         self.services = services
         self.catalog = catalog
         self.calendar = calendar
@@ -67,6 +78,7 @@ struct CaptureEntryView: View {
         self.onReadiness = onReadiness
         self.canOpenBoxLink = canOpenBoxLink
         _incomingBoxLink = incomingBoxLink
+        _adjustmentRequested = adjustmentRequested
         _coordinator = ObservedObject(wrappedValue: services.coordinator)
         _parseController = ObservedObject(wrappedValue: services.parseController)
         _liveWorkout = ObservedObject(wrappedValue: services.liveWorkout)
@@ -78,16 +90,20 @@ struct CaptureEntryView: View {
     private var preview: ConfirmedPlan? { previewID.flatMap { coordinator.queuedPlan(id: $0) } }
     private var selectedPlan: ConfirmedPlan? { preview ?? coordinator.pendingPlan }
     private var track: ScalingAssistant.ReadinessTrack {
-        guard preview == nil, ScalingAssistant.offersAdjustment(for: readiness.result) else { return .standard }
+        guard preview == nil else { return .standard }
         return trackChoice ?? ScalingAssistant.defaultTrack(for: readiness.result)
+    }
+
+    private var summary: ReadinessCheckInSummary {
+        ReadinessCheckInSummary(result: readiness.result, checkIn: PreWorkoutCheckIn.latest(
+            in: services.repository.snapshot().contents.preWorkoutCheckIns, on: currentDay, through: .now))
     }
 
     var body: some View {
         ReviewPage(topPadding: 4) {
             header
-            if coordinator.pendingPlan != nil || !coordinator.queuedPlans.isEmpty { scheduleBar }
-            TodayReadinessCard(result: readiness.result, track: coordinator.pendingPlan != nil && preview == nil ? track : nil,
-                onTrack: { trackChoice = $0 }, onDetails: onReadiness)
+            TodayReadinessCard(summary: summary, onCheckIn: { sheet = .checkIn }, onDetails: onReadiness)
+            if !coordinator.queuedPlans.isEmpty { scheduleBar }
             if soloWorkout.isActive {
                 Button("手机训练进行中 · 返回常亮看板") {
                     soloRoute = SoloRoute(plan: nil, startImmediately: false)
@@ -111,6 +127,7 @@ struct CaptureEntryView: View {
                 }
             } else if let plan = selectedPlan { pendingContent(plan) }
             else { emptyContent }
+            if !planLocked { scheduleEntry }
             if coordinator.draft != nil && !parseController.isParsing && !planLocked {
                 Button("继续未完成的录入", action: resume).frame(minHeight: 44)
             }
@@ -130,25 +147,36 @@ struct CaptureEntryView: View {
         }
         .navigationTitle("今日")
         .toolbar(.hidden, for: .navigationBar)
-        .sheet(item: $sheet, onDismiss: showIncomingBoxLink, content: presentedSheet)
+        .sheet(item: $sheet, onDismiss: sheetClosed, content: presentedSheet)
         .fullScreenCover(item: $soloRoute, onDismiss: showIncomingBoxLink) { route in
             TodayPhoneTimer(controller: soloWorkout, plan: route.plan, watch: liveWorkout,
                 startImmediately: route.startImmediately, maximum: services.maximumHeartRate)
         }
         .onChange(of: incomingBoxLink, initial: true) { _, _ in showIncomingBoxLink() }
         .onChange(of: canOpenBoxLink) { _, _ in showIncomingBoxLink() }
-        .onChange(of: currentDay) { _, _ in previewID = nil }
+        .onChange(of: currentDay) { _, _ in previewID = nil; trackChoice = nil; followUp = nil }
+        .onChange(of: coordinator.pendingPlan?.version) { _, _ in trackChoice = nil }
+        .onChange(of: adjustmentRequested, initial: true) { _, requested in
+            guard requested else { return }
+            adjustmentRequested = false
+            previewID = nil
+            if !planLocked, let plan = coordinator.pendingPlan { sheet = .adjustment(plan) }
+        }
         .task(id: "\(sheet == nil)-\(currentDay.isoDateString)") {
             guard sheet == nil, let box = services.boxChannel.currentBox else { todayBox = nil; return }
             todayBox = try? await services.boxChannel.daily(boxID: box.id, day: currentDay).value
         }
-        .confirmationDialog(selectedPlan == nil ? "无课表开练 · 选择设备" : "开始训练 · 选择设备",
+        .confirmationDialog(freeStart ? "无课表开练 · 选择设备" : "开始训练 · 选择设备",
                             isPresented: $showDevices, titleVisibility: .visible) {
             Button("联动 Watch 开练") {
-                if let plan = selectedPlan { startWithWatch(plan) }
-                else { startFreeWithWatch() }
+                guard !planLocked else { return }
+                if freeStart { startFreeWithWatch() }
+                else if preview == nil, let plan = coordinator.pendingPlan { startWithWatch(plan) }
             }
-            Button("手机独立计时") { soloRoute = SoloRoute(plan: selectedPlan, startImmediately: selectedPlan == nil) }
+            Button("手机独立计时") {
+                guard !planLocked, freeStart || (preview == nil && coordinator.pendingPlan != nil) else { return }
+                soloRoute = SoloRoute(plan: freeStart ? nil : coordinator.pendingPlan, startImmediately: freeStart)
+            }
         }
         .confirmationDialog("有一份未完成的录入", isPresented: $showDraftConflict, titleVisibility: .visible) {
             Button("继续已有草稿", action: resume)
@@ -242,7 +270,7 @@ struct CaptureEntryView: View {
     private var emptyContent: some View {
         Group {
             TodayEmptyActions(onRecord: { open() }, onBox: { sheet = .box(nil) },
-                onLibrary: { sheet = .benchmark }, onFree: { showDevices = true })
+                onLibrary: { sheet = .benchmark }, onFree: { freeStart = true; showDevices = true })
             if let todayBox, todayBox.tracks.contains(where: { $0.latest != nil }) {
                 Button { sheet = .box(nil) } label: {
                     Label("\(todayBox.box.name) · 今日馆课已发布", systemImage: "building.2")
@@ -252,55 +280,73 @@ struct CaptureEntryView: View {
         }
     }
 
+    private var scheduleEntry: some View {
+        ReviewCard {
+            Button { sheet = .schedule } label: {
+                HStack {
+                    Label("排期与馆课", systemImage: "calendar").font(.headline)
+                    Spacer()
+                    Text("\(coordinator.queuedPlans.count) 份排期 ›").font(.caption)
+                }.frame(minHeight: 44).contentShape(Rectangle())
+            }.buttonStyle(.plain)
+            Button(todayBox?.box.name ?? "进入馆里计划") { sheet = .box(selectedPlan) }
+        }
+    }
+
     private func pendingContent(_ plan: ConfirmedPlan) -> some View {
-        Group {
+        let stages = plan.content.effectiveStages.filter { !$0.isWarmup }
+        let title = plan.boxReference?.trackName ?? (stages.count > 1
+            ? stages.map(\.title).joined(separator: " · ") : stages.first?.title ?? "今日训练")
+        return Group {
             if preview != nil {
                 ReviewNotice("正在预览 \(ReviewText.day(plan.effectiveScheduledDay)) 的待练课表。")
             }
-            ScrollView(.horizontal) {
-                HStack(spacing: 7) {
-                    chip("手腕受限换动作") { showTools(.init(tool: .scaling, limitation: .wrist), plan: plan) }
-                    chip("器械等效替换") { showTools(.init(tool: .scaling), plan: plan) }
-                    chip("Scaled 策略") { showTools(.init(tool: .scaling), plan: plan) }
-                }
-            }.scrollIndicators(.hidden)
-            if let source = plan.boxReference {
-                ReviewCard {
-                    Text("\(source.boxName) · \(source.trackName) · v\(source.versionNumber)")
-                        .font(.subheadline.bold())
-                    if let note = source.revisionNote { Text(note).font(.footnote).foregroundStyle(.secondary) }
-                }
-            }
-            if let fallback = plan.parseFallback {
-                ReviewNotice(fallback.notice(images: !plan.whiteboardImages.isEmpty))
-            }
-            TodayWorkoutCards(content: plan.content, recommendations: ScalingAssistant.recommendations(for: track, plan: plan),
-                track: track, onPlate: { showTools(.init(tool: .plates, stage: $0), plan: plan) })
-                .id(plan.version)
-            if preview == nil {
-                let guidance = coordinator.advice.localSkillGuidance(for: plan)
-                if !guidance.isEmpty {
-                    ReviewCard {
-                        Text("本机体操建议").font(.subheadline.bold())
-                        ForEach(Array(guidance.enumerated()), id: \.offset) { _, text in
-                            Text(text).font(.footnote)
-                        }
+            TodayHeroWorkoutCard(title: title, content: plan.content, track: track,
+                recommendations: ScalingAssistant.recommendations(for: track, plan: plan), preview: preview != nil,
+                plate: { showTools(.init(tool: .plates, stage: $0), plan: plan) },
+                advice: { sheet = .advice }, adjust: { sheet = .adjustment(plan) },
+                start: {
+                    if preview != nil { activate(plan) }
+                    else { freeStart = false; showDevices = true }
+                }, delete: { deletingQueuedPlan = plan }) {
+                    heroExtras(plan)
+                } management: {
+                    Menu {
+                        Button("编辑课表") { open(editing: true) }
+                        ShareLink(item: plan.content.effectiveStages.map(\.text).joined(separator: "\n\n")) { Text("分享课表文字") }
+                        Button("同馆频道与口令") { sheet = .box(plan) }
+                        Button("个人排期") { sheet = .schedule }
+                    } label: {
+                        Text("课表管理 ›").frame(maxWidth: .infinity, minHeight: 44).contentShape(Rectangle())
                     }
                 }
+                .id(plan.version)
+            if preview == nil { pendingActions(plan) }
+            TodayEmptyActions(onRecord: { open() }, onBox: { sheet = .box(plan) },
+                onLibrary: { sheet = .benchmark }, onFree: { freeStart = true; showDevices = true },
+                allTools: { showTools(.init(tool: .plates), plan: plan) })
+        }
+    }
+
+    @ViewBuilder private func heroExtras(_ plan: ConfirmedPlan) -> some View {
+        if let source = plan.boxReference {
+            Text("\(source.boxName) · \(source.trackName) · v\(source.versionNumber)").font(.subheadline.bold())
+            if let note = source.revisionNote { Text(note).font(.footnote).foregroundStyle(.secondary) }
+        }
+        if let fallback = plan.parseFallback {
+            Text(fallback.notice(images: !plan.whiteboardImages.isEmpty)).font(.footnote)
+        }
+        if preview == nil {
+            let guidance = coordinator.advice.localSkillGuidance(for: plan)
+            if !guidance.isEmpty {
+                Text("本机体操建议").font(.subheadline.bold())
+                ForEach(Array(guidance.enumerated()), id: \.offset) { _, text in Text(text).font(.footnote) }
             }
-            WhiteboardPhotosView(ids: plan.whiteboardImages)
-            ForEach(TrainingPart.allCases, id: \.self) { part in
-                if let cue = plan.sessionCue(for: part) { ReviewNotice(cue) }
-            }
-            if preview != nil {
-                Button("设为今日待练") { activate(plan) }.buttonStyle(DesignButtonStyle())
-                Button("删除排期", role: .destructive) { deletingQueuedPlan = plan }.frame(minHeight: 44)
-            } else {
-                AdaptiveRow(spacing: 8) {
-                    Button("编辑课表") { open(editing: true) }.buttonStyle(DesignButtonStyle(primary: false))
-                    Button("开始训练") { showDevices = true }.buttonStyle(DesignButtonStyle())
-                }
-                pendingActions(plan)
+        }
+        WhiteboardPhotosView(ids: plan.whiteboardImages).environment(\.colorScheme, .dark)
+        ForEach(TrainingPart.allCases, id: \.self) { part in
+            if let cue = plan.sessionCue(for: part) {
+                Text(cue).font(.subheadline.bold()).foregroundStyle(SlashWODColor.heroAccent.color(for: scheme))
             }
         }
     }
@@ -342,6 +388,22 @@ struct CaptureEntryView: View {
 
     @ViewBuilder private func presentedSheet(_ item: Sheet) -> some View {
         switch item {
+        case .checkIn:
+            PreWorkoutCheckInSheet(summary: summary) { feeling in
+                try services.repository.savePreWorkoutCheckIn(feeling, calendar: calendar)
+                if feeling == .tired, !planLocked, let plan = coordinator.pendingPlan {
+                    followUp = .adjustment(plan.version)
+                }
+            }.id(currentDay)
+        case .adjustment(let plan):
+            TodayAdjustmentSheet(content: plan.content, apply: { choice in
+                guard !planLocked, coordinator.pendingPlan?.version == plan.version else { throw CaptureError.pendingPlanChanged }
+                if choice == .lighter { trackChoice = .adjusted }
+                else { try coordinator.setSessionScaling(choice.cues(for: plan.content), version: plan.version) }
+            }, edit: { followUp = .edit(plan.version) }, tools: { followUp = .tools(plan.version) },
+               standard: { if coordinator.pendingPlan?.version == plan.version { trackChoice = .standard } })
+        case .advice:
+            adviceSheet
         case .capture:
             CaptureFlowView(model: coordinator, parseController: parseController, settings: settings, calendar: calendar, locked: planLocked)
         case .box(let plan):
@@ -365,6 +427,39 @@ struct CaptureEntryView: View {
                 abilities: services.repository.snapshot().contents.abilities, catalog: catalog,
                 applyPlate: canApply ? { try coordinator.setSessionCue($0, for: .strengthAndSkill, version: plan.version) } : nil,
                 applyScaling: canApply ? { try coordinator.setSessionScaling($0, version: plan.version) } : nil)
+        }
+    }
+
+    private var adviceSheet: some View {
+        NavigationStack {
+            ReviewPage {
+                if let plan = coordinator.pendingPlan {
+                    let advice = ScalingAssistant.recommendations(for: track, plan: plan)
+                    if advice?.hasAdvice != true {
+                        if case .generating = plan.recommendations.generation {
+                            ProgressView("正在生成个人建议")
+                        } else {
+                            Text("当前档位暂无个人建议，请检查能力资料与授权。")
+                        }
+                    }
+                    TodayWorkoutCards(content: plan.content, recommendations: advice, track: track)
+                    pendingActions(plan)
+                } else { Text("今日待练已变化") }
+            }.navigationTitle("个人建议")
+        }
+    }
+
+    private func sheetClosed() {
+        guard let action = followUp else { showIncomingBoxLink(); return }
+        followUp = nil
+        guard !planLocked, let plan = coordinator.pendingPlan else { return }
+        switch action {
+        case .adjustment(let version) where plan.version == version:
+            previewID = nil
+            sheet = .adjustment(plan)
+        case .edit(let version) where plan.version == version: open(editing: true)
+        case .tools(let version) where plan.version == version: showTools(.init(tool: .scaling), plan: plan)
+        default: failure = "待练课表已变化，请重新核对。"
         }
     }
 

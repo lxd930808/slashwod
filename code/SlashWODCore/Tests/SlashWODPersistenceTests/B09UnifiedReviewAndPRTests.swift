@@ -168,6 +168,8 @@ struct B09UnifiedReviewAndPRTests {
         let repository = try PFixture.repository(PFixture.fake())
         let inbox = PFixture.fake()
         let free = try workout(free: true)
+        try repository.savePreWorkoutCheckIn(.tired, at: free.startedAt)
+        try repository.savePreWorkoutCheckIn(.great, at: free.startedAt.addingTimeInterval(1))
         let receiver = try SyncReceiver(channel: .preparation, sessionID: free.id,
             planVersion: free.startSnapshot.planVersion, store: inbox)
         let packet = SyncPacket(channel: .preparation, sequence: 1, message: try DeviceMessage(id: MessageID(UUID()),
@@ -177,6 +179,7 @@ struct B09UnifiedReviewAndPRTests {
             try receiver.receiveRecord(packet, repository: repository)
         }
         let bound = try repository.bindFreeWorkout(free.id, to: course(), swapped: true)
+        #expect(bound.startSnapshot.preWorkoutCheckIn?.feeling == .tired)
         let coordinator = UnifiedCompletionCoordinator(repository: repository, catalog: try MovementCatalog(), calendar: .current)
         let result = try coordinator.save(record: bound, notes: Self.notes, entries: [],
             wodScore: .init(value: .forTime(seconds: 95), scaling: .scaled), rpe: 8, syncAbilities: false)
@@ -186,6 +189,8 @@ struct B09UnifiedReviewAndPRTests {
             return
         }
         #expect(try repository.durableRecord(id: free.id) == result.record)
+        #expect(result.record.startSnapshot.preWorkoutCheckIn?.feeling == .tired)
+        #expect(result.record.completionRPE == 8)
     }
 
     @Test @MainActor func completionAndAbilityUpdateCommitTogetherAndNotesEditsDoNotCelebrateAgain() throws {

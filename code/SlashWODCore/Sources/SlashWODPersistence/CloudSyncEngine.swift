@@ -246,7 +246,11 @@ public struct CloudSyncRemote: Sendable {
             return before[key] != checkpoint.acknowledged[key] && remoteIndex[key] == shared
         }
         let localIDs = Set(local.trainings.map(\.id) + local.deletedTrainings.map(\.id))
-        let keptServer = server.trainings.filter { !localIDs.contains($0.id) || !mayReplace($0.id) }
+        let keptServer = try server.trainings.filter { !localIDs.contains($0.id) || !mayReplace($0.id) }.map { record in
+            guard record.startSnapshot.preWorkoutCheckIn != nil else { return record }
+            return try record.deliveryCopy(localSave: record.localSave, phoneSync: record.phoneSync,
+                snapshot: record.startSnapshot.withCheckIn(nil))
+        }
         let keptTombstones = server.deletedTrainings
         let serverIDs = Set(keptServer.map(\.id) + keptTombstones.map(\.id))
         return BackupFile(contents: try BackupContents(

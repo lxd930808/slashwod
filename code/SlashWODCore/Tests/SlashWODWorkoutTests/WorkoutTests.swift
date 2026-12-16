@@ -57,6 +57,35 @@ enum WFixture {
 }
 
 @MainActor struct WorkoutRequirementsTests {
+    @Test func soloStartReplaysConfirmedFeelingWithoutReadingLaterChanges() async throws {
+        // WorkoutRig 初始化会写入 Watch 日志，手机独立计时使用自己的日志槽。
+        let disk = FaultInjectingDocumentStore.Disk()
+        let repository = try LocalTrainingRepository(store: FaultInjectingDocumentStore(disk: .init()),
+            initialData: WFixture.initial)
+        let engine = try WorkoutController(plan: WFixture.plan(), device: FakeWorkoutDevice(),
+            store: WorkoutJournalStore(store: FaultInjectingDocumentStore(disk: disk)),
+            repository: repository, phoneSolo: true, clock: { WFixture.at(0) })
+        let start = WFixture.at(0)
+        try repository.savePreWorkoutCheckIn(.okay, at: start)
+        try await engine.start(id: WFixture.id, at: start)
+        let frozen = try #require(engine.state.snapshot)
+        let day = try PreWorkoutCheckIn.localDay(at: start, calendar: .current)
+        #expect(frozen.preWorkoutCheckIn == PreWorkoutCheckIn(day: day, feeling: .okay, recordedAt: start))
+
+        try repository.savePreWorkoutCheckIn(.tired, at: WFixture.at(10))
+        let history = repository.snapshot().contents.preWorkoutCheckIns
+        #expect(PreWorkoutCheckIn.latest(in: history, on: day)?.feeling == .tired)
+        #expect(engine.state.snapshot == frozen)
+
+        let reopened = try WorkoutJournalStore(store: FaultInjectingDocumentStore(disk: disk))
+        let journal = try #require(try reopened.load())
+        #expect(journal.phoneSolo == true)
+        let replayed = try journal.replay()
+        #expect(replayed.id == WFixture.id)
+        #expect(replayed.startedAt == start)
+        #expect(replayed.snapshot == frozen)
+    }
+
     @Test func repeatedSensorSamplesDoNotWriteOrNotify() async throws {
         let r = try WorkoutRig()
         try await r.start()

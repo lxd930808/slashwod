@@ -34,6 +34,7 @@ private struct RootView: View {
     @State private var notesRoute: NotesRoute?
     @State private var deletionResult: DeletionResultRoute?
     @AppStorage("T19.welcomeCompleted") private var welcomeCompleted = false
+    @State private var adjustmentRequested = false
     @State private var selectedTab = AppTab.today
     @State private var incomingBoxLink: BoxChannelLinkRoute?
     @State private var currentDay: CalendarDay
@@ -203,7 +204,7 @@ private struct RootView: View {
             Tab("今日", systemImage: "bolt", value: AppTab.today) {
                 NavigationStack {
                     CaptureEntryView(services: services, catalog: catalog, calendar: calendar, currentDay: currentDay,
-                        incomingBoxLink: $incomingBoxLink,
+                        incomingBoxLink: $incomingBoxLink, adjustmentRequested: $adjustmentRequested,
                         canOpenBoxLink: welcomeCompleted || CaptureServices.visualAuditScenario != nil,
                         onReadiness: { selectedTab = .readiness })
                         .safeAreaInset(edge: .bottom) { designTabs }
@@ -227,7 +228,10 @@ private struct RootView: View {
             Tab("准备", systemImage: "waveform.path.ecg", value: AppTab.readiness) {
                 NavigationStack {
                     ReadinessPage(services: services, calendar: calendar, currentDay: currentDay,
-                        detail: detail, onOpenToday: { selectedTab = .today })
+                        detail: detail, onOpenToday: { selectedTab = .today }, onAdjust: {
+                            adjustmentRequested = true
+                            selectedTab = .today
+                        })
                         .safeAreaInset(edge: .bottom) { designTabs }
                 }.toolbar(.hidden, for: .tabBar)
             }

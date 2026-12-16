@@ -231,7 +231,7 @@ public final class WorkoutController {
         }
         let effect: WorkoutEffect?
         switch input {
-        case .start(let id):
+        case .start(let id, _):
             guard let part = preview.state.currentPart, let version = state.plan?.version else { throw WorkoutDeviceError.invalidJournal }
             effect = .begin(WorkoutIdentity(id: id, version: version, startedAt: date), part)
         case .advance(let part): effect = .advance(part)
@@ -254,7 +254,14 @@ public final class WorkoutController {
             let effective = try await device.perform(effect, at: date)
             // 等待期间，终止状态的代理回调可能已中断本次操作。
             guard !requiresRecovery, state.phase != .finished else { throw WorkoutDeviceError.operationUnconfirmed }
-            try accept(input, at: effective)
+            if case .start(let id, _) = input, journal.phoneSolo == true {
+                // 以设备确认的正式开始时刻为准。日志重放只读已冻结值。
+                let history = repository?.snapshot().contents.preWorkoutCheckIns ?? []
+                let checkIn = PreWorkoutCheckIn.frozen(in: history, at: effective, calendar: .current)
+                try accept(.start(id, checkIn: checkIn), at: effective)
+            } else {
+                try accept(input, at: effective)
+            }
             if input == .end, !defersEndCleanup { await completeEnd() }
         } catch {
             lastIssue = String(describing: error)

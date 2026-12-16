@@ -6,6 +6,7 @@ public struct TodayWorkoutCards: View {
     public let content: TrainingContent
     public let recommendations: RecommendationSet?
     public let track: ScalingAssistant.ReadinessTrack
+    private let hero: Bool
     public var onPlate: ((WorkoutStage) -> Void)?
 
     @Environment(\.colorScheme) private var scheme
@@ -13,10 +14,11 @@ public struct TodayWorkoutCards: View {
     @State private var cooldownExpanded = false
 
     public init(content: TrainingContent, recommendations: RecommendationSet?, track: ScalingAssistant.ReadinessTrack,
-                onPlate: ((WorkoutStage) -> Void)? = nil) {
+                hero: Bool = false, onPlate: ((WorkoutStage) -> Void)? = nil) {
         self.content = content
         self.recommendations = recommendations
         self.track = track
+        self.hero = hero
         self.onPlate = onPlate
     }
 
@@ -27,10 +29,10 @@ public struct TodayWorkoutCards: View {
         let bottom = reference.filter { $0.resolvedKind == .cooldown }
         let formal = stages.filter { !$0.isWarmup }
         referenceCard(top, expanded: $warmupExpanded)
-        if let introduction = recommendations?.introduction { ReviewNotice(introduction) }
-        if recommendations?.freshness == .outdated { ReviewNotice("建议依据已变化，请核对当前能力资料。") }
+        if let introduction = recommendations?.introduction { adviceText(introduction) }
+        if recommendations?.freshness == .outdated { adviceText("建议依据已变化，请核对当前能力资料。") }
         if track == .adjusted && recommendations == nil {
-            ReviewNotice(ScalingAssistant.adjustmentDescription)
+            adviceText(ScalingAssistant.adjustmentDescription)
         }
         ForEach(Array(formal.enumerated()), id: \.element.id) { index, stage in
             stageCard(stage, index: index, showsAdvice: stage.partRole != nil &&
@@ -39,9 +41,16 @@ public struct TodayWorkoutCards: View {
         referenceCard(bottom, expanded: $cooldownExpanded)
     }
 
+    @ViewBuilder private func adviceText(_ text: String) -> some View {
+        if hero {
+            Text(text).font(.footnote).foregroundStyle(SlashWODColor.heroTextSecondary.color(for: scheme))
+                .fixedSize(horizontal: false, vertical: true)
+        } else { ReviewNotice(text) }
+    }
+
     @ViewBuilder private func referenceCard(_ stages: [WorkoutStage], expanded: Binding<Bool>) -> some View {
         if !stages.isEmpty {
-            ReviewCard {
+            stageSurface {
                 Button {
                     expanded.wrappedValue.toggle()
                 } label: {
@@ -63,19 +72,26 @@ public struct TodayWorkoutCards: View {
         }
     }
 
+    @ViewBuilder private func stageSurface<Content: View>(@ViewBuilder content: () -> Content) -> some View {
+        if hero {
+            Divider().overlay(SlashWODColor.heroTextSecondary.color(for: scheme).opacity(0.35))
+            VStack(alignment: .leading, spacing: 10, content: content)
+        } else { ReviewCard(content: content) }
+    }
+
     private func stageCard(_ stage: WorkoutStage, index: Int, showsAdvice: Bool) -> some View {
-        ReviewCard {
+        stageSurface {
             AdaptiveRow {
                 Text(stage.title.hasPrefix("Part ") ? stage.title : "Part \(Self.partLetter(index)) · \(stage.title)")
                     .font(.caption.bold())
                     .padding(7)
-                    .foregroundStyle(SlashWODColor.accent.color(for: scheme))
-                    .background(SlashWODColor.accent.color(for: scheme).opacity(0.12), in: RoundedRectangle(cornerRadius: 8))
+                    .foregroundStyle((hero ? SlashWODColor.heroAccent : .accent).color(for: scheme))
+                    .background((hero ? SlashWODColor.heroAccent : .accent).color(for: scheme).opacity(0.12), in: RoundedRectangle(cornerRadius: 8))
                     .accessibilityAddTraits(.isHeader)
                 Text((stage.timer ?? StageTimerSpec.infer(from: stage.text) ?? .free).todayLabel)
                     .font(.caption.bold()).monospacedDigit()
                     .padding(7)
-                    .background(SlashWODColor.background.color(for: scheme), in: Capsule())
+                    .background((hero ? SlashWODColor.heroTextSecondary : .background).color(for: scheme).opacity(hero ? 0.16 : 1), in: Capsule())
             }
             Text(stage.text).font(.subheadline.weight(.semibold)).lineSpacing(3)
                 .fixedSize(horizontal: false, vertical: true)
@@ -84,19 +100,20 @@ public struct TodayWorkoutCards: View {
                    let target = PlateCalculator.prescribedTargetKg(in: stage.text),
                    let load = ScalingAssistant.targetLoad(standardKg: target, track: .adjusted),
                    load.totalKg <= target {
-                    ReviewNotice("今日配重约 \(load.totalKg) kg（20 kg 杆）")
+                    adviceText("今日配重约 \(load.totalKg) kg（20 kg 杆）")
                 }
                 Button { onPlate(stage) } label: {
                     Label("配片速查", systemImage: "chevron.right").font(.subheadline.bold())
                         .frame(minHeight: 44)
                 }
-                .tint(SlashWODColor.accent.color(for: scheme))
+                .buttonStyle(.plain)
+                .foregroundStyle((hero ? SlashWODColor.heroAccent : .accent).color(for: scheme))
             }
             if showsAdvice, let part = stage.partRole {
                 let items = recommendations?.items.filter { $0.part == part } ?? []
-                if let text = recommendations?.partTexts?[part] { ReviewNotice(text) }
+                if let text = recommendations?.partTexts?[part] { adviceText(text) }
                 else {
-                    ForEach(Array(items.enumerated()), id: \.offset) { _, item in ReviewNotice(item.text) }
+                    ForEach(Array(items.enumerated()), id: \.offset) { _, item in adviceText(item.text) }
                 }
             }
         }
@@ -123,87 +140,54 @@ public extension StageTimerSpec {
 }
 
 public struct TodayReadinessCard: View {
-    let result: ReadinessResult?
-    let track: ScalingAssistant.ReadinessTrack?
-    let onTrack: (ScalingAssistant.ReadinessTrack) -> Void
+    let summary: ReadinessCheckInSummary
+    let onCheckIn: () -> Void
     let onDetails: () -> Void
     @Environment(\.colorScheme) private var scheme
 
-    public init(result: ReadinessResult?, track: ScalingAssistant.ReadinessTrack? = nil,
-                onTrack: @escaping (ScalingAssistant.ReadinessTrack) -> Void = { _ in },
-                onDetails: @escaping () -> Void) {
-        self.result = result
-        self.track = track
-        self.onTrack = onTrack
+    public init(summary: ReadinessCheckInSummary, onCheckIn: @escaping () -> Void, onDetails: @escaping () -> Void) {
+        self.summary = summary
+        self.onCheckIn = onCheckIn
         self.onDetails = onDetails
     }
 
     public var body: some View {
-        let offersAdjustment = ScalingAssistant.offersAdjustment(for: result)
-        let signalColor: SlashWODColor = offersAdjustment ? .attention :
-            (result?.availability == .complete || result?.availability == .partial ? .confirmed : .textSecondary)
+        let feeling = summary.checkIn?.feeling
+        let caution = ScalingAssistant.offersAdjustment(for: summary.result) || feeling == .tired
+        let signal: SlashWODColor = caution ? .attention :
+            (summary.result?.availability == .complete ? .confirmed : .textSecondary)
         ReviewCard {
-            Button(action: onDetails) {
-                HStack(spacing: 10) {
+            AdaptiveRow(spacing: 8) {
+                Button(action: onDetails) {
                     VStack(alignment: .leading, spacing: 5) {
-                        Label(offersAdjustment ? "准备状态：建议降强度" : "准备状态：\(result?.level.title ?? "暂无数据")",
-                              systemImage: "circle.fill")
-                            .font(.subheadline.bold())
-                            .foregroundStyle(signalColor.color(for: scheme))
-                        let summary = signalSummary
-                        if !summary.isEmpty { Text(summary).font(.caption).foregroundStyle(.secondary) }
-                    }
-                    Spacer()
-                    Image(systemName: "chevron.right").font(.caption.bold()).foregroundStyle(.secondary)
-                }.frame(minHeight: 44).contentShape(Rectangle())
-            }.buttonStyle(.plain).accessibilityHint("查看准备状态详情")
-            if offersAdjustment, let track {
-                AdaptiveRow(spacing: 4) {
-                    trackButton("按今日状态调降 (−10%)", .adjusted, selection: track)
-                    trackButton("标准能力档 (1RM)", .standard, selection: track)
-                }
-                .padding(4)
-                .background(SlashWODColor.background.color(for: scheme), in: RoundedRectangle(cornerRadius: 13))
+                        Label(feeling.map { "练前自评 · " + $0.label } ?? summary.systemEstimate,
+                              systemImage: caution ? "arrow.down.right.circle.fill" : "waveform.path.ecg")
+                            .font(.subheadline.bold()).foregroundStyle(signal.color(for: scheme))
+                        Text(feeling == nil ? "查看准备详情 ›" : summary.systemEstimate + " ›")
+                            .font(.caption).foregroundStyle(.secondary)
+                    }.frame(maxWidth: .infinity, minHeight: 44, alignment: .leading).contentShape(Rectangle())
+                }.buttonStyle(.plain).accessibilityHint("查看准备状态详情")
+                Button(action: onCheckIn) {
+                    Text(feeling == nil ? "说说体感 ›" : "修改 ›").font(.subheadline.bold())
+                        .frame(minWidth: 44, minHeight: 44).contentShape(Rectangle())
+                }.buttonStyle(.plain).foregroundStyle(SlashWODColor.accent.color(for: scheme))
             }
         }
-    }
-
-    private var signalSummary: String {
-        guard let result else { return "" }
-        let sleep = result.lastNightSleepHours.map {
-            "昨晚睡眠 \($0.formatted(.number.precision(.fractionLength(0...1)))) 小时"
-        }
-        let hrv = result.hrv.deviation.map {
-            "HRV \($0.formatted(.percent.precision(.fractionLength(0)).sign(strategy: .always())))"
-        }
-        let signals = [sleep, hrv].compactMap { $0 }
-        return signals.isEmpty ? result.basis : signals.joined(separator: " · ")
-    }
-
-    private func trackButton(_ label: String, _ value: ScalingAssistant.ReadinessTrack,
-                             selection: ScalingAssistant.ReadinessTrack) -> some View {
-        Button { onTrack(value) } label: {
-            Text(label).font(.caption.bold()).multilineTextAlignment(.center)
-                .padding(.horizontal, 7).frame(maxWidth: .infinity, minHeight: 44)
-                .background(selection == value ? SlashWODColor.card.color(for: scheme) : .clear,
-                            in: RoundedRectangle(cornerRadius: 9))
-                .contentShape(Rectangle())
-        }
-        .buttonStyle(.plain)
-        .accessibilityAddTraits(selection == value ? [.isSelected] : [])
     }
 }
 
 public struct TodayEmptyActions: View {
     @Environment(\.dynamicTypeSize) private var typeSize
     @Environment(\.colorScheme) private var scheme
+    let allTools: (() -> Void)?
     let onRecord: () -> Void
     let onBox: () -> Void
     let onLibrary: () -> Void
     let onFree: () -> Void
 
     public init(onRecord: @escaping () -> Void, onBox: @escaping () -> Void,
-                onLibrary: @escaping () -> Void, onFree: @escaping () -> Void) {
+                onLibrary: @escaping () -> Void, onFree: @escaping () -> Void, allTools: (() -> Void)? = nil) {
+        self.allTools = allTools
         self.onRecord = onRecord
         self.onBox = onBox
         self.onLibrary = onLibrary
@@ -212,12 +196,19 @@ public struct TodayEmptyActions: View {
 
     public var body: some View {
         ReviewCard {
-            Text("今天怎么练？").font(.title3.bold()).accessibilityAddTraits(.isHeader)
+            AdaptiveRow {
+                SlashBrandMark().foregroundStyle(SlashWODColor.accent.color(for: scheme))
+                Text(allTools == nil ? "今天怎么练？" : "训练工具").font(.title3.bold()).accessibilityAddTraits(.isHeader)
+                if let allTools {
+                    Spacer(minLength: 0)
+                    Button("全部工具 ›", action: allTools)
+                }
+            }
             LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 9), count: typeSize.isAccessibilitySize ? 1 : 2), spacing: 9) {
                 tile("录入课表", "手动分段、图片或粘贴解析", icon: "square.and.pencil", action: onRecord)
-                tile("使用馆里的计划", "主场馆日课、排期与口令", icon: "person.2", action: onBox)
+                tile("馆里计划", "主场馆日课、排期与口令", icon: "person.2", action: onBox)
                 tile("经典 Benchmark", "Fran / Murph 与个人最佳", icon: "trophy", action: onLibrary)
-                tile("无课表开练", "自由计时和心率记录", icon: "timer", action: onFree)
+                tile("自由开练", "自由计时和心率记录", icon: "timer", action: onFree)
             }
         }
     }
@@ -238,3 +229,70 @@ public struct TodayEmptyActions: View {
     }
 
 }
+
+#if os(iOS) || os(macOS)
+public struct TodayHeroWorkoutCard<Extras: View, Management: View>: View {
+    let title: String
+    let content: TrainingContent
+    let track: ScalingAssistant.ReadinessTrack
+    let recommendations: RecommendationSet?
+    let preview: Bool
+    let plate: (WorkoutStage) -> Void
+    let advice: () -> Void
+    let adjust: () -> Void
+    let start: () -> Void
+    let delete: () -> Void
+    let extras: Extras
+    let management: Management
+    @Environment(\.colorScheme) private var scheme
+
+    public init(title: String, content: TrainingContent, track: ScalingAssistant.ReadinessTrack,
+                recommendations: RecommendationSet?, preview: Bool, plate: @escaping (WorkoutStage) -> Void,
+                advice: @escaping () -> Void, adjust: @escaping () -> Void, start: @escaping () -> Void,
+                delete: @escaping () -> Void, @ViewBuilder extras: () -> Extras, @ViewBuilder management: () -> Management) {
+        self.title = title
+        self.content = content
+        self.track = track
+        self.recommendations = recommendations
+        self.preview = preview
+        self.plate = plate
+        self.advice = advice
+        self.adjust = adjust
+        self.start = start
+        self.delete = delete
+        self.extras = extras()
+        self.management = management()
+    }
+
+    public var body: some View {
+        V3HeroCard {
+            HStack {
+                SlashBrandMark()
+                Text(preview ? "WOD / PREVIEW" : "WOD / TODAY").font(.caption.bold()).tracking(1.4)
+            }.foregroundStyle(SlashWODColor.heroAccent.color(for: scheme))
+            Text(title).font(title.count > 16 ? .title2.bold() : .largeTitle.bold())
+                .fixedSize(horizontal: false, vertical: true).accessibilityAddTraits(.isHeader)
+            TodayWorkoutCards(content: content, recommendations: recommendations, track: track, hero: true, onPlate: plate)
+            extras
+            if !preview {
+                AdaptiveRow(spacing: 8) {
+                    Button(action: advice) { Text("✦ 个人建议").frame(maxWidth: .infinity, minHeight: 44).contentShape(Rectangle()) }
+                    Button(action: adjust) { Text("调整方案").frame(maxWidth: .infinity, minHeight: 44).contentShape(Rectangle()) }
+                    management.frame(maxWidth: .infinity, minHeight: 44)
+                }.font(.footnote.bold()).buttonStyle(.borderless)
+            }
+            Button(action: start) {
+                Label(preview ? "设为今日待练" : "开始训练", systemImage: preview ? "calendar" : "play.fill")
+                    .font(.headline).frame(maxWidth: .infinity, minHeight: 54)
+                    .foregroundStyle(SlashWODColor.heroActionText.color(for: scheme))
+                    .background(SlashWODColor.heroAccent.color(for: scheme), in: RoundedRectangle(cornerRadius: 17))
+            }.buttonStyle(.plain)
+            if preview {
+                Button(role: .destructive, action: delete) {
+                    Text("删除排期").frame(maxWidth: .infinity, minHeight: 44).contentShape(Rectangle())
+                }.buttonStyle(.borderless)
+            }
+        }
+    }
+}
+#endif

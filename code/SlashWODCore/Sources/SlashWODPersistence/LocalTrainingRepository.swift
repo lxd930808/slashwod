@@ -55,12 +55,24 @@ import Observation
     }
 
     @discardableResult
-    public func stage(_ record: TrainingRecord) throws -> TrainingRecord {
+    public func stage(_ incoming: TrainingRecord) throws -> TrainingRecord {
+        var record = incoming
+        let prior = document.contents.trainings.first { $0.id == incoming.id }
+        // Watch 回传已确认收件，旧表端记录可能没有来源。手机独立计时以开练日志为准。
+        let watch = incoming.phoneSync == .acknowledged || incoming.heartRateSource == nil || incoming.heartRateSource == .appleWatch
+        if incoming.startSnapshot.preWorkoutCheckIn == nil, watch {
+            let value = prior == nil ? PreWorkoutCheckIn.frozen(in: document.contents.preWorkoutCheckIns,
+                at: incoming.startedAt, calendar: heartRateLoadCalendar ?? .current) : prior?.startSnapshot.preWorkoutCheckIn
+            if let value {
+                record = try incoming.deliveryCopy(localSave: incoming.localSave, phoneSync: incoming.phoneSync,
+                    snapshot: incoming.startSnapshot.withCheckIn(value))
+            }
+        }
         guard record.localSave == .notSaved else { throw PersistenceError.invalidSaveState }
         guard !document.contents.deletedTrainings.contains(where: { $0.id == record.id }) else {
             throw PersistenceError.identityConflict(record.id)
         }
-        if let stored = document.contents.trainings.first(where: { $0.id == record.id }) {
+        if let stored = prior {
             let existing = try hydrate(stored)
             if try existing.deliveryCopy(localSave: .notSaved, phoneSync: existing.phoneSync, heartRateLoad: .some(record.heartRateLoad)) == record {
                 // 重复交付不自动重试失败或倒退 saved/deferred。
@@ -250,6 +262,13 @@ import Observation
         try persist(document.replacing(deletedTrainings: deleted))
     }
 
+    public func savePreWorkoutCheckIn(_ feeling: PreWorkoutFeeling, at date: Date = .now,
+                                      calendar: Calendar = .current) throws {
+        let value = try PreWorkoutCheckIn(day: PreWorkoutCheckIn.localDay(at: date, calendar: calendar),
+            feeling: feeling, recordedAt: date)
+        try persist(document.replacing(preWorkoutCheckIns: document.contents.preWorkoutCheckIns + [value]))
+    }
+
     public func saveAIConsent(_ consent: AIConsent) throws {
         try persist(document.replacing(aiConsent: consent))
     }
@@ -281,7 +300,7 @@ import Observation
             personalProfile: PersonalProfile(nickname: nil, birthMonth: nil, sex: nil, height: nil, bodyWeight: nil),
             pendingPlan: contents.preparation.pendingPlan?.cloudSyncCopy(),
             retiredPlans: contents.retiredPlans,
-            queuedPlans: contents.preparation.queuedPlans.map { try $0.cloudSyncCopy() }))
+            queuedPlans: contents.preparation.queuedPlans.map { try $0.cloudSyncCopy() }, preWorkoutCheckIns: []))
     }
 
     func mergeCloudSyncBackup(_ backup: BackupFile, updating unchanged: Set<SessionID>) throws -> Bool {

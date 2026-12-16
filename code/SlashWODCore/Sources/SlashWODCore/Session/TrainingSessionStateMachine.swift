@@ -246,7 +246,7 @@ public enum TrainingSessionStateMachine {
             state.selectedStart = part
             state.selectedStartStageID = id
             return
-        case .start(let id, let authorization):
+        case .start(let id, let authorization, let checkIn):
             try requireReady(state)
             guard let plan = state.plan else { throw SessionRejection.planNotConfirmed }
             guard source == .phoneSolo || plan.isFreeWorkout || plan.watchSync == .acknowledged(version: plan.version) else {
@@ -260,7 +260,8 @@ public enum TrainingSessionStateMachine {
             state.startedAt = now
             state.snapshot = TrainingStartSnapshot(planID: plan.id, planVersion: plan.version,
                 enteredOn: plan.enteredOn, content: plan.content, recommendations: plan.recommendations,
-                whiteboardImages: plan.whiteboardImages, isFreeWorkout: plan.isFreeWorkout, boxReference: plan.boxReference)
+                whiteboardImages: plan.whiteboardImages, isFreeWorkout: plan.isFreeWorkout, boxReference: plan.boxReference,
+                preWorkoutCheckIn: source == .phoneSolo ? checkIn : nil)
             state.openSegment = OpenSessionSegment(part: part, startedAt: now,
                 stageID: plan.isFreeWorkout ? "1" : state.selectedStartStageID)
             state.phase = .active
