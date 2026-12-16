@@ -185,7 +185,10 @@ struct ReadinessDeviationReading {
     private static func formatted(_ value: Double?, unit: String) -> String {
         value.map { "\($0.formatted(.number.precision(.fractionLength(0...1)))) \(unit)" } ?? "暂无数据"
     }
-    static func percent(_ value: Double) -> String { String(format: "%+.0f%%", value * 100) }
+    static func percent(_ value: Double) -> String {
+        let rounded = (value * 100).rounded()
+        return rounded == 0 ? "0%" : String(format: "%+.0f%%", rounded)
+    }
 }
 
 struct ReadinessDeviationView: View {

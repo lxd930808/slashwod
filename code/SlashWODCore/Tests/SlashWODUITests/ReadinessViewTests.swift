@@ -229,6 +229,15 @@ import SlashWODCore
         #expect(image.height <= 260)
     }
 
+    @Test("百分比偏离格式化不出现负零")
+    func percentFormattingAvoidsNegativeZero() {
+        #expect(ReadinessDeviationReading.percent(0.0) == "0%")
+        #expect(ReadinessDeviationReading.percent(-0.0) == "0%")
+        #expect(ReadinessDeviationReading.percent(-0.004) == "0%")
+        #expect(ReadinessDeviationReading.percent(0.04) == "+4%")
+        #expect(ReadinessDeviationReading.percent(-0.1) == "-10%")
+    }
+
     private func reading(_ signal: ReadinessDeviationSignal, deviation: Double?) -> ReadinessDeviationReading {
         ReadinessDeviationReading(signal: signal, mean: 50, baseline: 50, deviation: deviation)
     }
