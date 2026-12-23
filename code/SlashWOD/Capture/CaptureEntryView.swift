@@ -162,7 +162,7 @@ struct CaptureEntryView: View {
             previewID = nil
             if !planLocked, let plan = coordinator.pendingPlan { sheet = .adjustment(plan) }
         }
-        .task(id: "\(sheet == nil)-\(currentDay.isoDateString)") {
+        .task(id: "\(sheet == nil)-\(currentDay.isoDateString)-\(services.boxChannel.currentBox?.id ?? "")") {
             guard sheet == nil, let box = services.boxChannel.currentBox else { todayBox = nil; return }
             todayBox = try? await services.boxChannel.daily(boxID: box.id, day: currentDay).value
         }

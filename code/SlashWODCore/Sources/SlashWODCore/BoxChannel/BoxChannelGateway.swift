@@ -227,12 +227,16 @@ public enum BoxChannelError: LocalizedError, Equatable, Sendable {
 }
 
 @MainActor public protocol BoxChannelGateway: AnyObject {
+    var isCloudConfigured: Bool { get }
     var subscriptions: [SubscribedBox] { get }
     var currentBox: SubscribedBox? { get }
+    func canDeleteLocally(_ box: BoxChannel) -> Bool
     func search(_ query: String) async throws -> BoxChannelRead<[BoxChannel]>
     func create(_ input: NewBoxChannel, locally: Bool) async throws -> BoxChannel
     func box(id: String) async throws -> BoxChannel
     func subscribe(to box: BoxChannel) throws
+    func unsubscribe(boxID: String) throws
+    func deleteLocalBox(id: String) throws
     func daily(boxID: String, day: CalendarDay) async throws -> BoxChannelRead<BoxDailySchedule>
     func publish(boxID: String, publication: BoxWorkoutPublication) async throws -> BoxWorkoutVersion
     func preview(_ code: BoxShareCode) async throws -> BoxWorkoutVersion

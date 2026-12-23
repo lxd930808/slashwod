@@ -117,7 +117,7 @@ private struct RootView: View {
                 selectedTab = .today
                 return
             }
-            guard let link = BoxChannelLink(appURL: url) else { return }
+            guard let link = services?.boxChannel.parseLink(url) ?? BoxChannelLink(appURL: url) else { return }
             selectedTab = .today
             incomingBoxLink = BoxChannelLinkRoute(link: link)
         }

@@ -81,10 +81,14 @@ private final class BoxChannelRedirectPolicy: NSObject, URLSessionTaskDelegate {
         try store.selectOrigin(baseURL)
     }
 
+    public var isCloudConfigured: Bool { true }
     public var subscriptions: [SubscribedBox] { store.state.subscriptions }
     public var currentBox: SubscribedBox? { subscriptions.first }
 
+    public func canDeleteLocally(_ box: BoxChannel) -> Bool { local.canDeleteLocally(box) }
     public func subscribe(to box: BoxChannel) throws { try local.subscribe(to: box) }
+    public func unsubscribe(boxID: String) throws { try local.unsubscribe(boxID: boxID) }
+    public func deleteLocalBox(id: String) throws { try local.deleteLocalBox(id: id) }
 
     public func search(_ query: String) async throws -> BoxChannelRead<[BoxChannel]> {
         struct Response: Decodable { let boxes: [BoxChannel] }

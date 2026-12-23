@@ -58,6 +58,86 @@ struct B05BoxChannelTests {
         #expect(switched.subscriptions.map(\.id) == [box.id, another.id])
     }
 
+    @Test func unsubscribesAndDeletesUserCreatedLocalBoxesOnly() async throws {
+        let storage = temporaryStore()
+        defer { try? FileManager.default.removeItem(at: storage.deletingLastPathComponent()) }
+        let gateway = LocalSeededBoxChannelGateway(storageURL: storage)
+        #expect(!gateway.isCloudConfigured)
+
+        let samples = try await gateway.search("").value
+        #expect(samples.count == 1)
+        let sample = try #require(try await gateway.search("CrossFit Slash").value.first)
+        #expect(sample.name == "CrossFit Slash")
+        #expect(!gateway.canDeleteLocally(sample))
+        try gateway.subscribe(to: sample)
+
+        let custom = try await gateway.create(NewBoxChannel(name: "待删除本机馆", city: "杭州"))
+        #expect(gateway.canDeleteLocally(custom))
+        try gateway.subscribe(to: custom)
+        let published = try await gateway.publish(boxID: custom.id,
+            publication: publication(track: custom.defaultTracks[0], text: "10min EMOM · 10 俯卧撑"))
+        #expect(gateway.currentBox?.id == custom.id)
+
+        // Built-in samples can be unsubscribed but not deleted locally.
+        #expect(throws: BoxChannelError.notFound) {
+            try gateway.deleteLocalBox(id: sample.id)
+        }
+
+        // Unsubscribing the active box promotes the next subscribed box.
+        try gateway.unsubscribe(boxID: custom.id)
+        #expect(gateway.currentBox?.id == sample.id)
+        #expect(gateway.subscriptions.map(\.id) == [sample.id])
+        #expect(try await gateway.search("待删除本机馆").value == [custom])
+
+        // Re-subscribing and deleting removes the box, its subscription, and its local versions.
+        try gateway.subscribe(to: custom)
+        try gateway.deleteLocalBox(id: custom.id)
+        #expect(gateway.currentBox?.id == sample.id)
+        #expect(try await gateway.search("待删除本机馆").value.isEmpty)
+        await #expect(throws: BoxChannelError.notFound) {
+            try await gateway.box(id: custom.id)
+        }
+        await #expect(throws: BoxChannelError.notFound) {
+            try await gateway.preview(BoxShareCode(published.shareCode))
+        }
+
+        // Unsubscribing the sample leaves no active box, and persists across reloads.
+        try gateway.unsubscribe(boxID: sample.id)
+        let reloaded = LocalSeededBoxChannelGateway(storageURL: storage)
+        #expect(reloaded.currentBox == nil)
+        #expect(reloaded.subscriptions.isEmpty)
+        #expect(try await reloaded.search("待删除本机馆").value.isEmpty)
+        #expect(try await reloaded.search("CrossFit Slash").value.first?.id == sample.id)
+    }
+
+    @Test func cloudGatewayAllowsUnsubscribingCloudBoxAndDeletingLocalBox() async throws {
+        let storage = temporaryStore()
+        defer { try? FileManager.default.removeItem(at: storage.deletingLastPathComponent()) }
+        let box = boxJSON()
+        let gateway = try URLSessionBoxChannelGateway(baseURL: server, storageURL: storage,
+                                                      transport: Transport([.init(200, ["boxes": [box]])]))
+        #expect(gateway.isCloudConfigured)
+        let cloud = try #require(try await gateway.search("Cloud").value.first)
+        #expect(!gateway.canDeleteLocally(cloud))
+        try gateway.subscribe(to: cloud)
+
+        let local = try await gateway.create(NewBoxChannel(name: "离线临时馆", city: "上海"), locally: true)
+        #expect(gateway.canDeleteLocally(local))
+        try gateway.subscribe(to: local)
+        #expect(gateway.currentBox?.id == local.id)
+
+        #expect(throws: BoxChannelError.notFound) {
+            try gateway.deleteLocalBox(id: cloud.id)
+        }
+
+        try gateway.deleteLocalBox(id: local.id)
+        #expect(gateway.currentBox?.id == cloud.id)
+
+        try gateway.unsubscribe(boxID: cloud.id)
+        #expect(gateway.currentBox == nil)
+        #expect(gateway.subscriptions.isEmpty)
+    }
+
     @Test func publishesAndImportsSeparateDaysWithStageSemantics() async throws {
         let gateway = LocalSeededBoxChannelGateway()
         let box = try await gateway.create(NewBoxChannel(name: "编排测试馆", city: "上海"))
@@ -83,7 +163,7 @@ struct B05BoxChannelTests {
 
     @Test func seededExampleIncludesThreeTracksAndOneRevision() async throws {
         let gateway = LocalSeededBoxChannelGateway()
-        let box = try #require(try await gateway.search("上海 静安").value.first)
+        let box = try #require(try await gateway.search("CrossFit Slash").value.first)
         let result = try await gateway.daily(boxID: box.id, day: day).value
         #expect(result.tracks.compactMap(\.latest).count == 3)
         #expect(result.tracks[0].latest?.versionNumber == 2)

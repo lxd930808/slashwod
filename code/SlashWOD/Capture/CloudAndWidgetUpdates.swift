@@ -25,11 +25,17 @@ import WidgetKit
         self.cloud = cloud
         observedContents = repository.snapshot().contents
         store = WidgetSnapshotStore.shared()
-        repository.didCommit.sink { [weak self] in self?.queueCommit() }.store(in: &observers)
+        repository.didCommit
+            .receive(on: DispatchQueue.main)
+            .sink { [weak self] in self?.queueCommit() }
+            .store(in: &observers)
         readiness.$result.sink { [weak self] result in self?.refreshWidgets(result: result) }.store(in: &observers)
-        NotificationCenter.default.publisher(for: .CKAccountChanged).sink { [weak self] _ in
-            Task { @MainActor in await self?.cloud.syncNow() }
-        }.store(in: &observers)
+        NotificationCenter.default.publisher(for: .CKAccountChanged)
+            .receive(on: DispatchQueue.main)
+            .sink { [weak self] _ in
+                Task { @MainActor in await self?.cloud.syncNow() }
+            }
+            .store(in: &observers)
         monitor.pathUpdateHandler = { [weak self] path in
             let connected = path.status == .satisfied
             Task { @MainActor in self?.cloud.networkDidChange(isOnline: connected) }

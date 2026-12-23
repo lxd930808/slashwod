@@ -1,11 +1,11 @@
 import Foundation
+import Observation
 
 @MainActor public final class LocalSeededBoxChannelGateway: BoxChannelGateway {
-    private static let sampleID = "local-shanghai-jingan"
+    private static let sampleID = "local-crossfit-slash"
+    static let legacySampleIDs: Set<String> = ["local-shanghai-jingan", "local-beijing-wangjing"]
     private static let samples: [BoxChannel] = [
-        .init(id: sampleID, name: "Reebok CrossFit 静安 · 示例", city: "上海",
-              defaultTracks: BoxChannel.defaultTracks, memberCount: 0, createdAt: Date(timeIntervalSince1970: 0)),
-        .init(id: "local-beijing-wangjing", name: "CrossFit 77 望京 · 示例", city: "北京",
+        .init(id: sampleID, name: "CrossFit Slash", city: "示例",
               defaultTracks: BoxChannel.defaultTracks, memberCount: 0, createdAt: Date(timeIntervalSince1970: 0)),
     ]
 
@@ -13,14 +13,37 @@ import Foundation
 
     public init(storageURL: URL? = nil) { store = BoxChannelStore(url: storageURL) }
 
+    public var isCloudConfigured: Bool { false }
     public var subscriptions: [SubscribedBox] { store.state.subscriptions.filter { $0.box.isLocal } }
     public var currentBox: SubscribedBox? { subscriptions.first }
+
+    public func canDeleteLocally(_ box: BoxChannel) -> Bool {
+        box.isLocal && store.state.localBoxes.contains { $0.id == box.id }
+    }
 
     public func subscribe(to box: BoxChannel) throws {
         if store.state.subscriptions.first?.box == box { return }
         try store.update { state in
             state.subscriptions.removeAll { $0.id == box.id }
             state.subscriptions.insert(.init(box: box, subscribedAt: Date()), at: 0)
+        }
+    }
+
+    public func unsubscribe(boxID: String) throws {
+        guard store.state.subscriptions.contains(where: { $0.id == boxID }) else { return }
+        try store.update { state in
+            state.subscriptions.removeAll { $0.id == boxID }
+        }
+    }
+
+    public func deleteLocalBox(id: String) throws {
+        guard store.state.localBoxes.contains(where: { $0.id == id }) else {
+            throw BoxChannelError.notFound
+        }
+        try store.update { state in
+            state.localBoxes.removeAll { $0.id == id }
+            state.subscriptions.removeAll { $0.id == id }
+            state.localVersions.removeAll { $0.boxID == id }
         }
     }
 
@@ -140,7 +163,7 @@ import Foundation
     }
 }
 
-@MainActor final class BoxChannelStore {
+@MainActor @Observable final class BoxChannelStore {
     struct State: Codable {
         var subscriptions: [SubscribedBox] = []
         var localBoxes: [BoxChannel] = []
@@ -151,14 +174,17 @@ import Foundation
         var remoteVersions: [String: BoxWorkoutVersion] = [:]
     }
 
-    private let url: URL?
+    @ObservationIgnored private let url: URL?
     private(set) var state = State()
-    private var unreadable = false
+    @ObservationIgnored private var unreadable = false
 
     init(url: URL?) {
         self.url = url
         if let url {
-            do { state = try JSONDecoder().decode(State.self, from: Data(contentsOf: url)) }
+            do {
+                state = try JSONDecoder().decode(State.self, from: Data(contentsOf: url))
+                state.subscriptions.removeAll { LocalSeededBoxChannelGateway.legacySampleIDs.contains($0.id) }
+            }
             catch CocoaError.fileReadNoSuchFile {}
             catch { unreadable = true }
         }

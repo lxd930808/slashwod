@@ -3,19 +3,27 @@ import SlashWODUI
 import SwiftUI
 import UIKit
 
-struct BoxSearchAndTrackView<ExtraContent: View>: View {
+struct BoxSearchAndTrackView<TopContent: View, ExtraContent: View>: View {
     private enum Mode: String, CaseIterable {
         case member = "学员选用"
         case coach = "教练多天编排"
+    }
+
+    private enum DirectoryTab: String, CaseIterable {
+        case search = "搜索场馆"
+        case create = "新建场馆"
     }
 
     let gateway: any BoxChannelGateway
     let confirmedPlan: ConfirmedPlan?
     let calendar: Calendar
     let services: CaptureServices
+    @Binding var showsSearch: Bool
     let onPublished: (BoxWorkoutVersion) -> Void
     let onImport: (BoxWorkoutVersion, CalendarDay) -> Void
     let onShare: (BoxWorkoutVersion) -> Void
+    let onBoxRemoved: (BoxChannel, Bool) -> Void
+    @ViewBuilder let topContent: () -> TopContent
     @ViewBuilder let extraContent: () -> ExtraContent
 
     private struct ScheduleReloadID: Equatable {
@@ -24,15 +32,22 @@ struct BoxSearchAndTrackView<ExtraContent: View>: View {
         let revision: Int
     }
 
+    private struct SearchReloadID: Equatable {
+        let active: Bool
+        let query: String
+        let revision: Int
+    }
+
     @Environment(\.colorScheme) private var scheme
     @Environment(\.dismiss) private var dismiss
     @Environment(\.dynamicTypeSize) private var typeSize
     @State private var mode = Mode.member
+    @State private var directoryTab = DirectoryTab.search
     @State private var date = Date()
-    @State private var showsSearch = false
     @State private var editorWorkspaces: [BoxEditorKey: BoxEditorWorkspace] = [:]
     @State private var query = ""
     @State private var results: BoxChannelRead<[BoxChannel]>?
+    @State private var searchRevision = 0
     @State private var schedule: BoxChannelRead<BoxDailySchedule>?
     @State private var scheduleRevision = 0
     @State private var selectedTrackName: String?
@@ -46,8 +61,11 @@ struct BoxSearchAndTrackView<ExtraContent: View>: View {
     @State private var locally = false
     @State private var publisher: BoxWorkoutEditor.Route?
     @State private var invitation: BoxChannel?
+    @State private var pendingRemoval: BoxChannel?
+    @State private var copiedInvitation = false
 
     private var loading: Bool { actionTask != nil }
+    private var willCreateLocally: Bool { !gateway.isCloudConfigured || (results?.isCached == true && locally) }
 
     private var day: CalendarDay? { try? todayCalendarDay(date, calendar: calendar) }
     private var today: CalendarDay? { try? todayCalendarDay(.now, calendar: calendar) }
@@ -58,6 +76,7 @@ struct BoxSearchAndTrackView<ExtraContent: View>: View {
 
     var body: some View {
         ReviewPage(topPadding: 12) {
+            topContent()
             if let failure { ReviewNotice(failure) }
             if showsSearch {
                 searchTab
@@ -71,20 +90,36 @@ struct BoxSearchAndTrackView<ExtraContent: View>: View {
                 extraContent()
             }
         }
-        .navigationTitle(showsSearch ? "搜索或新建场馆" : "馆里的计划")
+        .navigationTitle(showsSearch ? (directoryTab == .create ? "新建场馆" : "搜索或新建场馆") : "馆里的计划")
         .toolbar {
             ToolbarItem(placement: .primaryAction) {
-                Button(showsSearch ? "返回馆课" : "找场馆", systemImage: showsSearch ? "calendar" : "magnifyingglass") {
-                    showsSearch.toggle()
-                    failure = nil
-                }.labelStyle(.iconOnly).buttonStyle(V3CircleHeaderButton())
+                if showsSearch {
+                    Button("返回馆课") {
+                        showsSearch = false
+                        failure = nil
+                    }
+                } else {
+                    Menu {
+                        Button("新建场馆", systemImage: "plus") { openDirectory(.create) }
+                        Button("搜索切换场馆", systemImage: "magnifyingglass") { openDirectory(.search) }
+                        if let box = gateway.currentBox?.box {
+                            Divider()
+                            Button(gateway.canDeleteLocally(box) ? "删除当前场馆" : "退出当前场馆",
+                                   systemImage: "trash", role: .destructive) {
+                                pendingRemoval = box
+                            }
+                        }
+                    } label: {
+                        Label("管理场馆", systemImage: "plus.circle")
+                    }
+                }
             }
         }
         .navigationBarTitleDisplayMode(.inline)
         .task(id: ScheduleReloadID(boxID: gateway.currentBox?.id, day: day, revision: scheduleRevision)) {
             await loadSchedule()
         }
-        .task(id: showsSearch ? query : nil) {
+        .task(id: SearchReloadID(active: showsSearch, query: query, revision: searchRevision)) {
             if showsSearch {
                 do {
                     try await Task.sleep(for: .milliseconds(200))
@@ -111,19 +146,53 @@ struct BoxSearchAndTrackView<ExtraContent: View>: View {
                 editorWorkspaces[route.key] = nil
             }
         }
-        .sheet(item: $invitation) { box in
+        .sheet(item: $invitation, onDismiss: { copiedInvitation = false }) { box in
             let url = gateway.shareURL(for: .invitation(box.id))
             NavigationStack {
                 ReviewPage {
                     ReviewCard {
                         Text(box.name).font(.title2.bold())
-                        if box.isLocal { Text("本机场馆邀请只在这台设备有效。").font(.footnote) }
-                        BoxChannelQRCode(url: url, size: 180).frame(maxWidth: .infinity)
-                        ShareLink(item: url) { Label("分享场馆邀请", systemImage: "square.and.arrow.up") }
-                            .buttonStyle(DesignButtonStyle())
+                        if box.isLocal {
+                            ReviewNotice(gateway.isCloudConfigured
+                                ? "这是仅保存在本机的场馆，未同步到云端，无法邀请其他手机加入。请联网后重新创建云端场馆。"
+                                : "当前安装包未连接云端同馆服务，这是仅保存在本机的场馆，无法邀请其他手机加入。")
+                        } else {
+                            Text("\(box.city) · 扫码或打开链接即可在另一台手机加入").font(.footnote).foregroundStyle(.secondary)
+                            BoxChannelQRCode(url: url, size: 180).frame(maxWidth: .infinity)
+                            if copiedInvitation {
+                                Label("已复制邀请链接", systemImage: "checkmark.circle").font(.footnote)
+                            }
+                            AdaptiveRow {
+                                Button("复制链接") {
+                                    UIPasteboard.general.string = url.absoluteString
+                                    copiedInvitation = true
+                                }.buttonStyle(DesignButtonStyle(primary: false))
+                                ShareLink(item: url) { Label("分享场馆邀请", systemImage: "square.and.arrow.up") }
+                                    .buttonStyle(DesignButtonStyle())
+                            }
+                        }
                     }
                 }.navigationTitle("白板邀请二维码").navigationBarTitleDisplayMode(.inline)
                     .toolbar { ToolbarItem(placement: .cancellationAction) { Button("完成") { invitation = nil } } }
+            }
+        }
+        .confirmationDialog(
+            pendingRemoval.map { gateway.canDeleteLocally($0) ? "删除本机场馆「\($0.name)」？" : "退出场馆「\($0.name)」？" } ?? "",
+            isPresented: Binding(get: { pendingRemoval != nil }, set: { if !$0 { pendingRemoval = nil } }),
+            titleVisibility: .visible
+        ) {
+            if let box = pendingRemoval {
+                Button(gateway.canDeleteLocally(box) ? "删除场馆" : "退出场馆", role: .destructive) {
+                    pendingRemoval = nil
+                    removeBox(box)
+                }
+            }
+            Button("取消", role: .cancel) { pendingRemoval = nil }
+        } message: {
+            if let box = pendingRemoval {
+                Text(gateway.canDeleteLocally(box)
+                     ? "将同时删除该本机场馆及本机发布的课表，删除后不可恢复。"
+                     : "将从本机已订阅列表中移除，之后可随时重新搜索订阅。")
             }
         }
     }
@@ -143,6 +212,13 @@ struct BoxSearchAndTrackView<ExtraContent: View>: View {
         if let box = gateway.currentBox?.box {
             ReviewCard {
                 CaptureHeading(box.name)
+                Text("\(box.city) · \(box.isLocal ? "仅本机场馆" : "云端场馆")")
+                    .font(.caption).foregroundStyle(.secondary)
+                if box.isLocal {
+                    ReviewNotice(gateway.isCloudConfigured
+                        ? "当前为本机场馆，仅保存在这台手机，无法邀请其他手机加入。"
+                        : "当前安装包未连接云端同馆服务，场馆仅保存在本机，无法邀请其他手机加入。")
+                }
                 dates
                 if mode == .coach {
                     DatePicker("编排日期", selection: $date, in: calendar.startOfDay(for: .now)..., displayedComponents: .date)
@@ -154,15 +230,30 @@ struct BoxSearchAndTrackView<ExtraContent: View>: View {
                     if failure == nil { ProgressView("正在读取课表") }
                     else { Button("重试读取课表") { scheduleRevision += 1 }.frame(minHeight: 44) }
                 }
-                Button("场馆邀请二维码") { invitation = box }.frame(minHeight: 44).disabled(loading)
+                if !box.isLocal {
+                    Button("场馆邀请二维码") { invitation = box }.frame(minHeight: 44).disabled(loading)
+                }
+                AdaptiveRow {
+                    Button("新建场馆") { openDirectory(.create) }.frame(minHeight: 44).disabled(loading)
+                    Button("切换场馆") { openDirectory(.search) }.frame(minHeight: 44).disabled(loading)
+                    Button(gateway.canDeleteLocally(box) ? "删除场馆" : "退出场馆", role: .destructive) {
+                        pendingRemoval = box
+                    }.frame(minHeight: 44).disabled(loading)
+                }
             }
             if let track = selectedTrack {
                 trackActions(track: track, box: box)
             }
         } else {
             ReviewCard {
-                CaptureHeading("先订阅一个场馆")
-                Button("搜索或新建 Box") { showsSearch = true }.buttonStyle(DesignButtonStyle())
+                CaptureHeading("先加入或创建一个场馆")
+                if !gateway.isCloudConfigured {
+                    ReviewNotice("当前安装包未连接云端同馆服务，创建的场馆仅保存在本机，无法跨手机邀请。")
+                }
+                AdaptiveRow {
+                    Button("新建场馆") { openDirectory(.create) }.buttonStyle(DesignButtonStyle())
+                    Button("搜索已有场馆") { openDirectory(.search) }.buttonStyle(DesignButtonStyle(primary: false))
+                }
             }
         }
     }
@@ -272,49 +363,90 @@ struct BoxSearchAndTrackView<ExtraContent: View>: View {
 
     private var searchTab: some View {
         VStack(alignment: .leading, spacing: 14) {
-            ReviewCard {
-                CaptureHeading("搜索城市或场馆名称")
-                CaptureSearchField(prompt: "例如：上海 静安", query: $query)
-                if results?.isCached == true {
-                    ReviewNotice("离线 · 显示本机场馆和已缓存的结果")
-                }
-                if let results {
-                    if results.value.isEmpty { Text("未找到匹配的场馆").font(.subheadline) }
-                    ForEach(results.value) { box in
-                        AdaptiveRow {
-                            VStack(alignment: .leading, spacing: 3) {
-                                Text(box.name).font(.subheadline.bold())
-                                Text("\(box.city) · \(box.isLocal ? "本机" : "云频道")").font(.caption).foregroundStyle(.secondary)
-                            }
-                            Spacer(minLength: 0)
-                            if gateway.currentBox?.id == box.id {
-                                Text("当前场馆").font(.caption.bold())
-                            } else {
-                                Button("切换订阅") { subscribe(box) }.frame(minHeight: 44).disabled(loading)
+            if typeSize.isAccessibilitySize {
+                directoryPicker.pickerStyle(.menu)
+            } else {
+                directoryPicker.pickerStyle(.segmented)
+            }
+            if directoryTab == .search {
+                ReviewCard {
+                    CaptureHeading("搜索城市或场馆名称")
+                    CaptureSearchField(prompt: "例如：CrossFit Slash 或城市", query: $query)
+                    if !gateway.isCloudConfigured {
+                        ReviewNotice("当前安装包未连接云端同馆服务，仅显示本机示例与本机自建场馆。")
+                    } else if results?.isCached == true {
+                        ReviewNotice("离线 · 显示本机场馆和已缓存的结果")
+                    }
+                    if let results {
+                        if results.value.isEmpty {
+                            Text("未找到匹配的场馆").font(.subheadline)
+                            Button("直接新建这个场馆") {
+                                if name.isEmpty && !query.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
+                                    name = query.trimmingCharacters(in: .whitespacesAndNewlines)
+                                }
+                                directoryTab = .create
+                            }.buttonStyle(DesignButtonStyle(primary: false))
+                        }
+                        ForEach(results.value) { box in
+                            AdaptiveRow {
+                                VStack(alignment: .leading, spacing: 3) {
+                                    Text(box.name).font(.subheadline.bold())
+                                    Text("\(box.city) · \(box.isLocal ? "本机" : "云频道")").font(.caption).foregroundStyle(.secondary)
+                                }
+                                Spacer(minLength: 0)
+                                if gateway.currentBox?.id == box.id {
+                                    Text("当前场馆").font(.caption.bold())
+                                } else {
+                                    Button("切换订阅") { subscribe(box) }.frame(minHeight: 44).disabled(loading)
+                                }
+                                if gateway.canDeleteLocally(box) {
+                                    Button("删除", role: .destructive) { pendingRemoval = box }
+                                        .frame(minHeight: 44).disabled(loading)
+                                }
                             }
                         }
+                    } else {
+                        ProgressView("正在搜索场馆")
                     }
-                } else {
-                    ProgressView("正在搜索场馆")
                 }
-            }
-            ReviewCard {
-                CaptureHeading("新建场馆频道")
-                TextField("场馆或社群名称", text: $name).textFieldStyle(.roundedBorder).frame(minHeight: 44)
-                TextField("城市", text: $city).textFieldStyle(.roundedBorder).frame(minHeight: 44)
-                TextField("默认班次，以 / 分隔", text: $tracks).textFieldStyle(.roundedBorder).frame(minHeight: 44)
-                    .accessibilityLabel("默认班次，以斜杠分隔")
-                if results?.isCached == true {
-                    Toggle("仅在本机创建", isOn: $locally).frame(minHeight: 44)
+            } else {
+                ReviewCard {
+                    CaptureHeading("新建场馆频道")
+                    if !gateway.isCloudConfigured {
+                        ReviewNotice("当前安装包未连接云端同馆服务，新建的场馆仅保存在本机，无法邀请其他手机加入。")
+                    }
+                    TextField("场馆或社群名称", text: $name).textFieldStyle(.roundedBorder).frame(minHeight: 44)
+                    TextField("城市", text: $city).textFieldStyle(.roundedBorder).frame(minHeight: 44)
+                    TextField("默认班次，以 / 分隔", text: $tracks).textFieldStyle(.roundedBorder).frame(minHeight: 44)
+                        .accessibilityLabel("默认班次，以斜杠分隔")
+                    if gateway.isCloudConfigured && results?.isCached == true {
+                        Toggle("仅在本机创建", isOn: $locally).frame(minHeight: 44)
+                        if locally {
+                            Text("仅本机创建的场馆只在这台设备有效，无法邀请其他手机加入。")
+                                .font(.footnote).foregroundStyle(.secondary)
+                        }
+                    }
+                    Button(willCreateLocally ? "创建本机场馆" : "创建场馆并生成邀请二维码", action: createBox)
+                        .buttonStyle(DesignButtonStyle()).disabled(loading || name.isEmpty || city.isEmpty)
                 }
-                Button("创建场馆并生成邀请二维码", action: createBox)
-                    .buttonStyle(DesignButtonStyle()).disabled(loading || name.isEmpty || city.isEmpty)
             }
         }
     }
 
+    private var directoryPicker: some View {
+        Picker("场馆操作", selection: $directoryTab) {
+            ForEach(DirectoryTab.allCases, id: \.self) { Text($0.rawValue).tag($0) }
+        }.frame(minHeight: 44)
+    }
+
+    private func openDirectory(_ tab: DirectoryTab) {
+        directoryTab = tab
+        showsSearch = true
+        failure = nil
+    }
+
     private func createBox() {
-        guard !loading, let day else { return }
+        guard !loading else { return }
         let id = UUID()
         actionID = id
         failure = nil
@@ -328,18 +460,40 @@ struct BoxSearchAndTrackView<ExtraContent: View>: View {
             do {
                 let input = try creation ?? NewBoxChannel(name: name, city: city, defaultTracks: tracks.components(separatedBy: "/"))
                 creation = input
-                let box = try await gateway.create(input, locally: results?.isCached == true && locally)
+                let box = try await gateway.create(input, locally: willCreateLocally)
                 try Task.checkCancellation()
                 guard actionID == id else { return }
                 try gateway.subscribe(to: box)
                 selectedTrackName = nil
-                invitation = box
+                name = ""
+                city = ""
+                creation = nil
+                if !box.isLocal { invitation = box }
                 showsSearch = false
             } catch is CancellationError {
             } catch {
                 if actionID == id { failure = error.localizedDescription }
             }
         }
+    }
+
+    private func removeBox(_ box: BoxChannel) {
+        guard !loading else { return }
+        do {
+            let deletedLocally = gateway.canDeleteLocally(box)
+            if deletedLocally {
+                try gateway.deleteLocalBox(id: box.id)
+            } else {
+                try gateway.unsubscribe(boxID: box.id)
+            }
+            editorWorkspaces = editorWorkspaces.filter { $0.key.box != box.id }
+            if schedule?.value.box.id == box.id { schedule = nil }
+            selectedTrackName = nil
+            scheduleRevision += 1
+            searchRevision += 1
+            failure = nil
+            onBoxRemoved(box, deletedLocally)
+        } catch { failure = error.localizedDescription }
     }
 
     private func subscribe(_ box: BoxChannel) {

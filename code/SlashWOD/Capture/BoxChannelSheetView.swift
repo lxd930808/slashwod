@@ -26,6 +26,8 @@ struct BoxChannelSheetView: View {
     @State private var conflict: BoxWorkoutVersion?
     @State private var showsConflict = false
     @State private var invitedBox: BoxChannel?
+    @State private var showsSearch = false
+    @State private var pendingRemoval: BoxChannel?
     @State private var input = ""
     @State private var failure: String?
     @State private var notice: String?
@@ -38,9 +40,16 @@ struct BoxChannelSheetView: View {
     var body: some View {
         NavigationStack {
             BoxSearchAndTrackView(gateway: gateway, confirmedPlan: confirmedPlan, calendar: calendar,
-                services: services, onPublished: { sharedVersion = $0 }, onImport: { version, day in
+                services: services, showsSearch: $showsSearch,
+                onPublished: { sharedVersion = $0 }, onImport: { version, day in
                     importVersion(version, day: day)
-                }, onShare: { sharePreview = $0 }, extraContent: { channelExtras })
+                }, onShare: { sharePreview = $0 }, onBoxRemoved: { removedBox, deletedLocally in
+                    if sharedVersion?.boxID == removedBox.id { sharedVersion = nil }
+                    if invitedBox?.id == removedBox.id { invitedBox = nil }
+                    notice = deletedLocally
+                        ? "已删除本机场馆「\(removedBox.name)」。"
+                        : "已退出场馆「\(removedBox.name)」。"
+                }, topContent: { linkBanners }, extraContent: { channelExtras })
             .toolbar { ToolbarItem(placement: .cancellationAction) { Button("完成") { dismiss() }.disabled(loading) } }
             .sheet(isPresented: $showsScanner) {
                 NavigationStack {
@@ -75,17 +84,38 @@ struct BoxChannelSheetView: View {
         } message: {
             if let conflict { Text("载入「\(conflict.trackName)」时，追加会保留已有分段，替换会移除原课表。") }
         }
+        .confirmationDialog(
+            pendingRemoval.map { gateway.canDeleteLocally($0) ? "删除本机场馆「\($0.name)」？" : "退出场馆「\($0.name)」？" } ?? "",
+            isPresented: Binding(get: { pendingRemoval != nil }, set: { if !$0 { pendingRemoval = nil } }),
+            titleVisibility: .visible
+        ) {
+            if let box = pendingRemoval {
+                Button(gateway.canDeleteLocally(box) ? "删除场馆" : "退出场馆", role: .destructive) {
+                    pendingRemoval = nil
+                    remove(box)
+                }
+            }
+            Button("取消", role: .cancel) { pendingRemoval = nil }
+        } message: {
+            if let box = pendingRemoval {
+                Text(gateway.canDeleteLocally(box)
+                     ? "将同时删除该本机场馆及本机发布的课表，删除后不可恢复。"
+                     : "将从本机已订阅列表中移除，之后可随时重新搜索订阅。")
+            }
+        }
         .interactiveDismissDisabled(loading)
         .onDisappear { cancelInFlightTasks() }
         .onChange(of: incomingLink, initial: true) { _, route in
             guard let route else { return }
             incomingLink = nil
+            showsSearch = false
             start(route.link)
         }
     }
 
-    private var channelExtras: some View {
+    private var linkBanners: some View {
         Group {
+            if loading { ProgressView("正在读取场馆或课表链接") }
             if let failure { ReviewNotice(failure) }
             if let notice { Label(notice, systemImage: "checkmark.circle").font(.subheadline) }
             if let pendingImport {
@@ -99,9 +129,21 @@ struct BoxChannelSheetView: View {
                 ReviewCard {
                     CaptureHeading("场馆邀请")
                     Text(invitedBox.name).font(.headline)
-                    Button("订阅此场馆") { subscribe(invitedBox) }.buttonStyle(DesignButtonStyle()).disabled(loading)
+                    Text("\(invitedBox.city) · \(invitedBox.isLocal ? "本机场馆" : "云端频道")")
+                        .font(.caption).foregroundStyle(.secondary)
+                    AdaptiveRow {
+                        Button("加入并订阅此场馆") { subscribe(invitedBox) }
+                            .buttonStyle(DesignButtonStyle()).disabled(loading)
+                        Button("忽略") { self.invitedBox = nil }
+                            .buttonStyle(DesignButtonStyle(primary: false)).disabled(loading)
+                    }
                 }
             }
+        }
+    }
+
+    private var channelExtras: some View {
+        Group {
             if let version = sharedVersion, let code = try? BoxShareCode(version.shareCode) {
                 shareCard(version, code: code)
             }
@@ -109,7 +151,14 @@ struct BoxChannelSheetView: View {
             ForEach(gateway.subscriptions.filter { $0.id != gateway.currentBox?.id }) { subscription in
                 ReviewCard {
                     Text(subscription.box.name).font(.headline)
-                    Button("切换为主场馆") { subscribe(subscription.box) }.frame(minHeight: 44).disabled(loading)
+                    Text("\(subscription.box.city) · \(subscription.box.isLocal ? "仅本机" : "云端频道")")
+                        .font(.caption).foregroundStyle(.secondary)
+                    AdaptiveRow {
+                        Button("切换为主场馆") { subscribe(subscription.box) }.frame(minHeight: 44).disabled(loading)
+                        Button(gateway.canDeleteLocally(subscription.box) ? "删除场馆" : "退出场馆", role: .destructive) {
+                            pendingRemoval = subscription.box
+                        }.frame(minHeight: 44).disabled(loading)
+                    }
                 }
             }
         }
@@ -174,6 +223,22 @@ struct BoxChannelSheetView: View {
             invitedBox = nil
             sharedVersion = nil
             failure = nil
+            notice = "已切换到「\(box.name)」。"
+        } catch { failure = error.localizedDescription }
+    }
+
+    private func remove(_ box: BoxChannel) {
+        do {
+            if gateway.canDeleteLocally(box) {
+                try gateway.deleteLocalBox(id: box.id)
+                notice = "已删除本机场馆「\(box.name)」。"
+            } else {
+                try gateway.unsubscribe(boxID: box.id)
+                notice = "已退出场馆「\(box.name)」。"
+            }
+            if sharedVersion?.boxID == box.id { sharedVersion = nil }
+            if invitedBox?.id == box.id { invitedBox = nil }
+            failure = nil
         } catch { failure = error.localizedDescription }
     }
 
@@ -223,7 +288,17 @@ struct BoxChannelSheetView: View {
             }
         } catch is CancellationError {
         } catch {
-            if requestID == id { failure = error.localizedDescription }
+            if requestID == id {
+                if case .invitation(let idValue) = link,
+                   idValue.hasPrefix("local-"),
+                   (error as? BoxChannelError) == .notFound {
+                    failure = gateway.isCloudConfigured
+                        ? "这是另一台设备的本机场馆链接，未同步到云端，无法在这台手机加入。请对方创建云端场馆后再分享邀请。"
+                        : "这是另一台设备的本机场馆链接，无法跨设备加入；当前安装包未连接云端同馆服务，暂不支持跨手机加入场馆。"
+                } else {
+                    failure = error.localizedDescription
+                }
+            }
         }
     }
 
