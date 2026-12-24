@@ -23,6 +23,8 @@ import UIKit
     let thumbnails: WhiteboardThumbnails
     let settings: SettingsCoordinator
     let abilityGateway: any AIGateway
+    let aiDiagnostics: AIDiagnosticsLogger
+    let aiServiceID: String
     let health: HealthCoordinator
     let transport: WatchConnectivityPlanTransport
     private let storageRoot: URL
@@ -52,6 +54,7 @@ import UIKit
         #endif
         storageRoot = root
         try FileManager.default.createDirectory(at: root, withIntermediateDirectories: true)
+        aiDiagnostics = AIDiagnosticsLogger(directory: root.appendingPathComponent("AIDiagnostics", isDirectory: true))
         let proxyConfiguration = try? AIProxyConfiguration.bundled()
         let sharedProxySigner: AppAttestRequestSigner?
         if let proxyConfiguration {
@@ -140,7 +143,7 @@ import UIKit
         recoverySource = HealthKitRecoveryDataSource()
         #endif
         readiness = ReadinessCoordinator(source: recoverySource, service: recoveryService,
-            at: Date(), calendar: .current)
+            at: Date(), calendar: .current, diagnostics: aiDiagnostics)
         readiness.recalculate(records: local.trainings, at: Date(), calendar: .current)
         // 先关闭所有用途，随后由 T18 比对持久收据的服务/范围与本机授权。
         let service: AIServiceIdentity = if let proxyConfiguration {
@@ -148,6 +151,7 @@ import UIKit
         } else {
             .deepseek(model: DeepSeekLocalConfiguration.modelName())
         }
+        aiServiceID = service.service
         let grant = AIConsentGrant(service: service, consent: initial.aiConsent)
         let base: any AIGateway
         let simulatedGateway: (any AIGateway)?
@@ -168,7 +172,8 @@ import UIKit
                     prompts: prompts,
                     configuration: proxyConfiguration,
                     stagingDirectory: stagingDirectory,
-                    signer: sharedProxySigner
+                    signer: sharedProxySigner,
+                    diagnostics: aiDiagnostics
                 )
             } else {
                 base = DeepSeekAIGateway.makeProxy(
@@ -176,7 +181,8 @@ import UIKit
                     grant: grant,
                     prompts: prompts,
                     configuration: proxyConfiguration,
-                    signer: sharedProxySigner
+                    signer: sharedProxySigner,
+                    diagnostics: aiDiagnostics
                 )
             }
             configurationNotice = nil
@@ -185,13 +191,14 @@ import UIKit
             if Self.visualAuditScenario == nil {
                 let stagingDirectory = root.appendingPathComponent("DeepSeekRequests", isDirectory: true)
                 base = DeepSeekAIGateway.makeBackground(enabled: false, grant: grant, prompts: prompts,
-                    configuration: directConfiguration, stagingDirectory: stagingDirectory)
+                    configuration: directConfiguration, stagingDirectory: stagingDirectory, diagnostics: aiDiagnostics)
             } else {
-                base = DeepSeekAIGateway.make(enabled: false, grant: grant, prompts: prompts, configuration: directConfiguration)
+                base = DeepSeekAIGateway.make(enabled: false, grant: grant, prompts: prompts,
+                    configuration: directConfiguration, diagnostics: aiDiagnostics)
             }
             configurationNotice = nil
         } else {
-            base = DeepSeekAIGateway.makeUnconfigured(enabled: false, grant: grant)
+            base = DeepSeekAIGateway.makeUnconfigured(enabled: false, grant: grant, diagnostics: aiDiagnostics)
             configurationNotice = "AI 服务尚未配置，可先手动填写。"
         }
         let gateway = CaptureGatewayEvents(base)
@@ -199,7 +206,7 @@ import UIKit
         // P-05 未决：本次试用显式占位为丢弃在途，设置页可对比两种选项；不是产品默认。
         let trialRevocation: AIRecommendationRevocationHandling = .discardInFlight
         let advice = AdviceCoordinator(gateway: gateway, grant: grant, recommendationRevocation: trialRevocation,
-            abilities: local.abilities, profile: local.personalProfile)
+            abilities: local.abilities, profile: local.personalProfile, diagnostics: aiDiagnostics)
         let events = CaptureTransportEvents(transport)
         coordinator = CaptureCoordinator(repository: repository, files: try LocalDraftFiles(root: root.appendingPathComponent("Drafts")),
             gateway: gateway, transport: events, advice: advice, planDelivery: planDelivery, thumbnails: thumbnails)

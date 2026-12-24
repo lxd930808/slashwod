@@ -1,4 +1,5 @@
 import SwiftUI
+import UIKit
 import UniformTypeIdentifiers
 import SlashWODCore
 import SlashWODPersistence
@@ -17,6 +18,7 @@ struct SettingsView: View {
     @State private var exportProgress = BackupExportProgress()
     @State private var importingMerge = false
     @State private var importFilename = "备份文件"
+    @State private var diagnosticsFeedback: String?
     @ObservedObject private var model: SettingsCoordinator
     @ObservedObject private var cloud: CloudSyncCoordinator
     init(services: CaptureServices) {
@@ -69,6 +71,22 @@ struct SettingsView: View {
                 ConsentChoiceLink(purpose: .providerModelTraining, model: model)
                 Divider()
                 NavigationLink("AI 数据说明") { AIDataDisclosureView() }
+                Divider()
+                Button {
+                    copyAIDiagnostics()
+                } label: {
+                    AdaptiveRow {
+                        Text("复制最近 AI 诊断记录")
+                        Spacer(minLength: 4)
+                        let count = services.aiDiagnostics.recentEvents().count
+                        if count > 0 {
+                            Text("\(count) 条").font(.caption.bold()).foregroundStyle(.secondary)
+                        }
+                    }
+                }
+                .buttonStyle(DesignButtonStyle(primary: false))
+                Text(diagnosticsFeedback ?? "仅含错误码、耗时与状态码，不含课表正文。")
+                    .font(.footnote).foregroundStyle(.secondary)
             }
             Text("每项单独授权，可随时撤回。").font(.footnote).foregroundStyle(.secondary)
             #if DEBUG
@@ -178,6 +196,20 @@ struct SettingsView: View {
         }
     }
 
+    private func copyAIDiagnostics() {
+        let shortVersion = Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String
+        let buildNumber = Bundle.main.object(forInfoDictionaryKey: "CFBundleVersion") as? String
+        let version = [shortVersion, buildNumber.map { "(\($0))" }].compactMap { $0 }.joined(separator: " ")
+        let count = services.aiDiagnostics.recentEvents().count
+        let report = services.aiDiagnostics.formattedReport(
+            appVersion: version.isEmpty ? nil : version,
+            service: services.aiServiceID
+        )
+        UIPasteboard.general.string = report
+        diagnosticsFeedback = count > 0
+            ? "已复制最近 \(count) 条 AI 诊断记录，可直接粘贴发送。"
+            : "已复制诊断摘要（当前暂无 AI 异常记录）。"
+    }
     private func beginExport() {
         failure = nil; exportProgress.cancelled()
         do {

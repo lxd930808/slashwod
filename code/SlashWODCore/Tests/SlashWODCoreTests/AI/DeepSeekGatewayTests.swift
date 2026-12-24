@@ -269,6 +269,47 @@ struct DeepSeekGatewayTests {
         #endif
     }
 
+    @Test func formattedDiagnosticReportCoversEmptyAndPersistedFailures() async throws {
+        let directory = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        defer { try? FileManager.default.removeItem(at: directory) }
+        let utc = try #require(TimeZone(secondsFromGMT: 0))
+        let fixedNow = Date(timeIntervalSince1970: 1_798_099_200)
+        let diagnostics = AIDiagnosticsLogger(directory: directory)
+
+        let emptyReport = diagnostics.formattedReport(
+            appVersion: "0.1.2 (38)",
+            service: "slashwod-proxy-deepseek-deepseek-flash-v1",
+            exportedAt: fixedNow,
+            timeZone: utc
+        )
+        #expect(emptyReport.contains("SlashWOD AI 诊断记录 (0.1.2 (38))"))
+        #expect(emptyReport.contains("service=slashwod-proxy-deepseek-deepseek-flash-v1"))
+        #expect(emptyReport.contains("count=0"))
+        #expect(emptyReport.contains("暂无 AI 异常诊断记录"))
+
+        let unconfigured = DeepSeekAIGateway.makeUnconfigured(
+            enabled: true,
+            grant: gatewayGrant(),
+            diagnostics: diagnostics
+        )
+        let failure = try await parseFailure(unconfigured)
+        #expect(failure.diagnosticCode == .cfgMissing)
+
+        let reloaded = AIDiagnosticsLogger(directory: directory)
+        let report = reloaded.formattedReport(
+            appVersion: "0.1.2 (38)",
+            service: "slashwod-proxy-deepseek-deepseek-flash-v1",
+            exportedAt: fixedNow,
+            timeZone: utc
+        )
+        #expect(report.contains("count=1"))
+        #expect(report.contains("purpose=\(PromptPurpose.parseWorkout.rawValue)"))
+        #expect(report.contains("code=E-CFG-MISSING"))
+        #expect(report.contains("http=-"))
+        #expect(report.contains("durationMs="))
+        #expect(!report.contains("WOD: 100"))
+    }
+
     @Test func failureKindEqualityHashPatternsAndLegacyMessage() {
         let coded = AIGatewayFailure.invalidResponse(.advPart)
         #expect(coded == .invalidResponse)

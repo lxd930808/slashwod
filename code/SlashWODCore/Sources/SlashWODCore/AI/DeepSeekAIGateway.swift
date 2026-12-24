@@ -6,26 +6,31 @@ import Security
 /// 只在组合根创建；业务层保存 any AIGateway。代理可复用 ConsentAIGateway 和 T10 类型。
 @MainActor public enum DeepSeekAIGateway {
     public static func make(enabled: Bool, grant: AIConsentGrant, prompts: PromptTemplate,
-                            configuration: DeepSeekLocalConfiguration) -> any AIGateway {
+                            configuration: DeepSeekLocalConfiguration,
+                            diagnostics: AIDiagnosticsLogger = .shared) -> any AIGateway {
         ConsentAIGateway(backend: DeepSeekBackend(prompts: prompts, configuration: configuration,
-            transport: SingleAttemptAIHTTPTransport()), enabled: enabled, grant: grant)
+            transport: SingleAttemptAIHTTPTransport()), enabled: enabled, grant: grant, diagnostics: diagnostics)
     }
 
-    public static func makeUnconfigured(enabled: Bool, grant: AIConsentGrant) -> any AIGateway {
-        ConsentAIGateway(backend: UnconfiguredDeepSeekBackend(service: grant.service), enabled: enabled, grant: grant)
+    public static func makeUnconfigured(enabled: Bool, grant: AIConsentGrant,
+                                        diagnostics: AIDiagnosticsLogger = .shared) -> any AIGateway {
+        ConsentAIGateway(backend: UnconfiguredDeepSeekBackend(service: grant.service),
+            enabled: enabled, grant: grant, diagnostics: diagnostics)
     }
 
     public static func makeBackground(enabled: Bool, grant: AIConsentGrant, prompts: PromptTemplate,
                                       configuration: DeepSeekLocalConfiguration, stagingDirectory: URL,
-                                      identifier: String = "com.slashwod.ai.deepseek") -> any AIGateway {
+                                      identifier: String = "com.slashwod.ai.deepseek",
+                                      diagnostics: AIDiagnosticsLogger = .shared) -> any AIGateway {
         ConsentAIGateway(backend: DeepSeekBackend(prompts: prompts, configuration: configuration,
             transport: BackgroundAIHTTPTransport(identifier: identifier, stagingDirectory: stagingDirectory)),
-            enabled: enabled, grant: grant)
+            enabled: enabled, grant: grant, diagnostics: diagnostics)
     }
 
     public static func makeProxy(enabled: Bool, grant: AIConsentGrant, prompts: PromptTemplate,
                                  configuration: AIProxyConfiguration,
-                                 signer: AppAttestRequestSigner? = nil) -> any AIGateway {
+                                 signer: AppAttestRequestSigner? = nil,
+                                 diagnostics: AIDiagnosticsLogger = .shared) -> any AIGateway {
         ConsentAIGateway(
             backend: DeepSeekBackend(
                 prompts: prompts,
@@ -34,14 +39,16 @@ import Security
                 transport: SingleAttemptAIHTTPTransport()
             ),
             enabled: enabled,
-            grant: grant
+            grant: grant,
+            diagnostics: diagnostics
         )
     }
 
     public static func makeProxyBackground(enabled: Bool, grant: AIConsentGrant, prompts: PromptTemplate,
                                            configuration: AIProxyConfiguration, stagingDirectory: URL,
                                            identifier: String = "com.slashwod.ai.deepseek.proxy",
-                                           signer: AppAttestRequestSigner? = nil) -> any AIGateway {
+                                           signer: AppAttestRequestSigner? = nil,
+                                           diagnostics: AIDiagnosticsLogger = .shared) -> any AIGateway {
         ConsentAIGateway(
             backend: DeepSeekBackend(
                 prompts: prompts,
@@ -50,7 +57,8 @@ import Security
                 transport: BackgroundAIHTTPTransport(identifier: identifier, stagingDirectory: stagingDirectory)
             ),
             enabled: enabled,
-            grant: grant
+            grant: grant,
+            diagnostics: diagnostics
         )
     }
 }

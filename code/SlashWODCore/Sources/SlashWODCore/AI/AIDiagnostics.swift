@@ -94,6 +94,40 @@ public final class AIDiagnosticsLogger: Sendable {
 
     public func recentEvents() -> [AIDiagnosticEvent] { buffer.withLock { $0 } }
 
+    /// 导出仅含非敏感技术指标的纯文本诊断报告（不含课表正文、图片、提示词或密钥）。
+    public func formattedReport(
+        appVersion: String? = nil,
+        service: String? = nil,
+        exportedAt: Date = .now,
+        timeZone: TimeZone = .current
+    ) -> String {
+        let events = recentEvents()
+        let formatter = ISO8601DateFormatter()
+        formatter.timeZone = timeZone
+        formatter.formatOptions = [.withInternetDateTime]
+
+        var lines: [String] = []
+        var header = "SlashWOD AI 诊断记录"
+        if let appVersion, !appVersion.isEmpty { header += " (\(appVersion))" }
+        lines.append(header)
+        if let service, !service.isEmpty { lines.append("service=\(service)") }
+        lines.append("exportedAt=\(formatter.string(from: exportedAt)) count=\(events.count)")
+        if events.isEmpty {
+            lines.append("暂无 AI 异常诊断记录。")
+            return lines.joined(separator: "\n")
+        }
+        for event in events.reversed() {
+            let time = formatter.string(from: event.timestamp)
+            let status = event.httpStatus.map(String.init) ?? "-"
+            let model = event.model ?? "-"
+            let effort = event.effort?.rawValue ?? "-"
+            let finish = event.finishReason?.rawValue ?? "-"
+            let detail = event.detailTag?.rawValue ?? "-"
+            lines.append("\(time) purpose=\(event.purpose.rawValue) code=\(event.code.rawValue) http=\(status) durationMs=\(event.durationMs) model=\(model) effort=\(effort) finish=\(finish) detail=\(detail)")
+        }
+        return lines.joined(separator: "\n")
+    }
+
     @MainActor func record(_ failure: AIGatewayFailure, context: AIRequestDiagnostics) {
         let event = AIDiagnosticEvent(context: context, code: failure.diagnosticCode ?? .unknown)
         logger.error("purpose=\(event.purpose.rawValue, privacy: .public) model=\(event.model ?? "-", privacy: .public) effort=\(event.effort?.rawValue ?? "-", privacy: .public) durationMs=\(event.durationMs, privacy: .public) httpStatus=\(event.httpStatus ?? 0, privacy: .public) finishReason=\(event.finishReason?.rawValue ?? "-", privacy: .public) code=\(event.code.rawValue, privacy: .public) detailTag=\(event.detailTag?.rawValue ?? "-", privacy: .public)")
